@@ -36,3 +36,6 @@ Thumbs.db
 desktop.ini
 hackathon-city-resilience/
 *-Pardhiv*
+city_snapshots/
+**/city_snapshots/
+scratch/
