@@ -206,16 +206,17 @@ def load_osm_city(city_id: str) -> Dict[str, Any]:
 
     # 1. Search candidate cache paths
     possible_paths = [
+        os.path.join(os.getcwd(), "osm_cache", f"{city_id}.json"),
+        os.path.join(os.getcwd(), "backend", "osm_cache", f"{city_id}.json"),
+        os.path.join(os.path.dirname(__file__), "..", "osm_cache", f"{city_id}.json"),
         os.path.join(os.getcwd(), "backend-ts", "osm_municipal_cache", f"{city_id}.json"),
         os.path.join(os.getcwd(), "osm_municipal_cache", f"{city_id}.json"),
-        os.path.join(os.getcwd(), "backend", "osm_cache", f"{city_id}.json"),
         os.path.join(os.path.dirname(__file__), "..", "..", "backend-ts", "osm_municipal_cache", f"{city_id}.json"),
-        os.path.join(os.path.dirname(__file__), "..", "osm_cache", f"{city_id}.json"),
     ]
 
     for p in possible_paths:
         if os.path.exists(p):
-            log.info(f"[OSM Loader] Found authentic disk cache for {cfg['name']} at: {p}")
+            log.info(f"[GEOMETRY BACKEND] [OSM INGESTION] Found authentic disk cache for {cfg['name']} at: {p}")
             try:
                 with open(p, "r", encoding="utf-8") as f:
                     data = json.load(f)
@@ -223,7 +224,7 @@ def load_osm_city(city_id: str) -> Dict[str, Any]:
                 if elements and len(elements) > 50:
                     return parse_overpass_elements(elements, city_id, cfg["name"])
             except Exception as err:
-                log.warning(f"Failed to read cache {p}: {err}")
+                log.warning(f"[GEOMETRY BACKEND] Failed to read cache {p}: {err}")
 
     # 2. If no local cache exists, query live Overpass API mirrors using bounding box
     from engine.municipal_boundaries import MUNICIPAL_BOUNDARIES, resolveDynamicMunicipality
@@ -248,8 +249,9 @@ out skel qt;
 """.strip()
 
     raw_elements = []
+    log.info(f"[GEOMETRY REQUEST] Initiating Overpass query across mirrors for {cfg['name']} (bbox: {bbox_str})")
     for mirror in OVERPASS_MIRRORS:
-        log.info(f"[OSM Loader] Querying Overpass mirror {mirror} for bbox {bbox_str}...")
+        log.info(f"[GEOMETRY BACKEND] [OSM INGESTION] Querying Overpass mirror {mirror} for bbox {bbox_str}...")
         try:
             resp = requests.post(
                 mirror,
@@ -263,17 +265,23 @@ out skel qt;
                 if len(elems) > 50:
                     raw_elements = elems
                     # Save to cache directory
-                    cache_dir = os.path.join(os.getcwd(), "backend-ts", "osm_municipal_cache")
-                    os.makedirs(cache_dir, exist_ok=True)
-                    cache_file = os.path.join(cache_dir, f"{city_id}.json")
-                    try:
-                        with open(cache_file, "w", encoding="utf-8") as f:
-                            json.dump(payload, f)
-                    except Exception:
-                        pass
+                    for target_dir in [
+                        os.path.join(os.getcwd(), "osm_cache"),
+                        os.path.join(os.getcwd(), "backend", "osm_cache"),
+                        os.path.join(os.path.dirname(__file__), "..", "osm_cache")
+                    ]:
+                        try:
+                            os.makedirs(target_dir, exist_ok=True)
+                            cache_file = os.path.join(target_dir, f"{city_id}.json")
+                            with open(cache_file, "w", encoding="utf-8") as f:
+                                json.dump(payload, f)
+                            log.info(f"[GEOMETRY BACKEND] Cached {len(elems)} OSM elements to: {cache_file}")
+                            break
+                        except Exception:
+                            pass
                     break
         except Exception as e:
-            log.warning(f"[OSM Loader] Mirror {mirror} failed: {e}")
+            log.warning(f"[GEOMETRY BACKEND] [OSM INGESTION] Mirror {mirror} failed: {e}")
             time.sleep(1)
 
     if not raw_elements:

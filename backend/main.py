@@ -35,6 +35,7 @@ from engine.disaster_physics import DisasterPhysicsEngine
 from engine.cascade_engine import CascadeSimulationEngine
 from engine.recovery_engine import RecoveryRecommendationEngine
 from engine.graph_algorithms import GraphAnalyticsEngine
+from engine.city_data_service import CityDataService, CityLifecycleState
 from engine.city_snapshot_service import CitySnapshotService
 from engine.simulation_worker_pool import (
     SimulationWorkerPool,
@@ -100,8 +101,9 @@ def reset_roads_to_healthy_baseline(city_state: ActiveCityState):
 def on_startup():
     log.info("[STARTUP] Initializing Resilio City Python Engine...")
     log.info(f"[CONFIG] Simulation Worker Pool: Batch Size = {ROAD_BATCH_SIZE}, Workers = {MAX_SIMULATION_WORKERS}")
-    # Pre-warm primary cities in background thread
-    CitySnapshotService.warm_primary_cities()
+    # Non-blocking preload service: Start preloading Hyderabad in background daemon thread
+    log.info("[STARTUP] Spawning non-blocking background preload for primary city (Hyderabad)...")
+    CityDataService.start_background_preload(["techno_hyderabad"])
 
 # ─── Request Schemas ──────────────────────────────────────────────────────────
 class DisasterSimRequest(BaseModel):
@@ -153,7 +155,8 @@ def health_check():
 def list_cities():
     results = []
     for city_id, cfg in CITY_OSM_CONFIG.items():
-        is_ready = CitySnapshotService.is_city_ready(city_id)
+        state = CityDataService.get_lifecycle_state(city_id)
+        is_ready = (state in (CityLifecycleState.READY, CityLifecycleState.STALE, CityLifecycleState.REFRESHING))
         results.append({
             "id": city_id,
             "city_id": city_id,
@@ -162,8 +165,9 @@ def list_cities():
             "theme": cfg.get("theme", "#ce93d8"),
             "subtitle": cfg.get("subtitle", "Municipal Resilience Grid"),
             "emoji": cfg.get("emoji", "🏙️"),
-            "status": "READY" if is_ready else CitySnapshotService.get_city_status(city_id),
-            "cache_status": "ready" if is_ready else "pending",
+            "status": state.value,
+            "lifecycle_state": state.value,
+            "cache_status": "ready" if is_ready else state.value.lower(),
             "is_ready": is_ready
         })
     return results
@@ -177,25 +181,20 @@ def list_all_cities():
 def cache_status():
     statuses = {}
     for city_id in CITY_OSM_CONFIG:
-        statuses[city_id] = "ready" if CitySnapshotService.is_city_ready(city_id) else CitySnapshotService.get_city_status(city_id).lower()
+        state = CityDataService.get_lifecycle_state(city_id)
+        statuses[city_id] = "ready" if state == CityLifecycleState.READY else state.value.lower()
     return statuses
 
 # ─── 3. City Status & Snapshot Loading ────────────────────────────────────────
 @app.get("/city/{city_id}/status")
 @app.get("/cities/{city_id}/status")
 def get_city_status(city_id: str):
-    is_ready = CitySnapshotService.is_city_ready(city_id)
-    status_str = "READY" if is_ready else CitySnapshotService.get_city_status(city_id)
-    return {
-        "city_id": city_id,
-        "status": status_str,
-        "is_ready": is_ready,
-        "cache_status": "ready" if is_ready else "pending"
-    }
+    return CityDataService.get_city_status_report(city_id)
 
 @app.get("/city/{city_id}/load")
 @app.get("/cities/{city_id}/load")
 def load_city(city_id: str, name: Optional[str] = None):
+    t0 = time.time()
     city_name_hint = name or city_id.replace("_", " ")
 
     # Check static or dynamic resolution
@@ -207,27 +206,31 @@ def load_city(city_id: str, name: Optional[str] = None):
                 detail=f"Municipality '{city_name_hint}' ({city_id}) could not be resolved from OpenStreetMap."
             )
 
-    # 1. Instant check from Prepared Snapshot
-    snapshot = CitySnapshotService.get_snapshot(city_id)
+    # 1. Instant check from Immutable Prepared Snapshot
+    # Opening a READY city must NOT call Overpass again
+    snapshot = CityDataService.get_snapshot(city_id)
 
-    # 2. If not found, build synchronously
+    # 2. If not found, build synchronously through preparation pipeline
     if not snapshot:
         try:
-            log.info(f"[City Loader] Building persistent snapshot for '{city_id}'...")
-            snapshot = CitySnapshotService.build_and_persist_snapshot(city_id, city_name_hint)
+            log.info(f"[GEOMETRY REQUEST] Building persistent snapshot for '{city_id}'...")
+            snapshot = CityDataService.prepare_city(city_id, city_name_hint)
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Failed to prepare city snapshot: {e}")
 
-    # 3. Update global active city
+    # 3. Update global active city (safely isolated from stored baseline snapshot)
     active_city.city_id = snapshot["city_id"]
     active_city.city_name = snapshot["city_name"]
     active_city.nodes = snapshot["nodes"]
-    active_city.edges = snapshot["edges"]
+    active_city.edges = [dict(e) for e in snapshot["edges"]]  # Isolated copy of edges to preserve baseline immutability
     active_city.emergency_services = snapshot["emergency_services"]
     active_city.satellite_telemetry = snapshot.get("satellite_telemetry")
     active_city.baseline_metrics = snapshot.get("baseline_metrics", {})
     active_city.sim_history = []
     reset_roads_to_healthy_baseline(active_city)
+
+    load_time_ms = round((time.time() - t0) * 1000, 1)
+    log.info(f"[GEOMETRY BACKEND] Loaded '{active_city.city_name}' in {load_time_ms}ms. Total roads: {snapshot['total_roads']}.")
 
     return {
         "message": f"Real City '{active_city.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.",
@@ -235,9 +238,16 @@ def load_city(city_id: str, name: Optional[str] = None):
         "roads": snapshot["total_roads"],
         "city_id": snapshot["city_id"],
         "city_name": snapshot["city_name"],
-        "source": "City Snapshot Service (Persistent Snapshot Storage)",
+        "source": snapshot.get("source", "City Data Service (Persistent Immutable Snapshot)"),
         "status": "READY",
         "cache_status": "ready",
+        "snapshot_hash": snapshot.get("snapshot_hash"),
+        "load_time_ms": load_time_ms,
+        "topology_summary": {
+            "components": snapshot.get("topology", {}).get("connected_components_count"),
+            "giant_component_nodes": snapshot.get("topology", {}).get("giant_component_nodes"),
+            "giant_component_ratio": snapshot.get("topology", {}).get("giant_component_ratio")
+        },
         "satellite_telemetry": snapshot.get("satellite_telemetry"),
         "baseline_metrics": snapshot.get("baseline_metrics", {})
     }
