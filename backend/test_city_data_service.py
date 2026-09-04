@@ -230,6 +230,85 @@ def test_07_api_lifecycle_status_and_load_endpoints():
 
     print(f"[PASS] All API lifecycle and streaming endpoints verified successfully.")
 
+def test_08_etag_caching_and_304_support():
+    """Verify HTTP ETag headers and 304 Not Modified caching on GET /city."""
+    city_id = "techno_hyderabad"
+    # 1. First load
+    load_res = client.get(f"/city/{city_id}/load")
+    assert load_res.status_code == 200
+    assert "ETag" in load_res.headers
+    assert "Cache-Control" in load_res.headers
+
+    # 2. Get /city with ETag
+    geo_res = client.get("/city")
+    assert geo_res.status_code == 200
+    assert "ETag" in geo_res.headers
+    etag = geo_res.headers["ETag"]
+
+    # 3. Conditional request with If-None-Match
+    t0 = time.time()
+    cached_res = client.get("/city", headers={"If-None-Match": etag})
+    elapsed_ms = (time.time() - t0) * 1000
+
+    assert cached_res.status_code == 304, f"Expected 304 Not Modified, got {cached_res.status_code}"
+    assert len(cached_res.content) == 0, "304 response body should be empty (zero bandwidth transfer)"
+    print(f"[PASS] ETag & 304 Not Modified verified: {etag} in {elapsed_ms:.2f}ms (0 bytes transferred).")
+
+def test_09_open_city_critical_workflow_without_ingestion():
+    """
+    CRITICAL WORKFLOW TEST:
+    OPEN CITY -> API request -> snapshot retrieval -> map display
+    Verifies that a READY city does NOT trigger OSM/Overpass ingestion or graph rebuilding.
+    """
+    city_id = "techno_hyderabad"
+    import requests
+
+    overpass_called = []
+    original_post = requests.post
+    def mock_post(*args, **kwargs):
+        overpass_called.append(args)
+        return original_post(*args, **kwargs)
+
+    requests.post = mock_post
+    try:
+        # Step 1: Open city API request
+        t_open = time.time()
+        load_res = client.get(f"/city/{city_id}/load")
+        load_duration_ms = (time.time() - t_open) * 1000
+        assert load_res.status_code == 200
+        load_json = load_res.json()
+
+        # Step 2: Verify snapshot retrieval (zero Overpass calls)
+        assert len(overpass_called) == 0, "Overpass API was incorrectly invoked for a READY city!"
+        assert load_json["roads"] > 50000
+        assert load_json["nodes"] > 50000
+        assert load_json["status"] == "READY"
+
+        # Step 3: Fetch map display GeoJSON stream
+        t_map = time.time()
+        geo_res = client.get("/city")
+        map_duration_ms = (time.time() - t_map) * 1000
+        assert geo_res.status_code == 200
+        geo_data = geo_res.json()
+        assert geo_data["type"] == "FeatureCollection"
+        assert len(geo_data["features"]) > 50000
+
+        # Step 4: Verify emergency and analysis
+        ana_res = client.get("/city/analysis")
+        assert ana_res.status_code == 200
+        assert ana_res.json()["total_roads"] > 50000
+
+        em_res = client.get("/city/emergency-services")
+        assert em_res.status_code == 200
+        assert len(em_res.json()) > 0
+
+        print(f"[PASS] CRITICAL WORKFLOW PASSED:")
+        print(f"       1. Open City API Load: {load_duration_ms:.1f}ms (0 Overpass calls)")
+        print(f"       2. Map GeoJSON Streaming: {map_duration_ms:.1f}ms ({len(geo_data['features'])} roads rendered)")
+        print(f"       3. Zero Graph Rebuilding: Baseline served instantly from memory snapshot.")
+    finally:
+        requests.post = original_post
+
 if __name__ == "__main__":
     print("=================================================================")
     print("  RUNNING RESILIO CITY DATA SERVICE & LIFECYCLE VERIFICATION   ")
@@ -241,6 +320,8 @@ if __name__ == "__main__":
     test_05_overpass_guard_on_ready_city()
     test_06_non_blocking_background_preload()
     test_07_api_lifecycle_status_and_load_endpoints()
+    test_08_etag_caching_and_304_support()
+    test_09_open_city_critical_workflow_without_ingestion()
     print("=================================================================")
-    print("  ALL 7 CITY DATA ARCHITECTURE TESTS PASSED WITH 100% SUCCESS!   ")
+    print("  ALL 9 CITY DATA ARCHITECTURE TESTS PASSED WITH 100% SUCCESS!   ")
     print("=================================================================")

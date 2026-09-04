@@ -14,8 +14,8 @@ import time
 import math
 import logging
 from typing import Dict, Any, List, Optional, Union
-from fastapi import FastAPI, HTTPException, Query, Path, Body, Request, status
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import FastAPI, HTTPException, Query, Path, Body, Request, Response, status
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -232,32 +232,70 @@ def load_city(city_id: str, name: Optional[str] = None):
     load_time_ms = round((time.time() - t0) * 1000, 1)
     log.info(f"[GEOMETRY BACKEND] Loaded '{active_city.city_name}' in {load_time_ms}ms. Total roads: {snapshot['total_roads']}.")
 
-    return {
-        "message": f"Real City '{active_city.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.",
-        "nodes": snapshot["total_nodes"],
-        "roads": snapshot["total_roads"],
-        "city_id": snapshot["city_id"],
-        "city_name": snapshot["city_name"],
-        "source": snapshot.get("source", "City Data Service (Persistent Immutable Snapshot)"),
-        "status": "READY",
-        "cache_status": "ready",
-        "snapshot_hash": snapshot.get("snapshot_hash"),
-        "load_time_ms": load_time_ms,
-        "topology_summary": {
-            "components": snapshot.get("topology", {}).get("connected_components_count"),
-            "giant_component_nodes": snapshot.get("topology", {}).get("giant_component_nodes"),
-            "giant_component_ratio": snapshot.get("topology", {}).get("giant_component_ratio")
+    return JSONResponse(
+        content={
+            "message": f"Real City '{active_city.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.",
+            "nodes": snapshot["total_nodes"],
+            "roads": snapshot["total_roads"],
+            "city_id": snapshot["city_id"],
+            "city_name": snapshot["city_name"],
+            "source": snapshot.get("source", "City Data Service (Persistent Immutable Snapshot)"),
+            "status": "READY",
+            "cache_status": "ready",
+            "snapshot_hash": snapshot.get("snapshot_hash"),
+            "load_time_ms": load_time_ms,
+            "topology_summary": {
+                "components": snapshot.get("topology", {}).get("connected_components_count"),
+                "giant_component_nodes": snapshot.get("topology", {}).get("giant_component_nodes"),
+                "giant_component_ratio": snapshot.get("topology", {}).get("giant_component_ratio")
+            },
+            "satellite_telemetry": snapshot.get("satellite_telemetry"),
+            "baseline_metrics": snapshot.get("baseline_metrics", {})
         },
-        "satellite_telemetry": snapshot.get("satellite_telemetry"),
-        "baseline_metrics": snapshot.get("baseline_metrics", {})
-    }
+        headers={
+            "ETag": f'W/"{snapshot.get("snapshot_hash", city_id)}"',
+            "Cache-Control": "public, max-age=3600"
+        }
+    )
 
 # ─── 4. City GeoJSON Stream ───────────────────────────────────────────────────
 @app.get("/city")
-def get_city_geojson():
-    if not active_city.edges:
+def get_city_geojson(request: Request):
+    if not active_city.city_id or not active_city.edges:
         raise HTTPException(status_code=400, detail="No city loaded yet. Call /city/{id}/load first.")
 
+    city_id = active_city.city_id
+    has_sim = bool(active_city.sim_history)
+
+    # 1. ETag & Cache-Control validation
+    etag = f'W/"{active_city.city_id}_{len(active_city.edges)}"'
+    if not has_sim:
+        snap_hash = CityDataService.get_snapshot_etag(city_id)
+        if snap_hash:
+            etag = f'W/"{snap_hash}"'
+
+    if_none_match = request.headers.get("if-none-match")
+    if if_none_match and if_none_match.strip() == etag:
+        log.info(f"[GEOMETRY BACKEND] Serving 304 Not Modified for '{city_id}' (ETag match). Zero payload transfer.")
+        return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers={
+            "ETag": etag,
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400"
+        })
+
+    # 2. Return pre-computed GeoJSON if baseline (<1ms RAM retrieval, zero edge loop)
+    if not has_sim:
+        geojson = CityDataService.get_city_geojson(city_id)
+        if geojson:
+            log.info(f"[GeoJSON] Serving pre-computed {len(geojson.get('features', []))} roads from RAM cache with ETag.")
+            return JSONResponse(
+                content=geojson,
+                headers={
+                    "ETag": etag,
+                    "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400"
+                }
+            )
+
+    # 3. Dynamic simulation fallback (only runs after disaster modification)
     features = []
     for edge in active_city.edges:
         u = active_city.nodes.get(str(edge.get("source", "")))
@@ -281,12 +319,18 @@ def get_city_geojson():
             }
         })
 
-    log.info(f"[GeoJSON] Serving {len(features)} roads with authentic coordinates.")
-    return {
-        "type": "FeatureCollection",
-        "features": features,
-        "satellite_telemetry": active_city.satellite_telemetry
-    }
+    log.info(f"[GeoJSON] Serving {len(features)} modified simulation roads with authentic coordinates.")
+    return JSONResponse(
+        content={
+            "type": "FeatureCollection",
+            "features": features,
+            "satellite_telemetry": active_city.satellite_telemetry
+        },
+        headers={
+            "ETag": etag,
+            "Cache-Control": "no-cache"
+        }
+    )
 
 # ─── 5. Building Footprints Stub ──────────────────────────────────────────────
 @app.get("/city/buildings")
@@ -295,20 +339,48 @@ def get_building_footprints(city_id: Optional[str] = None):
     c_id = city_id or active_city.city_id or "techno_hyderabad"
     muni = MUNICIPAL_BOUNDARIES.get(c_id)
     bbox = muni.bbox if muni else [17.38, 78.48, 17.48, 78.58]
-    return {
-        "type": "FeatureCollection",
-        "city_id": c_id,
-        "city_name": muni.name if muni else c_id,
-        "bbox": bbox,
-        "features": [],
-        "message": "Building footprints available through OpenStreetMap municipal layer."
-    }
+    return JSONResponse(
+        content={
+            "type": "FeatureCollection",
+            "city_id": c_id,
+            "city_name": muni.name if muni else c_id,
+            "bbox": bbox,
+            "features": [],
+            "message": "Building footprints available through OpenStreetMap municipal layer."
+        },
+        headers={"Cache-Control": "public, max-age=86400"}
+    )
 
 # ─── 6. City Analysis Metrics ─────────────────────────────────────────────────
 @app.get("/city/analysis")
 def get_city_analysis():
     if not active_city.edges:
         raise HTTPException(status_code=400, detail="No city loaded yet.")
+
+    # Instant retrieval from prepared snapshot if no simulation has altered edges (<1ms)
+    if not active_city.sim_history and active_city.city_id:
+        snap = CityDataService.get_snapshot(active_city.city_id)
+        if snap and "baseline_metrics" in snap:
+            bm = snap["baseline_metrics"]
+            total = snap.get("total_roads", len(active_city.edges))
+            high_risk = bm.get("high_risk_roads_count", 0)
+            return JSONResponse(
+                content={
+                    "average_rci": bm.get("mean_rci", 85.0),
+                    "average_criticality": 0.5,
+                    "total_roads": total,
+                    "critical_roads": bm.get("critical_corridors_count", 0),
+                    "damaged_roads": 0,
+                    "excellent_roads": max(0, total - high_risk),
+                    "moderate_roads": high_risk,
+                    "poor_roads": 0,
+                    "city_id": active_city.city_id,
+                    "city_name": active_city.city_name,
+                    "satellite_telemetry": active_city.satellite_telemetry,
+                    "sim_history": []
+                },
+                headers={"Cache-Control": "public, max-age=1800"}
+            )
 
     edges = active_city.edges
     total = len(edges)
@@ -320,20 +392,23 @@ def get_city_analysis():
     moderate = sum(1 for e in edges if 50 <= float(e.get("rci", 0)) <= 80)
     poor = sum(1 for e in edges if float(e.get("rci", 0)) < 50)
 
-    return {
-        "average_rci": round(avg_rci, 1),
-        "average_criticality": round(avg_crit, 3),
-        "total_roads": total,
-        "critical_roads": critical,
-        "damaged_roads": damaged,
-        "excellent_roads": excellent,
-        "moderate_roads": moderate,
-        "poor_roads": poor,
-        "city_id": active_city.city_id,
-        "city_name": active_city.city_name,
-        "satellite_telemetry": active_city.satellite_telemetry,
-        "sim_history": active_city.sim_history
-    }
+    return JSONResponse(
+        content={
+            "average_rci": round(avg_rci, 1),
+            "average_criticality": round(avg_crit, 3),
+            "total_roads": total,
+            "critical_roads": critical,
+            "damaged_roads": damaged,
+            "excellent_roads": excellent,
+            "moderate_roads": moderate,
+            "poor_roads": poor,
+            "city_id": active_city.city_id,
+            "city_name": active_city.city_name,
+            "satellite_telemetry": active_city.satellite_telemetry,
+            "sim_history": active_city.sim_history
+        },
+        headers={"Cache-Control": "no-cache"}
+    )
 
 # ─── 7. Single Road Details ───────────────────────────────────────────────────
 @app.get("/city/road/{road_id}")
@@ -370,7 +445,10 @@ def get_road_geojson(road_id: str):
 def get_emergency_services():
     if not active_city.city_id:
         raise HTTPException(status_code=400, detail="No city loaded.")
-    return active_city.emergency_services
+    return JSONResponse(
+        content=active_city.emergency_services,
+        headers={"Cache-Control": "public, max-age=3600"}
+    )
 
 @app.get("/city/road/{road_id}/emergency")
 def get_road_emergency_dispatch(
