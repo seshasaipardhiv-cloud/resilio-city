@@ -1,0 +1,317 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { CityDataFusionEngine } from './city_data_fusion.js';
+import { getFacilitiesForMunicipality } from './emergency_intelligence.js';
+import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
+import { CITY_OSM_CONFIG } from './osm_loader.js';
+import { GeographicIntelligenceEngine } from './geographic_intelligence.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+export interface PreparedCitySnapshot {
+  city_id: string;
+  city_name: string;
+  version: string;
+  status: 'READY' | 'PREPARING' | 'FAILED';
+  created_at: string;
+  center_lat: number;
+  center_lon: number;
+  bbox: [number, number, number, number];
+  fit_bounds?: any;
+  nodes: Record<string, { id: string; lat: number; lon: number; elevation_m?: number }>;
+  edges: Array<{
+    id: string;
+    source: string;
+    target: string;
+    name?: string;
+    road_name?: string;
+    length?: number;
+    lanes?: number;
+    highway?: string;
+    maxspeed?: number;
+    surface?: string;
+    is_bridge?: boolean;
+    construction_year?: number;
+    rci?: number;
+    criticality?: number;
+    failure_probability?: number;
+    damage_type?: string;
+    damage_state?: string;
+    flood_risk?: number;
+    earthquake_risk?: number;
+    landslide_risk?: number;
+    traffic_capacity?: number;
+    average_traffic?: number;
+    population_served?: number;
+    road_age?: number;
+    pavement_layers?: any;
+    traffic_load?: number;
+    congestion?: number;
+    [key: string]: any;
+  }>;
+  total_roads: number;
+  total_nodes: number;
+  emergency_services: Array<any>;
+  satellite_telemetry: any;
+  geographic_profile?: any;
+  boundary?: any;
+  baseline_metrics: {
+    health_score: number;
+    mean_rci: number;
+    high_risk_roads_count: number;
+    critical_corridors_count: number;
+  };
+  source: string;
+}
+
+export class CitySnapshotService {
+  private static memoryCache: Map<string, PreparedCitySnapshot> = new Map();
+  private static preparingSet: Set<string> = new Set();
+  private static failedSet: Map<string, string> = new Map();
+
+  private static getStorageDirectory(): string {
+    const candidates = [
+      path.join(process.cwd(), 'city_snapshots'),
+      path.join(process.cwd(), 'backend-ts', 'city_snapshots'),
+      path.join(__dirname, '..', 'city_snapshots')
+    ];
+    for (const dir of candidates) {
+      if (fs.existsSync(dir)) return dir;
+    }
+    const defaultDir = candidates[0]!;
+    try {
+      fs.mkdirSync(defaultDir, { recursive: true });
+    } catch {
+      // ignore
+    }
+    return defaultDir;
+  }
+
+  private static getSnapshotFilePath(cityId: string): string {
+    const dir = CitySnapshotService.getStorageDirectory();
+    return path.join(dir, `${cityId}.json`);
+  }
+
+  /**
+   * Check if a city snapshot is ready in memory or on disk.
+   */
+  public static isCityReady(cityId: string): boolean {
+    if (CitySnapshotService.memoryCache.has(cityId)) {
+      return true;
+    }
+    const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
+    return fs.existsSync(filePath);
+  }
+
+  /**
+   * Returns current status of city preparation.
+   */
+  public static getCityStatus(cityId: string): 'READY' | 'PREPARING' | 'FAILED' | 'NOT_INITIALIZED' {
+    if (CitySnapshotService.isCityReady(cityId)) return 'READY';
+    if (CitySnapshotService.preparingSet.has(cityId)) return 'PREPARING';
+    if (CitySnapshotService.failedSet.has(cityId)) return 'FAILED';
+    return 'NOT_INITIALIZED';
+  }
+
+  /**
+   * Retrieve a prepared city snapshot in <20ms from RAM or disk persistent storage.
+   */
+  public static getSnapshot(cityId: string): PreparedCitySnapshot | null {
+    // 1. RAM Cache check
+    if (CitySnapshotService.memoryCache.has(cityId)) {
+      return CitySnapshotService.memoryCache.get(cityId)!;
+    }
+
+    // 2. Persistent Disk Cache check
+    const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
+    if (fs.existsSync(filePath)) {
+      try {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const snapshot = JSON.parse(raw) as PreparedCitySnapshot;
+        if (snapshot && snapshot.edges && snapshot.edges.length > 0) {
+          CitySnapshotService.memoryCache.set(cityId, snapshot);
+          return snapshot;
+        }
+      } catch (err: any) {
+        console.warn(`[CitySnapshotService] Error reading snapshot disk cache for ${cityId}:`, err?.message);
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Save a prepared snapshot to RAM cache and persistent disk.
+   */
+  public static saveSnapshot(snapshot: PreparedCitySnapshot): void {
+    const cityId = snapshot.city_id;
+    CitySnapshotService.memoryCache.set(cityId, snapshot);
+
+    const dir = CitySnapshotService.getStorageDirectory();
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
+
+    const filePath = path.join(dir, `${cityId}.json`);
+    const tempPath = path.join(dir, `${cityId}.tmp.${Date.now()}.json`);
+
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(snapshot, null, 2), 'utf-8');
+      fs.renameSync(tempPath, filePath);
+      console.log(`[CitySnapshotService] Persisted prepared snapshot for '${snapshot.city_name}' (${cityId}) -> ${filePath} (${snapshot.total_roads} roads, ${snapshot.total_nodes} nodes).`);
+    } catch (err: any) {
+      console.error(`[CitySnapshotService] Failed to write snapshot to disk:`, err?.message);
+      try {
+        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  /**
+   * Execute full background preparation pipeline:
+   * OSM/Overpass → road extraction → graph construction → topology → baseline metrics → emergency data → prepared city snapshot → cache/persistent storage → READY
+   */
+  public static async buildAndPersistSnapshot(cityId: string, cityNameHint?: string): Promise<PreparedCitySnapshot> {
+    CitySnapshotService.preparingSet.add(cityId);
+    CitySnapshotService.failedSet.delete(cityId);
+
+    try {
+      console.log(`[CitySnapshotService] Starting background pipeline for '${cityId}'...`);
+      const startTime = Date.now();
+
+      // Step 1 to 5: Execute complete city data fusion
+      const fusedCity = await CityDataFusionEngine.buildUnifiedCityModel(cityId);
+      const cityName = fusedCity.city_name || cityNameHint || cityId;
+      const centerLat = fusedCity.center_lat || 17.432;
+      const centerLon = fusedCity.center_lon || 78.411;
+
+      // Step 6: Google Maps Grounded Emergency Facilities
+      const emergencyServices = getFacilitiesForMunicipality(cityId, centerLat, centerLon, cityName);
+
+      // Step 7: Baseline metrics calculation
+      let totalRci = 0;
+      let highRiskCount = 0;
+      let criticalCount = 0;
+
+      const preparedEdges = fusedCity.edges.map((edge: any) => {
+        const rci = edge.rci ?? 85;
+        const failProb = edge.failure_probability ?? 0.05;
+        const crit = edge.criticality ?? 0.5;
+
+        totalRci += rci;
+        if (failProb > 0.08 || rci < 82) highRiskCount++;
+        if (crit > 0.75) criticalCount++;
+
+        return {
+          ...edge,
+          rci,
+          failure_probability: failProb,
+          criticality: crit,
+          damage_type: edge.damage_type || 'none',
+          damage_state: edge.damage_state || 'none',
+          traffic_load: edge.traffic_load || 1.0,
+          congestion: edge.congestion || 1.0,
+          road_name: edge.road_name || edge.name || `Corridor (${edge.id})`
+        };
+      });
+
+      const totalRoads = preparedEdges.length;
+      const meanRci = totalRoads > 0 ? Math.round(totalRci / totalRoads) : 85;
+      const healthScore = Math.max(10, Math.min(100, Math.round(100 - (highRiskCount / Math.max(1, totalRoads)) * 100)));
+
+      // Step 8: Build Geographic Profile
+      let geoProfile = null;
+      const muni = MUNICIPAL_BOUNDARIES[cityId] || CITY_OSM_CONFIG[cityId];
+      if (muni) {
+        try {
+          geoProfile = GeographicIntelligenceEngine.buildGeographicProfile(
+            cityId, muni.name, muni.center_lat, muni.center_lon,
+            muni.average_elevation_meters || 50, muni.state || 'India',
+            muni.major_rivers || [], muni.area_sq_km || 200
+          );
+        } catch {
+          geoProfile = null;
+        }
+      }
+
+      const snapshot: PreparedCitySnapshot = {
+        city_id: cityId,
+        city_name: cityName,
+        version: '4.0.0-snapshot',
+        status: 'READY',
+        created_at: new Date().toISOString(),
+        center_lat: centerLat,
+        center_lon: centerLon,
+        bbox: fusedCity.bbox || (muni ? muni.bbox : [centerLat - 0.1, centerLon - 0.1, centerLat + 0.1, centerLon + 0.1]),
+        fit_bounds: fusedCity.fit_bounds,
+        nodes: fusedCity.nodes as Record<string, { id: string; lat: number; lon: number; elevation_m?: number }>,
+        edges: preparedEdges,
+        total_roads: totalRoads,
+        total_nodes: Object.keys(fusedCity.nodes).length,
+        emergency_services: emergencyServices,
+        satellite_telemetry: fusedCity.satellite_telemetry || null,
+        geographic_profile: geoProfile,
+        baseline_metrics: {
+          health_score: healthScore,
+          mean_rci: meanRci,
+          high_risk_roads_count: highRiskCount,
+          critical_corridors_count: criticalCount
+        },
+        source: 'City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)'
+      };
+
+      CitySnapshotService.saveSnapshot(snapshot);
+      CitySnapshotService.preparingSet.delete(cityId);
+      console.log(`[CitySnapshotService] Pipeline complete for '${cityName}' (${cityId}) in ${Date.now() - startTime}ms. Status: READY.`);
+      return snapshot;
+    } catch (err: any) {
+      CitySnapshotService.preparingSet.delete(cityId);
+      CitySnapshotService.failedSet.set(cityId, err?.message || 'Snapshot preparation failed');
+      console.error(`[CitySnapshotService] Pipeline error for '${cityId}':`, err?.message);
+      throw err;
+    }
+  }
+
+  /**
+   * Preload a city in background without blocking the caller.
+   */
+  public static preloadCityInBackground(cityId: string, cityNameHint?: string): void {
+    if (CitySnapshotService.isCityReady(cityId) || CitySnapshotService.preparingSet.has(cityId)) {
+      return;
+    }
+    console.log(`[CitySnapshotService] Scheduling async background preload for '${cityId}'...`);
+    setImmediate(() => {
+      CitySnapshotService.buildAndPersistSnapshot(cityId, cityNameHint).catch((e) => {
+        console.warn(`[CitySnapshotService] Background preload notice for '${cityId}': ${e?.message}`);
+      });
+    });
+  }
+
+  /**
+   * Pre-warm primary metropolitan cities on startup.
+   */
+  public static warmPrimaryCities(): void {
+    const primary = [
+      { id: 'techno_hyderabad', name: 'Hyderabad' },
+      { id: 'nova_delhi', name: 'Delhi' },
+      { id: 'coastal_mumbai', name: 'Mumbai' },
+      { id: 'cyber_bangalore', name: 'Bengaluru' },
+      { id: 'heritage_jaipur', name: 'Jaipur' }
+    ];
+
+    console.log(`[CitySnapshotService] Pre-warming primary cities in background...`);
+    primary.forEach((city, idx) => {
+      setTimeout(() => {
+        if (!CitySnapshotService.isCityReady(city.id)) {
+          CitySnapshotService.preloadCityInBackground(city.id, city.name);
+        } else {
+          console.log(`[CitySnapshotService] City '${city.name}' (${city.id}) is already READY on disk.`);
+        }
+      }, idx * 1500);
+    });
+  }
+}

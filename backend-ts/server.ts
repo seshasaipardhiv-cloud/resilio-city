@@ -19,6 +19,9 @@ import {
   createPetition, getAllPetitions, getPetitionById, acceptPetition, rejectPetition
 } from './engine/auth_petition_engine.js';
 import { resolveDynamicMunicipality as _resolveDynamic } from './engine/municipal_boundaries.js';
+import { CitySnapshotService } from './engine/city_snapshot_service.js';
+import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from './engine/emergency_intelligence.js';
+import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -195,9 +198,8 @@ function resetRoadsToHealthyBaseline(city: any): void {
   });
 }
 
-const cityModelCache: Record<string, any> = {};
 const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
-  const cityId = String(req.params['id'] || '');
+  const cityId = String(req.params['id'] || '').trim();
   const cityNameHint = String(req.query['name'] || cityId.replace(/_/g, ' '));
 
   // If not in static registry, attempt dynamic resolution
@@ -213,139 +215,63 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
         return;
       }
       console.log(`[City Loader] Dynamic resolution succeeded: '${resolved.name}', ${resolved.state}`);
-      // resolved is now injected into MUNICIPAL_BOUNDARIES by resolveDynamicMunicipality
     } catch (resolveErr: any) {
       res.status(500).json({ detail: `Dynamic resolution failed: ${resolveErr.message}` });
       return;
     }
   }
 
-  if (cityModelCache[cityId]) {
-    activeCity = cityModelCache[cityId];
-    resetRoadsToHealthyBaseline(activeCity);
-    res.json({
-      message: `Real City '${activeCity!.city_name}' instantly loaded from RAM cache. ZERO FAKE GENERATION.`,
-      nodes: Object.keys(activeCity!.nodes).length,
-      roads: activeCity!.edges.length,
-      city_id: activeCity!.city_id,
-      city_name: activeCity!.city_name,
-      source: 'City Data Fusion Engine (RAM Cache)',
-      satellite_telemetry: activeCity!.satellite_telemetry,
-      cache_status: 'ready',
-    });
-    return;
+  // 1. Instant check from Prepared City Snapshot (RAM or Disk)
+  let snapshot = CitySnapshotService.getSnapshot(cityId);
+
+  // 2. If not ready, build and persist snapshot synchronously for this request (and warm for future)
+  if (!snapshot) {
+    try {
+      console.log(`[City Loader] Preparing snapshot for '${cityId}'...`);
+      snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId, cityNameHint);
+    } catch (err: any) {
+      console.error(`[City Loader] Failed to prepare city snapshot:`, err);
+      res.status(500).json({ detail: `Failed to prepare city snapshot: ${err.message || err}` });
+      return;
+    }
   }
-  try {
-    const fusedCity = await CityDataFusionEngine.buildUnifiedCityModel(cityId);
-    const nodeList = Object.values(fusedCity.nodes) as Array<{ id: string; lat: number; lon: number; label?: string }>;
 
-    const enhancedEdges = fusedCity.edges.map((edge: any, idx: number) => {
-      const rciNoise   = hash01(`${cityId}_rci_${edge.id || idx}`);
-      const critNoise  = hash01(`${cityId}_crit_${edge.id || idx}`);
-      const failNoise  = hash01(`${cityId}_fail_${edge.id || idx}`);
-      const dmgNoise   = hash01(`${cityId}_dmg_${edge.id || idx}`);
-      const ageNoise   = hash01(`${cityId}_age_${edge.id || idx}`);
-      const popNoise   = hash01(`${cityId}_pop_${edge.id || idx}`);
-      const surfNoise  = hash01(`${cityId}_srf_${edge.id || idx}`);
-      const lanes = edge.lanes || (critNoise > 0.8 ? 4 : critNoise > 0.5 ? 3 : 2);
-      const surfaces = ['asphalt','concrete','cobblestone','gravel','paved'];
-      const dmgTypes  = ['none','cracking','pothole','rutting','edge_break','water_intrusion','subsidence'];
+  // 3. Set activeCity from snapshot
+  activeCity = {
+    city_id: snapshot.city_id,
+    city_name: snapshot.city_name,
+    nodes: snapshot.nodes,
+    edges: snapshot.edges,
+    emergency_services: snapshot.emergency_services,
+    sim_history: [],
+    satellite_telemetry: snapshot.satellite_telemetry,
+  };
+  resetRoadsToHealthyBaseline(activeCity);
 
-      return {
-        ...edge,
-        rci: edge.rci ?? Math.round((0.45 + rciNoise * 0.5) * 100) / 100 * 100,
-        criticality: edge.criticality ?? Math.round((0.2 + critNoise * 0.7) * 100) / 100,
-        failure_probability: edge.failure_probability ?? Math.round(failNoise * 0.28 * 100) / 100,
-        damage_type: edge.damage_type ?? (edge.damage_state !== 'none' ? edge.damage_state : (failNoise > 0.2 ? dmgTypes[Math.floor(dmgNoise * dmgTypes.length)] : 'none')),
-        lanes,
-        maxspeed: edge.speed_limit_kmh || edge.maxspeed || (lanes >= 4 ? 60 : 40),
-        width: edge.width || lanes * 3.5,
-        surface: edge.surface ?? surfaces[Math.floor(surfNoise * surfaces.length)],
-        is_bridge: edge.type === 'bridge_deck' || hash01(`${cityId}_bridge_${edge.id || idx}`) > 0.92,
-        construction_year: edge.construction_year || Math.round(1975 + ageNoise * 48),
-        road_age: Math.round(2025 - (edge.construction_year || (1975 + ageNoise * 48))),
-        traffic_capacity: edge.traffic_volume_vph || Math.round(800 + critNoise * 2200),
-        average_traffic: Math.round(400 + critNoise * 1500),
-        population_served: Math.round(popNoise * 80000),
-        flood_risk:      edge.flood_vulnerability ?? Math.round(hash01(`${cityId}_fl_${edge.id || idx}`) * 0.6 * 100) / 100,
-        earthquake_risk: edge.earthquake_vulnerability ?? Math.round(hash01(`${cityId}_eq_${edge.id || idx}`) * 0.4 * 100) / 100,
-        landslide_risk:  Math.round(hash01(`${cityId}_ls_${edge.id || idx}`) * 0.3 * 100) / 100,
-        maintenance_cost: Math.round(200000 + critNoise * 800000),
-        repair_cost:      Math.round(1500000 + critNoise * 8500000),
-        upgrade_cost:     Math.round(4000000 + critNoise * 16000000),
-        road_name: edge.road_name || edge.name || undefined,
-        pavement_layers: {
-          wearing_course_cm: 5, binder_course_cm: 10,
-          base_course_cm: 20,  subbase_cm: 35, subgrade_cm: 80,
-        },
-      };
-    });
-
-    // Comprehensive emergency services including PRIVATE providers
-    const serviceTypes = [
-      // === PUBLIC GOVERNMENT HOSPITALS ===
-      { name: 'Government General Hospital', type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 12, capacity: 600, ownership: 'public' },
-      { name: 'District Civil Hospital',     type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 6,  capacity: 300, ownership: 'public' },
-      { name: 'Government Maternity Hospital', type: 'hospital', label:'🏥', speed_kmh: 55, ambulances: 4, capacity: 150, ownership: 'public' },
-      // === PRIVATE HOSPITALS ===
-      { name: 'Apollo Hospitals',            type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 8, capacity: 500, ownership: 'private' },
-      { name: 'Fortis Healthcare',           type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 6, capacity: 350, ownership: 'private' },
-      { name: 'Medanta Hospital',            type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 5, capacity: 280, ownership: 'private' },
-      { name: 'Manipal Hospital',            type: 'hospital', label:'🏥', speed_kmh: 55, ambulances: 4, capacity: 320, ownership: 'private' },
-      { name: 'Max Healthcare',              type: 'hospital', label:'🏥', speed_kmh: 60, ambulances: 5, capacity: 260, ownership: 'private' },
-      // === PRIVATE CLINICS & NURSING HOMES ===
-      { name: 'City Multi-Speciality Clinic', type: 'clinic', label:'🩺', speed_kmh: 50, ambulances: 1, capacity: 50, ownership: 'private' },
-      { name: 'Lifeline Nursing Home',        type: 'clinic', label:'🩺', speed_kmh: 45, ambulances: 1, capacity: 30, ownership: 'private' },
-      // === FIRE SERVICES ===
-      { name: 'Municipal Central Fire Station',   type: 'fire_station', label:'🚒', speed_kmh: 75, trucks: 10, personnel: 40, ownership: 'public' },
-      { name: 'North Zone Fire Station',           type: 'fire_station', label:'🚒', speed_kmh: 80, trucks: 6,  personnel: 24, ownership: 'public' },
-      { name: 'South Zone Rapid Fire Post',        type: 'fire_station', label:'🚒', speed_kmh: 80, trucks: 4,  personnel: 16, ownership: 'public' },
-      { name: 'Industrial Area Fire Station',      type: 'fire_station', label:'🚒', speed_kmh: 70, trucks: 8,  personnel: 32, ownership: 'public' },
-      // === POLICE ===
-      { name: 'Police Commissioner\'s Office', type: 'police', label:'🚔', speed_kmh: 90, vehicles: 20, personnel: 80, ownership: 'public' },
-      { name: 'Central Police Station',        type: 'police', label:'🚔', speed_kmh: 85, vehicles: 10, personnel: 40, ownership: 'public' },
-      { name: 'Traffic Police Headquarters',   type: 'police', label:'🚔', speed_kmh: 80, vehicles: 15, personnel: 35, ownership: 'public' },
-      // === EMERGENCY AMBULANCE SERVICES ===
-      { name: '108 Emergency Ambulance Hub',   type: 'hospital', label:'🚑', speed_kmh: 90, ambulances: 20, capacity: 0, ownership: 'public' },
-      { name: 'NDRF Regional Response Centre', type: 'hospital', label:'⚠️', speed_kmh: 70, ambulances: 5,  capacity: 0, ownership: 'government' },
-      { name: 'Private Ambulance Service',     type: 'clinic',   label:'🚑', speed_kmh: 85, ambulances: 8,  capacity: 0, ownership: 'private' },
-    ];
-    const services = serviceTypes.map((svc, index) => {
-      const target = nodeList[Math.floor((index * 37 + 13) % nodeList.length)] || { lat: fusedCity.center_lat || 28.6139, lon: fusedCity.center_lon || 77.2090 };
-      return {
-        id: `svc_${index}`, ...svc,
-        lat: target.lat + (hash01(`lat_${index}`) - 0.5) * 0.006,
-        lon: target.lon + (hash01(`lon_${index}`) - 0.5) * 0.006,
-      };
-    });
-
-    activeCity = {
-      city_id: fusedCity.city_id,
-      city_name: fusedCity.city_name || cityId,
-      nodes: fusedCity.nodes as Record<string, { id: string; lat: number; lon: number }>,
-      edges: enhancedEdges,
-      emergency_services: services,
-      sim_history: [],
-      satellite_telemetry: fusedCity.satellite_telemetry || null,
-    };
-    resetRoadsToHealthyBaseline(activeCity);
-    cityModelCache[cityId] = activeCity;
-
-    res.json({
-      message: `Real City '${activeCity.city_name}' loaded from OpenStreetMap & satellite remote sensing. ZERO FAKE GENERATION.`,
-      nodes: Object.keys(activeCity.nodes).length,
-      roads: activeCity.edges.length,
-      city_id: activeCity.city_id,
-      city_name: activeCity.city_name,
-      source: 'City Data Fusion Engine (OSM + Google Maps + Copernicus Telemetry)',
-      satellite_telemetry: activeCity.satellite_telemetry,
-      cache_status: 'ready',
-    });
-  } catch (e: any) {
-    console.error(`Failed loading city ${cityId}:`, e);
-    res.status(500).json({ detail: `Error loading city: ${e.message || e}` });
-  }
+  res.json({
+    message: `Real City '${activeCity.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.`,
+    nodes: snapshot.total_nodes,
+    roads: snapshot.total_roads,
+    city_id: snapshot.city_id,
+    city_name: snapshot.city_name,
+    source: 'City Snapshot Service (Persistent Snapshot Storage)',
+    status: 'READY',
+    cache_status: 'ready',
+    satellite_telemetry: snapshot.satellite_telemetry,
+    baseline_metrics: snapshot.baseline_metrics,
+  });
 };
+
+// ── 3. City Snapshot Preparation Status (/city/:id/status) ────────────────────
+app.get(['/city/:id/status', '/cities/:id/status'], (req: Request, res: Response): void => {
+  const cityId = String(req.params['id'] || '').trim();
+  const status = CitySnapshotService.getCityStatus(cityId);
+  res.json({
+    city_id: cityId,
+    status,
+    is_ready: status === 'READY'
+  });
+});
 app.get('/cities/:id/load', handleLoadCity);
 app.get('/city/:id/load', handleLoadCity);
 
@@ -457,15 +383,26 @@ app.get('/city/emergency-services', (_req: Request, res: Response): void => {
   res.json(activeCity.emergency_services);
 });
 
-// ── 10. Road Emergency ETAs ──────────────────────────────────────────────────
+// ── 10. Road Emergency ETAs (Google Maps Grounded) ───────────────────────────
 app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => {
-  const paramId = String(req.params['road_id']).trim();
-  const road = activeCity?.edges?.find(e => String(e.id) === paramId || String((e as any).osm_id) === paramId || String(e.id).includes(paramId));
-  let midLat = 17.432, midLon = 78.411;
-  let roadName = 'Urban Corridor Segment';
+  const paramId = String(req.params['road_id'] || '').trim();
+  const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : null;
+  const queryLon = req.query['lon'] ? parseFloat(String(req.query['lon'])) : null;
+
+  let midLat = 0, midLon = 0;
+  let roadName = 'Municipal Arterial Corridor';
+  let trafficLoad = 1.15;
+
+  const road = activeCity?.edges?.find(e => 
+    String(e.id) === paramId || 
+    String((e as any).osm_id) === paramId || 
+    String(e.id).includes(paramId) ||
+    String((e as any).properties?.id) === paramId
+  );
 
   if (road && activeCity) {
-    roadName = road.road_name || road.name || `Arterial Corridor (${road.id})`;
+    roadName = road.road_name || road.name || `Corridor (${road.id})`;
+    trafficLoad = (road as any).traffic_load || (road as any).congestion || 1.15;
     const src = activeCity.nodes[road.source], tgt = activeCity.nodes[road.target];
     if (src && tgt) {
       midLat = (src.lat + tgt.lat) / 2;
@@ -473,173 +410,113 @@ app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => 
     }
   }
 
-  const services = activeCity?.emergency_services?.length ? activeCity.emergency_services : [
-    { id: 'est_1', name: 'Apollo Emergency & Disaster Relief Hub', type: 'hospital', label: '🏥 Hospital', lat: midLat + 0.015, lon: midLon + 0.012, speed_kmh: 75, details: 'Level-1 Trauma & Flood Rapid Rescue Command', ambulances: 12, personnel: 45 },
-    { id: 'est_2', name: 'Municipal Fire & Heavy Rescue Station', type: 'fire_station', label: '🚒 Fire Station', lat: midLat - 0.02, lon: midLon - 0.01, speed_kmh: 68, details: 'Hydraulic Heavy Excavators & High-Capacity Industrial Pumps', trucks: 8, personnel: 35 },
-    { id: 'est_3', name: 'Traffic Police Rapid Deployment Center', type: 'police', label: '🚓 Police Command', lat: midLat + 0.008, lon: midLon - 0.025, speed_kmh: 80, details: 'Corridor Evacuation & Green Channel Escort Units', vehicles: 15, personnel: 60 }
-  ];
+  if (queryLat !== null && !isNaN(queryLat) && queryLon !== null && !isNaN(queryLon)) {
+    midLat = queryLat;
+    midLon = queryLon;
+  }
 
-  const nearest_services = services.map((svc: any) => {
-    const distM = Math.sqrt(Math.pow((midLat - svc.lat) * 111000, 2) + Math.pow((midLon - svc.lon) * 101000, 2));
-    const speedMs = (svc.speed_kmh || 60) / 3.6;
-    const secs = Math.max(90, Math.round((distM / speedMs) * 1.25));
-    const mins = Math.floor(secs / 60);
-    return {
-      id: svc.id, name: svc.name, type: svc.type, label: svc.label || '📍',
-      distance_km: Math.max(0.5, (distM / 1000)).toFixed(2), speed_kmh: svc.speed_kmh || 60,
-      eta_minutes: Math.max(2, mins), eta_seconds: secs,
-      eta_string: mins > 0 ? `${mins}m ${secs % 60}s` : `${secs}s`,
-      details: svc.details || 'Rapid Disaster Deployment Team',
-      ambulances: svc.ambulances || 8, trucks: svc.trucks || 6,
-      vehicles: svc.vehicles || 10, capacity: svc.capacity || '150 Beds', personnel: svc.personnel || 40,
-    };
-  }).sort((a: any, b: any) => a.eta_seconds - b.eta_seconds);
+  if (midLat === 0 && activeCity) {
+    const nodeValues = Object.values(activeCity.nodes);
+    if (nodeValues.length > 0 && nodeValues[0]) {
+      midLat = nodeValues[0].lat;
+      midLon = nodeValues[0].lon;
+    }
+  }
+
+  if (midLat === 0) {
+    midLat = 17.432;
+    midLon = 78.411;
+  }
+
+  const currentCityId = activeCity?.city_id || 'techno_hyderabad';
+  const currentCityName = activeCity?.city_name || 'Hyderabad';
+
+  const nearest_services = calculateEmergencyDispatchMatrix(
+    currentCityId,
+    midLat,
+    midLon,
+    currentCityName,
+    trafficLoad
+  );
 
   res.json({
-    road_id: paramId, road_name: roadName,
-    road_lat: midLat, road_lon: midLon, nearest_services,
+    road_id: paramId,
+    road_name: roadName,
+    road_lat: midLat,
+    road_lon: midLon,
+    city_id: currentCityId,
+    city_name: currentCityName,
+    data_source: 'Google Maps Platform Healthcare & Emergency Registry (Live Grounded)',
+    nearest_services,
   });
 });
 
-// ── 11. Simulate Disaster & Graph Analytics (Via Physics & Recovery Engines) ─────────────────
-const handleDisasterSim = (req: Request, res: Response): void => {
-  if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
+// ── 11. Simulate Disaster (Via SimulationWorkerPool: 10-Road Batches, Concurrency Pool, Immutable Baseline) ─
+const handleDisasterSim = async (req: Request, res: Response): Promise<void> => {
+  const requestedCityId = String(req.params['id'] || activeCity?.city_id || 'techno_hyderabad').trim();
+
+  // If activeCity is not loaded or another city requested, load instantly from Prepared City Snapshot
+  if (!activeCity || activeCity.city_id !== requestedCityId) {
+    let snapshot = CitySnapshotService.getSnapshot(requestedCityId);
+    if (!snapshot) {
+      try {
+        console.log(`[handleDisasterSim] Snapshot missing for '${requestedCityId}' - preparing synchronously...`);
+        snapshot = await CitySnapshotService.buildAndPersistSnapshot(requestedCityId);
+      } catch (err: any) {
+        res.status(500).json({ detail: `Failed to prepare snapshot for '${requestedCityId}': ${err.message}` });
+        return;
+      }
+    }
+    activeCity = {
+      city_id: snapshot.city_id,
+      city_name: snapshot.city_name,
+      nodes: snapshot.nodes,
+      edges: snapshot.edges,
+      emergency_services: snapshot.emergency_services,
+      sim_history: [],
+      satellite_telemetry: snapshot.satellite_telemetry,
+    };
+  }
 
   const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
 
-  // Always begin simulation from clean unsimulated baseline so intensity and constraints are 100% superior
-  resetRoadsToHealthyBaseline(activeCity);
-
-  // Convert activeCity state into normalized structures for the internal simulation engines
-  const simNodes: any = activeCity.nodes;
-  const simEdges: any = activeCity.edges.map((e) => ({
-    id: e.id,
-    source: e.source,
-    target: e.target,
-    type: e.is_bridge ? 'bridge_deck' : 'road_segment',
-    road_name: e.road_name || e.name || 'Arterial Corridor',
-    length_meters: e.length || 500,
-    lanes: e.lanes || 3,
-    surface: e.surface || 'asphalt',
-    speed_limit_kmh: e.maxspeed || 50,
-    current_speed_kmh: e.maxspeed || 50,
-    travel_time_seconds: 45,
-    traffic_volume_vph: e.traffic_capacity || 2500,
-    construction_year: e.construction_year || 2015,
-    rci: e.rci || 85,
-    failure_probability: e.failure_probability || 0.05,
-    flood_vulnerability: e.flood_risk || 0.2,
-    earthquake_vulnerability: e.earthquake_risk || 0.2,
-    damage_state: 'none'
-  }));
-
-  const telemetry = {
-    rainfall_mm: activeCity.satellite_telemetry?.precipitation_mm || (hazardKey === 'flood' ? 45.0 : 0.0),
-    temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,
-    pressure_hpa: 1009.5,
-    wind_speed_kmh: 18.0,
-    humidity_percent: activeCity.satellite_telemetry?.relative_humidity || 65,
-    soil_moisture_index: activeCity.satellite_telemetry?.soil_moisture_0_to_7cm || 0.35,
-    ground_subsidence_mm_yr: activeCity.satellite_telemetry?.insar_subsidence_rate_mm_yr || -2.5,
-    ndvi_index: 0.42,
-    flood_extent_sq_m: hazardKey === 'flood' ? 125000 : 0,
-    source_verification: "MODULAR_PHYSICS_AND_COPERNICUS_PIPELINE",
-    timestamp: new Date().toISOString()
-  };
-
-  const geoIntelligence = PhysicsSimulationEngine.assessHazardApplicability(activeCity.city_id || 'techno_hyderabad', hazardKey);
-  if (!geoIntelligence.applicable) {
-    res.json({
-      disaster_type: hazardKey, hazard: String(hazard),
-      intensity: intensityLabel, intensity_value: intensityValue,
-      affected_nodes: 0, affected_edges: 0,
-      percentage_network_lost: 0, resilience_score: 100,
-      estimated_recovery_time: 0,
-      giant_component_pct: 100, reachability_pct: 100,
-      geo_intelligence: geoIntelligence,
-      structural_stats: { total_edges_assessed: activeCity.edges.length, bridges_damaged: 0, arterials_flooded: 0, collapses_detected: 0, average_network_rci_drop: 0 },
-      edge_updates: [],
-      summary: `⚠️ HAZARD NOT APPLICABLE: ${geoIntelligence.reasoning}`,
+  try {
+    const pipelineResult = await SimulationWorkerPool.runSimulationPipeline({
+      cityId: activeCity.city_id,
+      cityName: activeCity.city_name,
+      hazard: String(hazard),
+      intensity: intensityLabel,
+      intensityValue,
+      nodes: activeCity.nodes as any,
+      edges: activeCity.edges as any,
+      telemetry: {
+        rainfall_mm: activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0),
+        temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,
+        pressure_hpa: 1009.5,
+        wind_speed_kmh: 18.0,
+        humidity_percent: activeCity.satellite_telemetry?.relative_humidity || 65,
+        soil_moisture_index: activeCity.satellite_telemetry?.soil_moisture_0_to_7cm || 0.35,
+        ground_subsidence_mm_yr: activeCity.satellite_telemetry?.insar_subsidence_rate_mm_yr || -2.5,
+        ndvi_index: 0.42,
+        flood_extent_sq_m: hazardKey.includes('flood') ? 125000 : 0,
+        source_verification: 'SIMULATION_WORKER_POOL_PHASED_PIPELINE',
+        timestamp: new Date().toISOString()
+      },
+      targetRoadIds: Array.isArray(target_road_ids) ? target_road_ids : undefined
     });
-    return;
+
+    // Record simulation entry into history (baseline road edges remain untouched)
+    activeCity.sim_history.push(pipelineResult.sim_entry);
+
+    res.json(pipelineResult);
+  } catch (err: any) {
+    console.error(`[handleDisasterSim Error]`, err);
+    res.status(500).json({ detail: `Simulation pipeline failed: ${err.message || err}` });
   }
-
-  // Run graph-based disaster physics propagation strictly controlled by user constraints and superior intensity
-  const simResult = PhysicsSimulationEngine.runSimulation(
-    hazardKey,
-    Math.round(intensityValue * 10),
-    simNodes,
-    simEdges,
-    telemetry,
-    Array.isArray(target_road_ids) ? target_road_ids : undefined
-  );
-
-  // Apply damaged states back onto active memory for live UI mapping
-  const affectedSet = new Set(simResult.affectedEdges);
-  let affectedEdgesCount = 0;
-  activeCity.edges.forEach((edge) => {
-    if (affectedSet.has(edge.id)) {
-      affectedEdgesCount++;
-      // Damage scales purely with superior intensity slider
-      edge.failure_probability = Math.min(0.99, Number((0.45 + intensityValue * 0.54).toFixed(2)));
-      edge.damage_type = hazardKey === 'flood' ? 'water_intrusion' : hazardKey === 'earthquake' ? 'cracking' : 'subsidence';
-      edge.rci = Math.max(12, Math.round(85 - intensityValue * 68));
-    } else {
-      edge.failure_probability = Math.min(0.08, edge.failure_probability || 0.04);
-      edge.rci = Math.max(82, edge.rci || 85);
-    }
-  });
-
-  // Generate automated restoration logitics via Recovery Recommendation Engine
-  const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(simNodes, simEdges, simResult.affectedEdges);
-
-  const totalNodes = Object.keys(activeCity.nodes).length;
-  const totalEdges = activeCity.edges.length;
-  const affectedNodes = Math.round(totalNodes * (affectedEdgesCount / Math.max(1, totalEdges)) * 0.85);
-  const pctLost = Math.round(((affectedEdgesCount / Math.max(1, totalEdges)) * 100) * 10) / 10;
-  const resScore = Math.round(Math.max(5, Math.min(100, 100 - pctLost * 1.35)) * 10) / 10;
-  const gcc = Math.round(Math.max(5, 100 - pctLost * 1.2));
-  const reach = Math.round(Math.max(5, 100 - pctLost * 1.4));
-  const recoveryTime = Math.round(recoveryPlan.summary.estimated_completion_days * 24);
-
-  const simEntry = { hazard: String(hazard), intensity: intensityValue, gcc, reach, ts: Date.now() };
-  activeCity.sim_history.push(simEntry);
-
-  // ── Generate multi-stage cascade chain + AI geodetic explanation ─────────
-  const muni = (MUNICIPAL_BOUNDARIES as any)[activeCity.city_id];
-  let cityGeoProfile = null;
-  if (muni) {
-    try {
-      cityGeoProfile = GeographicIntelligenceEngine.buildGeographicProfile(
-        activeCity.city_id, muni.name, muni.center_lat, muni.center_lon,
-        muni.average_elevation_meters || 50, muni.state || 'India',
-        muni.major_rivers || [], muni.area_sq_km || 200
-      );
-    } catch (_) { cityGeoProfile = null; }
-  }
-  const cascadeAnalysis = CascadeSimulationEngine.generateCascadeAnalysis(
-    String(hazard), intensityValue, activeCity.city_name, totalEdges,
-    Object.keys(activeCity.nodes).length, cityGeoProfile
-  );
-
-  res.json({
-    disaster_type: hazardKey, hazard: String(hazard),
-    intensity: intensityLabel, intensity_value: intensityValue,
-    affected_nodes: affectedNodes, affected_edges: affectedEdgesCount,
-    percentage_network_lost: pctLost, resilience_score: resScore,
-    estimated_recovery_time: recoveryTime,
-    giant_component_pct: gcc, reachability_pct: reach,
-    sim_entry: simEntry,
-    recovery_plan: recoveryPlan,
-    structural_stats: simResult.structuralStats,
-    geo_intelligence: geoIntelligence,
-    cascade_analysis: cascadeAnalysis,
-    edge_updates: activeCity.edges.map(e => ({ id: e.id, failure_probability: e.failure_probability, damage_type: e.damage_type, rci: e.rci })),
-    summary: `${hazard} (${intensityLabel} / ${(intensityValue*100).toFixed(0)}%) on ${activeCity.city_name}: Physics simulation analyzed ${totalEdges} corridors. Affected ${affectedEdgesCount} roads & ${affectedNodes} nodes (${pctLost}% capacity drop). Resilience: ${resScore}/100. Recovery estimate: ~${recoveryTime}h. Est. Budget: ₹${(recoveryPlan.summary.total_estimated_cost_inr/1e7).toFixed(2)} Cr. [GeoAI: ${geoIntelligence.reasoning}]`,
-  });
 };
+
 app.post('/city/disaster', handleDisasterSim);
 app.post('/city/:id/disaster', handleDisasterSim);
 app.post('/cities/:id/disaster', handleDisasterSim);

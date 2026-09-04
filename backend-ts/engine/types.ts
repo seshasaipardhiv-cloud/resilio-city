@@ -140,3 +140,22 @@ export interface RouteResponse {
   hazard_score: number;
   status: 'SUCCESS' | 'NO_ROUTE_FOUND' | 'OFFLINE';
 }
+
+export interface ModelProvenance {
+  model_name?: string;
+  scientific_method?: string;
+  governing_equation?: string;
+  input_datasets?: string[];
+  prediction_timestamp?: string;
+  confidence_pct?: number;
+  confidence_interval_lower_pct?: number;
+  confidence_interval_upper_pct?: number;
+  rmse?: string;
+  mae?: string;
+  calibration_dataset?: string;
+  scientific_publication?: string;
+  limitations?: string[];
+  calibration_status?: string;
+  validation_metrics?: Record<string, any>;
+  [key: string]: any;
+}
