@@ -22,6 +22,7 @@ import { resolveDynamicMunicipality as _resolveDynamic } from './engine/municipa
 import { CitySnapshotService } from './engine/city_snapshot_service.js';
 import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from './engine/emergency_intelligence.js';
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
+import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -522,6 +523,94 @@ app.post('/city/:id/disaster', handleDisasterSim);
 app.post('/cities/:id/disaster', handleDisasterSim);
 app.get('/city/:id/simulate', handleDisasterSim);
 app.get('/cities/:id/simulate', handleDisasterSim);
+
+// ── 11b. Stage 3 Asynchronous Simulation Job Queue Endpoints ─────────────────
+// POST /api/cities/:cityId/simulations (or /api/cities/simulations) -> enqueue & return { job_id, status: 'QUEUED' }
+const handleEnqueueSimulation = async (req: Request, res: Response): Promise<void> => {
+  const cityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed } = req.body || {};
+  const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
+
+  try {
+    const targetRoadIds = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? (target_road_ids as string[]) : undefined;
+    const job = await SimulationJobManager.createAndEnqueueJob({
+      cityId,
+      hazard: String(hazard),
+      intensity: intensityLabel,
+      intensityValue,
+      targetRoadIds,
+      simulationSeed: typeof seed === 'number' ? seed : 42
+    });
+
+    res.status(202).json({
+      job_id: job.job_id,
+      city_id: job.city_id,
+      city_name: job.city_name,
+      hazard: job.hazard,
+      intensity: job.intensity,
+      intensity_value: job.intensity_value,
+      status: job.status,
+      total_batches: job.total_batches,
+      completed_batches: job.completed_batches,
+      batch_size: ROAD_BATCH_SIZE,
+      max_workers: MAX_SIMULATION_WORKERS,
+      message: `Simulation job created. Partitioned into ${job.total_batches} child tasks of 10 roads.`
+    });
+  } catch (err: any) {
+    console.error(`[handleEnqueueSimulation Error]`, err);
+    res.status(500).json({ detail: `Failed to enqueue simulation job: ${err?.message || err}` });
+  }
+};
+
+app.post('/api/cities/:cityId/simulations', handleEnqueueSimulation);
+app.post('/api/cities/simulations', handleEnqueueSimulation);
+app.post('/cities/:cityId/simulations', handleEnqueueSimulation);
+
+// GET /api/simulations/:jobId -> return live progress or completed scenario
+app.get(['/api/simulations/:jobId', '/simulations/:jobId'], (req: Request, res: Response): void => {
+  const jobId = String(req.params['jobId'] || '').trim();
+  const job = SimulationJobManager.getJob(jobId);
+
+  if (!job) {
+    res.status(404).json({ detail: `Simulation job '${jobId}' not found.` });
+    return;
+  }
+
+  if (job.status === 'COMPLETED' && job.result) {
+    res.json({
+      job_id: job.job_id,
+      city_id: job.city_id,
+      city_name: job.city_name,
+      status: job.status,
+      total_batches: job.total_batches,
+      completed_batches: job.completed_batches,
+      failed_batches: job.failed_batches,
+      retry_count: job.retry_count,
+      active_workers: job.active_workers,
+      start_time: job.start_time,
+      completion_time: job.completion_time,
+      result: job.result
+    });
+  } else {
+    res.json({
+      job_id: job.job_id,
+      city_id: job.city_id,
+      city_name: job.city_name,
+      hazard: job.hazard,
+      intensity: job.intensity,
+      intensity_value: job.intensity_value,
+      status: job.status,
+      total_batches: job.total_batches,
+      completed_batches: job.completed_batches,
+      failed_batches: job.failed_batches,
+      retry_count: job.retry_count,
+      active_workers: job.active_workers,
+      start_time: job.start_time,
+      error: job.error || null
+    });
+  }
+});
+
 
 
 // ── 12. Optimize Budget ──────────────────────────────────────────────────────

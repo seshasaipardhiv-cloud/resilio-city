@@ -42,6 +42,7 @@ from engine.simulation_worker_pool import (
     ROAD_BATCH_SIZE,
     MAX_SIMULATION_WORKERS
 )
+from engine.simulation_job_manager import SimulationJobManager
 from engine.osm_loader import CITY_OSM_CONFIG
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
@@ -592,6 +593,101 @@ def run_disaster_simulation(
 
     active_city.sim_history.append(result["sim_entry"])
     return result
+
+# ─── 9b. Stage 3 Asynchronous Simulation Job Queue Endpoints ──────────────────
+@app.post("/api/cities/{city_id}/simulations", status_code=202)
+@app.post("/api/cities/simulations", status_code=202)
+@app.post("/cities/{city_id}/simulations", status_code=202)
+def enqueue_simulation_job(
+    city_id: Optional[str] = None,
+    payload: Optional[DisasterSimRequest] = None,
+    hazard: Optional[str] = Query("Flood"),
+    intensity: Optional[Union[str, float]] = Query(0.5)
+):
+    req_city = city_id or (payload.city_id if payload and hasattr(payload, "city_id") else (active_city.city_id or "techno_hyderabad"))
+    haz_type = payload.hazard if payload else (hazard or "Flood")
+    raw_intensity = payload.intensity if payload else (intensity or 0.5)
+
+    try:
+        val = float(raw_intensity)
+    except ValueError:
+        mapping = {"low": 0.3, "medium": 0.6, "high": 0.9}
+        val = mapping.get(str(raw_intensity).lower(), 0.5)
+
+    if val <= 0.35:
+        intensity_label = "low"
+    elif val <= 0.70:
+        intensity_label = "medium"
+    else:
+        intensity_label = "high"
+
+    target_roads = payload.target_road_ids if payload else None
+
+    job = SimulationJobManager.create_and_enqueue_job(
+        city_id=req_city,
+        hazard=haz_type,
+        intensity=intensity_label,
+        intensity_value=val,
+        target_road_ids=target_roads
+    )
+
+    return JSONResponse(
+        status_code=202,
+        content={
+            "job_id": job["job_id"],
+            "city_id": job["city_id"],
+            "city_name": job["city_name"],
+            "hazard": job["hazard"],
+            "intensity": job["intensity"],
+            "intensity_value": job["intensity_value"],
+            "status": job["status"],
+            "total_batches": job["total_batches"],
+            "completed_batches": job["completed_batches"],
+            "batch_size": ROAD_BATCH_SIZE,
+            "max_workers": MAX_SIMULATION_WORKERS,
+            "message": f"Simulation job created. Partitioned into {job['total_batches']} child tasks of 10 roads."
+        }
+    )
+
+@app.get("/api/simulations/{job_id}")
+@app.get("/simulations/{job_id}")
+def get_simulation_job_status(job_id: str):
+    job = SimulationJobManager.get_job(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail=f"Simulation job '{job_id}' not found.")
+
+    if job["status"] == "COMPLETED" and job.get("result"):
+        return {
+            "job_id": job["job_id"],
+            "city_id": job["city_id"],
+            "city_name": job["city_name"],
+            "status": job["status"],
+            "total_batches": job["total_batches"],
+            "completed_batches": job["completed_batches"],
+            "failed_batches": job["failed_batches"],
+            "retry_count": job["retry_count"],
+            "active_workers": job["active_workers"],
+            "start_time": job["start_time"],
+            "completion_time": job.get("completion_time"),
+            "result": job["result"]
+        }
+    else:
+        return {
+            "job_id": job["job_id"],
+            "city_id": job["city_id"],
+            "city_name": job["city_name"],
+            "hazard": job["hazard"],
+            "intensity": job["intensity"],
+            "intensity_value": job["intensity_value"],
+            "status": job["status"],
+            "total_batches": job["total_batches"],
+            "completed_batches": job["completed_batches"],
+            "failed_batches": job["failed_batches"],
+            "retry_count": job["retry_count"],
+            "active_workers": job["active_workers"],
+            "start_time": job["start_time"],
+            "error": job.get("error")
+        }
 
 # ─── 10. Budget Optimization ──────────────────────────────────────────────────
 @app.post("/city/optimize")

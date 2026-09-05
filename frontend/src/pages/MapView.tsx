@@ -429,7 +429,62 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         message: `Worker pool computing physical fragility curves (${hazard} @ ${(intensity * 100).toFixed(0)}%)...`
       }));
 
-      const r = await axios.post(`${API}/city/disaster`, { hazard, intensity });
+      // Stage 3: Enqueue asynchronous simulation job
+      let simResponseData: any = null;
+      try {
+        const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, { hazard, intensity }, { timeout: 10000 });
+        const jobId = enqueueRes.data?.job_id;
+
+        if (jobId) {
+          // Poll job status until COMPLETED or FAILED
+          let pollAttempts = 0;
+          while (pollAttempts < 240) { // Poll for up to 60 seconds (250ms interval)
+            await new Promise(res => setTimeout(res, 250));
+            pollAttempts++;
+
+            try {
+              const statusRes = await axios.get(`${API}/api/simulations/${jobId}`, { timeout: 10000 });
+              const currentJob = statusRes.data;
+
+              if (currentJob.status === 'PROCESSING') {
+                setOpStatus(prev => ({
+                  ...prev,
+                  state: 'RUNNING',
+                  phase: 'Phase A: Parallel Hazard Batches',
+                  phaseStep: 2,
+                  totalBatches: currentJob.total_batches || batchCount,
+                  completedBatches: currentJob.completed_batches || 0,
+                  activeWorkers: currentJob.active_workers || 8,
+                  message: `Worker pool computing batch ${currentJob.completed_batches || 0}/${currentJob.total_batches || batchCount} (${hazard} @ ${(intensity * 100).toFixed(0)}%)...`
+                }));
+              } else if (currentJob.status === 'AGGREGATING') {
+                setOpStatus(prev => ({
+                  ...prev,
+                  phase: 'Phase B/C: Merging & Cascade Connectivity',
+                  phaseStep: 3,
+                  message: 'Deterministic merge complete. Evaluating topological graph connectivity & cascade...'
+                }));
+              } else if (currentJob.status === 'COMPLETED') {
+                simResponseData = currentJob.result;
+                break;
+              } else if (currentJob.status === 'FAILED') {
+                throw new Error(currentJob.error || 'Simulation worker job failed.');
+              }
+            } catch (pollErr: any) {
+              if (pollErr?.message && pollErr.message.includes('Simulation worker job failed')) throw pollErr;
+            }
+          }
+        }
+      } catch (enqueueErr) {
+        console.warn('Async job endpoint fallback to direct disaster simulation:', enqueueErr);
+      }
+
+      // Fallback to direct /city/disaster if async response wasn't captured
+      if (!simResponseData) {
+        const r = await axios.post(`${API}/city/disaster`, { hazard, intensity });
+        simResponseData = r.data;
+      }
+      const r = { data: simResponseData };
       if (r.data?.geo_intelligence?.applicable === false) {
         showToast(`⚠️ Implausible Simulation: ${r.data.summary || r.data.geo_intelligence.reasoning}`, 'warning');
         setSim(false);
