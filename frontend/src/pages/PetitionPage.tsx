@@ -247,7 +247,7 @@ export default function PetitionPage({ onBack, prefilledFromUser }: Props) {
             letterSpacing: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10
           }}>
             {loading ? (
-              <><div style={{ width: 18, height: 18, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />Submitting Petition...</>
+              'TRANSMITTING PETITION...'
             ) : (
               <>📋 SUBMIT PETITION</>
             )}

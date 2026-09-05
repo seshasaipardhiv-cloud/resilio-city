@@ -842,8 +842,23 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 </div>
 
                 {emergencyLoading && (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, color: 'var(--cyan)', padding: '50px 0', fontSize: 16 }}>
-                    <div className="spinner" /> <span>Computing nearest fire stations and disaster relief hospitals via Graph Hopper algorithms...</span>
+                  <div style={{
+                    padding: '20px 24px',
+                    borderRadius: 12,
+                    background: 'rgba(0, 212, 255, 0.05)',
+                    border: '1px solid rgba(0, 212, 255, 0.25)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                    margin: '30px 0'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', letterSpacing: 1.2 }}>EMERGENCY INTELLIGENCE</span>
+                      <span style={{ fontSize: 10, fontWeight: 800, color: '#00d4ff', background: 'rgba(0,212,255,0.12)', border: '1px solid rgba(0,212,255,0.3)', padding: '2px 8px', borderRadius: 4 }}>RUNNING</span>
+                    </div>
+                    <div style={{ fontSize: 13, color: '#e2edf8', fontWeight: 600 }}>
+                      Computing nearest fire stations and disaster relief hospitals via Graph Hopper algorithms...
+                    </div>
                   </div>
                 )}
 

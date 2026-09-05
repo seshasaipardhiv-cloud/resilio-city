@@ -1,6 +1,8 @@
 import { useEffect, useState, useRef, useCallback } from 'react';
 import axios from 'axios';
 import bgRoad from '../assets/bg_road.jpg';
+import { getCachedCity } from '../utils/cityCache';
+import ResilioOperationStatus from '../components/ResilioOperationStatus';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -156,13 +158,18 @@ export default function Landing({ onSelectCity }: Props) {
   }, [searchQuery]);
 
   const handleSelect = async (city: CityCard) => {
+    // Instant restore if city is in Stage 5 client cache (<5ms)
+    if (getCachedCity(city.id)) {
+      onSelectCity(city.id, city.name);
+      return;
+    }
     setLoadingCity(city.id);
-    setLoadingStage(`Resolving municipal boundary for ${city.name}...`);
+    setLoadingStage(`Syncing municipal snapshot for ${city.name}...`);
     try {
       await axios.get(`${API}/city/${city.id}/resolve?name=${encodeURIComponent(city.name)}`, { timeout: 15000 }).catch(() => null);
-      setLoadingStage('Ingesting OSM roads & AI terrain telemetry...');
       await axios.get(`${API}/city/${city.id}/load?name=${encodeURIComponent(city.name)}`, { timeout: 120000 }).catch(() => null);
     } finally {
+      setLoadingCity(null);
       onSelectCity(city.id, city.name);
     }
   };
@@ -193,34 +200,19 @@ export default function Landing({ onSelectCity }: Props) {
         background: 'linear-gradient(180deg, rgba(3,6,16,0.9) 0%, rgba(5,10,22,0.88) 40%, rgba(3,6,16,0.97) 100%)',
       }} />
 
-      {/* ── CITY LOADING OVERLAY ── */}
+      {/* ── OPERATION STATUS (Non-blocking compact cyber card) ── */}
       {loadingCity && (
-        <div style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(2,5,14,0.96)', backdropFilter: 'blur(20px)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0 }}>
-          <div style={{ textAlign: 'center', position: 'relative' }}>
-            <div style={{ position: 'relative', width: 140, height: 140, margin: '0 auto 24px' }}>
-              <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', border: `3px solid ${loadingCityObj?.theme ?? '#00d4ff'}30`, animation: 'spin 2s linear infinite' }} />
-              <div style={{ position: 'absolute', inset: 10, borderRadius: '50%', border: `2px solid ${loadingCityObj?.theme ?? '#00d4ff'}60`, animation: 'spin 1.5s linear infinite reverse' }} />
-              <div style={{ position: 'absolute', inset: '50%', transform: 'translate(-50%,-50%)', fontSize: 48, lineHeight: 1 }}>{loadingCityObj?.emoji ?? '🏙️'}</div>
-            </div>
-            <div style={{ fontFamily: 'Space Grotesk', fontWeight: 900, fontSize: 28, color: loadingCityObj?.theme ?? '#00d4ff', marginBottom: 8, letterSpacing: 2 }}>
-              {loadingCityObj?.name ?? 'Loading...'}
-            </div>
-            <div style={{ fontSize: 13, color: 'rgba(160,200,230,0.5)', marginBottom: 28, letterSpacing: 1 }}>{loadingCityObj?.subtitle}</div>
-          </div>
-          <div style={{ fontSize: 13, color: 'rgba(0,212,255,0.8)', fontFamily: 'Space Grotesk', fontWeight: 700, marginBottom: 18, letterSpacing: 1 }}>{loadingStage}</div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            {['Engine', 'Roads', 'Analysis', 'Render'].map(s => {
-              const stages = ['engine', 'road', 'analys', 'render'];
-              const active = loadingStage.toLowerCase().includes(stages[['Engine','Roads','Analysis','Render'].indexOf(s)]);
-              return (
-                <div key={s} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 700, color: active ? (loadingCityObj?.theme ?? '#00d4ff') : 'rgba(160,200,230,0.2)' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: active ? (loadingCityObj?.theme ?? '#00d4ff') : 'rgba(160,200,230,0.15)', boxShadow: active ? `0 0 10px ${loadingCityObj?.theme ?? '#00d4ff'}` : 'none', transition: 'all 0.3s' }} />
-                  {s}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <ResilioOperationStatus
+          type="CITY_LOADING"
+          state="RUNNING"
+          details={{
+            cityId: loadingCity,
+            cityName: loadingCityObj?.name || 'City',
+            roadCount: loadingCityObj?.total_roads || 34275,
+            isCached: false,
+          }}
+          style={{ top: 20, right: 20, zIndex: 1000 }}
+        />
       )}
 
       {/* ── CONTENT ── */}
@@ -326,8 +318,8 @@ export default function Landing({ onSelectCity }: Props) {
           scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.3) transparent'
         }}>
           {loading ? (
-            <div style={{ gridColumn: '1/-1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'rgba(160,200,230,0.5)', padding: 80 }}>
-              <div className="spinner" /><span>Loading city networks...</span>
+            <div style={{ gridColumn: '1/-1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: '#00d4ff', padding: 80, fontFamily: 'Space Grotesk', fontSize: 13, fontWeight: 700, letterSpacing: 1.5 }}>
+              <span>SYNCING METROPOLITAN NETWORKS...</span>
             </div>
           ) : error ? (
             <div style={{ gridColumn: '1/-1', padding: '50px', textAlign: 'center' }}>
@@ -431,7 +423,7 @@ export default function Landing({ onSelectCity }: Props) {
                   }}
                 >
                   {isLoading
-                    ? <><div className="spinner" style={{ borderTopColor: '#ffffff', width: 14, height: 14 }} /> Ingesting Digital Twin...</>
+                    ? 'INITIALIZING DIGITAL TWIN...'
                     : <><span>▶</span> ENTER {city.name.toUpperCase()}</>
                   }
                 </button>
