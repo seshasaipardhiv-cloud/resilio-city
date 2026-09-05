@@ -127,8 +127,8 @@ export default function AuthPage({ onSuccess, onBack }: Props) {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       fontFamily: 'Space Grotesk, sans-serif', padding: 20
     }}>
-      {/* Dark overlay for readability */}
-      <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.7)', zIndex: 0 }} />
+      {/* Dark overlay with cinematic depth */}
+      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0.8) 0%, rgba(2,4,10,0.7) 50%, rgba(0,0,0,0.85) 100%)', zIndex: 0 }} />
       {/* Animated background grid */}
       <div style={{
         position: 'absolute', inset: 0, zIndex: 0, opacity: 0.1,
@@ -139,11 +139,12 @@ export default function AuthPage({ onSuccess, onBack }: Props) {
       {/* Card */}
       <div style={{
         position: 'relative', zIndex: 1, width: '100%', maxWidth: 460,
-        background: 'rgba(8,12,22,0.95)',
-        border: '1px solid rgba(255,140,0,0.2)',
+        background: 'linear-gradient(145deg, rgba(8,14,26,0.96), rgba(5,10,20,0.98))',
+        border: '1px solid rgba(255,140,0,0.18)',
         borderRadius: 24,
-        boxShadow: '0 0 80px rgba(255,100,0,0.1), 0 40px 80px rgba(0,0,0,0.6)',
-        overflow: 'hidden'
+        boxShadow: '0 0 80px rgba(255,100,0,0.08), 0 40px 80px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,200,100,0.06)',
+        overflow: 'hidden',
+        backdropFilter: 'blur(20px)',
       }}>
         {/* Header */}
         <div style={{

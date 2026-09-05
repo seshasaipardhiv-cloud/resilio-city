@@ -542,3 +542,170 @@ select option { background: #080d18; color: var(--text); }
   transform: translateY(-2px);
 }
 
+/* ══ PREMIUM ANIMATIONS ═══════════════════════════════════════════ */
+
+/* Shimmer text sweep — premium gradient text highlight */
+@keyframes shimmerText {
+  0%   { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+.shimmer-text {
+  background-size: 200% auto;
+  animation: shimmerText 4s linear infinite;
+}
+
+/* Aurora gradient background glow — ambient orbs */
+@keyframes auroraFloat {
+  0%, 100% { transform: translate(0, 0) scale(1); opacity: 0.6; }
+  25%      { transform: translate(30px, -20px) scale(1.1); opacity: 0.8; }
+  50%      { transform: translate(-20px, 15px) scale(0.95); opacity: 0.5; }
+  75%      { transform: translate(15px, 25px) scale(1.05); opacity: 0.7; }
+}
+.aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  animation: auroraFloat 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Staggered fade-slide-in */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.fade-slide-in {
+  animation: fadeSlideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  opacity: 0;
+}
+
+/* Glow pulse for status indicators */
+@keyframes glowPulse {
+  0%, 100% { box-shadow: 0 0 6px currentColor, 0 0 12px currentColor; }
+  50%      { box-shadow: 0 0 12px currentColor, 0 0 24px currentColor, 0 0 48px currentColor; }
+}
+.glow-pulse { animation: glowPulse 2.5s ease-in-out infinite; }
+
+/* Floating micro-animation for decorative elements */
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50%      { transform: translateY(-8px); }
+}
+.float { animation: float 3s ease-in-out infinite; }
+
+/* Breathing border glow */
+@keyframes borderBreathe {
+  0%, 100% { border-color: rgba(0,212,255,0.15); box-shadow: 0 0 0 rgba(0,212,255,0); }
+  50%      { border-color: rgba(0,212,255,0.4); box-shadow: 0 0 20px rgba(0,212,255,0.1); }
+}
+.border-breathe { animation: borderBreathe 4s ease-in-out infinite; }
+
+/* Grid reveal for city cards */
+@keyframes gridReveal {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Horizontal light sweep */
+@keyframes lightSweep {
+  0%   { left: -30%; }
+  100% { left: 130%; }
+}
+
+/* Typed cursor blink */
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0; }
+}
+
+/* Scanlines — improved CRT effect */
+.scanlines {
+  position: fixed; inset: 0; z-index: 9998; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 1px,
+    rgba(0, 0, 0, 0.015) 1px,
+    rgba(0, 0, 0, 0.015) 2px
+  );
+  mix-blend-mode: multiply;
+}
+.scanlines::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,0.15) 100%);
+  pointer-events: none;
+}
+
+/* ══ CITY CARD PREMIUM ═════════════════════════════════════════════ */
+.city-card-premium {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.city-card-premium::after {
+  content: '';
+  position: absolute;
+  top: -50%; left: -50%;
+  width: 200%; height: 200%;
+  background: radial-gradient(circle, rgba(255,255,255,0.03) 0%, transparent 60%);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
+}
+.city-card-premium:hover::after {
+  opacity: 1;
+}
+
+/* Entry page floating particle  */
+@keyframes floatParticle {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: 0.3; }
+  25%      { transform: translateY(-40px) translateX(10px); opacity: 0.7; }
+  50%      { transform: translateY(-20px) translateX(-15px); opacity: 0.5; }
+  75%      { transform: translateY(-50px) translateX(5px); opacity: 0.8; }
+}
+
+/* Gradient border */
+@keyframes gradientBorder {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+/* Search input focus glow */
+.search-glow:focus {
+  border-color: rgba(0,212,255,0.6) !important;
+  box-shadow: 0 0 24px rgba(0,212,255,0.2), 0 4px 30px rgba(0,0,0,0.4) !important;
+}
+.search-glow::placeholder {
+  color: rgba(160,200,230,0.35);
+}
+
+/* Loading dots animation */
+@keyframes loadingDots {
+  0%, 80%, 100% { opacity: 0; transform: scale(0.5); }
+  40% { opacity: 1; transform: scale(1); }
+}
+
+/* Status ring animation for city loading */
+@keyframes statusRing {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes statusRingReverse {
+  0%   { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* Typewriter effect */
+@keyframes typewriter {
+  from { width: 0; }
+  to   { width: 100%; }
+}
+
+/* ══ RESPONSIVE BREAKPOINTS ═══════════════════════════════════════ */
+@media (max-width: 768px) {
+  .glass-modal { max-width: 95vw; }
+  .modal-box { max-width: 100%; height: calc(100vh - 24px); border-radius: 16px; }
+}

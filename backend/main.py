@@ -150,6 +150,13 @@ def health_check():
         "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     }
 
+# ─── Deterministic hash helper (matches TypeScript backend behavior) ──────────
+def _hash01(s: str) -> float:
+    """Deterministic float in [0,1) from a string seed, matching TypeScript hash01."""
+    import hashlib
+    h = int(hashlib.md5(s.encode()).hexdigest()[:8], 16)
+    return (h % 10000) / 10000.0
+
 # ─── 2. Cities List & Cache Status ───────────────────────────────────────────
 @app.get("/cities")
 def list_cities():
@@ -157,6 +164,27 @@ def list_cities():
     for city_id, cfg in CITY_OSM_CONFIG.items():
         state = CityDataService.get_lifecycle_state(city_id)
         is_ready = (state in (CityLifecycleState.READY, CityLifecycleState.STALE, CityLifecycleState.REFRESHING))
+
+        # Deterministic baseline stats (same formula as TypeScript backend)
+        h1 = _hash01(city_id + "_roads")
+        h2 = _hash01(city_id + "_rci")
+        h4 = _hash01(city_id + "_budget")
+        total_roads = round(8000 + h1 * 40000)
+        avg_rci = round((58 + h2 * 28) * 10) / 10
+        critical_roads = round(80 + h1 * 300)
+        population_covered = round(1500000 + h1 * 8000000)
+        last_survey = f"2024-{str(int(1 + h4 * 11)).zfill(2)}-{str(int(5 + h1 * 24)).zfill(2)}"
+        pending_repairs = round(200 + h2 * 600)
+        budget_utilized_pct = round((38 + h4 * 52) * 10) / 10
+
+        # Override with real snapshot data when available
+        snapshot = CityDataService.get_snapshot(city_id) if is_ready else None
+        if snapshot:
+            total_roads = snapshot.get("total_roads", total_roads)
+            baseline = snapshot.get("baseline_metrics", {})
+            avg_rci = baseline.get("mean_rci", avg_rci)
+            critical_roads = baseline.get("critical_corridors_count", critical_roads)
+
         results.append({
             "id": city_id,
             "city_id": city_id,
@@ -168,7 +196,14 @@ def list_cities():
             "status": state.value,
             "lifecycle_state": state.value,
             "cache_status": "ready" if is_ready else state.value.lower(),
-            "is_ready": is_ready
+            "is_ready": is_ready,
+            "total_roads": total_roads,
+            "avg_rci": avg_rci,
+            "critical_roads": critical_roads,
+            "population_covered": population_covered,
+            "last_survey": last_survey,
+            "pending_repairs": pending_repairs,
+            "budget_utilized_pct": budget_utilized_pct,
         })
     return results
 

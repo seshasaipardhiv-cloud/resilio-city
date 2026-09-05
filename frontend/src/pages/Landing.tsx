@@ -171,10 +171,10 @@ export default function Landing({ onSelectCity }: Props) {
   const healthBadge = (rci: number): [string, string] =>
     rci >= 75 ? ['GOOD', '#00ff9d'] : rci >= 55 ? ['FAIR', '#ffd200'] : rci >= 35 ? ['POOR', '#ff8c00'] : ['CRITICAL', '#ff2850'];
 
-  const totalRoads   = cities.reduce((a, c) => a + c.total_roads, 0);
-  const totalCrit    = cities.reduce((a, c) => a + c.critical_roads, 0);
-  const totalPop     = cities.reduce((a, c) => a + c.population_covered, 0);
-  const avgRci       = cities.length ? cities.reduce((a, c) => a + c.avg_rci, 0) / cities.length : 0;
+  const totalRoads   = cities.reduce((a, c) => a + (c.total_roads ?? 0), 0);
+  const totalCrit    = cities.reduce((a, c) => a + (c.critical_roads ?? 0), 0);
+  const totalPop     = cities.reduce((a, c) => a + (c.population_covered ?? 0), 0);
+  const avgRci       = cities.length ? cities.reduce((a, c) => a + (c.avg_rci ?? 70), 0) / cities.length : 0;
   const loadingCityObj = cities.find(c => c.id === loadingCity);
 
   // Deduplicate cities by id to prevent React key warnings
@@ -227,49 +227,50 @@ export default function Landing({ onSelectCity }: Props) {
       <div style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
 
         {/* ── HEADER ── */}
-        <div style={{ padding: '16px 36px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(0,212,255,0.15)', background: 'rgba(3,8,18,0.8)', backdropFilter: 'blur(20px)', flexShrink: 0 }}>
+        <div style={{ padding: '14px 32px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(0,212,255,0.12)', background: 'rgba(3,8,18,0.85)', backdropFilter: 'blur(24px)', flexShrink: 0, position: 'relative', overflow: 'hidden' }}>
+          {/* Header accent line */}
+          <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 1, background: 'linear-gradient(90deg, transparent, rgba(0,212,255,0.3), rgba(0,255,157,0.2), transparent)' }} />
           <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <div style={{ width: 42, height: 42, borderRadius: 14, background: 'linear-gradient(135deg, rgba(0,212,255,0.25), rgba(0,100,200,0.2))', border: '1px solid rgba(0,212,255,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, boxShadow: '0 0 20px rgba(0,212,255,0.2)' }}>🏙️</div>
+            <div style={{ width: 44, height: 44, borderRadius: 14, background: 'linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,100,200,0.15))', border: '1px solid rgba(0,212,255,0.35)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22, boxShadow: '0 0 24px rgba(0,212,255,0.15), inset 0 1px 0 rgba(255,255,255,0.08)' }}>🏙️</div>
             <div>
-              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 900, fontSize: 22, background: 'linear-gradient(90deg, #00d4ff 0%, #00ff9d 60%, #bd93f9 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: 2 }}>RESILIO CITY</div>
-              <div style={{ fontSize: 10, color: 'rgba(0,212,255,0.5)', letterSpacing: 3, textTransform: 'uppercase', marginTop: 2 }}>AI Infrastructure Resilience Platform · YOLOv8 Road Detection</div>
+              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 900, fontSize: 22, background: 'linear-gradient(90deg, #00d4ff 0%, #00ff9d 50%, #bd93f9 100%)', backgroundSize: '200% auto', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: 3, animation: 'shimmerText 5s linear infinite' }}>RESILIO CITY</div>
+              <div style={{ fontSize: 10, color: 'rgba(0,212,255,0.45)', letterSpacing: 3, textTransform: 'uppercase', marginTop: 3, fontWeight: 600 }}>AI Infrastructure Resilience · YOLOv8 Road Detection</div>
             </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {/* YOLO Road Detection Badge */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11, color: '#ffd200', fontWeight: 700, background: 'rgba(255,210,0,0.1)', border: '1px solid rgba(255,210,0,0.3)', padding: '6px 14px', borderRadius: 10 }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ffd200', boxShadow: '0 0 8px #ffd200', animation: 'pulseGlow 2s infinite' }} />
-              🤖 YOLOv8 Road Detection Active
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, color: '#ffd200', fontWeight: 700, background: 'rgba(255,210,0,0.08)', border: '1px solid rgba(255,210,0,0.25)', padding: '6px 14px', borderRadius: 20, backdropFilter: 'blur(8px)' }}>
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#ffd200', boxShadow: '0 0 8px #ffd200' }} className="glow-pulse" />
+              🤖 YOLOv8 Active
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12, color: '#00ff9d', fontWeight: 700, background: 'rgba(0,255,157,0.08)', border: '1px solid rgba(0,255,157,0.2)', padding: '6px 14px', borderRadius: 10 }}>
-              <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 8px #00ff9d', animation: 'pulseGlow 2s infinite' }} />
-              SYSTEM ONLINE
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 11, color: '#00ff9d', fontWeight: 700, background: 'rgba(0,255,157,0.06)', border: '1px solid rgba(0,255,157,0.2)', padding: '6px 14px', borderRadius: 20, backdropFilter: 'blur(8px)' }}>
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 8px #00ff9d' }} className="glow-pulse" />
+              ONLINE
             </div>
-            <div style={{ display: 'flex', gap: 10 }}>
-              {[['⚡', 'MCP', '#ffd93d'], ['🛰️', 'DeckGL', '#00d4ff'], ['🧠', 'GeoAI', '#bd93f9'], ['🗺️', 'OSM Boundary', '#00ff9d']].map(([ic, lb, col]) => (
-                <div key={lb} style={{ fontSize: 11, color: col as string, background: `${col as string}10`, border: `1px solid ${col as string}30`, borderRadius: 8, padding: '4px 10px', fontWeight: 700 }}>{ic} {lb}</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              {[['⚡', 'MCP', '#ffd93d'], ['🛰️', 'DeckGL', '#00d4ff'], ['🧠', 'GeoAI', '#bd93f9'], ['🗺️', 'OSM', '#00ff9d']].map(([ic, lb, col]) => (
+                <div key={lb} style={{ fontSize: 10, color: col as string, background: `${col as string}08`, border: `1px solid ${col as string}25`, borderRadius: 20, padding: '5px 10px', fontWeight: 700, backdropFilter: 'blur(6px)' }}>{ic} {lb}</div>
               ))}
             </div>
           </div>
         </div>
 
         {/* ── GLOBAL STATS BAR ── */}
-        <div style={{ padding: '12px 36px', display: 'flex', flexWrap: 'wrap', gap: 12, borderBottom: '1px solid rgba(0,212,255,0.1)', background: 'rgba(5,10,24,0.5)', backdropFilter: 'blur(10px)', flexShrink: 0 }}>
+        <div style={{ padding: '10px 32px', display: 'flex', flexWrap: 'wrap', gap: 10, borderBottom: '1px solid rgba(0,212,255,0.08)', background: 'rgba(5,10,24,0.4)', backdropFilter: 'blur(12px)', flexShrink: 0 }}>
           {[
             { label: 'Roads Monitored', val: totalRoads.toLocaleString(), color: '#00d4ff', icon: '🛣️' },
             { label: 'Avg RCI Score',   val: avgRci.toFixed(1) + '%',     color: rciColor(avgRci), icon: '📊' },
-            { label: 'Critical Alerts', val: totalCrit,                   color: '#ff2850', icon: '🚨' },
+            { label: 'Critical Alerts', val: totalCrit.toLocaleString(),   color: '#ff2850', icon: '🚨' },
             { label: 'Population',      val: (totalPop / 1e6).toFixed(1) + 'M', color: '#bd93f9', icon: '👥' },
-            { label: 'Cities',          val: uniqueCities.length,         color: '#ffd200', icon: '📍' },
-          ].map(s => (
-            <div key={s.label} style={{ flex: '1 1 160px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, padding: '10px 16px', position: 'relative', overflow: 'hidden' }}>
-              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, transparent, ${s.color}70, transparent)` }} />
+            { label: 'Active Cities',   val: uniqueCities.length,         color: '#ffd200', icon: '📍' },
+          ].map((s, i) => (
+            <div key={s.label} style={{ flex: '1 1 155px', background: 'linear-gradient(135deg, rgba(255,255,255,0.03), rgba(255,255,255,0.01))', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 14, padding: '10px 16px', position: 'relative', overflow: 'hidden', animation: `fadeSlideIn 0.4s ${i * 0.06}s cubic-bezier(0.16,1,0.3,1) forwards`, opacity: 0 }}>
+              <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, transparent, ${s.color}60, transparent)` }} />
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: 10, color: 'rgba(180,215,245,0.45)', textTransform: 'uppercase', letterSpacing: 1.2, marginBottom: 4, fontWeight: 700 }}>{s.label}</div>
-                  <div style={{ fontSize: 20, fontWeight: 900, color: s.color, fontFamily: 'Space Grotesk', lineHeight: 1.1 }}>{s.val}</div>
+                  <div style={{ fontSize: 9, color: 'rgba(180,215,245,0.4)', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4, fontWeight: 700 }}>{s.label}</div>
+                  <div style={{ fontSize: 22, fontWeight: 900, color: s.color, fontFamily: 'Space Grotesk', lineHeight: 1.1, filter: `drop-shadow(0 0 8px ${s.color}30)` }}>{s.val}</div>
                 </div>
-                <div style={{ fontSize: 22, opacity: 0.8, filter: `drop-shadow(0 0 6px ${s.color}50)` }}>{s.icon}</div>
+                <div style={{ fontSize: 24, opacity: 0.7, filter: `drop-shadow(0 0 8px ${s.color}40)` }}>{s.icon}</div>
               </div>
             </div>
           ))}
@@ -290,26 +291,28 @@ export default function Landing({ onSelectCity }: Props) {
             <div style={{ flex: '1 1 260px', position: 'relative' }}>
               <input
                 type="text"
-                placeholder="🔍 Search City or State..."
+                placeholder="Search City or State..."
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
+                className="search-glow"
                 style={{
                   width: '100%',
-                  background: 'rgba(10, 20, 38, 0.9)',
-                  border: '1px solid rgba(0, 212, 255, 0.4)',
+                  background: 'rgba(8, 16, 32, 0.9)',
+                  border: '1px solid rgba(0, 212, 255, 0.25)',
                   borderRadius: 24,
-                  padding: '9px 36px 9px 36px',
+                  padding: '10px 40px 10px 38px',
                   color: '#ffffff',
                   fontFamily: 'Space Grotesk',
                   fontSize: 13,
                   outline: 'none',
-                  boxShadow: '0 4px 20px rgba(0,212,255,0.15)',
+                  boxShadow: '0 4px 24px rgba(0,0,0,0.3)',
                   boxSizing: 'border-box',
+                  transition: 'all 0.3s ease',
                 }}
               />
-              <span style={{ position: 'absolute', left: 13, top: 10, fontSize: 14 }}>📍</span>
+              <span style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', fontSize: 14, opacity: 0.6 }}>🔍</span>
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: 13, top: 10, background: 'transparent', border: 'none', color: '#ff3b6b', cursor: 'pointer', fontWeight: 800, fontSize: 13 }}>✕</button>
+                <button onClick={() => setSearchQuery('')} style={{ position: 'absolute', right: 14, top: '50%', transform: 'translateY(-50%)', background: 'rgba(255,59,107,0.1)', border: '1px solid rgba(255,59,107,0.3)', color: '#ff3b6b', cursor: 'pointer', fontWeight: 800, fontSize: 11, borderRadius: 12, padding: '2px 8px' }}>✕</button>
               )}
             </div>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#00d4ff', background: 'rgba(0,212,255,0.1)', border: '1px solid rgba(0,212,255,0.3)', padding: '7px 14px', borderRadius: 20, whiteSpace: 'nowrap' }}>
@@ -320,10 +323,10 @@ export default function Landing({ onSelectCity }: Props) {
 
         {/* ── CITY GRID (Premium Compact Row Cards) ── */}
         <div style={{
-          flex: 1, overflowY: 'auto', padding: '4px 36px 24px',
-          display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
-          gap: 10, alignContent: 'start',
-          scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.3) transparent'
+          flex: 1, overflowY: 'auto', padding: '8px 32px 28px',
+          display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(310px, 1fr))',
+          gap: 12, alignContent: 'start',
+          scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.2) transparent'
         }}>
           {loading ? (
             <div style={{ gridColumn: '1/-1', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, color: 'rgba(160,200,230,0.5)', padding: 80 }}>
@@ -341,50 +344,54 @@ export default function Landing({ onSelectCity }: Props) {
                 return c.name.toLowerCase().includes(q) || c.subtitle.toLowerCase().includes(q) || c.id.toLowerCase().includes(q);
               })
               .map(city => {
-            const [healthText, healthColor] = healthBadge(city.avg_rci);
+            const safeRci = city.avg_rci ?? 70;
+            const [healthText, healthColor] = healthBadge(safeRci);
             const isLoading = loadingCity === city.id;
             const isHovered = hoveredCity === city.id;
-            const rciFill = Math.min(100, city.avg_rci);
+            const rciFill = Math.min(100, safeRci);
+            const cardIndex = uniqueCities.findIndex(c => c.id === city.id);
             return (
               <div
                 key={city.id}
+                className="city-card-premium"
                 onClick={() => !loadingCity && handleSelect(city)}
                 onMouseEnter={() => setHoveredCity(city.id)}
                 onMouseLeave={() => setHoveredCity(null)}
                 style={{
                   background: isLoading
-                    ? `linear-gradient(135deg, ${city.theme}18 0%, rgba(6,12,28,0.97) 100%)`
+                    ? `linear-gradient(135deg, ${city.theme}15 0%, rgba(6,12,28,0.97) 100%)`
                     : isHovered
-                    ? `linear-gradient(135deg, ${city.theme}12 0%, rgba(10,18,36,0.95) 100%)`
-                    : 'rgba(8,15,30,0.75)',
-                  border: `1px solid ${isLoading ? city.theme + '90' : isHovered ? city.theme + '55' : 'rgba(255,255,255,0.08)'}`,
-                  borderRadius: 14, padding: '14px 16px', cursor: loadingCity ? 'default' : 'pointer',
-                  transition: 'all 0.25s cubic-bezier(0.34,1.2,0.64,1)',
-                  transform: isHovered && !isLoading ? 'translateY(-2px)' : 'translateY(0)',
+                    ? `linear-gradient(135deg, ${city.theme}10 0%, rgba(10,18,36,0.95) 100%)`
+                    : 'linear-gradient(135deg, rgba(8,15,30,0.7) 0%, rgba(6,12,24,0.8) 100%)',
+                  border: `1px solid ${isLoading ? city.theme + '80' : isHovered ? city.theme + '45' : 'rgba(255,255,255,0.06)'}`,
+                  borderRadius: 16, padding: '14px 16px', cursor: loadingCity ? 'default' : 'pointer',
+                  transition: 'all 0.3s cubic-bezier(0.34,1.2,0.64,1)',
+                  transform: isHovered && !isLoading ? 'translateY(-3px) scale(1.01)' : 'translateY(0) scale(1)',
                   boxShadow: isLoading
-                    ? `0 12px 40px ${city.theme}25, 0 0 0 1px ${city.theme}40`
+                    ? `0 12px 40px ${city.theme}20, 0 0 0 1px ${city.theme}35`
                     : isHovered
-                    ? `0 8px 30px rgba(0,0,0,0.5), 0 0 20px ${city.theme}15`
-                    : '0 3px 15px rgba(0,0,0,0.3)',
-                  position: 'relative', overflow: 'hidden',
+                    ? `0 12px 36px rgba(0,0,0,0.5), 0 0 24px ${city.theme}12`
+                    : '0 2px 12px rgba(0,0,0,0.25)',
                   display: 'flex', flexDirection: 'column', gap: 10,
+                  animation: `gridReveal 0.4s ${cardIndex * 0.05}s cubic-bezier(0.16,1,0.3,1) forwards`,
+                  opacity: 0,
                 }}
               >
                 {/* Top accent */}
-                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, transparent, ${city.theme}, transparent)`, opacity: isHovered || isLoading ? 1 : 0.5, transition: 'opacity 0.3s' }} />
+                <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 2, background: `linear-gradient(90deg, transparent 10%, ${city.theme} 50%, transparent 90%)`, opacity: isHovered || isLoading ? 1 : 0.4, transition: 'opacity 0.3s' }} />
 
                 {/* Row 1: emoji + name + health badge */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <div style={{ width: 38, height: 38, borderRadius: 10, background: `${city.theme}18`, border: `1px solid ${city.theme}45`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20, flexShrink: 0 }}>
+                  <div style={{ width: 40, height: 40, borderRadius: 12, background: `linear-gradient(135deg, ${city.theme}20, ${city.theme}08)`, border: `1px solid ${city.theme}35`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 21, flexShrink: 0, boxShadow: isHovered ? `0 0 16px ${city.theme}20` : 'none', transition: 'box-shadow 0.3s' }}>
                     {city.emoji}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 16, color: city.theme, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', textShadow: `0 0 10px ${city.theme}50` }}>
+                    <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 16, color: city.theme, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', filter: `drop-shadow(0 0 6px ${city.theme}40)` }}>
                       {city.name}
                     </div>
-                    <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.5)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{city.subtitle}</div>
+                    <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.45)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 2 }}>{city.subtitle}</div>
                   </div>
-                  <div style={{ background: `${healthColor as string}18`, border: `1px solid ${healthColor as string}50`, color: healthColor as string, borderRadius: 8, padding: '3px 10px', fontSize: 10, fontWeight: 800, letterSpacing: 1, flexShrink: 0 }}>
+                  <div style={{ background: `${healthColor as string}12`, border: `1px solid ${healthColor as string}40`, color: healthColor as string, borderRadius: 20, padding: '3px 12px', fontSize: 10, fontWeight: 800, letterSpacing: 1, flexShrink: 0, backdropFilter: 'blur(6px)' }}>
                     {healthText}
                   </div>
                 </div>
@@ -393,18 +400,18 @@ export default function Landing({ onSelectCity }: Props) {
                 <div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 5 }}>
                     <span style={{ fontSize: 10, color: 'rgba(160,200,230,0.5)', fontWeight: 700, letterSpacing: 0.5 }}>RCI SCORE</span>
-                    <span style={{ fontSize: 10, fontWeight: 900, color: rciColor(city.avg_rci), fontFamily: 'Space Grotesk' }}>{city.avg_rci}%</span>
+                    <span style={{ fontSize: 10, fontWeight: 900, color: rciColor(safeRci), fontFamily: 'Space Grotesk' }}>{safeRci}%</span>
                   </div>
                   {/* 5-tier color bar */}
                   <div style={{ height: 5, background: 'rgba(255,255,255,0.07)', borderRadius: 4, overflow: 'hidden', marginBottom: 8 }}>
-                    <div style={{ width: `${rciFill}%`, height: '100%', background: `linear-gradient(90deg, #ff2850, #ff8c00 40%, #ffd200 70%, #00ff9d 100%)`, backgroundSize: '200% 100%', backgroundPositionX: `${100 - rciFill}%`, borderRadius: 4, boxShadow: `0 0 8px ${rciColor(city.avg_rci)}60`, transition: 'width 1s ease' }} />
+                    <div style={{ width: `${rciFill}%`, height: '100%', background: `linear-gradient(90deg, #ff2850, #ff8c00 40%, #ffd200 70%, #00ff9d 100%)`, backgroundSize: '200% 100%', backgroundPositionX: `${100 - rciFill}%`, borderRadius: 4, boxShadow: `0 0 8px ${rciColor(safeRci)}60`, transition: 'width 1s ease' }} />
                   </div>
                   {/* Inline stats */}
                   <div style={{ display: 'flex', gap: 8 }}>
                     {[
-                      { l: 'Roads', v: city.total_roads.toLocaleString(), c: '#00d4ff' },
-                      { l: 'Critical', v: city.critical_roads, c: city.critical_roads > 30 ? '#ff2850' : '#ffd200' },
-                      { l: 'Budget', v: `${city.budget_utilized_pct}%`, c: '#00ff9d' },
+                      { l: 'Roads', v: (city.total_roads ?? 0).toLocaleString(), c: '#00d4ff' },
+                      { l: 'Critical', v: city.critical_roads ?? 0, c: (city.critical_roads ?? 0) > 30 ? '#ff2850' : '#ffd200' },
+                      { l: 'Budget', v: `${city.budget_utilized_pct ?? 50}%`, c: '#00ff9d' },
                     ].map(item => (
                       <div key={item.l} style={{ flex: 1, background: 'rgba(255,255,255,0.03)', borderRadius: 8, padding: '6px 8px', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
                         <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.45)', textTransform: 'uppercase', letterSpacing: 0.6, marginBottom: 2 }}>{item.l}</div>
@@ -440,13 +447,14 @@ export default function Landing({ onSelectCity }: Props) {
         </div>
 
         {/* ── FOOTER ── */}
-        <div style={{ padding: '10px 36px', borderTop: '1px solid rgba(0,212,255,0.1)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(3,8,18,0.8)', backdropFilter: 'blur(20px)', flexShrink: 0 }}>
-          <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.35)', letterSpacing: 0.5 }}>
-            RESILIO CITY v4.0 · AI Road Detection (YOLOv8 + OSM Overpass) · Admin Border Rendering · 5-Tier Risk Scale
+        <div style={{ padding: '10px 32px', borderTop: '1px solid rgba(0,212,255,0.08)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(3,8,18,0.85)', backdropFilter: 'blur(24px)', flexShrink: 0, position: 'relative' }}>
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 1, background: 'linear-gradient(90deg, transparent, rgba(0,212,255,0.15), transparent)' }} />
+          <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.3)', letterSpacing: 1, fontFamily: 'JetBrains Mono, monospace' }}>
+            RESILIO CITY v4.0 · YOLOv8 + OSM Overpass · 5-Tier Risk Scale
           </div>
-          <div style={{ display: 'flex', gap: 14, fontSize: 11 }}>
-            {[['🟢', 'API Online', '#00ff9d'], ['📡', 'DeckGL', '#00d4ff'], ['⚡', 'MCP', '#ffd93d'], ['🤖', 'YOLO Active', '#ffd200'], ['🗺️', 'City Borders', '#00e5ff']].map(([ic, lb, col]) => (
-              <span key={lb} style={{ color: col as string }}>{ic} {lb}</span>
+          <div style={{ display: 'flex', gap: 16, fontSize: 10 }}>
+            {[['🟢', 'API', '#00ff9d'], ['📡', 'DeckGL', '#00d4ff'], ['⚡', 'MCP', '#ffd93d'], ['🤖', 'YOLO', '#ffd200']].map(([ic, lb, col]) => (
+              <span key={lb} style={{ color: col as string, fontWeight: 600, letterSpacing: 0.5 }}>{ic} {lb}</span>
             ))}
           </div>
         </div>
