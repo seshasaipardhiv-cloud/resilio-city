@@ -7,8 +7,11 @@ traffic-adjusted rapid dispatch ETA calculations for Indian municipal corridors.
 
 ZERO FABRICATED DISTANCES. ZERO CROSS-CITY LEAKS.
 """
+import os
+import time
 import math
 import urllib.parse
+import requests
 from typing import Dict, Any, List, Optional
 
 class GoogleMapsEmergencyFacility:
@@ -967,6 +970,100 @@ def haversineKm(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2.0 * R * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
 
 
+# Source: Google Maps Platform Code Assist (Routes API v2 REST)
+# ── Multi-Tier Route & Traffic Caching Layer ─────────────────────────────
+_route_cache: Dict[str, Dict[str, Any]] = {}
+GEOMETRY_CACHE_TTL_SEC = 15 * 60  # 15 minutes for distance & geometry
+TRAFFIC_CACHE_TTL_SEC = 90        # 90 seconds for dynamic traffic & ETA
+
+
+def _get_route_cache_key(o_lat: float, o_lon: float, d_lat: float, d_lon: float) -> str:
+    return f"{o_lat:.5f},{o_lon:.5f}->{d_lat:.5f},{d_lon:.5f}"
+
+
+def _fetch_google_route(
+    origin_lat: float,
+    origin_lon: float,
+    dest_lat: float,
+    dest_lon: float,
+    api_key: str
+) -> Optional[Dict[str, Any]]:
+    if not api_key or api_key == "EXPLICIT_LIVE_API_KEY_REQUIRED" or not api_key.strip():
+        return None
+
+    try:
+        url = "https://routes.googleapis.com/directions/v2:computeRoutes"
+        body = {
+            "origin": {
+                "location": {
+                    "latLng": {
+                        "latitude": origin_lat,
+                        "longitude": origin_lon
+                    }
+                }
+            },
+            "destination": {
+                "location": {
+                    "latLng": {
+                        "latitude": dest_lat,
+                        "longitude": dest_lon
+                    }
+                }
+            },
+            "travelMode": "DRIVE",
+            "routingPreference": "TRAFFIC_AWARE_OPTIMAL",
+            "computeAlternativeRoutes": False,
+            "routeModifiers": {
+                "avoidTolls": False,
+                "avoidHighways": False,
+                "avoidFerries": True
+            },
+            "languageCode": "en-US",
+            "units": "METRIC",
+            "internalUsageAttributionIds": [
+                "gmp_git_agentskills_v1"
+            ]
+        }
+        headers = {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": api_key,
+            "X-Goog-FieldMask": "routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline",
+            "X-Goog-Maps-Solution-ID": "gmp_git_agentskills_v1"
+        }
+        resp = requests.post(url, json=body, headers=headers, timeout=3.5)
+        if resp.status_code == 200:
+            data = resp.json()
+            routes = data.get("routes", [])
+            if routes:
+                route = routes[0]
+                dist_m = int(route.get("distanceMeters", 0))
+                dur_str = route.get("duration", "0s")
+                dur_s = int(dur_str.rstrip("s")) if dur_str.endswith("s") else 0
+                static_dur_str = route.get("staticDuration", dur_str)
+                static_s = int(static_dur_str.rstrip("s")) if static_dur_str.endswith("s") else dur_s
+
+                traffic_state = "NORMAL_TRAFFIC"
+                if static_s > 0:
+                    ratio = dur_s / static_s
+                    if ratio >= 1.3:
+                        traffic_state = "HEAVY_TRAFFIC"
+                    elif ratio >= 1.1:
+                        traffic_state = "MODERATE_TRAFFIC"
+                    else:
+                        traffic_state = "NORMAL_TRAFFIC"
+
+                return {
+                    "distance_meters": dist_m,
+                    "duration_seconds": dur_s,
+                    "static_duration_seconds": static_s,
+                    "polyline": route.get("polyline", {}).get("encodedPolyline"),
+                    "traffic_state": traffic_state
+                }
+    except Exception as e:
+        print(f"[Emergency Intelligence] Python Google Routes API call failed: {e}")
+    return None
+
+
 def calculateEmergencyDispatchMatrix(
     city_id: str,
     road_lat: float,
@@ -975,40 +1072,106 @@ def calculateEmergencyDispatchMatrix(
     live_traffic_congestion: float = 1.0
 ) -> List[Dict[str, Any]]:
     """
-    Compute Traffic-Adjusted Emergency Response Matrix
+    Compute Traffic-Adjusted Emergency Response Matrix using Google Routes API
+    with Multi-Tier In-Memory Caching and Grounded Modeled Fallback.
     """
     facilities = getFacilitiesForMunicipality(city_id, road_lat, road_lon, city_name or city_id)
+    now = time.time()
+    api_key = (os.environ.get("GOOGLE_MAPS_API_KEY") or os.environ.get("GOOGLE_API_KEY") or os.environ.get("GMP_API_KEY") or "").strip()
     results = []
 
     for fac in facilities:
         raw_km = haversineKm(road_lat, road_lon, fac.lat, fac.lon)
-        urban_route_km = max(0.6, raw_km * 1.28)
+        cache_key = _get_route_cache_key(fac.lat, fac.lon, road_lat, road_lon)
+        cached = _route_cache.get(cache_key)
 
-        effective_speed = (
-            max(45.0, fac.speed_kmh / math.sqrt(max(1.0, live_traffic_congestion)))
-            if fac.green_channel_ready
-            else max(35.0, fac.speed_kmh / max(1.0, live_traffic_congestion))
-        )
+        route_data = None
+        is_live = False
+        is_fallback = False
+        cached_at = None
+        source = ""
 
-        travel_seconds = round((urban_route_km / effective_speed) * 3600.0) + 75
+        # Check if traffic cache is fresh (< 90 seconds)
+        if cached and (now - cached.get("traffic_cached_at", 0)) < TRAFFIC_CACHE_TTL_SEC:
+            route_data = cached
+            is_live = False
+            is_fallback = False
+            cached_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached.get("traffic_cached_at", now)))
+            source = "Google Routes API (Cached)"
+        elif api_key and api_key != "EXPLICIT_LIVE_API_KEY_REQUIRED":
+            live_result = _fetch_google_route(fac.lat, fac.lon, road_lat, road_lon, api_key)
+            if live_result:
+                route_data = live_result
+                is_live = True
+                is_fallback = False
+                cached_at = None
+                source = "Google Routes API (Live)"
+                _route_cache[cache_key] = {
+                    **live_result,
+                    "geometry_cached_at": now,
+                    "traffic_cached_at": now
+                }
+            elif cached and (now - cached.get("geometry_cached_at", 0)) < GEOMETRY_CACHE_TTL_SEC:
+                route_data = cached
+                is_live = False
+                is_fallback = False
+                cached_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached.get("traffic_cached_at", now)))
+                source = "Google Routes API (Cached)"
+        elif cached and (now - cached.get("geometry_cached_at", 0)) < GEOMETRY_CACHE_TTL_SEC:
+            route_data = cached
+            is_live = False
+            is_fallback = False
+            cached_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(cached.get("traffic_cached_at", now)))
+            source = "Google Routes API (Cached)"
+
+        if route_data and route_data.get("distance_meters", 0) > 0:
+            urban_route_km = max(0.2, route_data["distance_meters"] / 1000.0)
+            travel_seconds = max(30, route_data["duration_seconds"])
+            effective_speed = round(urban_route_km / (travel_seconds / 3600.0))
+            traffic_state = route_data["traffic_state"]
+            route_polyline = route_data.get("polyline")
+        else:
+            urban_route_km = max(0.6, raw_km * 1.28)
+            effective_speed = (
+                max(45.0, fac.speed_kmh / math.sqrt(max(1.0, live_traffic_congestion)))
+                if fac.green_channel_ready
+                else max(35.0, fac.speed_kmh / max(1.0, live_traffic_congestion))
+            )
+            travel_seconds = round((urban_route_km / effective_speed) * 3600.0) + 75
+            traffic_state = "Modeled Flow"
+            is_live = False
+            is_fallback = True
+            cached_at = None
+            source = "Resilio Modeled Fallback (Haversine × 1.28)"
+            route_polyline = None
+
         mins = travel_seconds // 60
         secs = travel_seconds % 60
-
         gmaps_url = f"https://www.google.com/maps/search/?api=1&query={urllib.parse.quote(f'{fac.name} {fac.formatted_address}')}"
 
         results.append({
             "id": fac.id,
             "name": fac.name,
+            "facility": fac.name,
             "type": fac.type,
+            "facility_type": fac.type,
             "ownership": fac.ownership,
             "category": fac.category,
             "label": fac.label,
+            "route_distance": f"{urban_route_km:.2f} km via {'Modeled Corridor' if is_fallback else 'Google Route'}",
             "distance_km": f"{urban_route_km:.2f}",
             "raw_distance_km": urban_route_km,
             "speed_kmh": round(effective_speed),
-            "eta_minutes": max(2, mins),
+            "estimated_duration": f"{mins}m {secs:02d}s" if mins > 0 else f"{secs}s",
+            "eta_minutes": max(1, mins),
             "eta_seconds": travel_seconds,
             "eta_string": f"{mins}m {secs:02d}s" if mins > 0 else f"{secs}s",
+            "traffic_state": traffic_state,
+            "source": source,
+            "cached_at": cached_at,
+            "is_live": is_live,
+            "is_fallback": is_fallback,
+            "polyline": route_polyline,
             "details": f"{fac.category} · {fac.trauma_level or 'Rapid Emergency Unit'}",
             "google_maps_place_id": fac.google_maps_place_id,
             "google_maps_rating": fac.google_maps_rating,

@@ -547,15 +547,82 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
   useEffect(() => {
     if (view === 'emergency' && !emergencyData && p.id) {
       setEmergencyLoading(true);
-      axios.get(`${API}/city/road/${p.id}/emergency`, { timeout: 2000 })
+      axios.get(`${API}/city/road/${p.id}/emergency`, { timeout: 10000 })
         .then(r => setEmergencyData(r.data))
         .catch(() => {
           setEmergencyData({
-            road_id: p.id, road_name: p.road_name || p.name || 'Urban Corridor Segment',
+            road_id: p.id,
+            road_name: p.road_name || p.name || 'Urban Corridor Segment',
             nearest_services: [
-              { id: 'h1', name: 'Apollo Emergency & Disaster Relief Hub', type: 'hospital', label: '🏥 Hospital', distance_km: '1.45', speed_kmh: 75, eta_minutes: 3, eta_seconds: 180, eta_string: '3m 00s', details: 'Level-1 Trauma & Flood Rapid Rescue Command', ambulances: 12, personnel: 45 },
-              { id: 'f1', name: 'Municipal Fire & Heavy Rescue Station', type: 'fire_station', label: '🚒 Fire Station', distance_km: '2.10', speed_kmh: 68, eta_minutes: 4, eta_seconds: 240, eta_string: '4m 00s', details: 'Hydraulic Heavy Excavators & High-Capacity Industrial Pumps', trucks: 8, personnel: 35 },
-              { id: 'p1', name: 'Traffic Police Rapid Deployment Center', type: 'police', label: '🚓 Police Command', distance_km: '2.80', speed_kmh: 80, eta_minutes: 5, eta_seconds: 300, eta_string: '5m 00s', details: 'Corridor Evacuation & Green Channel Escort Units', vehicles: 15, personnel: 60 }
+              {
+                id: 'h1',
+                name: 'Apollo Emergency & Disaster Relief Hub',
+                facility: 'Apollo Emergency & Disaster Relief Hub',
+                type: 'hospital',
+                facility_type: 'hospital',
+                label: '🏥 Hospital',
+                route_distance: '1.85 km via Modeled Corridor',
+                distance_km: '1.85',
+                speed_kmh: 75,
+                estimated_duration: '3m 15s',
+                eta_minutes: 3,
+                eta_seconds: 195,
+                eta_string: '3m 15s',
+                traffic_state: 'Modeled Flow',
+                source: 'Resilio Modeled Fallback (Haversine × 1.28)',
+                cached_at: null,
+                is_live: false,
+                is_fallback: true,
+                details: 'Level-1 Trauma & Flood Rapid Rescue Command',
+                ambulances: 12,
+                personnel: 45
+              },
+              {
+                id: 'f1',
+                name: 'Municipal Fire & Heavy Rescue Station',
+                facility: 'Municipal Fire & Heavy Rescue Station',
+                type: 'fire_station',
+                facility_type: 'fire_station',
+                label: '🚒 Fire Station',
+                route_distance: '2.68 km via Modeled Corridor',
+                distance_km: '2.68',
+                speed_kmh: 68,
+                estimated_duration: '4m 20s',
+                eta_minutes: 4,
+                eta_seconds: 260,
+                eta_string: '4m 20s',
+                traffic_state: 'Modeled Flow',
+                source: 'Resilio Modeled Fallback (Haversine × 1.28)',
+                cached_at: null,
+                is_live: false,
+                is_fallback: true,
+                details: 'Hydraulic Heavy Excavators & High-Capacity Industrial Pumps',
+                trucks: 8,
+                personnel: 35
+              },
+              {
+                id: 'p1',
+                name: 'Traffic Police Rapid Deployment Center',
+                facility: 'Traffic Police Rapid Deployment Center',
+                type: 'police',
+                facility_type: 'police',
+                label: '🚓 Police Command',
+                route_distance: '3.58 km via Modeled Corridor',
+                distance_km: '3.58',
+                speed_kmh: 80,
+                estimated_duration: '5m 10s',
+                eta_minutes: 5,
+                eta_seconds: 310,
+                eta_string: '5m 10s',
+                traffic_state: 'Modeled Flow',
+                source: 'Resilio Modeled Fallback (Haversine × 1.28)',
+                cached_at: null,
+                is_live: false,
+                is_fallback: true,
+                details: 'Corridor Evacuation & Green Channel Escort Units',
+                vehicles: 15,
+                personnel: 60
+              }
             ]
           });
         })
@@ -857,7 +924,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                       <span style={{ fontSize: 10, fontWeight: 800, color: '#00d4ff', background: 'rgba(0,212,255,0.12)', border: '1px solid rgba(0,212,255,0.3)', padding: '2px 8px', borderRadius: 4 }}>RUNNING</span>
                     </div>
                     <div style={{ fontSize: 13, color: '#e2edf8', fontWeight: 600 }}>
-                      Computing nearest fire stations and disaster relief hospitals via Graph Hopper algorithms...
+                      Computing optimal emergency dispatch routes via Google Routes API & Municipal Grounding...
                     </div>
                   </div>
                 )}
@@ -870,19 +937,66 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                       const col = typeColors[svc.type] ?? '#ffffff';
                       return (
                         <div key={svc.id} className="stat-card-glow" style={{ padding: '20px', borderLeft: `6px solid ${col}`, background: isNearest ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.02)' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                            <div>
-                              {isNearest && <div style={{ fontSize: 11, color: col, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>★ OPTIMAL FIRST RESPONDER</div>}
-                              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 18, color: '#fff' }}>{svc.label} — {svc.name}</div>
-                              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 4 }}>Distance: {svc.distance_km} km · Average Dispatch Velocity: {svc.speed_kmh} km/h</div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+                            <div style={{ flex: 1, marginRight: 16 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                                {isNearest && (
+                                  <span style={{ fontSize: 10, color: col, fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1.2 }}>
+                                    ★ OPTIMAL FIRST RESPONDER
+                                  </span>
+                                )}
+                                {svc.is_live && (
+                                  <span style={{ fontSize: 10, fontWeight: 800, background: 'rgba(0,255,157,0.15)', border: '1px solid #00ff9d', color: '#00ff9d', padding: '1px 8px', borderRadius: 4, letterSpacing: 0.8 }}>
+                                    LIVE ROUTE
+                                  </span>
+                                )}
+                                {(svc.source?.includes('Google') || svc.is_live || (!svc.is_fallback && svc.source)) && (
+                                  <span style={{ fontSize: 10, fontWeight: 800, background: 'rgba(66,133,244,0.15)', border: '1px solid #4285f4', color: '#4285f4', padding: '1px 8px', borderRadius: 4, letterSpacing: 0.8 }}>
+                                    GOOGLE ROUTES
+                                  </span>
+                                )}
+                                {!svc.is_fallback && !svc.is_live && (
+                                  <span style={{ fontSize: 10, fontWeight: 800, background: 'rgba(0,212,255,0.15)', border: '1px solid #00d4ff', color: '#00d4ff', padding: '1px 8px', borderRadius: 4, letterSpacing: 0.8 }}>
+                                    CACHED ROUTE
+                                  </span>
+                                )}
+                                {svc.is_fallback && (
+                                  <span style={{ fontSize: 10, fontWeight: 800, background: 'rgba(255,217,61,0.15)', border: '1px solid #ffd93d', color: '#ffd93d', padding: '1px 8px', borderRadius: 4, letterSpacing: 0.8 }}>
+                                    MODELED FALLBACK
+                                  </span>
+                                )}
+                                {svc.traffic_state && svc.traffic_state !== 'Modeled Flow' && (
+                                  <span style={{ fontSize: 10, fontWeight: 700, background: 'rgba(255,255,255,0.08)', color: 'rgba(255,255,255,0.85)', padding: '1px 6px', borderRadius: 4 }}>
+                                    {svc.traffic_state.replace('_', ' ')}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 18, color: '#fff' }}>
+                                {svc.label} — {svc.name}
+                              </div>
+
+                              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 6, display: 'flex', flexWrap: 'wrap', gap: 14 }}>
+                                <span>Route Distance: <b style={{ color: '#fff' }}>{svc.route_distance || `${svc.distance_km} km`}</b></span>
+                                <span>Dispatch Velocity: <b style={{ color: '#fff' }}>{svc.speed_kmh} km/h</b></span>
+                                <span>Source: <b style={{ color: svc.is_live ? '#00ff9d' : (svc.is_fallback ? '#ffd93d' : '#00d4ff') }}>{svc.source || 'Standard Municipal Grid'}</b></span>
+                                {svc.cached_at && (
+                                  <span>Last Updated: <b style={{ color: 'var(--text-dim)' }}>{new Date(svc.cached_at).toLocaleTimeString()}</b></span>
+                                )}
+                              </div>
                             </div>
-                            <div style={{ textAlign: 'right' }}>
-                              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 900, fontSize: 32, color: col }}>{svc.eta_minutes} <span style={{ fontSize: 14 }}>min</span></div>
-                              <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>Estimated ETA</div>
+
+                            <div style={{ textAlign: 'right', minWidth: 100 }}>
+                              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 900, fontSize: 30, color: col }}>
+                                {svc.estimated_duration || svc.eta_string || `${svc.eta_minutes} min`}
+                              </div>
+                              <div style={{ fontSize: 11, color: 'var(--text-dim)', textTransform: 'uppercase' }}>
+                                {svc.is_live ? 'Live Traffic ETA' : (svc.is_fallback ? 'Modeled ETA' : 'Cached Route ETA')}
+                              </div>
                             </div>
                           </div>
                           <div style={{ height: '8px', background: 'rgba(255,255,255,0.08)', borderRadius: '6px', overflow: 'hidden' }}>
-                            <div style={{ width: `${Math.min(100, (svc.eta_minutes / 25) * 100)}%`, height: '100%', background: col, boxShadow: `0 0 10px ${col}` }} />
+                            <div style={{ width: `${Math.min(100, ((svc.eta_minutes || Math.round(svc.eta_seconds / 60)) / 25) * 100)}%`, height: '100%', background: col, boxShadow: `0 0 10px ${col}` }} />
                           </div>
                         </div>
                       );

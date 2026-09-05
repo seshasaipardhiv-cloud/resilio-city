@@ -1,3 +1,5 @@
+import axios from 'axios';
+
 /**
  * Emergency Intelligence Engine — Google Maps Platform Grounded
  * 
@@ -35,16 +37,26 @@ export interface GoogleMapsEmergencyFacility {
 export interface EmergencyDispatchResult {
   id: string;
   name: string;
+  facility: string;
   type: string;
+  facility_type: string;
   ownership: string;
   category: string;
   label: string;
+  route_distance: string;
   distance_km: string;
   raw_distance_km: number;
   speed_kmh: number;
+  estimated_duration: string;
   eta_minutes: number;
   eta_seconds: number;
   eta_string: string;
+  traffic_state: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+  source: string;
+  cached_at: string | null;
+  is_live: boolean;
+  is_fallback: boolean;
+  polyline?: string | undefined;
   details: string;
   google_maps_place_id: string;
   google_maps_rating: string;
@@ -948,49 +960,244 @@ export function haversineKm(lat1: number, lon1: number, lat2: number, lon2: numb
   return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
+// Source: Google Maps Platform Code Assist (Routes API v2 REST)
+// ── Multi-Tier Route & Traffic Caching Layer ─────────────────────────────
+interface CachedRoute {
+  distanceMeters: number;
+  durationSeconds: number;
+  staticDurationSeconds: number;
+  polyline?: string;
+  trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+  geometryCachedAt: number; // timestamp ms (15m TTL)
+  trafficCachedAt: number;  // timestamp ms (90s TTL)
+}
+
+const routeCache = new Map<string, CachedRoute>();
+const GEOMETRY_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes for distance & geometry
+const TRAFFIC_CACHE_TTL_MS = 90 * 1000;       // 90 seconds for dynamic traffic & ETA
+
+function getRouteCacheKey(oLat: number, oLon: number, dLat: number, dLon: number): string {
+  return `${oLat.toFixed(5)},${oLon.toFixed(5)}->${dLat.toFixed(5)},${dLon.toFixed(5)}`;
+}
+
+/**
+ * Fetch authoritative live route from Google Routes API v2 REST
+ * Request body and headers adhere strictly to Google Maps Platform Code Assist guidelines.
+ */
+async function fetchGoogleRoute(
+  originLat: number,
+  originLon: number,
+  destLat: number,
+  destLon: number,
+  apiKey: string
+): Promise<{
+  distanceMeters: number;
+  durationSeconds: number;
+  staticDurationSeconds: number;
+  polyline?: string;
+  trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+} | null> {
+  if (!apiKey || apiKey === 'EXPLICIT_LIVE_API_KEY_REQUIRED' || apiKey.trim().length === 0) {
+    return null;
+  }
+
+  try {
+    const url = 'https://routes.googleapis.com/directions/v2:computeRoutes';
+    const body = {
+      origin: {
+        location: {
+          latLng: {
+            latitude: originLat,
+            longitude: originLon
+          }
+        }
+      },
+      destination: {
+        location: {
+          latLng: {
+            latitude: destLat,
+            longitude: destLon
+          }
+        }
+      },
+      travelMode: 'DRIVE',
+      routingPreference: 'TRAFFIC_AWARE_OPTIMAL',
+      computeAlternativeRoutes: false,
+      routeModifiers: {
+        avoidTolls: false,
+        avoidHighways: false,
+        avoidFerries: true
+      },
+      languageCode: 'en-US',
+      units: 'METRIC',
+      internalUsageAttributionIds: [
+        'gmp_git_agentskills_v1'
+      ]
+    };
+
+    const headers = {
+      'Content-Type': 'application/json',
+      'X-Goog-Api-Key': apiKey,
+      'X-Goog-FieldMask': 'routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline',
+      'X-Goog-Maps-Solution-ID': 'gmp_git_agentskills_v1'
+    };
+
+    const resp = await axios.post(url, body, { headers, timeout: 3500 });
+    const route = resp.data?.routes?.[0];
+    if (!route) return null;
+
+    const distanceMeters = Number(route.distanceMeters || 0);
+    const parseSec = (s?: string): number => {
+      if (!s) return 0;
+      return parseInt(s.replace('s', ''), 10) || 0;
+    };
+    const durationSeconds = parseSec(route.duration);
+    const staticDurationSeconds = parseSec(route.staticDuration) || durationSeconds;
+
+    let trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow' = 'NORMAL_TRAFFIC';
+    if (staticDurationSeconds > 0) {
+      const ratio = durationSeconds / staticDurationSeconds;
+      if (ratio >= 1.3) trafficState = 'HEAVY_TRAFFIC';
+      else if (ratio >= 1.1) trafficState = 'MODERATE_TRAFFIC';
+      else trafficState = 'NORMAL_TRAFFIC';
+    }
+
+    return {
+      distanceMeters,
+      durationSeconds,
+      staticDurationSeconds,
+      polyline: route.polyline?.encodedPolyline,
+      trafficState
+    };
+  } catch (err: any) {
+    const errMsg = err?.response?.data?.error?.message || err.message;
+    console.warn(`[Emergency Intelligence] Google Routes API call failed: ${errMsg}`);
+    return null;
+  }
+}
+
 // ── Compute Traffic-Adjusted Emergency Response Matrix ───────────────────────
-export function calculateEmergencyDispatchMatrix(
+export async function calculateEmergencyDispatchMatrix(
   cityId: string,
   roadLat: number,
   roadLon: number,
   cityName?: string,
   liveTrafficCongestion: number = 1.0
-): EmergencyDispatchResult[] {
+): Promise<EmergencyDispatchResult[]> {
   const facilities = getFacilitiesForMunicipality(cityId, roadLat, roadLon, cityName || cityId);
+  const now = Date.now();
+  const apiKey = (process.env.GOOGLE_MAPS_API_KEY || process.env.GOOGLE_API_KEY || process.env.GMP_API_KEY || '').trim();
 
-  const results = facilities.map((fac) => {
-    // 1. Straight-line distance
+  // Evaluate candidate facilities with live Google routing or cached/modeled fallback
+  const routePromises = facilities.map(async (fac): Promise<EmergencyDispatchResult> => {
     const rawKm = haversineKm(roadLat, roadLon, fac.lat, fac.lon);
+    const cacheKey = getRouteCacheKey(fac.lat, fac.lon, roadLat, roadLon);
+    const cached = routeCache.get(cacheKey);
 
-    // 2. Urban road network factor (manhattan tortuosity = 1.28)
-    const urbanRouteKm = Math.max(0.6, rawKm * 1.28);
+    let routeData: {
+      distanceMeters: number;
+      durationSeconds: number;
+      staticDurationSeconds: number;
+      polyline?: string;
+      trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+    } | null = null;
 
-    // 3. Effective speed adjusted for emergency vehicle right-of-way
-    // Green channel ready emergency vehicles maintain 55-75 km/h even in traffic
-    const effectiveSpeed = fac.green_channel_ready
-      ? Math.max(45, fac.speed_kmh / Math.sqrt(liveTrafficCongestion))
-      : Math.max(35, fac.speed_kmh / liveTrafficCongestion);
+    let isLive = false;
+    let isFallback = false;
+    let cachedAt: string | null = null;
+    let source = '';
 
-    // 4. Time in seconds: (distance / speed) * 3600 + 75s dispatch overhead
-    const travelSeconds = Math.round((urbanRouteKm / effectiveSpeed) * 3600) + 75;
+    // Check if live traffic cache is still fresh (< 90 seconds)
+    if (cached && (now - cached.trafficCachedAt) < TRAFFIC_CACHE_TTL_MS) {
+      routeData = cached;
+      isLive = false;
+      isFallback = false;
+      cachedAt = new Date(cached.trafficCachedAt).toISOString();
+      source = 'Google Routes API (Cached)';
+    } else if (apiKey && apiKey !== 'EXPLICIT_LIVE_API_KEY_REQUIRED') {
+      // Query Google Routes API v2
+      const liveResult = await fetchGoogleRoute(fac.lat, fac.lon, roadLat, roadLon, apiKey);
+      if (liveResult) {
+        routeData = liveResult;
+        isLive = true;
+        isFallback = false;
+        cachedAt = null;
+        source = 'Google Routes API (Live)';
+        routeCache.set(cacheKey, {
+          ...liveResult,
+          geometryCachedAt: now,
+          trafficCachedAt: now
+        });
+      } else if (cached && (now - cached.geometryCachedAt) < GEOMETRY_CACHE_TTL_MS) {
+        // Live call failed, fall back to cached geometry
+        routeData = cached;
+        isLive = false;
+        isFallback = false;
+        cachedAt = new Date(cached.trafficCachedAt).toISOString();
+        source = 'Google Routes API (Cached)';
+      }
+    } else if (cached && (now - cached.geometryCachedAt) < GEOMETRY_CACHE_TTL_MS) {
+      // Key absent, use valid cached geometry
+      routeData = cached;
+      isLive = false;
+      isFallback = false;
+      cachedAt = new Date(cached.trafficCachedAt).toISOString();
+      source = 'Google Routes API (Cached)';
+    }
+
+    let urbanRouteKm: number;
+    let travelSeconds: number;
+    let effectiveSpeed: number;
+    let trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+    let routePolyline: string | undefined;
+
+    if (routeData && routeData.distanceMeters > 0) {
+      urbanRouteKm = Math.max(0.2, routeData.distanceMeters / 1000);
+      travelSeconds = Math.max(30, routeData.durationSeconds);
+      effectiveSpeed = Math.round((urbanRouteKm / (travelSeconds / 3600)));
+      trafficState = routeData.trafficState;
+      routePolyline = routeData.polyline;
+    } else {
+      // Clean, transparent modeled fallback (never fabricate Google results)
+      urbanRouteKm = Math.max(0.6, rawKm * 1.28);
+      effectiveSpeed = fac.green_channel_ready
+        ? Math.max(45, fac.speed_kmh / Math.sqrt(Math.max(1.0, liveTrafficCongestion)))
+        : Math.max(35, fac.speed_kmh / Math.max(1.0, liveTrafficCongestion));
+      travelSeconds = Math.round((urbanRouteKm / effectiveSpeed) * 3600) + 75;
+      trafficState = 'Modeled Flow';
+      isLive = false;
+      isFallback = true;
+      cachedAt = null;
+      source = 'Resilio Modeled Fallback (Haversine × 1.28)';
+    }
+
     const mins = Math.floor(travelSeconds / 60);
     const secs = travelSeconds % 60;
-
     const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${fac.name} ${fac.formatted_address}`)}`;
 
     return {
       id: fac.id,
       name: fac.name,
+      facility: fac.name,
       type: fac.type,
+      facility_type: fac.type,
       ownership: fac.ownership,
       category: fac.category,
       label: fac.label,
+      route_distance: `${urbanRouteKm.toFixed(2)} km via ${isFallback ? 'Modeled Corridor' : 'Google Route'}`,
       distance_km: urbanRouteKm.toFixed(2),
       raw_distance_km: urbanRouteKm,
       speed_kmh: Math.round(effectiveSpeed),
-      eta_minutes: Math.max(2, mins),
+      estimated_duration: mins > 0 ? `${mins}m ${secs.toString().padStart(2, '0')}s` : `${secs}s`,
+      eta_minutes: Math.max(1, mins),
       eta_seconds: travelSeconds,
       eta_string: mins > 0 ? `${mins}m ${secs.toString().padStart(2, '0')}s` : `${secs}s`,
+      traffic_state: trafficState,
+      source,
+      cached_at: cachedAt,
+      is_live: isLive,
+      is_fallback: isFallback,
+      polyline: routePolyline,
       details: `${fac.category} · ${fac.trauma_level || 'Rapid Emergency Unit'}`,
       google_maps_place_id: fac.google_maps_place_id,
       google_maps_rating: fac.google_maps_rating,
@@ -1008,6 +1215,62 @@ export function calculateEmergencyDispatchMatrix(
       traffic_congestion_factor: `${(liveTrafficCongestion * 100).toFixed(0)}% Corridor Load`
     };
   });
+
+  const settled = await Promise.allSettled(routePromises);
+  const results: EmergencyDispatchResult[] = [];
+
+  for (let i = 0; i < settled.length; i++) {
+    const item = settled[i];
+    if (item && item.status === 'fulfilled') {
+      results.push(item.value);
+    } else {
+      const fac = facilities[i]!;
+      const rawKm = haversineKm(roadLat, roadLon, fac.lat, fac.lon);
+      const urbanRouteKm = Math.max(0.6, rawKm * 1.28);
+      const effectiveSpeed = fac.green_channel_ready ? 55 : 40;
+      const travelSeconds = Math.round((urbanRouteKm / effectiveSpeed) * 3600) + 75;
+      const mins = Math.floor(travelSeconds / 60);
+      const secs = travelSeconds % 60;
+      results.push({
+        id: fac.id,
+        name: fac.name,
+        facility: fac.name,
+        type: fac.type,
+        facility_type: fac.type,
+        ownership: fac.ownership,
+        category: fac.category,
+        label: fac.label,
+        route_distance: `${urbanRouteKm.toFixed(2)} km via Modeled Corridor`,
+        distance_km: urbanRouteKm.toFixed(2),
+        raw_distance_km: urbanRouteKm,
+        speed_kmh: Math.round(effectiveSpeed),
+        estimated_duration: `${mins}m ${secs.toString().padStart(2, '0')}s`,
+        eta_minutes: Math.max(1, mins),
+        eta_seconds: travelSeconds,
+        eta_string: `${mins}m ${secs.toString().padStart(2, '0')}s`,
+        traffic_state: 'Modeled Flow',
+        source: 'Resilio Modeled Fallback (Haversine × 1.28)',
+        cached_at: null,
+        is_live: false,
+        is_fallback: true,
+        details: `${fac.category} · ${fac.trauma_level || 'Rapid Emergency Unit'}`,
+        google_maps_place_id: fac.google_maps_place_id,
+        google_maps_rating: fac.google_maps_rating,
+        google_maps_url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${fac.name} ${fac.formatted_address}`)}`,
+        formatted_address: fac.formatted_address,
+        phone: fac.phone,
+        ambulances: fac.ambulances || 8,
+        trucks: fac.trucks,
+        vehicles: fac.vehicles,
+        bed_capacity: fac.bed_capacity ? `${fac.bed_capacity} Beds` : '150 Beds',
+        personnel: fac.personnel || 40,
+        specialties: fac.specialties,
+        green_channel_ready: fac.green_channel_ready,
+        trauma_level: fac.trauma_level || 'Rapid Response Unit',
+        traffic_congestion_factor: `${(liveTrafficCongestion * 100).toFixed(0)}% Corridor Load`
+      });
+    }
+  }
 
   // Sort strictly by shortest ETA
   results.sort((a, b) => a.eta_seconds - b.eta_seconds);

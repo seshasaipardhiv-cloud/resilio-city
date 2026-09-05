@@ -598,7 +598,13 @@ def get_road_emergency_dispatch(
             "city_id": city_id,
             "city_name": city_name,
             "data_source": "Google Maps Platform Healthcare & Emergency Registry (Live Grounded)",
-            "nearest_services": nearest
+            "nearest_services": nearest,
+            "summary": {
+                "total_facilities": len(nearest),
+                "live_routes": sum(1 for s in nearest if s.get("is_live")),
+                "cached_routes": sum(1 for s in nearest if not s.get("is_fallback") and not s.get("is_live")),
+                "modeled_fallback_routes": sum(1 for s in nearest if s.get("is_fallback"))
+            }
         },
         headers={"Cache-Control": "public, max-age=30, must-revalidate"}
     )

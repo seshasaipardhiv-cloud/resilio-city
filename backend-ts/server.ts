@@ -463,7 +463,8 @@ app.get('/city/emergency-services', (_req: Request, res: Response): void => {
 });
 
 // ── 10. Road Emergency ETAs (Google Maps Grounded — Dynamic Real-Time) ───────
-app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => {
+// ── 10. Road Emergency ETAs (Google Maps Grounded — Dynamic Real-Time) ───────
+app.get('/city/road/:road_id/emergency', async (req: Request, res: Response): Promise<void> => {
   res.setHeader('Cache-Control', 'public, max-age=30, must-revalidate');
   const paramId = String(req.params['road_id'] || '').trim();
   const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : null;
@@ -511,7 +512,7 @@ app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => 
   const currentCityId = activeCity?.city_id || 'techno_hyderabad';
   const currentCityName = activeCity?.city_name || 'Hyderabad';
 
-  const nearest_services = calculateEmergencyDispatchMatrix(
+  const nearest_services = await calculateEmergencyDispatchMatrix(
     currentCityId,
     midLat,
     midLon,
@@ -528,6 +529,12 @@ app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => 
     city_name: currentCityName,
     data_source: 'Google Maps Platform Healthcare & Emergency Registry (Live Grounded)',
     nearest_services,
+    summary: {
+      total_facilities: nearest_services.length,
+      live_routes: nearest_services.filter(s => s.is_live).length,
+      cached_routes: nearest_services.filter(s => !s.is_fallback && !s.is_live).length,
+      modeled_fallback_routes: nearest_services.filter(s => s.is_fallback).length
+    }
   });
 });
 
