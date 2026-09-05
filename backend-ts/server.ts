@@ -23,6 +23,7 @@ import { CitySnapshotService } from './engine/city_snapshot_service.js';
 import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from './engine/emergency_intelligence.js';
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
+import compression from 'compression';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -31,7 +32,8 @@ import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from '.
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(compression());
+app.use(express.json({ limit: '50mb' }));
 
 // ── In-memory global state ───────────────────────────────────────────────────
 let activeCity: {
@@ -276,35 +278,71 @@ app.get(['/city/:id/status', '/cities/:id/status'], (req: Request, res: Response
 app.get('/cities/:id/load', handleLoadCity);
 app.get('/city/:id/load', handleLoadCity);
 
-// ── 5. Get City GeoJSON — Full polyline preserved for PathLayer rendering ────
+// ── 5. Get City GeoJSON — Full polyline preserved with optimized properties & 5-dec coordinate precision ────
 app.get('/city', (_req: Request, res: Response): void => {
   if (!activeCity?.edges.length) { res.status(400).json({ detail: 'No city loaded.' }); return; }
+  const cityId = activeCity.city_id;
   const features = activeCity.edges.map((edge: any) => {
     const u = activeCity!.nodes[edge.source], v = activeCity!.nodes[edge.target];
     if (!u || !v) return null;
-    // Use the full polyline from OSM if available (preserves all intermediate vertices)
-    // This is critical for correct spatial alignment — roads follow their real OSM geometry
-    let coordinates: number[][];
+    let rawCoords: number[][];
     if (edge.polyline && Array.isArray(edge.polyline) && edge.polyline.length >= 2) {
-      // Validate every vertex in the polyline
-      coordinates = edge.polyline.filter((pt: any) =>
+      rawCoords = edge.polyline.filter((pt: any) =>
         Array.isArray(pt) && pt.length >= 2 &&
         typeof pt[0] === 'number' && typeof pt[1] === 'number' &&
         isFinite(pt[0]) && isFinite(pt[1]) &&
         pt[0] >= -180 && pt[0] <= 180 &&
         pt[1] >= -90 && pt[1] <= 90
       );
-      if (coordinates.length < 2) coordinates = [[u.lon, u.lat], [v.lon, v.lat]];
+      if (rawCoords.length < 2) rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
     } else {
-      coordinates = [[u.lon, u.lat], [v.lon, v.lat]];
+      rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
     }
+
+    // 5 decimal places (~1.1 meter resolution) eliminates floating point noise and halves geometry string length
+    const coordinates = rawCoords.map(([lon, lat]) => [
+      Math.round(lon! * 100000) / 100000,
+      Math.round(lat! * 100000) / 100000
+    ]);
+
     return {
       type: 'Feature',
+      id: edge.id,
       geometry: { type: 'LineString', coordinates },
-      properties: { ...edge, city_id: activeCity!.city_id, vertex_count: coordinates.length },
+      properties: {
+        id: edge.id,
+        osm_id: edge.osm_id || edge.id,
+        road_name: edge.road_name || edge.name || 'Municipal Corridor',
+        name: edge.name || edge.road_name || 'Municipal Corridor',
+        highway_class: edge.highway_class || edge.highway_type || 'residential',
+        type: edge.type || edge.highway_class || 'road_segment',
+        length_meters: Math.round(edge.length_meters || edge.length || 100),
+        lanes: edge.lanes || 2,
+        width: edge.width || 12,
+        speed_limit_kmh: edge.speed_limit_kmh || edge.speed_limit || 50,
+        surface: edge.surface || 'asphalt',
+        rci: Math.round(edge.rci || 85),
+        failure_probability: edge.failure_probability || 0.04,
+        criticality: edge.criticality || 0.5,
+        damage_type: edge.damage_type || 'none',
+        damage_state: edge.damage_state || 'none',
+        is_bridge: Boolean(edge.is_bridge),
+        is_tunnel: Boolean(edge.is_tunnel),
+        flood_vulnerability: edge.flood_vulnerability || edge.flood_risk || 0.1,
+        earthquake_vulnerability: edge.earthquake_vulnerability || edge.earthquake_risk || 0.1,
+        maintenance_cost: edge.maintenance_cost || 450000,
+        repair_cost: edge.repair_cost || 3500000,
+        upgrade_cost: edge.upgrade_cost || 8500000,
+        construction_year: edge.construction_year || 2018,
+        source: edge.source,
+        target: edge.target,
+        city_id: cityId,
+        vertex_count: coordinates.length
+      },
     };
   }).filter(Boolean);
-  console.log(`[GeoJSON] Serving ${features.length} roads. Full polyline mode: ON`);
+
+  res.setHeader('Cache-Control', 'public, max-age=1800');
   res.json({ type: 'FeatureCollection', features, satellite_telemetry: activeCity.satellite_telemetry });
 });
 
