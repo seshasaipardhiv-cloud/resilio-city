@@ -5,6 +5,7 @@ import PetitionPage from './pages/PetitionPage';
 import AdminDashboard from './pages/AdminDashboard';
 import Landing from './pages/Landing';
 import MapView from './pages/MapView';
+import { initProductionPrewarm } from './utils/prewarm';
 import './index.css';
 
 export type Page =
@@ -27,8 +28,10 @@ export default function App() {
   const [activeCityId, setActiveCityId] = useState<string | null>(null);
   const [activeCityName, setActiveCityName] = useState<string>('');
 
-  // Restore session on load
+  // Pre-warm backend and restore session on load
   useEffect(() => {
+    const cleanupPrewarm = initProductionPrewarm();
+
     const adminToken = localStorage.getItem('resilio_admin_token');
     const userToken = localStorage.getItem('resilio_token');
     const userStr = localStorage.getItem('resilio_user');
@@ -43,6 +46,10 @@ export default function App() {
         // Don't auto-redirect — let them choose from entry
       } catch { /* ignore */ }
     }
+
+    return () => {
+      cleanupPrewarm();
+    };
   }, []);
 
   const handleAuthSuccess = (token: string, user: any, role: 'user' | 'admin') => {

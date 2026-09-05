@@ -55,7 +55,13 @@ let activeCity: {
   emergency_services: Array<any>;
   sim_history: Array<{ hazard: string; intensity: number; gcc: number; reach: number; ts: number }>;
   satellite_telemetry?: any;
+  version?: string;
 } | null = null;
+
+// ── In-Memory Performance Caches (Stage 5 Pre-Warming & Acceleration) ─────────
+let cachedGeoJSONFeatures: any[] | null = null;
+let cachedGeoJSONCityId: string | null = null;
+const SIMULATION_RESULT_CACHE = new Map<string, any>();
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function hash01(key: string): number {
@@ -248,8 +254,15 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     emergency_services: snapshot.emergency_services,
     sim_history: [],
     satellite_telemetry: snapshot.satellite_telemetry,
+    version: snapshot.version || 'v2026_prod',
   };
   resetRoadsToHealthyBaseline(activeCity);
+
+  // Invalidate cached GeoJSON if city has switched
+  if (cachedGeoJSONCityId !== cityId) {
+    cachedGeoJSONFeatures = null;
+    cachedGeoJSONCityId = null;
+  }
 
   res.json({
     message: `Real City '${activeCity.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.`,
@@ -279,70 +292,95 @@ app.get('/cities/:id/load', handleLoadCity);
 app.get('/city/:id/load', handleLoadCity);
 
 // ── 5. Get City GeoJSON — Full polyline preserved with optimized properties & 5-dec coordinate precision ────
-app.get('/city', (_req: Request, res: Response): void => {
+app.get('/city', (req: Request, res: Response): void => {
   if (!activeCity?.edges.length) { res.status(400).json({ detail: 'No city loaded.' }); return; }
   const cityId = activeCity.city_id;
-  const features = activeCity.edges.map((edge: any) => {
-    const u = activeCity!.nodes[edge.source], v = activeCity!.nodes[edge.target];
-    if (!u || !v) return null;
-    let rawCoords: number[][];
-    if (edge.polyline && Array.isArray(edge.polyline) && edge.polyline.length >= 2) {
-      rawCoords = edge.polyline.filter((pt: any) =>
-        Array.isArray(pt) && pt.length >= 2 &&
-        typeof pt[0] === 'number' && typeof pt[1] === 'number' &&
-        isFinite(pt[0]) && isFinite(pt[1]) &&
-        pt[0] >= -180 && pt[0] <= 180 &&
-        pt[1] >= -90 && pt[1] <= 90
-      );
-      if (rawCoords.length < 2) rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
-    } else {
-      rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
-    }
+  const snapshotVersion = activeCity.version || 'v2026_prod';
+  const hasSim = Boolean(activeCity.sim_history && activeCity.sim_history.length > 0);
+  const etag = `W/"${cityId}_${snapshotVersion}_${activeCity.edges.length}${hasSim ? '_sim' + activeCity.sim_history.length : ''}"`;
 
-    // 5 decimal places (~1.1 meter resolution) eliminates floating point noise and halves geometry string length
-    const coordinates = rawCoords.map(([lon, lat]) => [
-      Math.round(lon! * 100000) / 100000,
-      Math.round(lat! * 100000) / 100000
-    ]);
+  res.setHeader('ETag', etag);
+  res.setHeader('Cache-Control', hasSim ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400');
 
-    return {
-      type: 'Feature',
-      id: edge.id,
-      geometry: { type: 'LineString', coordinates },
-      properties: {
+  // HTTP 304 Not Modified support for zero payload network transfer
+  const ifNoneMatch = req.headers['if-none-match'];
+  if (ifNoneMatch && ifNoneMatch === etag && !hasSim) {
+    res.status(304).end();
+    return;
+  }
+
+  // Reuse in-memory pre-computed GeoJSON features if baseline and already prepared
+  let features: any[] | null = (!hasSim && cachedGeoJSONFeatures && cachedGeoJSONCityId === cityId)
+    ? cachedGeoJSONFeatures
+    : null;
+
+  if (!features) {
+    features = activeCity.edges.map((edge: any) => {
+      const u = activeCity!.nodes[edge.source], v = activeCity!.nodes[edge.target];
+      if (!u || !v) return null;
+      let rawCoords: number[][];
+      if (edge.polyline && Array.isArray(edge.polyline) && edge.polyline.length >= 2) {
+        rawCoords = edge.polyline.filter((pt: any) =>
+          Array.isArray(pt) && pt.length >= 2 &&
+          typeof pt[0] === 'number' && typeof pt[1] === 'number' &&
+          isFinite(pt[0]) && isFinite(pt[1]) &&
+          pt[0] >= -180 && pt[0] <= 180 &&
+          pt[1] >= -90 && pt[1] <= 90
+        );
+        if (rawCoords.length < 2) rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
+      } else {
+        rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
+      }
+
+      // 5 decimal places (~1.1 meter resolution) eliminates floating point noise and halves geometry string length
+      const coordinates = rawCoords.map(([lon, lat]) => [
+        Math.round(lon! * 100000) / 100000,
+        Math.round(lat! * 100000) / 100000
+      ]);
+
+      return {
+        type: 'Feature',
         id: edge.id,
-        osm_id: edge.osm_id || edge.id,
-        road_name: edge.road_name || edge.name || 'Municipal Corridor',
-        name: edge.name || edge.road_name || 'Municipal Corridor',
-        highway_class: edge.highway_class || edge.highway_type || 'residential',
-        type: edge.type || edge.highway_class || 'road_segment',
-        length_meters: Math.round(edge.length_meters || edge.length || 100),
-        lanes: edge.lanes || 2,
-        width: edge.width || 12,
-        speed_limit_kmh: edge.speed_limit_kmh || edge.speed_limit || 50,
-        surface: edge.surface || 'asphalt',
-        rci: Math.round(edge.rci || 85),
-        failure_probability: edge.failure_probability || 0.04,
-        criticality: edge.criticality || 0.5,
-        damage_type: edge.damage_type || 'none',
-        damage_state: edge.damage_state || 'none',
-        is_bridge: Boolean(edge.is_bridge),
-        is_tunnel: Boolean(edge.is_tunnel),
-        flood_vulnerability: edge.flood_vulnerability || edge.flood_risk || 0.1,
-        earthquake_vulnerability: edge.earthquake_vulnerability || edge.earthquake_risk || 0.1,
-        maintenance_cost: edge.maintenance_cost || 450000,
-        repair_cost: edge.repair_cost || 3500000,
-        upgrade_cost: edge.upgrade_cost || 8500000,
-        construction_year: edge.construction_year || 2018,
-        source: edge.source,
-        target: edge.target,
-        city_id: cityId,
-        vertex_count: coordinates.length
-      },
-    };
-  }).filter(Boolean);
+        geometry: { type: 'LineString', coordinates },
+        properties: {
+          id: edge.id,
+          osm_id: edge.osm_id || edge.id,
+          road_name: edge.road_name || edge.name || 'Municipal Corridor',
+          name: edge.name || edge.road_name || 'Municipal Corridor',
+          highway_class: edge.highway_class || edge.highway_type || 'residential',
+          type: edge.type || edge.highway_class || 'road_segment',
+          length_meters: Math.round(edge.length_meters || edge.length || 100),
+          lanes: edge.lanes || 2,
+          width: edge.width || 12,
+          speed_limit_kmh: edge.speed_limit_kmh || edge.speed_limit || 50,
+          surface: edge.surface || 'asphalt',
+          rci: Math.round(edge.rci || 85),
+          failure_probability: edge.failure_probability || 0.04,
+          criticality: edge.criticality || 0.5,
+          damage_type: edge.damage_type || 'none',
+          damage_state: edge.damage_state || 'none',
+          is_bridge: Boolean(edge.is_bridge),
+          is_tunnel: Boolean(edge.is_tunnel),
+          flood_vulnerability: edge.flood_vulnerability || edge.flood_risk || 0.1,
+          earthquake_vulnerability: edge.earthquake_vulnerability || edge.earthquake_risk || 0.1,
+          maintenance_cost: edge.maintenance_cost || 450000,
+          repair_cost: edge.repair_cost || 3500000,
+          upgrade_cost: edge.upgrade_cost || 8500000,
+          construction_year: edge.construction_year || 2018,
+          source: edge.source,
+          target: edge.target,
+          city_id: cityId,
+          vertex_count: coordinates.length
+        },
+      };
+    }).filter(Boolean);
 
-  res.setHeader('Cache-Control', 'public, max-age=1800');
+    if (!hasSim) {
+      cachedGeoJSONFeatures = features;
+      cachedGeoJSONCityId = cityId;
+    }
+  }
+
   res.json({ type: 'FeatureCollection', features, satellite_telemetry: activeCity.satellite_telemetry });
 });
 
@@ -416,14 +454,17 @@ app.get('/city/road/:road_id/geojson', (req: Request, res: Response): void => {
   });
 });
 
-// ── 9. Emergency Services List ───────────────────────────────────────────────
+// ── 9. Emergency Services List (Static Facility Registry — Cached) ─────────
 app.get('/city/emergency-services', (_req: Request, res: Response): void => {
   if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
+  res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
+  res.setHeader('ETag', `W/"emerg_${activeCity.city_id}_${activeCity.emergency_services.length}"`);
   res.json(activeCity.emergency_services);
 });
 
-// ── 10. Road Emergency ETAs (Google Maps Grounded) ───────────────────────────
+// ── 10. Road Emergency ETAs (Google Maps Grounded — Dynamic Real-Time) ───────
 app.get('/city/road/:road_id/emergency', (req: Request, res: Response): void => {
+  res.setHeader('Cache-Control', 'public, max-age=30, must-revalidate');
   const paramId = String(req.params['road_id'] || '').trim();
   const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : null;
   const queryLon = req.query['lon'] ? parseFloat(String(req.query['lon'])) : null;
@@ -517,9 +558,22 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
+  const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
+  const snapshotVersion = activeCity.version || 'v2026_prod';
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}`;
+
+  // Deterministic simulation result cache hit
+  if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
+    const cachedResult = SIMULATION_RESULT_CACHE.get(simCacheKey);
+    console.log(`[SIMULATION CACHE HIT] Returning deterministic cached result for '${simCacheKey}' (<2ms retrieval).`);
+    activeCity.sim_history.push(cachedResult.sim_entry);
+    res.setHeader('X-Simulation-Cache', 'HIT');
+    res.json(cachedResult);
+    return;
+  }
 
   try {
     const pipelineResult = await SimulationWorkerPool.runSimulationPipeline({
@@ -546,9 +600,13 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       targetRoadIds: Array.isArray(target_road_ids) ? target_road_ids : undefined
     });
 
+    // Cache deterministic result keyed by city snapshot version
+    SIMULATION_RESULT_CACHE.set(simCacheKey, pipelineResult);
+
     // Record simulation entry into history (baseline road edges remain untouched)
     activeCity.sim_history.push(pipelineResult.sim_entry);
 
+    res.setHeader('X-Simulation-Cache', 'MISS');
     res.json(pipelineResult);
   } catch (err: any) {
     console.error(`[handleDisasterSim Error]`, err);
@@ -1026,4 +1084,28 @@ app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`   • Dynamic resolver active — ANY Indian municipality supported`);
   console.log(`   • Geographic Intelligence Engine ready`);
   console.log(`   • Auth & Petition system active`);
+
+  // Production Pre-Warming: Preload primary city snapshot into memory in background (<500ms)
+  setTimeout(() => {
+    try {
+      console.log(`[PRE-WARM] Background preloading primary city (techno_hyderabad)...`);
+      const snap = CitySnapshotService.getSnapshot('techno_hyderabad');
+      if (snap && snap.edges && snap.edges.length > 0) {
+        activeCity = {
+          city_id: snap.city_id,
+          city_name: snap.city_name,
+          nodes: snap.nodes,
+          edges: snap.edges,
+          emergency_services: snap.emergency_services || [],
+          sim_history: [],
+          satellite_telemetry: snap.satellite_telemetry,
+          version: snap.version || 'v2026_prod',
+        };
+        console.log(`[PRE-WARM COMPLETE] 'techno_hyderabad' snapshot preloaded into RAM (${snap.edges.length} roads). Instant readiness.`);
+      }
+    } catch (e: any) {
+      console.warn(`[PRE-WARM Notice] ${e.message}`);
+    }
+  }, 100);
 });
+

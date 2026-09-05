@@ -93,6 +93,9 @@ AUTH_USERS: Dict[str, Dict[str, Any]] = {
 }
 PETITIONS: List[Dict[str, Any]] = []
 
+# Deterministic Simulation Result Cache (Stage 5 Performance Acceleration)
+SIMULATION_RESULT_CACHE: Dict[str, Any] = {}
+
 def reset_roads_to_healthy_baseline(city_state: ActiveCityState):
     """Restore all edges in active city to pristine baseline."""
     for edge in city_state.edges:
@@ -109,6 +112,23 @@ def on_startup():
     # Non-blocking preload service: Start preloading Hyderabad in background daemon thread
     log.info("[STARTUP] Spawning non-blocking background preload for primary city (Hyderabad)...")
     CityDataService.start_background_preload(["techno_hyderabad"])
+
+    # Warm active_city in background daemon thread
+    def _warm_active():
+        time.sleep(0.1)
+        snap = CitySnapshotService.get_snapshot("techno_hyderabad")
+        if snap and not active_city.city_id:
+            active_city.city_id = snap["city_id"]
+            active_city.city_name = snap["city_name"]
+            active_city.nodes = snap["nodes"]
+            active_city.edges = snap["edges"]
+            active_city.emergency_services = snap.get("emergency_services", [])
+            active_city.satellite_telemetry = snap.get("satellite_telemetry")
+            active_city.baseline_metrics = snap.get("baseline_metrics", {})
+            log.info("[PRE-WARM COMPLETE] 'techno_hyderabad' pre-warmed into active_city memory.")
+
+    import threading
+    threading.Thread(target=_warm_active, daemon=True).start()
 
 # ─── Request Schemas ──────────────────────────────────────────────────────────
 class DisasterSimRequest(BaseModel):
@@ -524,9 +544,13 @@ def get_road_geojson(road_id: str):
 def get_emergency_services():
     if not active_city.city_id:
         raise HTTPException(status_code=400, detail="No city loaded.")
+    etag = f'W/"emerg_{active_city.city_id}_{len(active_city.emergency_services)}"'
     return JSONResponse(
         content=active_city.emergency_services,
-        headers={"Cache-Control": "public, max-age=3600"}
+        headers={
+            "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800",
+            "ETag": etag
+        }
     )
 
 @app.get("/city/road/{road_id}/emergency")
@@ -565,16 +589,19 @@ def get_road_emergency_dispatch(
 
     nearest = calculateEmergencyDispatchMatrix(city_id, mid_lat, mid_lon, city_name, traffic_load)
 
-    return {
-        "road_id": road_id,
-        "road_name": road_name,
-        "road_lat": mid_lat,
-        "road_lon": mid_lon,
-        "city_id": city_id,
-        "city_name": city_name,
-        "data_source": "Google Maps Platform Healthcare & Emergency Registry (Live Grounded)",
-        "nearest_services": nearest
-    }
+    return JSONResponse(
+        content={
+            "road_id": road_id,
+            "road_name": road_name,
+            "road_lat": mid_lat,
+            "road_lon": mid_lon,
+            "city_id": city_id,
+            "city_name": city_name,
+            "data_source": "Google Maps Platform Healthcare & Emergency Registry (Live Grounded)",
+            "nearest_services": nearest
+        },
+        headers={"Cache-Control": "public, max-age=30, must-revalidate"}
+    )
 
 # ─── 9. Distributed Disaster Simulation Pipeline (10-Road Batching) ───────────
 @app.post("/city/disaster")
@@ -621,6 +648,16 @@ def run_disaster_simulation(
         intensity_label = "high"
 
     target_roads = payload.target_road_ids if payload else None
+    target_key = ",".join(sorted(target_roads)) if target_roads else "all"
+    snap_ver = active_city.baseline_metrics.get("snapshot_hash", "v2026_prod") if active_city.baseline_metrics else "v2026_prod"
+    sim_cache_key = f"{active_city.city_id}_{snap_ver}_{haz_type.lower()}_{val}_{target_key}"
+
+    # Deterministic simulation scenario cache hit
+    if sim_cache_key in SIMULATION_RESULT_CACHE:
+        log.info(f"[SIMULATION CACHE HIT] Returning deterministic cached result for '{sim_cache_key}' (<2ms retrieval).")
+        cached = SIMULATION_RESULT_CACHE[sim_cache_key]
+        active_city.sim_history.append(cached["sim_entry"])
+        return JSONResponse(content=cached, headers={"X-Simulation-Cache": "HIT"})
 
     # Execute simulation in worker pool
     result = SimulationWorkerPool.run_simulation_pipeline(
@@ -634,8 +671,9 @@ def run_disaster_simulation(
         target_road_ids=target_roads
     )
 
+    SIMULATION_RESULT_CACHE[sim_cache_key] = result
     active_city.sim_history.append(result["sim_entry"])
-    return result
+    return JSONResponse(content=result, headers={"X-Simulation-Cache": "MISS"})
 
 # ─── 9b. Stage 3 Asynchronous Simulation Job Queue Endpoints ──────────────────
 @app.post("/api/cities/{city_id}/simulations", status_code=202)

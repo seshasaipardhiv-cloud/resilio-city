@@ -6,6 +6,7 @@ import { TileLayer } from '@deck.gl/geo-layers';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import RoadModal from '../components/RoadModal';
 import { validateAndProcessGISGraph, fitBounds, ThreeGISRendererEngine } from '../utils/gis_pipeline';
+import { getCachedCity, setCachedCity } from '../utils/cityCache';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -242,6 +243,55 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
     setMapError(null);
     console.log('====================================================');
     console.log(`[STAGE 1: City Selection] City ID: ${cityId}, City Name: ${cityName}`);
+
+    // Check client-side in-memory cache for instant navigation
+    const cached = getCachedCity(cityId);
+    if (cached) {
+      console.log(`[STAGE 5: Client Cache Hit] Instant restore for '${cityName}' from client-side memory cache (<5ms)...`);
+      setGeoData(cached.geoData);
+      const bounds = fitBounds(cached.validated.minLon, cached.validated.minLat, cached.validated.maxLon, cached.validated.maxLat, window.innerWidth, window.innerHeight);
+      setViewState(v => ({
+        ...v,
+        longitude: bounds.longitude,
+        latitude: bounds.latitude,
+        zoom: bounds.zoom,
+        pitch: bounds.pitch,
+        bearing: bounds.bearing,
+        transitionDuration: 800
+      } as any));
+
+      if (!threeEngineRef.current) {
+        threeEngineRef.current = new ThreeGISRendererEngine(window.innerWidth, window.innerHeight);
+        if (threeCanvasRef.current) {
+          threeEngineRef.current.attachRenderer(threeCanvasRef.current);
+        }
+      }
+      threeEngineRef.current.buildRoadGeometryAsync(cached.validated.validRoads, cached.validated.centerLon, cached.validated.centerLat);
+
+      setPipelineStats({
+        roadCount: cached.validated.validRoads.length,
+        nodeCount: cached.validated.nodeCount,
+        center: [cached.validated.centerLon, cached.validated.centerLat],
+        backendStatus: 'ONLINE (Instant Client Cache)',
+        geometryStatus: `RESTORED (${cached.validated.skippedCount} anomalies skipped)`
+      });
+
+      if (cached.analysis) {
+        setAnalysis(cached.analysis);
+        if (cached.analysis.sim_history?.length) {
+          setSimHistory(cached.analysis.sim_history.map((s: any, i: number) => ({
+            t: `T${i+1}`, GCC: s.gcc, Reach: s.reach, hazard: s.hazard, intensity: s.intensity,
+          })));
+        }
+      }
+      if (cached.emergencyServices) setEmergencySvcs(cached.emergencyServices);
+      if (cached.geography) setGeoProfile(cached.geography);
+      if (cached.boundary) setCityBoundary(cached.boundary);
+
+      setLoading(false);
+      return;
+    }
+
     setLoadMsg('Connecting to prepared snapshot...');
     setOpStatus({
       state: 'RUNNING',
@@ -362,26 +412,49 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       console.log(`  Camera Target:     [${validated.centerLon.toFixed(4)}, ${validated.centerLat.toFixed(4)}, 0.0000]`);
       console.log('====================================================');
 
+      let analysisData = null;
+      let emergencyData: any[] = [];
+      let geoProfileData = null;
+      let boundaryData = null;
+
       try {
         const ana = await axios.get(`${API}/city/analysis`);
+        analysisData = ana.data;
         setAnalysis(ana.data);
         if (ana.data.sim_history?.length) setSimHistory(ana.data.sim_history.map((s: any, i: number) => ({
           t: `T${i+1}`, GCC: s.gcc, Reach: s.reach, hazard: s.hazard, intensity: s.intensity,
         })));
         const svc = await axios.get(`${API}/city/emergency-services`);
+        emergencyData = svc.data;
         setEmergencySvcs(svc.data);
         try {
           const geoP = await axios.get(`${API}/city/${cityId}/geography`, { timeout: 15000 });
-          if (geoP.data) setGeoProfile(geoP.data);
+          if (geoP.data) {
+            geoProfileData = geoP.data;
+            setGeoProfile(geoP.data);
+          }
         } catch { /* geo profile fallback */ }
         // Fetch administrative boundary polygon from OSM cache
         try {
           const bdry = await axios.get(`${API}/city/${cityId}/boundary`, { timeout: 15000 });
           if (bdry.data?.coordinates && Array.isArray(bdry.data.coordinates)) {
+            boundaryData = bdry.data.coordinates;
             setCityBoundary(bdry.data.coordinates);
           }
         } catch { /* boundary fallback - not critical */ }
       } catch { /* Non-critical telemetry fallback */ }
+
+      // Save into client cache for instant repeat visits
+      setCachedCity(
+        cityId,
+        cityName,
+        { ...geo.data, features: validated.validRoads },
+        validated,
+        analysisData,
+        emergencyData,
+        geoProfileData,
+        boundaryData
+      );
 
     } catch (err: any) {
       console.error('[STAGE 2 Error] Failed to load or render network data:', err);
