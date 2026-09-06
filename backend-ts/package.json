@@ -5,9 +5,9 @@
   "description": "Standalone TypeScript REST API Server replacing FastAPI",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --max-old-space-size=8192 server.js",
     "build": "tsc",
-    "dev": "ts-node server.ts",
+    "dev": "node --max-old-space-size=8192 --loader ts-node/esm server.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

@@ -93,6 +93,9 @@ export class CitySnapshotService {
   private static preparingSet: Set<string> = new Set();
   private static failedSet: Map<string, string> = new Map();
 
+  private static readonly MAX_MEMORY_SNAPSHOTS = 2;
+  private static memoryCacheOrder: string[] = [];
+
   public static readonly CITY_ALIASES: Record<string, string> = {
     'hyderabad': 'techno_hyderabad',
     'mumbai': 'coastal_mumbai',
@@ -108,16 +111,46 @@ export class CitySnapshotService {
     return CitySnapshotService.CITY_ALIASES[clean] || clean;
   }
 
+  private static putInMemoryCache(cityId: string, resolvedId: string, snapshot: PreparedCitySnapshot): void {
+    const canonicalId = snapshot.city_id || resolvedId;
+
+    if (!CitySnapshotService.memoryCacheOrder.includes(canonicalId)) {
+      while (CitySnapshotService.memoryCacheOrder.length >= CitySnapshotService.MAX_MEMORY_SNAPSHOTS) {
+        const evictId = CitySnapshotService.memoryCacheOrder.shift();
+        if (evictId) {
+          const toDelete: string[] = [];
+          for (const [k, v] of CitySnapshotService.memoryCache.entries()) {
+            if (v.city_id === evictId || k === evictId) {
+              toDelete.push(k);
+            }
+          }
+          toDelete.forEach(k => CitySnapshotService.memoryCache.delete(k));
+          console.log(`[CitySnapshotService] Evicted '${evictId}' from memory cache to conserve heap.`);
+        }
+      }
+      CitySnapshotService.memoryCacheOrder.push(canonicalId);
+    } else {
+      CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== canonicalId);
+      CitySnapshotService.memoryCacheOrder.push(canonicalId);
+    }
+
+    CitySnapshotService.memoryCache.set(cityId, snapshot);
+    CitySnapshotService.memoryCache.set(resolvedId, snapshot);
+    CitySnapshotService.memoryCache.set(canonicalId, snapshot);
+  }
+
   public static invalidateCache(cityId?: string): void {
     if (cityId) {
       const resolved = CitySnapshotService.resolveCityId(cityId);
       CitySnapshotService.memoryCache.delete(cityId);
       CitySnapshotService.memoryCache.delete(resolved);
+      CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== cityId && id !== resolved);
       CitySnapshotService.diskMtimeCache.delete(cityId);
       CitySnapshotService.diskMtimeCache.delete(resolved);
       console.log(`[CitySnapshotService] Invalidated memory cache for '${cityId}' (resolved: '${resolved}').`);
     } else {
       CitySnapshotService.memoryCache.clear();
+      CitySnapshotService.memoryCacheOrder = [];
       CitySnapshotService.diskMtimeCache.clear();
       console.log(`[CitySnapshotService] Invalidated all city snapshot memory caches.`);
     }
@@ -191,11 +224,12 @@ export class CitySnapshotService {
 
     // 1. RAM Cache check — strictly invalidate if underlying disk file was modified
     if (diskMtime > 0 && cachedMtime > 0 && diskMtime <= cachedMtime) {
-      if (CitySnapshotService.memoryCache.has(cityId)) {
-        return CitySnapshotService.memoryCache.get(cityId)!;
-      }
-      if (CitySnapshotService.memoryCache.has(resolvedId)) {
-        return CitySnapshotService.memoryCache.get(resolvedId)!;
+      const cached = CitySnapshotService.memoryCache.get(cityId) || CitySnapshotService.memoryCache.get(resolvedId);
+      if (cached) {
+        const canonicalId = cached.city_id || resolvedId;
+        CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== canonicalId);
+        CitySnapshotService.memoryCacheOrder.push(canonicalId);
+        return cached;
       }
     }
 
@@ -275,8 +309,7 @@ export class CitySnapshotService {
             snapshot.road_geometry_bbox = snapshot.road_bbox;
           }
 
-          CitySnapshotService.memoryCache.set(cityId, snapshot);
-          CitySnapshotService.memoryCache.set(resolvedId, snapshot);
+          CitySnapshotService.putInMemoryCache(cityId, resolvedId, snapshot);
           if (diskMtime > 0) {
             CitySnapshotService.diskMtimeCache.set(cityId, diskMtime);
             CitySnapshotService.diskMtimeCache.set(resolvedId, diskMtime);
@@ -298,8 +331,7 @@ export class CitySnapshotService {
   public static saveSnapshot(snapshot: PreparedCitySnapshot): void {
     const cityId = snapshot.city_id;
     const resolvedId = CitySnapshotService.resolveCityId(cityId);
-    CitySnapshotService.memoryCache.set(cityId, snapshot);
-    CitySnapshotService.memoryCache.set(resolvedId, snapshot);
+    CitySnapshotService.putInMemoryCache(cityId, resolvedId, snapshot);
 
     const dir = CitySnapshotService.getStorageDirectory();
     if (!fs.existsSync(dir)) {
