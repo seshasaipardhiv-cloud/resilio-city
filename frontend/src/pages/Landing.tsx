@@ -102,7 +102,7 @@ const DEFAULT_CITY_NETWORKS: CityCard[] = [
   { id: "techno_hyderabad", name: "Hyderabad", theme: "#ce93d8", subtitle: "Telangana Municipal Grid", emoji: "🏙️", total_roads: 33549, avg_rci: 64.3, critical_roads: 272, population_covered: 5000000, last_survey: "2024-01-21", pending_repairs: 304, budget_utilized_pct: 42 },
   { id: "nova_delhi", name: "Delhi", theme: "#4fc3f7", subtitle: "National Capital Grid", emoji: "🏛️", total_roads: 33223, avg_rci: 69.8, critical_roads: 269, population_covered: 11872000, last_survey: "2024-01-21", pending_repairs: 435, budget_utilized_pct: 41 },
   { id: "coastal_mumbai", name: "Mumbai", theme: "#f48fb1", subtitle: "Maharashtra Coastal Hub", emoji: "🌉", total_roads: 31000, avg_rci: 74.6, critical_roads: 210, population_covered: 12442373, last_survey: "2024-08-16", pending_repairs: 367, budget_utilized_pct: 84.7 },
-  { id: "heritage_jaipur", name: "Jaipur", theme: "#ffb74d", subtitle: "Rajasthan Pink City Grid", emoji: "🏰", total_roads: 28400, avg_rci: 74.5, critical_roads: 190, population_covered: 3073350, last_survey: "2024-04-27", pending_repairs: 267, budget_utilized_pct: 63 },
+  { id: "chennai", name: "Chennai", theme: "#ff7043", subtitle: "Bay of Bengal Corridor", emoji: "🌊", total_roads: 118627, avg_rci: 75.2, critical_roads: 240, population_covered: 7088000, last_survey: "2024-04-27", pending_repairs: 290, budget_utilized_pct: 68 },
   { id: "cyber_bangalore", name: "Bengaluru", theme: "#69f0ae", subtitle: "Karnataka Tech Capital", emoji: "💻", total_roads: 34900, avg_rci: 60.4, critical_roads: 315, population_covered: 8443675, last_survey: "2024-06-12", pending_repairs: 416, budget_utilized_pct: 72.8 }
 ];
 

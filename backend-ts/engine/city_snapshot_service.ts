@@ -103,7 +103,6 @@ export class CitySnapshotService {
     'new_delhi': 'nova_delhi',
     'bangalore': 'cyber_bangalore',
     'bengaluru': 'cyber_bangalore',
-    'jaipur': 'heritage_jaipur',
   };
 
   public static resolveCityId(id: string): string {
@@ -484,7 +483,7 @@ export class CitySnapshotService {
       { id: 'nova_delhi', name: 'Delhi' },
       { id: 'coastal_mumbai', name: 'Mumbai' },
       { id: 'cyber_bangalore', name: 'Bengaluru' },
-      { id: 'heritage_jaipur', name: 'Jaipur' }
+      { id: 'chennai', name: 'Chennai' }
     ];
 
     console.log(`[CitySnapshotService] Pre-warming primary cities in background...`);

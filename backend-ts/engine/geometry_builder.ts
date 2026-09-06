@@ -32,7 +32,6 @@ export class GeometryBuilderEngine {
     techno_hyderabad: 106000,
     nova_delhi: 97600,
     coastal_mumbai: 105100,
-    heritage_jaipur: 99100,
     cyber_bangalore: 108300,
     default: 105000
   };

@@ -56,17 +56,6 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     average_elevation_meters: 14, state: "Maharashtra", osm_relation_id: 1953530
   },
 
-  // ─── JAIPUR ────────────────────────────────────────────────────────────────
-  heritage_jaipur: {
-    id: "heritage_jaipur",
-    name: "Jaipur (JMC)",
-    administrative_authority: "Jaipur Nagar Nigam",
-    bbox: [26.7700, 75.6800, 27.0700, 76.0000],
-    center_lat: 26.9124, center_lon: 75.7873,
-    area_sq_km: 485, major_rivers: ["Dravyavati River"],
-    average_elevation_meters: 431, state: "Rajasthan", osm_relation_id: 1990826
-  },
-
   // ─── BANGALORE ─────────────────────────────────────────────────────────────
   cyber_bangalore: {
     id: "cyber_bangalore",
@@ -210,17 +199,6 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     average_elevation_meters: 53, state: "Bihar", osm_relation_id: 2543459
   },
 
-  // ─── VADODARA ──────────────────────────────────────────────────────────────
-  vadodara: {
-    id: "vadodara",
-    name: "Vadodara (VMC)",
-    administrative_authority: "Vadodara Municipal Corporation",
-    bbox: [22.2200, 73.1100, 22.4200, 73.3400],
-    center_lat: 22.3072, center_lon: 73.1812,
-    area_sq_km: 204, major_rivers: ["Vishwamitri River"],
-    average_elevation_meters: 37, state: "Gujarat", osm_relation_id: 2278052
-  },
-
   // ─── LUDHIANA ──────────────────────────────────────────────────────────────
   ludhiana: {
     id: "ludhiana",
@@ -296,28 +274,6 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     center_lat: 20.0059, center_lon: 73.7898,
     area_sq_km: 259, major_rivers: ["Godavari River","Nandini River"],
     average_elevation_meters: 565, state: "Maharashtra", osm_relation_id: 2278096
-  },
-
-  // ─── RAJKOT ────────────────────────────────────────────────────────────────
-  rajkot: {
-    id: "rajkot",
-    name: "Rajkot (RMC)",
-    administrative_authority: "Rajkot Municipal Corporation",
-    bbox: [22.2100, 70.7200, 22.3900, 70.9400],
-    center_lat: 22.3039, center_lon: 70.8022,
-    area_sq_km: 170, major_rivers: ["Aji River","Nyari River"],
-    average_elevation_meters: 138, state: "Gujarat", osm_relation_id: 2278104
-  },
-
-  // ─── MEERUT ────────────────────────────────────────────────────────────────
-  meerut: {
-    id: "meerut",
-    name: "Meerut (MC)",
-    administrative_authority: "Meerut Municipal Corporation",
-    bbox: [28.9200, 77.6200, 29.0600, 77.8000],
-    center_lat: 28.9845, center_lon: 77.7064,
-    area_sq_km: 142, major_rivers: ["Kali Nadi","Eastern Yamuna Canal"],
-    average_elevation_meters: 219, state: "Uttar Pradesh", osm_relation_id: 2278440
   },
 
   // ─── FARIDABAD ─────────────────────────────────────────────────────────────
@@ -490,10 +446,10 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "tirupati",
     name: "Tirupati (MC)",
     administrative_authority: "Tirupati Municipal Corporation",
-    bbox: [13.5500, 79.3400, 13.7200, 79.5100],
+    bbox: [13.2936, 78.9804, 14.4850, 80.2680],
     center_lat: 13.6288, center_lon: 79.4192,
-    area_sq_km: 148, major_rivers: ["Swarnamukhi River"],
-    average_elevation_meters: 167, state: "Andhra Pradesh", osm_relation_id: 2278460
+    area_sq_km: 10019.73, major_rivers: ["Swarnamukhi River"],
+    average_elevation_meters: 167, state: "Andhra Pradesh", osm_relation_id: 13997802
   },
 
   // ─── JODHPUR ───────────────────────────────────────────────────────────────
@@ -527,17 +483,6 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     center_lat: 26.2183, center_lon: 78.1828,
     area_sq_km: 289, major_rivers: ["Chambal River","Morar River"],
     average_elevation_meters: 197, state: "Madhya Pradesh", osm_relation_id: 2278078
-  },
-
-  // ─── KOZHIKODE ─────────────────────────────────────────────────────────────
-  kozhikode: {
-    id: "kozhikode",
-    name: "Kozhikode (MC)",
-    administrative_authority: "Kozhikode Municipal Corporation",
-    bbox: [11.1900, 75.7700, 11.3200, 75.9000],
-    center_lat: 11.2588, center_lon: 75.7804,
-    area_sq_km: 118, major_rivers: ["Chaliyar River","Kallayi River"],
-    average_elevation_meters: 1, state: "Kerala", osm_relation_id: 2278092
   },
 
   // ─── ALLAHABAD / PRAYAGRAJ ─────────────────────────────────────────────────
@@ -626,17 +571,6 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     center_lat: 10.7905, center_lon: 78.7047,
     area_sq_km: 152.61, major_rivers: ["Kaveri River", "Kollidam River"],
     average_elevation_meters: 88, state: "Tamil Nadu", osm_relation_id: 1553009
-  },
-
-  // ─── TIRUNELVELI ───────────────────────────────────────────────────────────
-  tirunelveli: {
-    id: "tirunelveli",
-    name: "Tirunelveli (Corporation)",
-    administrative_authority: "Tirunelveli City Municipal Corporation",
-    bbox: [8.6800, 77.6600, 8.7800, 77.7800],
-    center_lat: 8.7139, center_lon: 77.7567,
-    area_sq_km: 108.65, major_rivers: ["Thamirabarani River"],
-    average_elevation_meters: 47, state: "Tamil Nadu", osm_relation_id: 6553373
   },
 };
 

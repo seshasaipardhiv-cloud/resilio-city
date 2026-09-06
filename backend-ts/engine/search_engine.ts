@@ -232,7 +232,7 @@ export interface CitySearchResult {
   is_dynamic?: boolean;
 }
 
-const TRENDING_CITIES = ['techno_hyderabad', 'nova_delhi', 'coastal_mumbai', 'cyber_bangalore', 'kolkata', 'chennai', 'pune', 'ahmedabad', 'jaipur'];
+const TRENDING_CITIES = ['techno_hyderabad', 'nova_delhi', 'coastal_mumbai', 'cyber_bangalore', 'kolkata', 'chennai', 'pune', 'ahmedabad', 'tirupati'];
 
 /** Search Indian cities — static registry + Nominatim fallback, with fuzzy typo correction */
 export async function searchIndianCities(

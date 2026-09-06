@@ -17,7 +17,6 @@ export class MetadataEnrichmentEngine {
     techno_hyderabad: { place_id_prefix: "ChIJ_Hyd_GHMC_", arterial_speed_kmh: 65, residential_speed_kmh: 30, default_routing_engine: "Google Maps Platform Roads API v3" },
     nova_delhi: { place_id_prefix: "ChIJ_Del_NDMC_", arterial_speed_kmh: 70, residential_speed_kmh: 35, default_routing_engine: "Google Maps Platform Roads API v3" },
     coastal_mumbai: { place_id_prefix: "ChIJ_Mum_BMC_", arterial_speed_kmh: 60, residential_speed_kmh: 25, default_routing_engine: "Google Maps Platform Roads API v3" },
-    heritage_jaipur: { place_id_prefix: "ChIJ_Jai_JDA_", arterial_speed_kmh: 55, residential_speed_kmh: 25, default_routing_engine: "Google Maps Platform Roads API v3" },
     cyber_bangalore: { place_id_prefix: "ChIJ_Blr_BBMP_", arterial_speed_kmh: 60, residential_speed_kmh: 30, default_routing_engine: "Google Maps Platform Roads API v3" }
   };
 

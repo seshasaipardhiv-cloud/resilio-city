@@ -336,57 +336,6 @@ export const REAL_CITIES_TOPOLOGY: Record<string, {
       { source: "mum_cst", target: "mum_freeway", road_name: "P D'Mello Road & Eastern Freeway South Portal", lanes: 6, speed_limit: 60, surface: "asphalt", is_bridge: false, place_id: "ChIJ_mum_cst_free" },
       { source: "mum_freeway", target: "mum_chembur", road_name: "Eastern Freeway Elevated Viaduct (17km Grade Separated)", lanes: 6, speed_limit: 80, surface: "concrete", is_bridge: true, place_id: "ChIJ_mum_freeway_main" }
     ]
-  },
-
-  // ──────────────────────────────────────────────────────────────────────────
-  // 5. HERITAGE JAIPUR (Pink City Heritage Wall, M.I. Road, JLN Marg, Airport)
-  // ──────────────────────────────────────────────────────────────────────────
-  heritage_jaipur: {
-    name: "Jaipur (Pink City Royal Heritage Grid)",
-    center_lat: 26.9124,
-    center_lon: 75.7873,
-    nodes: [
-      { id: "jpr_ajmeri", lat: 26.9181, lon: 75.8118, label: "Ajmeri Gate Heritage Square", is_emergency_hub: true },
-      { id: "jpr_johari", lat: 26.9248, lon: 75.8267, label: "Johari Bazar Royal Chowk" },
-      { id: "jpr_bapu", lat: 26.9160, lon: 75.8200, label: "Bapu Bazar Circle" },
-      { id: "jpr_hawa_mahal", lat: 26.9239, lon: 75.8267, label: "Hawa Mahal & Badi Chaupar" },
-      { id: "jpr_chandpol", lat: 26.9240, lon: 75.8080, label: "Chandpol Gate West Entrance" },
-      { id: "jpr_mi_road", lat: 26.9154, lon: 75.8050, label: "Mirza Ismail (M.I.) Road Central Artery", is_emergency_hub: true },
-      { id: "jpr_statue", lat: 26.9056, lon: 75.7997, label: "Statue Circle Memorial Plaza" },
-      { id: "jpr_rambagh", lat: 26.8990, lon: 75.8070, label: "Rambagh Palace Circle Junction" },
-      { id: "jpr_ashok_nagar", lat: 26.9080, lon: 75.8040, label: "C-Scheme Ashok Nagar Hub" },
-      { id: "jpr_sindhi_camp", lat: 26.9220, lon: 75.7960, label: "Sindhi Camp ISBT Bus Terminal", is_emergency_hub: true },
-      { id: "jpr_railway", lat: 26.9210, lon: 75.7870, label: "Jaipur Junction Railway Station Square" },
-      { id: "jpr_collectorate", lat: 26.9280, lon: 75.7880, label: "Collectorate Circle Bani Park" },
-      { id: "jpr_jln_marg", lat: 26.8650, lon: 75.8150, label: "JLN Marg University Center" },
-      { id: "jpr_wtp", lat: 26.8520, lon: 75.8100, label: "Malviya Nagar & WTP Mall Chowk" },
-      { id: "jpr_airport", lat: 26.8350, lon: 75.8050, label: "Jawahar Circle & Jaipur Airport Terminal Viaduct", is_emergency_hub: true },
-      { id: "jpr_vaishali", lat: 26.9100, lon: 75.7420, label: "Vaishali Nagar Amrapali Circle" },
-      { id: "jpr_200ft", lat: 26.8920, lon: 75.7550, label: "Ajmer Road 200ft Bypass Interchange" },
-      { id: "jpr_gopalpura", lat: 26.8780, lon: 75.7820, label: "Gopalpura Bypass X Roads" },
-      { id: "jpr_sikar_rd", lat: 26.9550, lon: 75.7720, label: "Sikar Road Chomu Pulia Flyaway" }
-    ],
-    edges: [
-      { source: "jpr_ajmeri", target: "jpr_johari", road_name: "Johari Bazar Heritage Boulevard", lanes: 4, speed_limit: 40, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_johari_1" },
-      { source: "jpr_johari", target: "jpr_hawa_mahal", road_name: "Badi Chaupar Royal Avenue", lanes: 4, speed_limit: 40, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_hawa_2" },
-      { source: "jpr_hawa_mahal", target: "jpr_chandpol", road_name: "Tripolia Bazar W-E Corridor", lanes: 4, speed_limit: 40, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_trip_3" },
-      { source: "jpr_chandpol", target: "jpr_ajmeri", road_name: "Kishanpole Bazar Arterial", lanes: 4, speed_limit: 40, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_kishan_4" },
-      { source: "jpr_ajmeri", target: "jpr_bapu", road_name: "Bapu Bazar Connecting Wall Road", lanes: 4, speed_limit: 40, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_bapu_5" },
-      { source: "jpr_sindhi_camp", target: "jpr_mi_road", road_name: "Mirza Ismail (M.I.) Road Main Artery", lanes: 6, speed_limit: 50, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_mi_6" },
-      { source: "jpr_mi_road", target: "jpr_ajmeri", road_name: "Ajmeri Gate Express Link", lanes: 6, speed_limit: 50, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_ajmeriLink_7" },
-      { source: "jpr_mi_road", target: "jpr_ashok_nagar", road_name: "Prithviraj Road C-Scheme", lanes: 6, speed_limit: 50, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_prith_8" },
-      { source: "jpr_ashok_nagar", target: "jpr_statue", road_name: "Sardar Patel Marg C-Scheme Boulevard", lanes: 6, speed_limit: 55, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_spm_9" },
-      { source: "jpr_statue", target: "jpr_rambagh", road_name: "Bhagwan Das Road Corridor", lanes: 6, speed_limit: 60, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_bhag_10" },
-      { source: "jpr_rambagh", target: "jpr_jln_marg", road_name: "Jawahar Lal Nehru Marg (JLN Trunk Road)", lanes: 8, speed_limit: 60, surface: "concrete", is_bridge: false, place_id: "ChIJ_jpr_jln_11" },
-      { source: "jpr_jln_marg", target: "jpr_wtp", road_name: "Malviya Nagar Express Avenue", lanes: 8, speed_limit: 60, surface: "concrete", is_bridge: false, place_id: "ChIJ_jpr_malv_12" },
-      { source: "jpr_wtp", target: "jpr_airport", road_name: "Jawahar Circle Airport Flyaway Bridge", lanes: 8, speed_limit: 70, surface: "asphalt", is_bridge: true, place_id: "ChIJ_jpr_air_13" },
-      { source: "jpr_sindhi_camp", target: "jpr_railway", road_name: "Station Road Interchange", lanes: 6, speed_limit: 45, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_rly_14" },
-      { source: "jpr_railway", target: "jpr_collectorate", road_name: "Khasa Kothi & Bani Park Link", lanes: 6, speed_limit: 50, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_bani_15" },
-      { source: "jpr_collectorate", target: "jpr_sikar_rd", road_name: "Sikar Road Elevated Chomu Pulia Flyover", lanes: 6, speed_limit: 65, surface: "concrete", is_bridge: true, place_id: "ChIJ_jpr_sikar_16" },
-      { source: "jpr_railway", target: "jpr_vaishali", road_name: "Queen's Road Vaishali Connector", lanes: 6, speed_limit: 55, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_queen_17" },
-      { source: "jpr_vaishali", target: "jpr_200ft", road_name: "Ajmer Road Express Bypass Approach", lanes: 8, speed_limit: 70, surface: "concrete", is_bridge: true, place_id: "ChIJ_jpr_200_18" },
-      { source: "jpr_200ft", target: "jpr_gopalpura", road_name: "Gopalpura Bypass Highway", lanes: 8, speed_limit: 70, surface: "asphalt", is_bridge: false, place_id: "ChIJ_jpr_gop_19" },
-      { source: "jpr_gopalpura", target: "jpr_jln_marg", road_name: "Gopalpura - JLN Marg Intersection Flyway", lanes: 8, speed_limit: 60, surface: "concrete", is_bridge: true, place_id: "ChIJ_jpr_gop_jln_20" }
-    ]
   }
 };
+

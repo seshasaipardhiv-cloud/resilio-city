@@ -275,8 +275,8 @@ async function runTests() {
     const puneEntry = CityRegistry.getCity('pune')!;
     assert.strictEqual(puneEntry.coverage_status, 'FULL_MUNICIPAL_COVERAGE', 'Pune must be FULL_MUNICIPAL_COVERAGE');
 
-    const meerutEntry = CityRegistry.getCity('meerut')!;
-    assert.strictEqual(meerutEntry.coverage_status, 'REVIEW_REQUIRED', 'Meerut must be REVIEW_REQUIRED');
+    const salemEntry = CityRegistry.getCity('salem')!;
+    assert.strictEqual(salemEntry.coverage_status, 'REVIEW_REQUIRED', 'Salem must be REVIEW_REQUIRED');
 
     recordPass('Snapshot coverage status strictly enforced across all canonical municipal registry entries');
   } catch (err: any) {

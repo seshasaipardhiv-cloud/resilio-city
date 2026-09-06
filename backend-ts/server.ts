@@ -119,7 +119,6 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   techno_hyderabad: { name: 'Hyderabad', theme: '#ce93d8', emoji: '🏙️', subtitle: 'Telangana Municipal Grid' },
   nova_delhi:       { name: 'Delhi', theme: '#4fc3f7', emoji: '🏛️', subtitle: 'National Capital Grid' },
   coastal_mumbai:   { name: 'Mumbai', theme: '#f48fb1', emoji: '🌉', subtitle: 'Maharashtra Coastal Hub' },
-  heritage_jaipur:  { name: 'Jaipur', theme: '#ffb74d', emoji: '🏰', subtitle: 'Rajasthan Pink City Grid' },
   cyber_bangalore:  { name: 'Bengaluru', theme: '#69f0ae', emoji: '💻', subtitle: 'Karnataka Tech Capital' },
   chennai:          { name: 'Chennai', theme: '#ff7043', emoji: '🌊', subtitle: 'Bay of Bengal Corridor' },
   kolkata:          { name: 'Kolkata', theme: '#26c6da', emoji: '🌉', subtitle: 'West Bengal Metro Grid' },
@@ -133,7 +132,6 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   bhopal:           { name: 'Bhopal', theme: '#78909c', emoji: '🏞️', subtitle: 'City of Lakes Grid' },
   visakhapatnam:    { name: 'Visakhapatnam', theme: '#29b6f6', emoji: '⚓', subtitle: 'Andhra Port Grid' },
   patna:            { name: 'Patna', theme: '#d4e157', emoji: '🌊', subtitle: 'Bihar Capital Grid' },
-  vadodara:         { name: 'Vadodara', theme: '#ec407a', emoji: '🏛️', subtitle: 'Cultural Capital Grid' },
   ludhiana:         { name: 'Ludhiana', theme: '#5c6bc0', emoji: '🏙️', subtitle: 'Punjab Industrial Grid' },
   agra:             { name: 'Agra', theme: '#f06292', emoji: '🏰', subtitle: 'Heritage City Grid' },
   varanasi:         { name: 'Varanasi', theme: '#ffd54f', emoji: '🛕', subtitle: 'Spiritual Capital Grid' },
@@ -141,8 +139,6 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   coimbatore:       { name: 'Coimbatore', theme: '#7e57c2', emoji: '⚙️', subtitle: 'Southern Industrial Hub' },
   madurai:          { name: 'Madurai', theme: '#ef5350', emoji: '🛕', subtitle: 'Temple City Network' },
   nashik:           { name: 'Nashik', theme: '#9ccc65', emoji: '🍇', subtitle: 'Maharashtra Valley Grid' },
-  rajkot:           { name: 'Rajkot', theme: '#42a5f5', emoji: '🏙️', subtitle: 'Saurashtra Hub Grid' },
-  meerut:           { name: 'Meerut', theme: '#26c6da', emoji: '🥇', subtitle: 'UP Industrial Corridor' },
   faridabad:        { name: 'Faridabad', theme: '#8d6e63', emoji: '🏙️', subtitle: 'NCR Industrial Grid' },
   gurugram:         { name: 'Gurugram', theme: '#00b0ff', emoji: '🏙️', subtitle: 'Millennium Tech City' },
   noida:            { name: 'Noida', theme: '#69f0ae', emoji: '💻', subtitle: 'Expressway Tech Grid' },
@@ -162,7 +158,6 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   jodhpur:          { name: 'Jodhpur', theme: '#ff7043', emoji: '🏰', subtitle: 'Sun City Grid' },
   raipur:           { name: 'Raipur', theme: '#4db6ac', emoji: '🏙️', subtitle: 'Chhattisgarh Capital Hub' },
   gwalior:          { name: 'Gwalior', theme: '#7986cb', emoji: '🏰', subtitle: 'Fortress City Grid' },
-  kozhikode:        { name: 'Kozhikode', theme: '#00897b', emoji: '⛵', subtitle: 'Malabar Coastal Grid' },
   prayagraj:        { name: 'Prayagraj', theme: '#ffa726', emoji: '🌊', subtitle: 'Sangam City Grid' },
   thrissur:         { name: 'Thrissur', theme: '#26a69a', emoji: '🛕', subtitle: 'Kerala Cultural Grid' },
 };
@@ -222,12 +217,31 @@ app.post(['/api/cities/register', '/cities/register'], async (req: Request, res:
 // ── 4. Load City (Via City Data Fusion Engine) ───────────────────────────────
 function resetRoadsToHealthyBaseline(city: any): void {
   if (!city || !city.edges) return;
+  const isHyd = city.city_id === 'techno_hyderabad';
   city.edges.forEach((edge: any, idx: number) => {
     const cleanRciNoise = hash01(`${city.city_id}_clean_rci_${edge.id || idx}`);
     const cleanFailNoise = hash01(`${city.city_id}_clean_fail_${edge.id || idx}`);
-    // Guaranteed pristine municipal baseline: RCI between 85 and 98, Failure Prob between 0.02 and 0.06
-    edge.rci = Math.round((85 + cleanRciNoise * 13) * 10) / 10;
-    edge.failure_probability = Math.round((0.02 + cleanFailNoise * 0.04) * 100) / 100;
+
+    if (isHyd) {
+      // Guaranteed pristine reference baseline for Hyderabad: RCI between 85 and 98
+      edge.rci = Math.round((85 + cleanRciNoise * 13) * 10) / 10;
+      edge.failure_probability = Math.round((0.02 + cleanFailNoise * 0.04) * 100) / 100;
+    } else {
+      // Realistic municipal hierarchy condition distribution
+      const hw = (edge.highway_class || edge.highway_type || edge.type || '').toLowerCase();
+      let baseRci = 74;
+      if (hw.includes('motorway') || hw.includes('trunk') || edge.is_bridge) baseRci = 90;
+      else if (hw.includes('primary')) baseRci = 84;
+      else if (hw.includes('secondary')) baseRci = 77;
+      else if (hw.includes('tertiary')) baseRci = 71;
+      else if (hw.includes('residential') || hw.includes('living')) baseRci = 65;
+      else if (hw.includes('service') || hw.includes('unpaved') || hw.includes('track')) baseRci = 46;
+
+      const spread = (cleanRciNoise - 0.42) * 28;
+      const rci = Math.min(99, Math.max(18, Math.round((baseRci + spread) * 10) / 10));
+      edge.rci = rci;
+      edge.failure_probability = Math.round((0.02 + (1 - rci / 100) * 0.07 + cleanFailNoise * 0.02) * 100) / 100;
+    }
     edge.damage_type = 'none';
     edge.damage_state = 'none';
   });

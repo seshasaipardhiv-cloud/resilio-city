@@ -145,6 +145,69 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [cityBoundary, setCityBoundary] = useState<[number,number][] | null>(null);
   const [resilientCorridor, setResilientCorridor] = useState<any | null>(null);
   const [corridorNotice, setCorridorNotice] = useState<string | null>(null);
+  const [availableCities, setAvailableCities] = useState<Array<{ id: string; name: string }>>([
+    { id: 'techno_hyderabad', name: 'Hyderabad' },
+    { id: 'coimbatore', name: 'Coimbatore' },
+    { id: 'coastal_mumbai', name: 'Mumbai' },
+    { id: 'nova_delhi', name: 'Delhi' },
+    { id: 'cyber_bangalore', name: 'Bengaluru' },
+    { id: 'chennai', name: 'Chennai' },
+    { id: 'kolkata', name: 'Kolkata' },
+    { id: 'pune', name: 'Pune' },
+    { id: 'ahmedabad', name: 'Ahmedabad' },
+    { id: 'surat', name: 'Surat' },
+    { id: 'lucknow', name: 'Lucknow' },
+    { id: 'kanpur', name: 'Kanpur' },
+    { id: 'nagpur', name: 'Nagpur' },
+    { id: 'indore', name: 'Indore' },
+    { id: 'bhopal', name: 'Bhopal' },
+    { id: 'visakhapatnam', name: 'Visakhapatnam' },
+    { id: 'patna', name: 'Patna' },
+    { id: 'ludhiana', name: 'Ludhiana' },
+    { id: 'agra', name: 'Agra' },
+    { id: 'varanasi', name: 'Varanasi' },
+    { id: 'kochi', name: 'Kochi' },
+    { id: 'madurai', name: 'Madurai' },
+    { id: 'nashik', name: 'Nashik' },
+    { id: 'faridabad', name: 'Faridabad' },
+    { id: 'gurugram', name: 'Gurugram' },
+    { id: 'noida', name: 'Noida' },
+    { id: 'chandigarh', name: 'Chandigarh' },
+    { id: 'thiruvananthapuram', name: 'Thiruvananthapuram' },
+    { id: 'amritsar', name: 'Amritsar' },
+    { id: 'vijayawada', name: 'Vijayawada' },
+    { id: 'ranchi', name: 'Ranchi' },
+    { id: 'guwahati', name: 'Guwahati' },
+    { id: 'bhubaneswar', name: 'Bhubaneswar' },
+    { id: 'jabalpur', name: 'Jabalpur' },
+    { id: 'dehradun', name: 'Dehradun' },
+    { id: 'mysuru', name: 'Mysuru' },
+    { id: 'hubli', name: 'Hubballi-Dharwad' },
+    { id: 'mangaluru', name: 'Mangaluru' },
+    { id: 'tirupati', name: 'Tirupati' },
+    { id: 'jodhpur', name: 'Jodhpur' },
+    { id: 'raipur', name: 'Raipur' },
+    { id: 'gwalior', name: 'Gwalior' },
+    { id: 'prayagraj', name: 'Prayagraj' },
+    { id: 'thrissur', name: 'Thrissur' },
+    { id: 'tiruchirappalli', name: 'Tiruchirappalli' },
+    { id: 'jalandhar', name: 'Jalandhar' },
+    { id: 'aurangabad', name: 'Chhatrapati Sambhajinagar' },
+    { id: 'solapur', name: 'Solapur' },
+    { id: 'ghaziabad', name: 'Ghaziabad' }
+  ]);
+
+  useEffect(() => {
+    axios.get(`${API}/cities`).then(res => {
+      if (Array.isArray(res.data) && res.data.length > 0) {
+        const mapped = res.data.map((c: any) => ({
+          id: c.id,
+          name: c.name || c.display_name || c.id
+        }));
+        setAvailableCities(mapped);
+      }
+    }).catch(() => {});
+  }, []);
 
   // ── Stage 9 Multi-Hazard Resilience State ─────────────────────────────────
   const [showMultiHazardPanel, setShowMultiHazardPanel] = useState(false);
@@ -1101,11 +1164,19 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     const unselectedRoads = edges.filter((f: any) => f.properties?.id !== selectedId);
     const criticalRoads = edges.filter((f: any) => (f.properties?.failure_probability ?? 0) > 0.7);
 
+    const isLargeNetwork = edges.length > 25000;
+    const glowData = isLargeNetwork
+      ? edges.filter((f: any) => {
+          const hw = f.properties?.highway_class || '';
+          return hw.includes('motorway') || hw.includes('trunk') || hw.includes('primary') || hw.includes('secondary');
+        })
+      : edges;
+
     return [
       // ─ GLOW LAYER: Wide soft glow behind roads using PathLayer ─
       new PathLayer({
         id: 'glow',
-        data: edges,
+        data: glowData,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
         getColor: (f: any) => { const c = getEdgeColor(f); return [c[0], c[1], c[2], 22]; },
         getWidth: (f: any) => {
@@ -1116,7 +1187,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           return 6;
         },
         widthUnits: 'pixels',
-        capRounded: true, jointRounded: true,
+        capRounded: false, jointRounded: false,
         pickable: false,
         updateTriggers: { getColor: [activeEventIdx] },
       }),
@@ -1137,7 +1208,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           return 2;
         },
         widthUnits: 'pixels',
-        capRounded: true, jointRounded: true,
+        capRounded: false, jointRounded: false,
         pickable: true,
         autoHighlight: true, highlightColor: [255, 255, 255, 200],
         onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
@@ -1459,48 +1530,43 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         <div style={{ width: 1, height: 30, background: 'rgba(0,212,255,0.2)' }} />
         <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 17, background: 'linear-gradient(90deg, #00d4ff, #00ff9d)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>RESILIO CITY</div>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{cityName}</div>
-        {onSwitchCity && (
-          <select
-            value={cityId}
-            onChange={(e) => {
-              const selId = e.target.value;
-              const nameMap: Record<string, string> = {
-                techno_hyderabad: 'Hyderabad',
-                coimbatore: 'Coimbatore',
-                coastal_mumbai: 'Mumbai',
-                nova_delhi: 'Delhi',
-                cyber_bangalore: 'Bengaluru',
-                chennai: 'Chennai',
-                kolkata: 'Kolkata',
-                pune: 'Pune',
-              };
-              if (selId && selId !== cityId) {
-                onSwitchCity(selId, nameMap[selId] || selId);
-              }
-            }}
-            style={{
-              background: 'rgba(0,212,255,0.08)',
-              border: '1px solid rgba(0,212,255,0.3)',
-              color: '#00d4ff',
-              borderRadius: 8,
-              padding: '3px 8px',
-              fontSize: 11,
-              fontWeight: 700,
-              fontFamily: 'Space Grotesk',
-              cursor: 'pointer',
-              outline: 'none',
-            }}
-          >
-            <option value="techno_hyderabad" style={{ background: '#0a1224', color: '#fff' }}>Hyderabad</option>
-            <option value="coimbatore" style={{ background: '#0a1224', color: '#fff' }}>Coimbatore</option>
-            <option value="coastal_mumbai" style={{ background: '#0a1224', color: '#fff' }}>Mumbai</option>
-            <option value="nova_delhi" style={{ background: '#0a1224', color: '#fff' }}>Delhi</option>
-            <option value="cyber_bangalore" style={{ background: '#0a1224', color: '#fff' }}>Bengaluru</option>
-            <option value="chennai" style={{ background: '#0a1224', color: '#fff' }}>Chennai</option>
-            <option value="kolkata" style={{ background: '#0a1224', color: '#fff' }}>Kolkata</option>
-            <option value="pune" style={{ background: '#0a1224', color: '#fff' }}>Pune</option>
-          </select>
-        )}
+        {onSwitchCity && (() => {
+          const cityOptions = [...availableCities];
+          if (cityId && !cityOptions.some(c => c.id === cityId)) {
+            cityOptions.unshift({ id: cityId, name: cityName || cityId });
+          }
+          return (
+            <select
+              value={cityId}
+              onChange={(e) => {
+                const selId = e.target.value;
+                const match = cityOptions.find(c => c.id === selId);
+                if (selId && selId !== cityId) {
+                  onSwitchCity(selId, match ? match.name : selId);
+                }
+              }}
+              style={{
+                background: 'rgba(0,212,255,0.08)',
+                border: '1px solid rgba(0,212,255,0.3)',
+                color: '#00d4ff',
+                borderRadius: 8,
+                padding: '3px 8px',
+                fontSize: 11,
+                fontWeight: 700,
+                fontFamily: 'Space Grotesk',
+                cursor: 'pointer',
+                outline: 'none',
+                maxWidth: 160,
+              }}
+            >
+              {cityOptions.map((c) => (
+                <option key={c.id} value={c.id} style={{ background: '#0a1224', color: '#fff' }}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          );
+        })()}
 
         {/* ── GOATED SEARCH BAR ── */}
         <div style={{ position: 'relative', flex: 1, maxWidth: 400, margin: '0 12px' }}>
