@@ -1,0 +1,457 @@
+[
+  {
+    "intensity": 0.2,
+    "total_roads": 67250,
+    "intact": 67241,
+    "degraded": 9,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 100,
+    "resilience_score": 100,
+    "fp_mean": 0.043,
+    "fp_median": 0.043,
+    "fp_p90": 0.054,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 67241,
+      "[0.1, 0.3)": 9,
+      "[0.3, 0.5)": 0,
+      "[0.5, 0.7)": 0,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.086,
+        "intact": 16822,
+        "degraded": 9,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.042,
+        "intact": 40149,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.028,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.4,
+    "total_roads": 67250,
+    "intact": 63348,
+    "degraded": 3902,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 92,
+    "resilience_score": 92.2,
+    "fp_mean": 0.062,
+    "fp_median": 0.045,
+    "fp_p90": 0.056,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 63348,
+      "[0.1, 0.3)": 921,
+      "[0.3, 0.5)": 2912,
+      "[0.5, 0.7)": 69,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.126,
+        "intact": 12929,
+        "degraded": 3902,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.065,
+        "intact": 40149,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.045,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.5,
+    "total_roads": 67250,
+    "intact": 58875,
+    "degraded": 8375,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 83,
+    "resilience_score": 83.1,
+    "fp_mean": 0.088,
+    "fp_median": 0.046,
+    "fp_p90": 0.29,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 58875,
+      "[0.1, 0.3)": 1768,
+      "[0.3, 0.5)": 4495,
+      "[0.5, 0.7)": 2112,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.15,
+        "intact": 8483,
+        "degraded": 8348,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.08,
+        "intact": 40122,
+        "degraded": 27,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.056,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.6,
+    "total_roads": 67250,
+    "intact": 53718,
+    "degraded": 13532,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 72,
+    "resilience_score": 72.9,
+    "fp_mean": 0.124,
+    "fp_median": 0.048,
+    "fp_p90": 0.43,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 53718,
+      "[0.1, 0.3)": 1992,
+      "[0.3, 0.5)": 7064,
+      "[0.5, 0.7)": 4476,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.177,
+        "intact": 3596,
+        "degraded": 13235,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.097,
+        "intact": 39852,
+        "degraded": 297,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.069,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.65,
+    "total_roads": 67250,
+    "intact": 51247,
+    "degraded": 16003,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 67,
+    "resilience_score": 67.9,
+    "fp_mean": 0.14,
+    "fp_median": 0.048,
+    "fp_p90": 0.47,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 51247,
+      "[0.1, 0.3)": 2543,
+      "[0.3, 0.5)": 7457,
+      "[0.5, 0.7)": 6003,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.187,
+        "intact": 1326,
+        "degraded": 15505,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.104,
+        "intact": 39651,
+        "degraded": 498,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.075,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.7,
+    "total_roads": 67250,
+    "intact": 49072,
+    "degraded": 18178,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 62,
+    "resilience_score": 63.6,
+    "fp_mean": 0.156,
+    "fp_median": 0.05,
+    "fp_p90": 0.52,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 49072,
+      "[0.1, 0.3)": 2435,
+      "[0.3, 0.5)": 8221,
+      "[0.5, 0.7)": 7522,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.196,
+        "intact": 4,
+        "degraded": 16827,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.11,
+        "intact": 38798,
+        "degraded": 1351,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.08,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  },
+  {
+    "intensity": 0.8,
+    "total_roads": 67250,
+    "intact": 43087,
+    "degraded": 24163,
+    "collapsed": 0,
+    "disconnected": 0,
+    "gcc_pct": 99,
+    "reachability_pct": 50,
+    "resilience_score": 51.5,
+    "fp_mean": 0.196,
+    "fp_median": 0.051,
+    "fp_p90": 0.6,
+    "buckets": {
+      "0": 0,
+      "(0, 0.1)": 43087,
+      "[0.1, 0.3)": 3529,
+      "[0.3, 0.5)": 10018,
+      "[0.5, 0.7)": 10616,
+      "[0.7, 0.9)": 0,
+      ">= 0.9": 0
+    },
+    "distance_bands": {
+      "0-5km": {
+        "count": 16831,
+        "min_dist_km": 0.26,
+        "max_dist_km": 5,
+        "median_dist_km": 3.32,
+        "mean_pga_g": 0.215,
+        "intact": 0,
+        "degraded": 16831,
+        "collapsed": 0
+      },
+      "5-10km": {
+        "count": 40149,
+        "min_dist_km": 5,
+        "max_dist_km": 10,
+        "median_dist_km": 7.65,
+        "mean_pga_g": 0.125,
+        "intact": 32817,
+        "degraded": 7332,
+        "collapsed": 0
+      },
+      "10-20km": {
+        "count": 10270,
+        "min_dist_km": 10,
+        "max_dist_km": 13.82,
+        "median_dist_km": 10.79,
+        "mean_pga_g": 0.092,
+        "intact": 10270,
+        "degraded": 0,
+        "collapsed": 0
+      },
+      "20+km": {
+        "count": 0,
+        "min_dist_km": 0,
+        "max_dist_km": 0,
+        "median_dist_km": 0,
+        "mean_pga_g": 0,
+        "intact": 0,
+        "degraded": 0,
+        "collapsed": 0
+      }
+    }
+  }
+]

@@ -2,6 +2,7 @@ import { GraphNode, GraphEdge, EnvironmentalTelemetry } from './types.js';
 import { GeographicIntelligenceEngine } from './geographic_intelligence.js';
 import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
+import { EarthquakeModel } from './models/earthquake_model.js';
 
 /**
  * Production Disaster Physics Engine
@@ -144,20 +145,30 @@ export class DisasterPhysicsEngine {
           }
         }
       } else if (hazardType.toLowerCase().includes('earthquake') || hazardType.toLowerCase().includes('seismic')) {
-        const roadAgeYears = Math.max(1, 2026 - (edge.construction_year || 2012));
-        const fatigueDegradation = Math.min(0.25, roadAgeYears * 0.01);
-        const bridgeAmplification = isBridge ? 0.25 : 0.0;
-        const vulnerabilityScore = normIntensity * 0.70 + fatigueDegradation * 0.20 + bridgeAmplification + (pgaGroundMotion * 0.1);
+        const seismicEval = EarthquakeModel.evaluateRoadSegment({
+          edge,
+          uNode: u,
+          vNode: v,
+          epicenter: {
+            lat: latU,
+            lon: lonU,
+            depth_km: 10.0,
+            source_assumption: 'ROAD_LOCAL_CENTROID_HYPOTHESIS'
+          },
+          normIntensity,
+          seismicZone: 'III',
+          riverDistanceMeters: riverCheck.minDistanceMeters
+        });
 
-        if (vulnerabilityScore >= 0.40 + (1.0 - normIntensity) * 0.35) {
-          edge.damage_state = isBridge ? 'collapsed' : 'subsided';
-          hazardTriggered = true;
-          if (isBridge) stats.bridges_structurally_compromised++;
-          if (edge.damage_state === 'collapsed') stats.seismic_collapses_detected++;
-          edge.current_speed_kmh = 5;
+        hazardTriggered = seismicEval.is_affected;
+        edge.damage_state = seismicEval.damage_state;
+        edge.current_speed_kmh = seismicEval.current_speed_kmh;
+        if (seismicEval.is_bridge && seismicEval.damage_state !== 'none') stats.bridges_structurally_compromised++;
+        if (edge.damage_state === 'collapsed') {
+          stats.seismic_collapses_detected++;
           if (edge.traffic_status) {
             edge.traffic_status.is_road_closed = true;
-            edge.traffic_status.closure_reason = `SEISMIC COLLAPSE (PGA: ${pgaGroundMotion}g)`;
+            edge.traffic_status.closure_reason = `SEISMIC COLLAPSE (PGA: ${seismicEval.pga_g}g)`;
           }
         }
       } else {

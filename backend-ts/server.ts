@@ -658,12 +658,13 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}`;
+  const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -685,6 +686,12 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       intensityValue,
       nodes: activeCity.nodes as any,
       edges: activeCity.edges as any,
+      scenarioEpicenter: epicenter && typeof epicenter.lat === 'number' && typeof epicenter.lon === 'number' ? {
+        lat: epicenter.lat,
+        lon: epicenter.lon,
+        depth_km: typeof epicenter.depth_km === 'number' ? epicenter.depth_km : 10.0,
+        source_assumption: epicenter.source_assumption || 'USER_SPECIFIED_SCENARIO_EPICENTER'
+      } : undefined,
       telemetry: {
         rainfall_mm: activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0),
         temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,

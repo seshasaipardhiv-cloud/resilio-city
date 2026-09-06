@@ -6,6 +6,7 @@ import { RecoveryRecommendationEngine } from './recovery_engine.js';
 import { GeographicIntelligenceEngine, GeographicProfile } from './geographic_intelligence.js';
 import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
+import { EarthquakeModel } from './models/earthquake_model.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 6));
@@ -16,8 +17,11 @@ export interface SimulatedEdgeUpdate {
   damage_type: string;
   damage_state: 'none' | 'flooded' | 'subsided' | 'collapsed' | 'obstructed';
   rci: number;
-  current_speed_kmh?: number;
+  current_speed_kmh?: number | undefined;
   is_affected: boolean;
+  pga_g?: number | undefined;
+  epicentral_distance_km?: number | undefined;
+  age_provenance?: ('OBSERVED' | 'ESTIMATED_BY_HIERARCHY' | 'MISSING') | undefined;
 }
 
 export interface BatchProcessingResult {
@@ -29,6 +33,8 @@ export interface BatchProcessingResult {
     bridgesDamaged: number;
     arterialsFlooded: number;
     collapsesDetected: number;
+    roadsDegraded: number;
+    roadsIntact: number;
     totalRciDrop: number;
   };
 }
@@ -52,12 +58,25 @@ export interface SimulationPipelineResult {
     bridges_damaged: number;
     arterials_flooded: number;
     collapses_detected: number;
+    roads_degraded: number;
+    roads_intact: number;
     average_network_rci_drop: number;
   };
   geo_intelligence: any;
   cascade_analysis: CascadeAnalysis;
-  edge_updates: Array<{ id: string; failure_probability: number; damage_type: string; rci: number; damage_state: string }>;
+  edge_updates: Array<{
+    id: string;
+    failure_probability: number;
+    damage_type: string;
+    rci: number;
+    damage_state: string;
+    is_affected?: boolean | undefined;
+    pga_g?: number | undefined;
+    epicentral_distance_km?: number | undefined;
+    age_provenance?: string | undefined;
+  }>;
   summary: string;
+  provenance_meta?: any;
   execution_meta: {
     batch_size: number;
     total_batches: number;
@@ -98,7 +117,11 @@ export class SimulationWorkerPool {
     hazardKey: string,
     normIntensity: number,
     telemetry: EnvironmentalTelemetry,
-    targetSet: Set<string> | null
+    targetSet: Set<string> | null,
+    context?: {
+      epicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string };
+      seismicZone?: 'II' | 'III' | 'IV' | 'V';
+    }
   ): Promise<BatchProcessingResult> {
     const pgaGroundMotion = Math.round((normIntensity * 0.65 + 0.05) * 100) / 100;
     const affectedRoadIds: string[] = [];
@@ -109,6 +132,8 @@ export class SimulationWorkerPool {
       bridgesDamaged: 0,
       arterialsFlooded: 0,
       collapsesDetected: 0,
+      roadsDegraded: 0,
+      roadsIntact: 0,
       totalRciDrop: 0
     };
 
@@ -125,6 +150,7 @@ export class SimulationWorkerPool {
           current_speed_kmh: edge.speed_limit_kmh,
           is_affected: false
         });
+        stats.roadsIntact++;
         continue;
       }
 
@@ -143,6 +169,11 @@ export class SimulationWorkerPool {
       let damageState: 'none' | 'flooded' | 'subsided' | 'collapsed' | 'obstructed' = 'none';
       let damageType = 'none';
       let currentSpeed = edge.speed_limit_kmh || 50;
+      let newRci = edge.rci || 85;
+      let newFailProb = edge.failure_probability || 0.04;
+      let pgaVal: number | undefined = undefined;
+      let epiDistKm: number | undefined = undefined;
+      let ageProv: 'OBSERVED' | 'ESTIMATED_BY_HIERARCHY' | 'MISSING' | undefined = undefined;
 
       // 1. Hydrological Hazards (Flood, Cyclone, Storm Rain)
       if (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) {
@@ -158,20 +189,48 @@ export class SimulationWorkerPool {
           currentSpeed = Math.max(5, Math.round((edge.speed_limit_kmh || 50) * 0.2));
         }
       }
-      // 2. Seismic Hazards (Earthquake, Ground Motion)
+      // 2. Seismic Hazards (Earthquake, Ground Motion) — Boore-Atkinson 2008 GMPE + HAZUS MR4
       else if (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) {
-        const roadAgeYears = Math.max(1, 2026 - (edge.construction_year || 2012));
-        const fatigueDegradation = Math.min(0.25, roadAgeYears * 0.01);
-        const bridgeAmplification = isBridge ? 0.25 : 0.0;
-        const vulnerabilityScore = normIntensity * 0.70 + fatigueDegradation * 0.20 + bridgeAmplification + (pgaGroundMotion * 0.1);
+        const seismicEval = EarthquakeModel.evaluateRoadSegment({
+          edge,
+          uNode: u,
+          vNode: v,
+          epicenter: context?.epicenter || {
+            lat: latU,
+            lon: lonU,
+            depth_km: 10.0,
+            source_assumption: 'ROAD_LOCAL_EPICENTER_FALLBACK'
+          },
+          normIntensity,
+          seismicZone: context?.seismicZone || 'III',
+          riverDistanceMeters: riverCheck.minDistanceMeters
+        });
 
-        if (vulnerabilityScore >= 0.40 + (1.0 - normIntensity) * 0.35) {
-          hazardTriggered = true;
-          damageState = isBridge ? 'collapsed' : 'subsided';
-          damageType = isBridge ? 'structural_collapse' : 'cracking';
-          if (isBridge) stats.bridgesDamaged++;
-          if (damageState === 'collapsed') stats.collapsesDetected++;
-          currentSpeed = 5;
+        hazardTriggered = seismicEval.is_affected;
+        damageState = seismicEval.damage_state;
+        damageType = seismicEval.damage_type;
+        currentSpeed = seismicEval.current_speed_kmh;
+        newFailProb = seismicEval.failure_probability;
+        newRci = Math.max(5, (edge.rci || 85) - seismicEval.rci_drop);
+        pgaVal = seismicEval.pga_g;
+        epiDistKm = seismicEval.epicentral_distance_km;
+        ageProv = seismicEval.age_provenance;
+
+        if (seismicEval.is_bridge && seismicEval.damage_state !== 'none') {
+          stats.bridgesDamaged++;
+        }
+        if (damageState === 'collapsed') {
+          stats.collapsesDetected++;
+        }
+        if (damageState === 'subsided') {
+          stats.roadsDegraded++;
+        }
+        if (damageState === 'none') {
+          stats.roadsIntact++;
+        }
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += seismicEval.rci_drop;
         }
       }
       // 3. Cyclone / High Winds
@@ -207,18 +266,22 @@ export class SimulationWorkerPool {
         }
       }
 
-      let newRci = edge.rci || 85;
-      let newFailProb = edge.failure_probability || 0.04;
-
-      if (hazardTriggered) {
-        affectedRoadIds.push(edge.id);
-        const rciDrop = Math.round(newRci * (0.35 + 0.4 * normIntensity));
-        newRci = Math.max(5, newRci - rciDrop);
-        newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
-        stats.totalRciDrop += rciDrop;
-      } else {
-        newFailProb = Math.min(0.08, newFailProb);
-        newRci = Math.max(82, newRci);
+      // Fallback RCI and failure probability calculations for non-seismic hazards
+      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic')) {
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          const rciDrop = Math.round(newRci * (0.35 + 0.4 * normIntensity));
+          newRci = Math.max(5, newRci - rciDrop);
+          newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
+          stats.totalRciDrop += rciDrop;
+          if (damageState === 'subsided' || damageState === 'flooded' || damageState === 'obstructed') {
+            stats.roadsDegraded++;
+          }
+        } else {
+          newFailProb = Math.min(0.08, newFailProb);
+          newRci = Math.max(82, newRci);
+          stats.roadsIntact++;
+        }
       }
 
       const simulatedEdge: GraphEdge = {
@@ -237,7 +300,10 @@ export class SimulationWorkerPool {
         damage_state: damageState,
         rci: newRci,
         current_speed_kmh: currentSpeed,
-        is_affected: hazardTriggered
+        is_affected: hazardTriggered,
+        pga_g: pgaVal,
+        epicentral_distance_km: epiDistKm,
+        age_provenance: ageProv
       });
     }
 
@@ -267,9 +333,10 @@ export class SimulationWorkerPool {
     edges: GraphEdge[];
     telemetry?: EnvironmentalTelemetry | undefined;
     targetRoadIds?: string[] | undefined;
+    scenarioEpicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string } | undefined;
   }): Promise<SimulationPipelineResult> {
     const pipelineStartTime = Date.now();
-    const { cityId, cityName, hazard, intensity, intensityValue, nodes, edges, targetRoadIds } = params;
+    const { cityId, cityName, hazard, intensity, intensityValue, nodes, edges, targetRoadIds, scenarioEpicenter: customEpicenter } = params;
     const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
     const normIntensity = intensityValue > 1.0 ? intensityValue / 10.0 : intensityValue;
 
@@ -309,6 +376,8 @@ export class SimulationWorkerPool {
           bridges_damaged: 0,
           arterials_flooded: 0,
           collapses_detected: 0,
+          roads_degraded: 0,
+          roads_intact: edges.length,
           average_network_rci_drop: 0
         },
         geo_intelligence: geoIntelligence,
@@ -346,6 +415,29 @@ export class SimulationWorkerPool {
 
     const targetSet = Array.isArray(targetRoadIds) && targetRoadIds.length > 0 ? new Set(targetRoadIds) : null;
 
+    // Resolve scenario epicenter and seismic zone
+    const muni = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+    const scenarioEpicenter = customEpicenter || {
+      lat: muni?.center_lat || (nodes && Object.values(nodes)[0]?.lat) || 17.3850,
+      lon: muni?.center_lon || (nodes && Object.values(nodes)[0]?.lon) || 78.4867,
+      depth_km: 10.0,
+      source_assumption: muni ? `${muni.name} Municipal Centroid Scenario Hypothesis` : 'Scenario Centroid Hypothesis'
+    };
+
+    let cityGeoProfile: GeographicProfile | null = null;
+    if (muni) {
+      try {
+        cityGeoProfile = GeographicIntelligenceEngine.buildGeographicProfile(
+          cityId, muni.name, muni.center_lat, muni.center_lon,
+          muni.average_elevation_meters || 50, muni.state || 'India',
+          muni.major_rivers || [], muni.area_sq_km || 200
+        );
+      } catch {
+        cityGeoProfile = null;
+      }
+    }
+    const seismicZone = cityGeoProfile?.seismic_zone || 'III';
+
     // ──────────────────────────────────────────────────────────────────────────
     // PHASE A: Partition Roads into Batches of EXACTLY 10 & Process in Worker Pool
     // ──────────────────────────────────────────────────────────────────────────
@@ -372,7 +464,11 @@ export class SimulationWorkerPool {
             hazardKey,
             normIntensity,
             envTelemetry,
-            targetSet
+            targetSet,
+            {
+              epicenter: scenarioEpicenter,
+              seismicZone
+            }
           );
           batchResults[currentIdx] = res;
         }
@@ -388,12 +484,24 @@ export class SimulationWorkerPool {
     // ──────────────────────────────────────────────────────────────────────────
     const phaseBStart = Date.now();
     const simulatedEdges: GraphEdge[] = [];
-    const edgeUpdates: Array<{ id: string; failure_probability: number; damage_type: string; rci: number; damage_state: string }> = [];
+    const edgeUpdates: Array<{
+      id: string;
+      failure_probability: number;
+      damage_type: string;
+      rci: number;
+      damage_state: string;
+      is_affected?: boolean | undefined;
+      pga_g?: number | undefined;
+      epicentral_distance_km?: number | undefined;
+      age_provenance?: string | undefined;
+    }> = [];
     const allAffectedRoadIds: string[] = [];
 
     let totalBridgesDamaged = 0;
     let totalArterialsFlooded = 0;
     let totalCollapsesDetected = 0;
+    let totalRoadsDegraded = 0;
+    let totalRoadsIntact = 0;
     let sumRciDrop = 0;
 
     for (let i = 0; i < totalBatches; i++) {
@@ -405,13 +513,19 @@ export class SimulationWorkerPool {
           failure_probability: upd.failure_probability,
           damage_type: upd.damage_type,
           rci: upd.rci,
-          damage_state: upd.damage_state
+          damage_state: upd.damage_state,
+          is_affected: upd.is_affected,
+          pga_g: upd.pga_g,
+          epicentral_distance_km: upd.epicentral_distance_km,
+          age_provenance: upd.age_provenance
         });
       }
       allAffectedRoadIds.push(...res.affectedRoadIds);
       totalBridgesDamaged += res.batchStats.bridgesDamaged;
       totalArterialsFlooded += res.batchStats.arterialsFlooded;
       totalCollapsesDetected += res.batchStats.collapsesDetected;
+      totalRoadsDegraded += res.batchStats.roadsDegraded;
+      totalRoadsIntact += res.batchStats.roadsIntact;
       sumRciDrop += res.batchStats.totalRciDrop;
     }
 
@@ -432,21 +546,6 @@ export class SimulationWorkerPool {
 
     const gcc = Math.max(5, Math.min(100, Math.round(100 - connectivity.fragmentationRatio)));
     const reach = Math.max(5, Math.min(100, Math.round(100 - pctLost * 1.4)));
-
-    // Multi-tier cascade analysis
-    let cityGeoProfile: GeographicProfile | null = null;
-    const muni = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
-    if (muni) {
-      try {
-        cityGeoProfile = GeographicIntelligenceEngine.buildGeographicProfile(
-          cityId, muni.name, muni.center_lat, muni.center_lon,
-          muni.average_elevation_meters || 50, muni.state || 'India',
-          muni.major_rivers || [], muni.area_sq_km || 200
-        );
-      } catch {
-        cityGeoProfile = null;
-      }
-    }
 
     const cascadeAnalysis = CascadeSimulationEngine.generateCascadeAnalysis(
       String(hazard),
@@ -478,7 +577,7 @@ export class SimulationWorkerPool {
     const phaseDTime = Date.now() - phaseDStart;
     const totalPipelineTime = Date.now() - pipelineStartTime;
 
-    const summary = `${hazard} (${intensity} / ${(normIntensity * 100).toFixed(0)}%) on ${cityName}: Simulation Worker Pool processed ${totalBatches} batches (batch size: ${ROAD_BATCH_SIZE}) in ${totalPipelineTime}ms. Impacted ${affectedEdgesCount}/${totalEdges} corridors (${pctLost}% capacity drop). Giant Component: ${gcc}%. Resilience: ${resScore}/100. Recovery: ~${recoveryTime}h. Est. Budget: ₹${(recoveryPlan.summary.total_estimated_cost_inr / 1e7).toFixed(2)} Cr.`;
+    const summary = `${hazard} (${intensity} / ${(normIntensity * 100).toFixed(0)}%) on ${cityName}: Simulation Worker Pool processed ${totalBatches} batches (batch size: ${ROAD_BATCH_SIZE}) in ${totalPipelineTime}ms. Assessed ${totalEdges} corridors: ${totalCollapsesDetected} structurally collapsed, ${totalRoadsDegraded} degraded, ${totalRoadsIntact} intact (${pctLost}% capacity drop). Giant Component: ${gcc}%. Resilience: ${resScore}/100. Recovery: ~${recoveryTime}h. Est. Budget: ₹${(recoveryPlan.summary.total_estimated_cost_inr / 1e7).toFixed(2)} Cr.`;
 
     console.log(`[SimulationWorkerPool] Pipeline Complete: ${summary}`);
 
@@ -501,12 +600,36 @@ export class SimulationWorkerPool {
         bridges_damaged: totalBridgesDamaged,
         arterials_flooded: totalArterialsFlooded,
         collapses_detected: totalCollapsesDetected,
+        roads_degraded: totalRoadsDegraded,
+        roads_intact: totalRoadsIntact,
         average_network_rci_drop: avgRciDrop
       },
       geo_intelligence: geoIntelligence,
       cascade_analysis: cascadeAnalysis,
       edge_updates: edgeUpdates,
       summary,
+      provenance_meta: (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) ? {
+        hazard_model: 'Boore-Atkinson (2008) NGA-West1 GMPE (Model-Based Scenario Estimate)',
+        hazard_model_version: '2.1.0-scientific',
+        source_model: 'Seismic Point-Source Attenuation (Shallow Crustal Intraplate Scenario)',
+        source_reference: 'Boore & Atkinson (2008), Earthquake Spectra 24(1):99-138; FEMA HAZUS-MH MR4 Ch. 7',
+        roadway_fragility_model: 'Resilio Empirical Scenario Pavement Shaking Degradation Model (PGA-based surface cracking proxy; NOT FEMA HAZUS PGD)',
+        bridge_fragility_model: 'Resilio Bridge Fragility Model adapted from FEMA HAZUS-MH MR4 Section 7.1.3 (Table 7.4 HWB22 Class Multi-Span Continuous Concrete Box Girder)',
+        magnitude_mapping_classification: 'Resilio Scenario Parameterization (Mw = 4.80 + 3.20 * I)',
+        local_applicability_limitation: 'Active shallow crustal GMPE applied as model-based scenario estimate for peninsular intraplate shield region',
+        epicenter: scenarioEpicenter,
+        assumptions: [
+          'Epicenter assumed at municipal centroid or user scenario coordinates',
+          'Focal depth modeled at 10km (typical peninsular intraplate shallow event)',
+          'Vs30 geotechnical proxy derived from BIS IS:1893 seismic zone and river alluvium distance',
+          'Roadway degradation evaluated via empirical PGA shaking proxy (cracking/settlement), not HAZUS PGD ground failure',
+          'Bridge fragility adapted from HAZUS Table 7.4 HWB22 class multi-span concrete bridges with beta = 0.45'
+        ],
+        fallback_inputs: [
+          'OSM Highway Hierarchy Age Model for missing construction years',
+          'Regional BIS IS:1893 Seismic Zone III Vs30 Proxy (540 m/s)'
+        ]
+      } : undefined,
       execution_meta: {
         batch_size: ROAD_BATCH_SIZE,
         total_batches: totalBatches,

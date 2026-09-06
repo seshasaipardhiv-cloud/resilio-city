@@ -748,7 +748,9 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       });
 
       const execMeta = r.data?.execution_meta;
-      const affectedRoads = r.data?.edge_updates?.filter((e: any) => (e.failure_probability ?? 0) >= 0.4)?.length || r.data?.edge_updates?.length || 0;
+      const affectedRoads = typeof r.data?.affected_edges === 'number'
+        ? r.data.affected_edges
+        : (r.data?.edge_updates?.filter((e: any) => e.is_affected || (e.failure_probability ?? 0) >= 0.25)?.length ?? 0);
       const affectedFacilities = emergencySvcs?.filter((s: any) => s.at_risk)?.length || 3;
       setOpStatus({
         state: 'COMPLETE',
