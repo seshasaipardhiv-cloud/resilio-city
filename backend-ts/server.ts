@@ -21,6 +21,7 @@ import {
 import { resolveDynamicMunicipality as _resolveDynamic } from './engine/municipal_boundaries.js';
 import { CitySnapshotService } from './engine/city_snapshot_service.js';
 import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from './engine/emergency_intelligence.js';
+import { analyzeResilientEmergencyRoutes } from './engine/resilient_routing_engine.js';
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
 import compression from 'compression';
@@ -62,6 +63,7 @@ let activeCity: {
 let cachedGeoJSONFeatures: any[] | null = null;
 let cachedGeoJSONCityId: string | null = null;
 const SIMULATION_RESULT_CACHE = new Map<string, any>();
+let latestSimulationResult: any = null;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function hash01(key: string): number {
@@ -538,6 +540,97 @@ app.get('/city/road/:road_id/emergency', async (req: Request, res: Response): Pr
   });
 });
 
+// ── 10b. Stage 8 Resilient Emergency Route & Green Corridor Analysis ─────────
+app.all('/city/road/:road_id/resilient-emergency-route', async (req: Request, res: Response): Promise<void> => {
+  res.setHeader('Cache-Control', 'public, max-age=15, must-revalidate');
+  const paramId = String(req.params['road_id'] || '').trim();
+  const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : (req.body?.lat ? parseFloat(String(req.body.lat)) : null);
+  const queryLon = req.query['lon'] ? parseFloat(String(req.query['lon'])) : (req.body?.lon ? parseFloat(String(req.body.lon)) : null);
+  const requestedCityId = String(req.query['city_id'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const maxCandidates = Number(req.query['max_candidates'] || req.body?.max_candidates || 3);
+  const scenarioId = String(req.query['scenario_id'] || req.body?.scenario_id || (latestSimulationResult?.job_id ? `${latestSimulationResult.hazard}_${latestSimulationResult.intensity_value}` : 'baseline')).trim();
+
+  // Make sure city snapshot is loaded
+  let citySnapshot = CitySnapshotService.getSnapshot(requestedCityId);
+  if (!citySnapshot) {
+    citySnapshot = await CitySnapshotService.buildAndPersistSnapshot(requestedCityId);
+  }
+
+  const nodes = citySnapshot?.nodes || activeCity?.nodes || {};
+  const edges = (citySnapshot?.edges || activeCity?.edges || []) as any;
+  const snapshotVersion = citySnapshot?.version || activeCity?.version || 'v1.0';
+
+  let midLat = 0, midLon = 0;
+  let roadName = 'Municipal Arterial Corridor';
+
+  const road = edges.find((e: any) => 
+    String(e.id) === paramId || 
+    String(e.osm_id) === paramId || 
+    String(e.id).includes(paramId) ||
+    String(e.properties?.id) === paramId
+  );
+
+  if (road && nodes) {
+    roadName = road.road_name || road.name || `Corridor (${road.id})`;
+    const src = nodes[road.source], tgt = nodes[road.target];
+    if (src && tgt) {
+      midLat = (src.lat + tgt.lat) / 2;
+      midLon = (src.lon + tgt.lon) / 2;
+    }
+  }
+
+  if (queryLat !== null && !isNaN(queryLat) && queryLon !== null && !isNaN(queryLon)) {
+    midLat = queryLat;
+    midLon = queryLon;
+  }
+
+  if (midLat === 0) {
+    midLat = 17.432;
+    midLon = 78.411;
+  }
+
+  // Resolve failed road ids and edge updates from scenario
+  let failedRoadIds: string[] = [];
+  let edgeUpdates: Array<{ id: string; failure_probability: number; damage_state: string; damage_type: string }> = [];
+  let hazardName = 'Disaster Scenario';
+  let intensityVal = 0.5;
+
+  if (req.body?.failed_road_ids && Array.isArray(req.body.failed_road_ids)) {
+    failedRoadIds = req.body.failed_road_ids;
+  } else if (req.query['failed_road_ids']) {
+    failedRoadIds = String(req.query['failed_road_ids']).split(',').map(s => s.trim()).filter(Boolean);
+  } else if (latestSimulationResult && (latestSimulationResult.city_id === requestedCityId || !latestSimulationResult.city_id)) {
+    hazardName = latestSimulationResult.hazard || hazardName;
+    intensityVal = latestSimulationResult.intensity_value || intensityVal;
+    edgeUpdates = latestSimulationResult.edge_updates || [];
+    failedRoadIds = edgeUpdates
+      .filter(u => u.damage_state === 'collapsed' || u.damage_state === 'flooded' || u.failure_probability >= 0.7)
+      .map(u => u.id);
+  }
+
+  const apiKey = (process.env.GOOGLE_MAPS_API_KEY || process.env.GOOGLE_API_KEY || process.env.GMP_API_KEY || '').trim();
+
+  const analysis = await analyzeResilientEmergencyRoutes({
+    cityId: requestedCityId,
+    snapshotVersion,
+    scenarioId,
+    originLat: midLat,
+    originLon: midLon,
+    roadId: paramId,
+    roadName,
+    hazard: hazardName,
+    intensity: intensityVal,
+    nodes: nodes as any,
+    edges,
+    failedRoadIds,
+    edgeUpdates,
+    maxCandidates,
+    apiKey
+  });
+
+  res.json(analysis);
+});
+
 // ── 11. Simulate Disaster (Via SimulationWorkerPool: 10-Road Batches, Concurrency Pool, Immutable Baseline) ─
 const handleDisasterSim = async (req: Request, res: Response): Promise<void> => {
   const requestedCityId = String(req.params['id'] || activeCity?.city_id || 'techno_hyderabad').trim();
@@ -575,6 +668,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
     const cachedResult = SIMULATION_RESULT_CACHE.get(simCacheKey);
+    latestSimulationResult = cachedResult;
     console.log(`[SIMULATION CACHE HIT] Returning deterministic cached result for '${simCacheKey}' (<2ms retrieval).`);
     activeCity.sim_history.push(cachedResult.sim_entry);
     res.setHeader('X-Simulation-Cache', 'HIT');
@@ -609,6 +703,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
 
     // Cache deterministic result keyed by city snapshot version
     SIMULATION_RESULT_CACHE.set(simCacheKey, pipelineResult);
+    latestSimulationResult = pipelineResult;
 
     // Record simulation entry into history (baseline road edges remain untouched)
     activeCity.sim_history.push(pipelineResult.sim_entry);

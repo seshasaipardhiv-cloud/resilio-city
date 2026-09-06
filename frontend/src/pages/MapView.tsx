@@ -136,6 +136,8 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
   const [showTwinStatus, setShowTwinStatus] = useState(true);
   const [geoProfile, setGeoProfile] = useState<any>(null);
   const [cityBoundary, setCityBoundary] = useState<[number,number][] | null>(null);
+  const [resilientCorridor, setResilientCorridor] = useState<any | null>(null);
+  const [corridorNotice, setCorridorNotice] = useState<string | null>(null);
 
   // ── Production GIS & Three.js Pipeline State (STEP 6, 8, 9, 11, 12, 13) ──
   const [mapError, setMapError] = useState<string | null>(null);
@@ -215,6 +217,39 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       if (matched) setSelectedRoad(matched);
     }
     showToast(`📍 ${res.name} — ${res.source} · ${(res.confidence * 100).toFixed(0)}% confidence`, 'success');
+  };
+
+  const handleSelectResilientRoute = (route: any) => {
+    setResilientCorridor(route);
+    setSelectedRoad(null);
+    const prov = route.is_live ? 'LIVE GOOGLE ROUTE' : route.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK';
+
+    setOpStatus({
+      state: 'COMPLETE',
+      operation: 'EMERGENCY_ANALYSIS',
+      phase: 'Resilient Corridor Engaged',
+      routeAnalysisStatus: 'COMPLETE',
+      message: `3D Green Corridor active to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`,
+      timestamp: Date.now()
+    });
+
+    if (route.decodedCoordinates && route.decodedCoordinates.length >= 2) {
+      setCorridorNotice(null);
+      const mid = route.decodedCoordinates[Math.floor(route.decodedCoordinates.length / 2)];
+      setViewState((v: any) => ({
+        ...v,
+        latitude: mid[0],
+        longitude: mid[1],
+        zoom: 14.2,
+        pitch: 60,
+        bearing: -12,
+        transitionDuration: 1600,
+      }));
+      showToast(`🚑 3D Green Corridor Engaged: ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration}`, 'success');
+    } else {
+      setCorridorNotice(`ROUTE GEOMETRY UNAVAILABLE — ${prov} Active. Corridor metrics verified analytically from municipal topological graph. Zero fabricated polylines displayed.`);
+      showToast(`ℹ️ Resilient Route Selected: ${route.facilityName} (${route.routeStatus}) · Geometry modeled analytically`, 'info');
+    }
   };
 
   useEffect(() => {
@@ -1142,6 +1177,78 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       }));
     }
 
+    // ── STAGE 8: 3D RESILIENT GREEN CORRIDOR ──
+    if (resilientCorridor && resilientCorridor.decodedCoordinates && resilientCorridor.decodedCoordinates.length >= 2) {
+      const corridorPath = resilientCorridor.decodedCoordinates.map((c: [number, number]) => [c[1], c[0]]);
+      const isBlocked = resilientCorridor.routeStatus === 'BLOCKED';
+      const corridorColor: [number, number, number] = isBlocked ? [255, 59, 107] : [0, 255, 157];
+
+      // Layer 1: Wide Pulsing Ambient Glow
+      combined.push(new PathLayer({
+        id: 'green-corridor-outer-glow',
+        data: [{ path: corridorPath }],
+        getPath: (d: any) => d.path,
+        getColor: [...corridorColor, 45],
+        getWidth: 26,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+        pickable: false,
+      }));
+
+      // Layer 2: Intermediate High-Contrast Aura
+      combined.push(new PathLayer({
+        id: 'green-corridor-aura',
+        data: [{ path: corridorPath }],
+        getPath: (d: any) => d.path,
+        getColor: [...corridorColor, 130],
+        getWidth: 12,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+        pickable: false,
+      }));
+
+      // Layer 3: Solid Resilient Corridor Core Line
+      combined.push(new PathLayer({
+        id: 'green-corridor-core',
+        data: [{ path: corridorPath }],
+        getPath: (d: any) => d.path,
+        getColor: [...corridorColor, 255],
+        getWidth: 5,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+        pickable: false,
+      }));
+
+      // Destination Medical Beacon
+      const destCoord = corridorPath[corridorPath.length - 1];
+      combined.push(new ScatterplotLayer({
+        id: 'green-corridor-dest-beacon-glow',
+        data: [{ pos: destCoord }],
+        getPosition: (d: any) => d.pos,
+        getRadius: 28,
+        radiusUnits: 'pixels',
+        getFillColor: [...corridorColor, 60],
+        pickable: false,
+      } as any));
+
+      combined.push(new ScatterplotLayer({
+        id: 'green-corridor-dest-beacon-core',
+        data: [{ pos: destCoord }],
+        getPosition: (d: any) => d.pos,
+        getRadius: 14,
+        radiusUnits: 'pixels',
+        getFillColor: [...corridorColor, 240],
+        getLineColor: [255, 255, 255, 255],
+        lineWidthUnits: 'pixels',
+        getLineWidth: 3,
+        stroked: true,
+        pickable: false,
+      } as any));
+    }
+
     // Real Satellite or Carto Street Tile Layer Overlay
     if (baseMapMode === 'satellite' || baseMapMode === 'street') {
       const tileUrl = baseMapMode === 'satellite'
@@ -1166,7 +1273,7 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
     }
 
     return combined;
-  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary]);
+  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, resilientCorridor]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -2076,6 +2183,129 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         </div>
       </div>
 
+      {/* ── 3D GREEN CORRIDOR HUD ── */}
+      {resilientCorridor && (
+        <div style={{
+          position: 'fixed',
+          top: 76,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 100,
+          background: 'rgba(4, 10, 22, 0.94)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid rgba(0, 255, 157, 0.4)',
+          borderLeft: '5px solid #00ff9d',
+          borderRadius: 14,
+          padding: '12px 20px',
+          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7), 0 0 25px rgba(0, 255, 157, 0.2)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 18,
+          color: '#fff',
+          maxWidth: '92vw'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ fontSize: 24 }}>🚑</div>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 10, fontWeight: 900, color: '#00ff9d', letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                  3D GREEN CORRIDOR ENGAGED
+                </span>
+                <span style={{
+                  fontSize: 9,
+                  fontWeight: 800,
+                  padding: '1px 6px',
+                  borderRadius: 4,
+                  background: resilientCorridor.is_live ? 'rgba(66,133,244,0.2)' : resilientCorridor.is_cached ? 'rgba(0,212,255,0.2)' : 'rgba(255,217,61,0.2)',
+                  border: `1px solid ${resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'}`,
+                  color: resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'
+                }}>
+                  {resilientCorridor.is_live ? 'LIVE GOOGLE ROUTE' : resilientCorridor.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK'}
+                </span>
+              </div>
+              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 15, color: '#fff' }}>
+                {resilientCorridor.facilityName}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 16, borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: 16, fontSize: 12 }}>
+            <div>
+              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>VIABILITY</div>
+              <div style={{ fontWeight: 800, color: resilientCorridor.routeStatus === 'BLOCKED' ? 'var(--red)' : '#00ff9d' }}>
+                {resilientCorridor.routeStatus}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DISTANCE</div>
+              <div style={{ fontWeight: 800, color: '#fff' }}>{resilientCorridor.distanceKm}</div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DURATION</div>
+              <div style={{ fontWeight: 800, color: 'var(--cyan)' }}>{resilientCorridor.estimatedDuration}</div>
+            </div>
+          </div>
+
+          <button
+            onClick={() => { setResilientCorridor(null); setCorridorNotice(null); }}
+            style={{
+              background: 'rgba(255,59,107,0.15)',
+              border: '1px solid var(--red)',
+              color: 'var(--red)',
+              borderRadius: 8,
+              padding: '6px 12px',
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer'
+            }}
+          >
+            Clear Corridor
+          </button>
+        </div>
+      )}
+
+      {/* ── CORRIDOR NOTICE BANNER ── */}
+      {corridorNotice && (
+        <div style={{
+          position: 'fixed',
+          bottom: 70,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          zIndex: 100,
+          background: 'rgba(8, 14, 28, 0.95)',
+          backdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255, 217, 61, 0.5)',
+          borderLeft: '4px solid #ffd93d',
+          borderRadius: 12,
+          padding: '10px 20px',
+          boxShadow: '0 8px 30px rgba(0,0,0,0.6)',
+          color: '#ffd93d',
+          fontSize: 12,
+          fontWeight: 600,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          maxWidth: '85vw'
+        }}>
+          <span>ℹ️</span>
+          <span>{corridorNotice}</span>
+          <button
+            onClick={() => setCorridorNotice(null)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'rgba(255,255,255,0.7)',
+              cursor: 'pointer',
+              fontWeight: 800,
+              padding: '0 4px',
+              fontSize: 14
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {/* ── ROAD MODAL ── */}
       {selectedRoad && (
         <RoadModal
@@ -2084,6 +2314,8 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
           onClose={() => setSelectedRoad(null)}
           onNavigateFrom={(id, lat, lon, name) => { setNavStart({ id, lat, lon, name }); showToast(`🚀 Origin Locked: ${name}`, 'info'); }}
           onNavigateTo={(id, lat, lon, name) => { setNavEnd({ id, lat, lon, name }); showToast(`🏁 Destination Locked: ${name}`, 'info'); }}
+          onSelectResilientRoute={handleSelectResilientRoute}
+          latestSimulation={simHistory.length ? simHistory[simHistory.length - 1] : null}
         />
       )}
 

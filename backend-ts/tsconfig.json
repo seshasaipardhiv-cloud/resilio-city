@@ -41,5 +41,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true
   },
-  "include": ["server.ts", "engine/**/*", "test_simulation_engine.ts"]
+  "include": ["server.ts", "engine/**/*", "test_simulation_engine.ts", "test_stage8_resilient_routing.ts"]
 }
