@@ -222,18 +222,21 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
   const handleSelectResilientRoute = (route: any) => {
     setResilientCorridor(route);
     setSelectedRoad(null);
+    const hasPolyline = Boolean(route.polyline || (route.decodedCoordinates && route.decodedCoordinates.length >= 2));
     const prov = route.is_live ? 'LIVE GOOGLE ROUTE' : route.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK';
 
     setOpStatus({
       state: 'COMPLETE',
       operation: 'EMERGENCY_ANALYSIS',
-      phase: 'Resilient Corridor Engaged',
+      phase: hasPolyline ? '3D Green Corridor Engaged' : 'Analytical Route Selected',
       routeAnalysisStatus: 'COMPLETE',
-      message: `3D Green Corridor active to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`,
+      message: hasPolyline
+        ? `3D Green Corridor active to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`
+        : `Analytical route selected to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`,
       timestamp: Date.now()
     });
 
-    if (route.decodedCoordinates && route.decodedCoordinates.length >= 2) {
+    if (hasPolyline && route.decodedCoordinates && route.decodedCoordinates.length >= 2) {
       setCorridorNotice(null);
       const mid = route.decodedCoordinates[Math.floor(route.decodedCoordinates.length / 2)];
       setViewState((v: any) => ({
@@ -247,8 +250,8 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       }));
       showToast(`🚑 3D Green Corridor Engaged: ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration}`, 'success');
     } else {
-      setCorridorNotice(`ROUTE GEOMETRY UNAVAILABLE — ${prov} Active. Corridor metrics verified analytically from municipal topological graph. Zero fabricated polylines displayed.`);
-      showToast(`ℹ️ Resilient Route Selected: ${route.facilityName} (${route.routeStatus}) · Geometry modeled analytically`, 'info');
+      setCorridorNotice(`ROUTE GEOMETRY UNAVAILABLE — ${prov} Active. Analytical route verified from municipal graph. Zero fabricated polylines displayed.`);
+      showToast(`📊 Analytical Route Selected: ${route.facilityName} (${route.routeStatus}) · Geometry modeled analytically`, 'info');
     }
   };
 
@@ -2183,86 +2186,96 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         </div>
       </div>
 
-      {/* ── 3D GREEN CORRIDOR HUD ── */}
-      {resilientCorridor && (
-        <div style={{
-          position: 'fixed',
-          top: 76,
-          left: '50%',
-          transform: 'translateX(-50%)',
-          zIndex: 100,
-          background: 'rgba(4, 10, 22, 0.94)',
-          backdropFilter: 'blur(20px)',
-          border: '1px solid rgba(0, 255, 157, 0.4)',
-          borderLeft: '5px solid #00ff9d',
-          borderRadius: 14,
-          padding: '12px 20px',
-          boxShadow: '0 8px 32px rgba(0, 0, 0, 0.7), 0 0 25px rgba(0, 255, 157, 0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 18,
-          color: '#fff',
-          maxWidth: '92vw'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div style={{ fontSize: 24 }}>🚑</div>
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 10, fontWeight: 900, color: '#00ff9d', letterSpacing: 1.2, textTransform: 'uppercase' }}>
-                  3D GREEN CORRIDOR ENGAGED
-                </span>
-                <span style={{
-                  fontSize: 9,
-                  fontWeight: 800,
-                  padding: '1px 6px',
-                  borderRadius: 4,
-                  background: resilientCorridor.is_live ? 'rgba(66,133,244,0.2)' : resilientCorridor.is_cached ? 'rgba(0,212,255,0.2)' : 'rgba(255,217,61,0.2)',
-                  border: `1px solid ${resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'}`,
-                  color: resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'
-                }}>
-                  {resilientCorridor.is_live ? 'LIVE GOOGLE ROUTE' : resilientCorridor.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK'}
-                </span>
-              </div>
-              <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 15, color: '#fff' }}>
-                {resilientCorridor.facilityName}
-              </div>
-            </div>
-          </div>
+      {/* ── RESILIENT ROUTE / GREEN CORRIDOR HUD ── */}
+      {resilientCorridor && (() => {
+        const hasPolyline = Boolean(resilientCorridor.polyline || (resilientCorridor.decodedCoordinates && resilientCorridor.decodedCoordinates.length >= 2));
+        const hudTitle = hasPolyline ? '3D GREEN CORRIDOR ENGAGED' : 'ANALYTICAL ROUTE SELECTED';
+        const hudIcon = hasPolyline ? '🚑' : '📊';
+        const hudBorder = hasPolyline ? 'rgba(0, 255, 157, 0.4)' : 'rgba(255, 217, 61, 0.4)';
+        const hudLeftBorder = hasPolyline ? '#00ff9d' : '#ffd93d';
+        const hudGlow = hasPolyline ? 'rgba(0, 255, 157, 0.2)' : 'rgba(255, 217, 61, 0.15)';
+        const clearLabel = hasPolyline ? 'Clear Corridor' : 'Clear Route';
 
-          <div style={{ display: 'flex', gap: 16, borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: 16, fontSize: 12 }}>
-            <div>
-              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>VIABILITY</div>
-              <div style={{ fontWeight: 800, color: resilientCorridor.routeStatus === 'BLOCKED' ? 'var(--red)' : '#00ff9d' }}>
-                {resilientCorridor.routeStatus}
+        return (
+          <div style={{
+            position: 'fixed',
+            top: 76,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 100,
+            background: 'rgba(4, 10, 22, 0.94)',
+            backdropFilter: 'blur(20px)',
+            border: `1px solid ${hudBorder}`,
+            borderLeft: `5px solid ${hudLeftBorder}`,
+            borderRadius: 14,
+            padding: '12px 20px',
+            boxShadow: `0 8px 32px rgba(0, 0, 0, 0.7), 0 0 25px ${hudGlow}`,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 18,
+            color: '#fff',
+            maxWidth: '92vw'
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <div style={{ fontSize: 24 }}>{hudIcon}</div>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <span style={{ fontSize: 10, fontWeight: 900, color: hudLeftBorder, letterSpacing: 1.2, textTransform: 'uppercase' }}>
+                    {hudTitle}
+                  </span>
+                  <span style={{
+                    fontSize: 9,
+                    fontWeight: 800,
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    background: resilientCorridor.is_live ? 'rgba(66,133,244,0.2)' : resilientCorridor.is_cached ? 'rgba(0,212,255,0.2)' : 'rgba(255,217,61,0.2)',
+                    border: `1px solid ${resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'}`,
+                    color: resilientCorridor.is_live ? '#4285f4' : resilientCorridor.is_cached ? '#00d4ff' : '#ffd93d'
+                  }}>
+                    {resilientCorridor.is_live ? 'LIVE GOOGLE ROUTE' : resilientCorridor.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK'}
+                  </span>
+                </div>
+                <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 15, color: '#fff' }}>
+                  {resilientCorridor.facilityName}
+                </div>
               </div>
             </div>
-            <div>
-              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DISTANCE</div>
-              <div style={{ fontWeight: 800, color: '#fff' }}>{resilientCorridor.distanceKm}</div>
-            </div>
-            <div>
-              <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DURATION</div>
-              <div style={{ fontWeight: 800, color: 'var(--cyan)' }}>{resilientCorridor.estimatedDuration}</div>
-            </div>
-          </div>
 
-          <button
-            onClick={() => { setResilientCorridor(null); setCorridorNotice(null); }}
-            style={{
-              background: 'rgba(255,59,107,0.15)',
-              border: '1px solid var(--red)',
-              color: 'var(--red)',
-              borderRadius: 8,
-              padding: '6px 12px',
-              fontSize: 11,
-              fontWeight: 700,
-              cursor: 'pointer'
-            }}
-          >
-            Clear Corridor
-          </button>
-        </div>
-      )}
+            <div style={{ display: 'flex', gap: 16, borderLeft: '1px solid rgba(255,255,255,0.1)', paddingLeft: 16, fontSize: 12 }}>
+              <div>
+                <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>VIABILITY</div>
+                <div style={{ fontWeight: 800, color: resilientCorridor.routeStatus === 'BLOCKED' ? 'var(--red)' : resilientCorridor.routeStatus === 'MATCHING_UNCERTAIN' ? '#bd93f9' : '#00ff9d' }}>
+                  {resilientCorridor.routeStatus}
+                </div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DISTANCE</div>
+                <div style={{ fontWeight: 800, color: '#fff' }}>{resilientCorridor.distanceKm}</div>
+              </div>
+              <div>
+                <div style={{ color: 'var(--text-dim)', fontSize: 10 }}>DURATION</div>
+                <div style={{ fontWeight: 800, color: 'var(--cyan)' }}>{resilientCorridor.estimatedDuration}</div>
+              </div>
+            </div>
+
+            <button
+              onClick={() => { setResilientCorridor(null); setCorridorNotice(null); }}
+              style={{
+                background: 'rgba(255,59,107,0.15)',
+                border: '1px solid var(--red)',
+                color: 'var(--red)',
+                borderRadius: 8,
+                padding: '6px 12px',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              {clearLabel}
+            </button>
+          </div>
+        );
+      })()}
 
       {/* ── CORRIDOR NOTICE BANNER ── */}
       {corridorNotice && (

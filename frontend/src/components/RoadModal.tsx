@@ -1062,38 +1062,53 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                           </div>
 
                           {/* Action Button */}
-                          <button
-                            onClick={() => {
-                              if (onSelectResilientRoute) {
-                                onSelectResilientRoute(sel);
-                              }
-                            }}
-                            style={{
-                              marginTop: '16px',
-                              width: '100%',
-                              padding: '12px 20px',
-                              background: 'linear-gradient(135deg, rgba(0, 255, 157, 0.95) 0%, rgba(0, 190, 130, 0.95) 100%)',
-                              border: '1px solid #00ff9d',
-                              borderRadius: '10px',
-                              color: '#040b16',
-                              fontWeight: 900,
-                              fontSize: '13px',
-                              fontFamily: 'Space Grotesk',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: '10px',
-                              boxShadow: '0 4px 18px rgba(0, 255, 157, 0.35)',
-                              transition: 'all 0.2s',
-                            }}
-                          >
-                            <span>🚑</span> VIEW RESILIENT ROUTE / ENGAGE 3D GREEN CORRIDOR
-                          </button>
+                          {(() => {
+                            const hasPoly = Boolean(sel.polyline || (sel.decodedCoordinates && sel.decodedCoordinates.length >= 2));
+                            const btnLabel = hasPoly
+                              ? 'VIEW RESILIENT ROUTE / ENGAGE 3D GREEN CORRIDOR'
+                              : 'VIEW RESILIENT ROUTE / VIEW ANALYTICAL TELEMETRY';
+                            const btnIcon = hasPoly ? '🚑' : '📊';
+                            const btnBg = hasPoly
+                              ? 'linear-gradient(135deg, rgba(0, 255, 157, 0.95) 0%, rgba(0, 190, 130, 0.95) 100%)'
+                              : 'linear-gradient(135deg, rgba(255, 217, 61, 0.95) 0%, rgba(210, 170, 30, 0.95) 100%)';
+                            const btnBorder = hasPoly ? '#00ff9d' : '#ffd93d';
+                            const btnGlow = hasPoly ? 'rgba(0, 255, 157, 0.35)' : 'rgba(255, 217, 61, 0.35)';
+
+                            return (
+                              <button
+                                onClick={() => {
+                                  if (onSelectResilientRoute) {
+                                    onSelectResilientRoute(sel);
+                                  }
+                                }}
+                                style={{
+                                  marginTop: '16px',
+                                  width: '100%',
+                                  padding: '12px 20px',
+                                  background: btnBg,
+                                  border: `1px solid ${btnBorder}`,
+                                  borderRadius: '10px',
+                                  color: '#040b16',
+                                  fontWeight: 900,
+                                  fontSize: '13px',
+                                  fontFamily: 'Space Grotesk',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '10px',
+                                  boxShadow: `0 4px 18px ${btnGlow}`,
+                                  transition: 'all 0.2s',
+                                }}
+                              >
+                                <span>{btnIcon}</span> {btnLabel}
+                              </button>
+                            );
+                          })()}
 
                           {!sel.polyline && (
                             <div style={{ fontSize: 11, color: 'rgba(255,217,61,0.9)', marginTop: 8, textAlign: 'center', fontStyle: 'italic' }}>
-                              ℹ️ Resilio Modeled Fallback active: Corridor metrics verified via municipal topology. Zero fabricated polylines generated.
+                              ℹ️ Resilio Modeled Fallback active: Analytical route metrics verified via municipal topology. Zero fabricated polylines generated.
                             </div>
                           )}
                         </div>
@@ -1108,6 +1123,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                               {resilientData.routes.map((cand: any) => {
                                 const candCol = statusColors[cand.routeStatus] || '#00ff9d';
                                 const isSelected = cand.facilityId === sel.facilityId;
+                                const candHasPoly = Boolean(cand.polyline || (cand.decodedCoordinates && cand.decodedCoordinates.length >= 2));
                                 return (
                                   <div
                                     key={cand.facilityId}
@@ -1147,7 +1163,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                                           cursor: 'pointer'
                                         }}
                                       >
-                                        Inspect Corridor
+                                        {candHasPoly ? 'Inspect Corridor' : 'Inspect Route'}
                                       </button>
                                     )}
                                   </div>
