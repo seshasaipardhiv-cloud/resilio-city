@@ -71,6 +71,21 @@ export class CitySnapshotService {
   private static preparingSet: Set<string> = new Set();
   private static failedSet: Map<string, string> = new Map();
 
+  public static readonly CITY_ALIASES: Record<string, string> = {
+    'hyderabad': 'techno_hyderabad',
+    'mumbai': 'coastal_mumbai',
+    'delhi': 'nova_delhi',
+    'new_delhi': 'nova_delhi',
+    'bangalore': 'cyber_bangalore',
+    'bengaluru': 'cyber_bangalore',
+    'jaipur': 'heritage_jaipur',
+  };
+
+  public static resolveCityId(id: string): string {
+    const clean = String(id || '').trim().toLowerCase();
+    return CitySnapshotService.CITY_ALIASES[clean] || clean;
+  }
+
   private static getStorageDirectory(): string {
     const candidates = [
       path.join(process.cwd(), 'city_snapshots'),
@@ -90,7 +105,11 @@ export class CitySnapshotService {
   }
 
   private static getSnapshotFilePath(cityId: string): string {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
     const dir = CitySnapshotService.getStorageDirectory();
+    // Try resolved ID first, then original ID
+    const pathResolved = path.join(dir, `${resolvedId}.json`);
+    if (fs.existsSync(pathResolved)) return pathResolved;
     return path.join(dir, `${cityId}.json`);
   }
 
@@ -98,7 +117,8 @@ export class CitySnapshotService {
    * Check if a city snapshot is ready in memory or on disk.
    */
   public static isCityReady(cityId: string): boolean {
-    if (CitySnapshotService.memoryCache.has(cityId)) {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    if (CitySnapshotService.memoryCache.has(cityId) || CitySnapshotService.memoryCache.has(resolvedId)) {
       return true;
     }
     const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
@@ -109,9 +129,10 @@ export class CitySnapshotService {
    * Returns current status of city preparation.
    */
   public static getCityStatus(cityId: string): 'READY' | 'PREPARING' | 'FAILED' | 'NOT_INITIALIZED' {
-    if (CitySnapshotService.isCityReady(cityId)) return 'READY';
-    if (CitySnapshotService.preparingSet.has(cityId)) return 'PREPARING';
-    if (CitySnapshotService.failedSet.has(cityId)) return 'FAILED';
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    if (CitySnapshotService.isCityReady(cityId) || CitySnapshotService.isCityReady(resolvedId)) return 'READY';
+    if (CitySnapshotService.preparingSet.has(cityId) || CitySnapshotService.preparingSet.has(resolvedId)) return 'PREPARING';
+    if (CitySnapshotService.failedSet.has(cityId) || CitySnapshotService.failedSet.has(resolvedId)) return 'FAILED';
     return 'NOT_INITIALIZED';
   }
 
@@ -119,9 +140,13 @@ export class CitySnapshotService {
    * Retrieve a prepared city snapshot in <20ms from RAM or disk persistent storage.
    */
   public static getSnapshot(cityId: string): PreparedCitySnapshot | null {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
     // 1. RAM Cache check
     if (CitySnapshotService.memoryCache.has(cityId)) {
       return CitySnapshotService.memoryCache.get(cityId)!;
+    }
+    if (CitySnapshotService.memoryCache.has(resolvedId)) {
+      return CitySnapshotService.memoryCache.get(resolvedId)!;
     }
 
     // 2. Persistent Disk Cache check
@@ -132,6 +157,7 @@ export class CitySnapshotService {
         const snapshot = JSON.parse(raw) as PreparedCitySnapshot;
         if (snapshot && snapshot.edges && snapshot.edges.length > 0) {
           CitySnapshotService.memoryCache.set(cityId, snapshot);
+          CitySnapshotService.memoryCache.set(resolvedId, snapshot);
           return snapshot;
         }
       } catch (err: any) {
@@ -147,7 +173,9 @@ export class CitySnapshotService {
    */
   public static saveSnapshot(snapshot: PreparedCitySnapshot): void {
     const cityId = snapshot.city_id;
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
     CitySnapshotService.memoryCache.set(cityId, snapshot);
+    CitySnapshotService.memoryCache.set(resolvedId, snapshot);
 
     const dir = CitySnapshotService.getStorageDirectory();
     if (!fs.existsSync(dir)) {

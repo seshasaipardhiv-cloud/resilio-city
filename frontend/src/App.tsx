@@ -5,6 +5,7 @@ import PetitionPage from './pages/PetitionPage';
 import AdminDashboard from './pages/AdminDashboard';
 import Landing from './pages/Landing';
 import MapView from './pages/MapView';
+import CityTransition, { type CityTransitionReadyPayload } from './components/CityTransition';
 import { initProductionPrewarm } from './utils/prewarm';
 import './index.css';
 
@@ -14,6 +15,7 @@ export type Page =
   | 'petition'
   | 'admin'
   | 'landing'
+  | 'transition'
   | 'map';
 
 interface AuthState {
@@ -27,6 +29,8 @@ export default function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
   const [activeCityId, setActiveCityId] = useState<string | null>(null);
   const [activeCityName, setActiveCityName] = useState<string>('');
+  const [transitionCity, setTransitionCity] = useState<{ id: string; name: string } | null>(null);
+  const [preloadedCityData, setPreloadedCityData] = useState<CityTransitionReadyPayload | null>(null);
 
   // Pre-warm backend and restore session on load
   useEffect(() => {
@@ -69,10 +73,21 @@ export default function App() {
     setPage('entry');
   };
 
-  const goToMap = (cityId: string, cityName: string) => {
-    setActiveCityId(cityId);
-    setActiveCityName(cityName);
+  const handleSelectCity = (cityId: string, cityName: string) => {
+    setTransitionCity({ id: cityId, name: cityName });
+    setPage('transition');
+  };
+
+  const handleTransitionReady = (payload: CityTransitionReadyPayload) => {
+    setActiveCityId(payload.cityId);
+    setActiveCityName(payload.cityName);
+    setPreloadedCityData(payload);
     setPage('map');
+  };
+
+  const handleTransitionCancel = () => {
+    setTransitionCity(null);
+    setPage('landing');
   };
 
   // ─── Entry page: Visit Website → Auth → Landing, Petition → Petition form ──
@@ -128,7 +143,18 @@ export default function App() {
       <AdminDashboard
         token={auth.token}
         onLogout={handleLogout}
-        onGoToCity={goToMap}
+        onGoToCity={handleSelectCity}
+      />
+    );
+  }
+
+  if (page === 'transition' && transitionCity) {
+    return (
+      <CityTransition
+        cityId={transitionCity.id}
+        cityName={transitionCity.name}
+        onReady={handleTransitionReady}
+        onCancel={handleTransitionCancel}
       />
     );
   }
@@ -170,7 +196,7 @@ export default function App() {
             >Logout</button>
           </div>
         )}
-        <Landing onSelectCity={goToMap} />
+        <Landing onSelectCity={handleSelectCity} />
       </>
     );
   }
@@ -183,6 +209,8 @@ export default function App() {
         <MapView
           cityId={activeCityId}
           cityName={activeCityName}
+          preloadedData={preloadedCityData}
+          onSwitchCity={handleSelectCity}
           onBack={() => setPage('landing')}
         />
       </>

@@ -1,7 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import axios from 'axios';
 import { GraphNode, GraphEdge } from './types.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /**
  * Production Geospatial Municipal Boundary Polygon Clipper Engine
@@ -9,14 +13,45 @@ import { GraphNode, GraphEdge } from './types.js';
  * ray-casting intersection against official OpenStreetMap MultiPolygon municipal administrative boundaries.
  */
 
+export type BoundarySource = 'DATAMEET_OFFICIAL_WARDS' | 'OSM_ADMIN_RELATION' | 'NOMINATIM_POLYGON' | 'GEOMETRIC_FALLBACK';
+
+export interface MunicipalBoundaryMetadata {
+  city_id: string;
+  boundary_geometry: any;
+  boundary_source: BoundarySource;
+  boundary_version: string;
+  boundary_fetched_at: string;
+  boundary_crs: 'EPSG:4326';
+  boundary_confidence: number;
+  bbox: [number, number, number, number]; // [minLat, minLon, maxLat, maxLon]
+  area_sq_km?: number;
+  coordinates?: any;
+  type?: string;
+}
+
+export type RoadBoundaryStatus = 'INSIDE' | 'CROSSING_BOUNDARY' | 'OUTSIDE';
+
 export class MunicipalBoundaryClipper {
-  private static readonly POLYGON_CACHE_DIR = path.join(process.cwd(), 'municipal_polygons_cache');
+  public static getPolygonCacheDir(): string {
+    const candidates = [
+      path.join(process.cwd(), 'backend-ts', 'municipal_polygons_cache'),
+      path.join(process.cwd(), 'municipal_polygons_cache'),
+      path.join(__dirname, '..', 'municipal_polygons_cache'),
+      path.join(__dirname, '..', '..', 'backend-ts', 'municipal_polygons_cache'),
+    ];
+    for (const d of candidates) {
+      if (fs.existsSync(d)) return d;
+    }
+    const def = candidates[0]!;
+    try { fs.mkdirSync(def, { recursive: true }); } catch {}
+    return def;
+  }
 
   /**
    * Ray-casting point-in-polygon algorithm for standard GeoJSON Polygon rings.
    * polyCoords: array of rings, where ring [0] is the outer boundary perimeter [ [lon, lat], [lon, lat], ... ]
    */
-  private static isPointInPolygon(lat: number, lon: number, polyCoords: number[][][]): boolean {
+  public static isPointInPolygon(lat: number, lon: number, polyCoords: number[][][]): boolean {
     if (!polyCoords || polyCoords.length === 0 || !polyCoords[0]) return false;
     const ring = polyCoords[0];
     if (!ring) return false;
@@ -37,7 +72,7 @@ export class MunicipalBoundaryClipper {
   /**
    * Evaluates coordinate containment across complex GeoJSON MultiPolygon structures (island archipelagos, exclaves)
    */
-  private static isPointInMultiPolygon(lat: number, lon: number, multiCoords: number[][][][]): boolean {
+  public static isPointInMultiPolygon(lat: number, lon: number, multiCoords: number[][][][]): boolean {
     if (!multiCoords || !Array.isArray(multiCoords)) return false;
     for (const poly of multiCoords) {
       if (poly && this.isPointInPolygon(lat, lon, poly)) return true;
@@ -48,7 +83,7 @@ export class MunicipalBoundaryClipper {
   /**
    * Check if latitude/longitude coordinate point resides inside the retrieved GeoJSON geometry
    */
-  private static isPointInsideGeometry(lat: number, lon: number, geometry: { type: string; coordinates: any }): boolean {
+  public static isPointInsideGeometry(lat: number, lon: number, geometry: { type: string; coordinates: any }): boolean {
     if (!geometry || !geometry.type || !geometry.coordinates) return true;
     if (geometry.type === 'Polygon') {
       return this.isPointInPolygon(lat, lon, geometry.coordinates);
@@ -59,23 +94,89 @@ export class MunicipalBoundaryClipper {
   }
 
   /**
+   * Compute standard bounding box [minLat, minLon, maxLat, maxLon] from geometry coordinates
+   */
+  public static computeGeometryBbox(geometry: any): [number, number, number, number] {
+    if (!geometry || !geometry.coordinates) return [0, 0, 0, 0];
+    let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+    const checkPt = (pt: any) => {
+      if (Array.isArray(pt) && typeof pt[0] === 'number' && typeof pt[1] === 'number') {
+        const lon = pt[0], lat = pt[1];
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+      } else if (Array.isArray(pt)) {
+        for (const sub of pt) checkPt(sub);
+      }
+    };
+    checkPt(geometry.coordinates);
+    return [minLat, minLon, maxLat, maxLon];
+  }
+
+  /**
+   * Evaluate road segment spatial relationship to municipal boundary
+   */
+  public static classifyRoadSegment(
+    edge: GraphEdge,
+    nodes: Record<string, GraphNode>,
+    geometry: any
+  ): RoadBoundaryStatus {
+    if (!geometry) return 'INSIDE';
+    const sNode = nodes[edge.source];
+    const tNode = nodes[edge.target];
+    const sIn = sNode ? this.isPointInsideGeometry(sNode.lat, sNode.lon, geometry) : false;
+    const tIn = tNode ? this.isPointInsideGeometry(tNode.lat, tNode.lon, geometry) : false;
+
+    if (sIn && tIn) return 'INSIDE';
+    if (sIn || tIn) return 'CROSSING_BOUNDARY';
+
+    // Check intermediate polyline points
+    if (edge.polyline && edge.polyline.length > 0) {
+      let anyMidIn = false;
+      for (const pt of edge.polyline) {
+        if (pt && pt.length >= 2 && this.isPointInsideGeometry(pt[1]!, pt[0]!, geometry)) {
+          anyMidIn = true;
+          break;
+        }
+      }
+      if (anyMidIn) return 'CROSSING_BOUNDARY';
+    }
+
+    return 'OUTSIDE';
+  }
+
+  /**
    * Retrieve official OpenStreetMap administrative boundary polygon from disk cache or Nominatim API
    */
   public static async fetchMunicipalPolygon(cityId: string, muniName: string, stateName: string): Promise<any | null> {
-    if (!fs.existsSync(this.POLYGON_CACHE_DIR)) {
-      fs.mkdirSync(this.POLYGON_CACHE_DIR, { recursive: true });
-    }
-    const localPath = path.join(this.POLYGON_CACHE_DIR, `${cityId}.json`);
+    const cacheDir = this.getPolygonCacheDir();
+    const aliases: Record<string, string> = {
+      'hyderabad': 'techno_hyderabad',
+      'mumbai': 'coastal_mumbai',
+      'delhi': 'nova_delhi',
+      'new_delhi': 'nova_delhi',
+      'bangalore': 'cyber_bangalore',
+      'bengaluru': 'cyber_bangalore',
+      'jaipur': 'heritage_jaipur',
+    };
+    const resolvedId = aliases[cityId.toLowerCase()] || cityId;
+    const candidatePaths = [
+      path.join(cacheDir, `${resolvedId}.json`),
+      path.join(cacheDir, `${cityId}.json`)
+    ];
 
     // 1. Check local polygon cache
-    if (fs.existsSync(localPath)) {
-      try {
-        const cached = JSON.parse(fs.readFileSync(localPath, 'utf-8'));
-        if (cached && (cached.type === 'Polygon' || cached.type === 'MultiPolygon')) {
-          return cached;
+    for (const localPath of candidatePaths) {
+      if (fs.existsSync(localPath)) {
+        try {
+          const cached = JSON.parse(fs.readFileSync(localPath, 'utf-8'));
+          if (cached && (cached.type === 'Polygon' || cached.type === 'MultiPolygon')) {
+            return cached;
+          }
+        } catch (err: any) {
+          console.warn(`[Boundary Clipper] Cache read error for ${localPath}: ${err.message}`);
         }
-      } catch (err: any) {
-        console.warn(`[Boundary Clipper] Cache read error for ${cityId}: ${err.message}`);
       }
     }
 
@@ -124,7 +225,8 @@ export class MunicipalBoundaryClipper {
           );
           if (polyFeature && polyFeature.geometry) {
             console.log(`[Geospatial Boundary Clipper] Successfully discovered ${polyFeature.geometry.type} boundary for ${cleanName} (${polyFeature.properties?.display_name || q}). Saving to disk cache.`);
-            fs.writeFileSync(localPath, JSON.stringify(polyFeature.geometry), 'utf-8');
+            const savePath = candidatePaths[0]!;
+            fs.writeFileSync(savePath, JSON.stringify(polyFeature.geometry), 'utf-8');
             return polyFeature.geometry;
           }
         }
@@ -208,5 +310,45 @@ export class MunicipalBoundaryClipper {
     }
 
     return { nodes: clippedNodes, edges: clippedEdges };
+  }
+
+  /**
+   * Fetch complete municipal boundary metadata for a city
+   */
+  public static async fetchMunicipalBoundaryMetadata(
+    cityId: string,
+    muniName: string,
+    stateName: string
+  ): Promise<MunicipalBoundaryMetadata> {
+    const geometry = await this.fetchMunicipalPolygon(cityId, muniName, stateName);
+    const bbox = geometry ? this.computeGeometryBbox(geometry) : [0, 0, 0, 0];
+    let source: BoundarySource = 'NOMINATIM_POLYGON';
+    let confidence = 0.85;
+
+    if (cityId === 'coimbatore') {
+      source = 'DATAMEET_OFFICIAL_WARDS';
+      confidence = 0.98;
+    } else if (geometry) {
+      source = 'OSM_ADMIN_RELATION';
+      confidence = 0.92;
+    } else {
+      source = 'GEOMETRIC_FALLBACK';
+      confidence = 0.70;
+    }
+
+    const coords = geometry?.coordinates?.[0] || geometry?.coordinates || [];
+
+    return {
+      city_id: cityId,
+      boundary_geometry: geometry,
+      boundary_source: source,
+      boundary_version: '2026.09-v1',
+      boundary_fetched_at: new Date().toISOString(),
+      boundary_crs: 'EPSG:4326',
+      boundary_confidence: confidence,
+      bbox: bbox as [number, number, number, number],
+      coordinates: coords,
+      type: geometry?.type || 'Polygon',
+    };
   }
 }

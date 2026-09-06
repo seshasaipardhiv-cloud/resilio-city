@@ -157,21 +157,8 @@ export default function Landing({ onSelectCity }: Props) {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  const handleSelect = async (city: CityCard) => {
-    // Instant restore if city is in Stage 5 client cache (<5ms)
-    if (getCachedCity(city.id)) {
-      onSelectCity(city.id, city.name);
-      return;
-    }
-    setLoadingCity(city.id);
-    setLoadingStage(`Syncing municipal snapshot for ${city.name}...`);
-    try {
-      await axios.get(`${API}/city/${city.id}/resolve?name=${encodeURIComponent(city.name)}`, { timeout: 15000 }).catch(() => null);
-      await axios.get(`${API}/city/${city.id}/load?name=${encodeURIComponent(city.name)}`, { timeout: 120000 }).catch(() => null);
-    } finally {
-      setLoadingCity(null);
-      onSelectCity(city.id, city.name);
-    }
+  const handleSelect = (city: CityCard) => {
+    onSelectCity(city.id, city.name);
   };
 
   const rciColor = (rci: number) => rci >= 75 ? '#00ff9d' : rci >= 55 ? '#ffd200' : rci >= 35 ? '#ff8c00' : '#ff2850';

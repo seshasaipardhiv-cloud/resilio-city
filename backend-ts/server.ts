@@ -25,6 +25,7 @@ import { analyzeResilientEmergencyRoutes } from './engine/resilient_routing_engi
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
 import { MultiHazardEngine } from './engine/multi_hazard_engine.js';
+import { MunicipalBoundaryClipper, MunicipalBoundaryMetadata } from './engine/boundary_clipper.js';
 import compression from 'compression';
 
 /**
@@ -103,6 +104,21 @@ function damageTypeForHazard(hazard: string, noiseVal: number): string {
 app.get('/health', (_req: Request, res: Response): void => {
   res.json({ status: 'ok', server: 'Resilio City TS API v2.0', activeCity: activeCity?.city_id ?? null, ts: Date.now() });
 });
+
+export const CITY_ID_ALIASES: Record<string, string> = {
+  'hyderabad': 'techno_hyderabad',
+  'mumbai': 'coastal_mumbai',
+  'delhi': 'nova_delhi',
+  'new_delhi': 'nova_delhi',
+  'bangalore': 'cyber_bangalore',
+  'bengaluru': 'cyber_bangalore',
+  'jaipur': 'heritage_jaipur',
+};
+
+export function normalizeCityId(id: string): string {
+  const clean = String(id || '').trim().toLowerCase();
+  return CITY_ID_ALIASES[clean] || clean;
+}
 
 // ── 2. List ALL Cities (from MUNICIPAL_BOUNDARIES — 60+ cities) ───────────
 // Real city names, clean icons, and authoritative state subtitles:
@@ -211,17 +227,18 @@ function resetRoadsToHealthyBaseline(city: any): void {
 }
 
 const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
-  const cityId = String(req.params['id'] || '').trim();
+  const rawCityId = String(req.params['id'] || '').trim();
+  const cityId = normalizeCityId(rawCityId);
   const cityNameHint = String(req.query['name'] || cityId.replace(/_/g, ' '));
 
   // If not in static registry, attempt dynamic resolution
-  if (!CITY_OSM_CONFIG[cityId] && !CITY_CONFIGS[cityId]) {
+  if (!CITY_OSM_CONFIG[cityId] && !CITY_CONFIGS[cityId] && !MUNICIPAL_BOUNDARIES[cityId]) {
     console.log(`[City Loader] '${cityId}' not in static registry — attempting dynamic Nominatim resolution...`);
     try {
       const resolved = await resolveDynamicMunicipality(cityId, cityNameHint);
       if (!resolved) {
         res.status(404).json({
-          detail: `Municipality '${cityNameHint}' (id: '${cityId}') could not be resolved from OpenStreetMap. Verify the city name is a valid Indian Urban Local Body.`,
+          detail: `Municipality '${cityNameHint}' (id: '${rawCityId}') could not be resolved from OpenStreetMap. Verify the city name is a valid Indian Urban Local Body.`,
           suggestion: `Try /cities/search?q=${encodeURIComponent(cityNameHint)} to find the correct city ID.`
         });
         return;
@@ -262,37 +279,48 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
   resetRoadsToHealthyBaseline(activeCity);
 
   // Invalidate cached GeoJSON if city has switched
-  if (cachedGeoJSONCityId !== cityId) {
+  if (cachedGeoJSONCityId !== cityId && cachedGeoJSONCityId !== rawCityId) {
     cachedGeoJSONFeatures = null;
     cachedGeoJSONCityId = null;
   }
+
+  const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+  const muniState = muniConfig?.state || 'India';
+  const boundaryMetadata = await MunicipalBoundaryClipper.fetchMunicipalBoundaryMetadata(cityId, activeCity.city_name, muniState);
 
   res.json({
     message: `Real City '${activeCity.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.`,
     nodes: snapshot.total_nodes,
     roads: snapshot.total_roads,
-    city_id: snapshot.city_id,
+    city_id: rawCityId,
+    resolved_city_id: cityId,
     city_name: snapshot.city_name,
+    snapshot_version: snapshot.version || '4.0.0-snapshot',
+    center_lat: snapshot.center_lat || muniConfig?.center_lat || 17.432,
+    center_lon: snapshot.center_lon || muniConfig?.center_lon || 78.411,
+    bbox: snapshot.bbox || muniConfig?.bbox,
     source: 'City Snapshot Service (Persistent Snapshot Storage)',
     status: 'READY',
     cache_status: 'ready',
     satellite_telemetry: snapshot.satellite_telemetry,
     baseline_metrics: snapshot.baseline_metrics,
+    boundary_metadata: boundaryMetadata,
   });
 };
 
 // ── 3. City Snapshot Preparation Status (/city/:id/status) ────────────────────
-app.get(['/city/:id/status', '/cities/:id/status'], (req: Request, res: Response): void => {
-  const cityId = String(req.params['id'] || '').trim();
+app.get(['/api/cities/:id/status', '/api/city/:id/status', '/city/:id/status', '/cities/:id/status'], (req: Request, res: Response): void => {
+  const rawCityId = String(req.params['id'] || '').trim();
+  const cityId = normalizeCityId(rawCityId);
   const status = CitySnapshotService.getCityStatus(cityId);
   res.json({
-    city_id: cityId,
+    city_id: rawCityId,
+    resolved_city_id: cityId,
     status,
     is_ready: status === 'READY'
   });
 });
-app.get('/cities/:id/load', handleLoadCity);
-app.get('/city/:id/load', handleLoadCity);
+app.get(['/api/cities/:id/load', '/api/city/:id/load', '/cities/:id/load', '/city/:id/load'], handleLoadCity);
 
 // ── 5. Get City GeoJSON — Full polyline preserved with optimized properties & 5-dec coordinate precision ────
 app.get('/city', (req: Request, res: Response): void => {
@@ -387,7 +415,161 @@ app.get('/city', (req: Request, res: Response): void => {
   res.json({ type: 'FeatureCollection', features, satellite_telemetry: activeCity.satellite_telemetry });
 });
 
-// ── 5b. Building Footprints GeoJSON ─────────────────────────────────────────
+// ── 5a. City-Specific Boundary GeoJSON & Metadata ────────────────────────────
+app.get(['/api/cities/:id/boundary', '/cities/:id/boundary', '/api/city/:id/boundary', '/city/:id/boundary'], async (req: Request, res: Response): Promise<void> => {
+  const rawCityId = String(req.params['id'] || '').trim();
+  const cityId = normalizeCityId(rawCityId);
+  const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+  const name = muniConfig?.name || cityId;
+  const state = muniConfig?.state || 'India';
+  try {
+    const meta = await MunicipalBoundaryClipper.fetchMunicipalBoundaryMetadata(cityId, name, state);
+    const geometry = meta.boundary_geometry;
+    const coordinates = meta.coordinates || geometry?.coordinates?.[0] || geometry?.coordinates || [];
+    res.json({
+      ...meta,
+      city_id: rawCityId,
+      resolved_city_id: cityId,
+      coordinates,
+      type: meta.type || geometry?.type || 'Polygon'
+    });
+  } catch (err: any) {
+    res.status(500).json({ detail: `Failed to fetch boundary: ${err.message}` });
+  }
+});
+
+// ── 5b. City-Specific Road Network GeoJSON (Direct by cityId, preventing race conditions) ────
+app.get(['/api/cities/:id/geojson', '/cities/:id/geojson', '/api/city/:id/geojson', '/city/:id/geojson'], async (req: Request, res: Response): Promise<void> => {
+  const rawCityId = String(req.params['id'] || '').trim();
+  const cityId = normalizeCityId(rawCityId);
+  const generation = req.headers['x-request-generation'] || '1';
+  const clipToBoundary = req.query['clipped'] === 'true';
+
+  let cityEdges: any[] = [];
+  let cityNodes: Record<string, any> = {};
+  let snapshotVersion = '4.0.0-snapshot';
+
+  if (activeCity && (activeCity.city_id === cityId || activeCity.city_id === rawCityId)) {
+    cityEdges = activeCity.edges;
+    cityNodes = activeCity.nodes;
+    snapshotVersion = activeCity.version || '4.0.0-snapshot';
+  } else {
+    let snapshot = CitySnapshotService.getSnapshot(cityId);
+    if (!snapshot) {
+      const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+      if (muniConfig) {
+        try {
+          console.log(`[GeoJSON Endpoint] Preparing snapshot on-demand for '${cityId}'...`);
+          snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId, muniConfig.name || cityId);
+        } catch (prepErr: any) {
+          console.error(`[GeoJSON Endpoint] Preparation failed for '${cityId}':`, prepErr?.message);
+        }
+      }
+    }
+
+    if (!snapshot) {
+      res.status(404).json({
+        detail: `Road network snapshot unavailable for city '${rawCityId}'. Preparation required.`,
+        error: 'ROAD NETWORK PREPARATION REQUIRED',
+        reason: 'snapshot unavailable',
+        city_id: rawCityId
+      });
+      return;
+    }
+    cityEdges = snapshot.edges;
+    cityNodes = snapshot.nodes;
+    snapshotVersion = snapshot.version || '4.0.0-snapshot';
+  }
+
+  // Fetch boundary if clipping requested
+  let boundaryGeom: any = null;
+  if (clipToBoundary) {
+    const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+    boundaryGeom = await MunicipalBoundaryClipper.fetchMunicipalPolygon(cityId, muniConfig?.name || cityId, muniConfig?.state || 'India');
+  }
+
+  let features = cityEdges.map((edge: any) => {
+    const u = cityNodes[edge.source], v = cityNodes[edge.target];
+    if (!u || !v) return null;
+    let rawCoords: number[][];
+    if (edge.polyline && Array.isArray(edge.polyline) && edge.polyline.length >= 2) {
+      rawCoords = edge.polyline.filter((pt: any) =>
+        Array.isArray(pt) && pt.length >= 2 &&
+        typeof pt[0] === 'number' && typeof pt[1] === 'number' &&
+        isFinite(pt[0]) && isFinite(pt[1]) &&
+        pt[0] >= -180 && pt[0] <= 180 &&
+        pt[1] >= -90 && pt[1] <= 90
+      );
+      if (rawCoords.length < 2) rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
+    } else {
+      rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
+    }
+
+    const coordinates = rawCoords.map(([lon, lat]) => [
+      Math.round(lon! * 100000) / 100000,
+      Math.round(lat! * 100000) / 100000
+    ]);
+
+    const boundaryStatus = boundaryGeom ? MunicipalBoundaryClipper.classifyRoadSegment(edge, cityNodes, boundaryGeom) : 'INSIDE';
+
+    return {
+      type: 'Feature',
+      id: edge.id,
+      geometry: { type: 'LineString', coordinates },
+      properties: {
+        id: edge.id,
+        osm_id: edge.osm_id || edge.id,
+        road_name: edge.road_name || edge.name || 'Municipal Corridor',
+        name: edge.name || edge.road_name || 'Municipal Corridor',
+        highway_class: edge.highway_class || edge.highway_type || 'residential',
+        type: edge.type || edge.highway_class || 'road_segment',
+        length_meters: Math.round(edge.length_meters || edge.length || 100),
+        lanes: edge.lanes || 2,
+        width: edge.width || 12,
+        speed_limit_kmh: edge.speed_limit_kmh || edge.speed_limit || 50,
+        surface: edge.surface || 'asphalt',
+        rci: Math.round(edge.rci || 85),
+        failure_probability: edge.failure_probability || 0.04,
+        criticality: edge.criticality || 0.5,
+        damage_type: edge.damage_type || 'none',
+        damage_state: edge.damage_state || 'none',
+        is_bridge: Boolean(edge.is_bridge),
+        is_tunnel: Boolean(edge.is_tunnel),
+        flood_vulnerability: edge.flood_vulnerability || edge.flood_risk || 0.1,
+        earthquake_vulnerability: edge.earthquake_vulnerability || edge.earthquake_risk || 0.1,
+        maintenance_cost: edge.maintenance_cost || 450000,
+        repair_cost: edge.repair_cost || 3500000,
+        upgrade_cost: edge.upgrade_cost || 8500000,
+        construction_year: edge.construction_year || 2018,
+        source: edge.source,
+        target: edge.target,
+        city_id: rawCityId,
+        boundary_status: boundaryStatus
+      }
+    };
+  }).filter(Boolean);
+
+  if (clipToBoundary) {
+    features = features.filter((f: any) => f.properties.boundary_status !== 'OUTSIDE');
+  }
+
+  res.setHeader('X-City-ID', rawCityId);
+  res.setHeader('X-Resolved-City-ID', cityId);
+  res.setHeader('X-Snapshot-Version', snapshotVersion);
+  res.setHeader('X-Request-Generation', String(generation));
+  res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+  res.json({
+    type: 'FeatureCollection',
+    city_id: rawCityId,
+    resolved_city_id: cityId,
+    snapshot_version: snapshotVersion,
+    request_generation: generation,
+    total_features: features.length,
+    features
+  });
+});
+
+// ── 5c. Building Footprints GeoJSON ─────────────────────────────────────────
 app.get('/city/buildings', (_req: Request, res: Response): void => {
   if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
   const cityId = activeCity.city_id;
@@ -458,7 +640,7 @@ app.get('/city/road/:road_id/geojson', (req: Request, res: Response): void => {
 });
 
 // ── 9. Emergency Services List (Static Facility Registry — Cached) ─────────
-app.get('/city/emergency-services', (_req: Request, res: Response): void => {
+app.get(['/city/emergency-services', '/cities/emergency-services', '/emergency/facilities', '/api/cities/:id/emergency-services', '/city/:id/emergency-services'], (_req: Request, res: Response): void => {
   if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
   res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
   res.setHeader('ETag', `W/"emerg_${activeCity.city_id}_${activeCity.emergency_services.length}"`);
@@ -1108,45 +1290,7 @@ app.get('/cities/all', (_req: Request, res: Response): void => {
   res.json({ count: index.length, cities: index });
 });
 
-// ── NEW: City Administrative Boundary Polygon (/city/:id/boundary) ──────────
-// Returns the official OSM municipal boundary polygon from the polygon cache
-app.get('/city/:id/boundary', async (req: Request, res: Response): Promise<void> => {
-  const cityId = String(req.params['id'] || '');
-  // Check polygon cache from boundary_clipper
-  const cacheDir = path.join(process.cwd(), 'municipal_polygons_cache');
-  const cacheFile = path.join(cacheDir, `${cityId}.json`);
-
-  if (fs.existsSync(cacheFile)) {
-    try {
-      const raw = JSON.parse(fs.readFileSync(cacheFile, 'utf-8'));
-      // raw is a GeoJSON polygon with coordinates[0] being the outer ring
-      const coords = raw.coordinates?.[0] || raw.geometry?.coordinates?.[0];
-      if (coords && Array.isArray(coords) && coords.length >= 3) {
-        res.json({ cityId, type: 'Polygon', coordinates: coords });
-        return;
-      }
-    } catch { /* fallback */ }
-  }
-
-  // Try bounding box fallback from MUNICIPAL_BOUNDARIES
-  const muni = MUNICIPAL_BOUNDARIES[cityId] || CITY_OSM_CONFIG[cityId];
-  if (muni && muni.bbox) {
-    const [minLon, minLat, maxLon, maxLat] = muni.bbox;
-    // Pad slightly for display
-    const pad = 0.01;
-    res.json({
-      cityId, type: 'BBox',
-      coordinates: [
-        [minLon - pad, minLat - pad], [maxLon + pad, minLat - pad],
-        [maxLon + pad, maxLat + pad], [minLon - pad, maxLat + pad],
-        [minLon - pad, minLat - pad]
-      ]
-    });
-    return;
-  }
-
-  res.status(404).json({ error: `No boundary polygon found for '${cityId}'` });
-});
+// ── NOTE: City Administrative Boundary Polygon handled by unified endpoint at Section 5a
 
 
 

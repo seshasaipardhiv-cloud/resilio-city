@@ -12,7 +12,13 @@ import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-interface Props { cityId: string; cityName: string; onBack: () => void; }
+interface Props {
+  cityId: string;
+  cityName: string;
+  preloadedData?: any;
+  onSwitchCity?: (cityId: string, cityName: string) => void;
+  onBack: () => void;
+}
 
 const HAZARD_EMOJIS: Record<string, string> = {
   Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Heatwave: '🔥', Industrial: '🏭'
@@ -73,11 +79,11 @@ export interface OperationStatus {
   timestamp: number;
 }
 
-export default function MapView({ cityId, cityName, onBack }: Props) {
+export default function MapView({ cityId, cityName, preloadedData, onSwitchCity, onBack }: Props) {
   const initialCached = getCachedCity(cityId);
   const [geoData, setGeoData]         = useState<any>(initialCached ? initialCached.geoData : null);
   const [analysis, setAnalysis]       = useState<any>(initialCached ? initialCached.analysis : null);
-  const [loading, setLoading]         = useState(!initialCached);
+  const [loading, setLoading]         = useState(!initialCached && !preloadedData);
   const [loadMsg, setLoadMsg]         = useState('');
   const [opStatus, setOpStatus]       = useState<OperationStatus>(initialCached ? {
     state: 'IDLE',
@@ -373,11 +379,91 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
     return () => clearInterval(int);
   }, []);
 
+  const resetCityDependentState = useCallback(() => {
+    setSimHistory([]);
+    setSim(false);
+    setOpt(false);
+    setSelectedRoad(null);
+    setActiveEventIdx(null);
+    setRepairReport(null);
+    setCascadeAnalysis(null);
+    setShowCascade(false);
+    setNavStart(null);
+    setNavEnd(null);
+    setRouteData(null);
+    setResilientCorridor(null);
+    setCorridorNotice(null);
+    setShowMultiHazardPanel(false);
+    setMultiHazardMapLayer('none');
+    setCriticalRoadIdsSet(new Set());
+    setSearchQuery('');
+    setSearchResults([]);
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setMapError(null);
+    resetCityDependentState();
     console.log('====================================================');
     console.log(`[STAGE 1: City Selection] City ID: ${cityId}, City Name: ${cityName}`);
+
+    // Check preloadedData from dedicated atomic transition
+    if (preloadedData && preloadedData.cityId === cityId) {
+      console.log(`[STAGE 1: Preloaded Atomic Twin] Initializing '${cityName}' from transition payload...`);
+      setGeoData(preloadedData.geoData);
+      const bounds = fitBounds(
+        preloadedData.validated.minLon,
+        preloadedData.validated.minLat,
+        preloadedData.validated.maxLon,
+        preloadedData.validated.maxLat,
+        window.innerWidth,
+        window.innerHeight
+      );
+      setViewState(v => ({
+        ...v,
+        longitude: bounds.longitude,
+        latitude: bounds.latitude,
+        zoom: bounds.zoom,
+        pitch: bounds.pitch,
+        bearing: bounds.bearing,
+        transitionDuration: 800
+      } as any));
+
+      if (!threeEngineRef.current) {
+        threeEngineRef.current = new ThreeGISRendererEngine(window.innerWidth, window.innerHeight);
+        if (threeCanvasRef.current) {
+          threeEngineRef.current.attachRenderer(threeCanvasRef.current);
+        }
+      }
+      threeEngineRef.current.buildRoadGeometryAsync(preloadedData.validated.validRoads, preloadedData.validated.centerLon, preloadedData.validated.centerLat);
+
+      setPipelineStats({
+        roadCount: preloadedData.validated.validRoads.length,
+        nodeCount: preloadedData.validated.nodeCount,
+        center: [preloadedData.validated.centerLon, preloadedData.validated.centerLat],
+        backendStatus: 'ONLINE (Atomic City Transition)',
+        geometryStatus: `RESTORED (${preloadedData.validated.skippedCount || 0} anomalies skipped)`
+      });
+
+      if (preloadedData.analysis) setAnalysis(preloadedData.analysis);
+      if (preloadedData.emergencyServices) setEmergencySvcs(preloadedData.emergencyServices);
+      if (preloadedData.boundary) setCityBoundary(preloadedData.boundary);
+
+      setOpStatus({
+        state: 'IDLE',
+        operation: 'CITY_LOAD',
+        phase: 'Ready',
+        phaseStep: 5,
+        totalRoads: preloadedData.validated.validRoads.length,
+        isCached: preloadedData.isCached,
+        snapshotVersion: preloadedData.snapshotVersion || '4.0.0-snapshot',
+        message: `Active twin '${cityName}' ready (${preloadedData.validated.validRoads.length.toLocaleString()} verified corridors).`,
+        timestamp: Date.now()
+      });
+
+      setLoading(false);
+      return;
+    }
 
     // Check client-side in-memory cache for instant navigation
     const cached = getCachedCity(cityId);
@@ -1151,12 +1237,35 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       } as any) as any);
     }
 
-    // ── CITY ADMINISTRATIVE BOUNDARY ── Official municipal border from OSM/govt data
-    if (cityBoundary && cityBoundary.length >= 3) {
+    // ── CITY ADMINISTRATIVE BOUNDARY ── Official municipal border
+    const boundaryPaths: Array<{ path: [number, number][] }> = [];
+    if (cityBoundary) {
+      if (Array.isArray(cityBoundary) && cityBoundary.length >= 3 && typeof cityBoundary[0][0] === 'number') {
+        boundaryPaths.push({ path: [...cityBoundary, cityBoundary[0]] });
+      } else if (cityBoundary.type === 'Polygon' && Array.isArray(cityBoundary.coordinates)) {
+        for (const ring of cityBoundary.coordinates) {
+          if (Array.isArray(ring) && ring.length >= 3) {
+            boundaryPaths.push({ path: ring.map((pt: any) => [pt[0], pt[1]]) });
+          }
+        }
+      } else if (cityBoundary.type === 'MultiPolygon' && Array.isArray(cityBoundary.coordinates)) {
+        for (const poly of cityBoundary.coordinates) {
+          if (Array.isArray(poly)) {
+            for (const ring of poly) {
+              if (Array.isArray(ring) && ring.length >= 3) {
+                boundaryPaths.push({ path: ring.map((pt: any) => [pt[0], pt[1]]) });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    if (boundaryPaths.length > 0) {
       // Outer glow (wide, low opacity)
       combined.push(new PathLayer({
         id: 'city-boundary-glow',
-        data: [{ path: [...cityBoundary, cityBoundary[0]] }],
+        data: boundaryPaths,
         getPath: (d: any) => d.path,
         getColor: [0, 220, 255, 40],
         getWidth: 14,
@@ -1167,7 +1276,7 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       // Mid glow
       combined.push(new PathLayer({
         id: 'city-boundary-mid',
-        data: [{ path: [...cityBoundary, cityBoundary[0]] }],
+        data: boundaryPaths,
         getPath: (d: any) => d.path,
         getColor: [0, 220, 255, 100],
         getWidth: 4,
@@ -1178,16 +1287,15 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
       // Crisp inner line
       combined.push(new PathLayer({
         id: 'city-boundary-line',
-        data: [{ path: [...cityBoundary, cityBoundary[0]] }],
+        data: boundaryPaths,
         getPath: (d: any) => d.path,
         getColor: [0, 255, 240, 220],
-        getWidth: 1.5,
+        getWidth: 2,
         widthUnits: 'pixels',
         capRounded: true, jointRounded: true,
         pickable: false,
         getDashArray: [8, 4],
         dashJustified: true,
-        extensions: [],
       }));
     }
 
@@ -1328,8 +1436,49 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         >◀ Cities</button>
         <div style={{ width: 1, height: 30, background: 'rgba(0,212,255,0.2)' }} />
         <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 17, background: 'linear-gradient(90deg, #00d4ff, #00ff9d)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>RESILIO CITY</div>
-        <div style={{ fontSize: 13, fontWeight: 700, color: 'rgba(160,200,230,0.7)' }}>·</div>
         <div style={{ fontSize: 14, fontWeight: 700, color: '#fff' }}>{cityName}</div>
+        {onSwitchCity && (
+          <select
+            value={cityId}
+            onChange={(e) => {
+              const selId = e.target.value;
+              const nameMap: Record<string, string> = {
+                techno_hyderabad: 'Hyderabad',
+                coimbatore: 'Coimbatore',
+                coastal_mumbai: 'Mumbai',
+                nova_delhi: 'Delhi',
+                cyber_bangalore: 'Bengaluru',
+                chennai: 'Chennai',
+                kolkata: 'Kolkata',
+                pune: 'Pune',
+              };
+              if (selId && selId !== cityId) {
+                onSwitchCity(selId, nameMap[selId] || selId);
+              }
+            }}
+            style={{
+              background: 'rgba(0,212,255,0.08)',
+              border: '1px solid rgba(0,212,255,0.3)',
+              color: '#00d4ff',
+              borderRadius: 8,
+              padding: '3px 8px',
+              fontSize: 11,
+              fontWeight: 700,
+              fontFamily: 'Space Grotesk',
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            <option value="techno_hyderabad" style={{ background: '#0a1224', color: '#fff' }}>Hyderabad</option>
+            <option value="coimbatore" style={{ background: '#0a1224', color: '#fff' }}>Coimbatore</option>
+            <option value="coastal_mumbai" style={{ background: '#0a1224', color: '#fff' }}>Mumbai</option>
+            <option value="nova_delhi" style={{ background: '#0a1224', color: '#fff' }}>Delhi</option>
+            <option value="cyber_bangalore" style={{ background: '#0a1224', color: '#fff' }}>Bengaluru</option>
+            <option value="chennai" style={{ background: '#0a1224', color: '#fff' }}>Chennai</option>
+            <option value="kolkata" style={{ background: '#0a1224', color: '#fff' }}>Kolkata</option>
+            <option value="pune" style={{ background: '#0a1224', color: '#fff' }}>Pune</option>
+          </select>
+        )}
 
         {/* ── GOATED SEARCH BAR ── */}
         <div style={{ position: 'relative', flex: 1, maxWidth: 400, margin: '0 12px' }}>
