@@ -5,7 +5,8 @@ export type OperationType =
   | 'SIMULATION'
   | 'OPTIMIZATION'
   | 'EMERGENCY_ANALYSIS'
-  | 'DATA_REFRESH';
+  | 'DATA_REFRESH'
+  | 'MULTI_HAZARD_ANALYSIS';
 
 export type OperationState =
   | 'QUEUED'
@@ -101,6 +102,9 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
     subtitle = state === 'COMPLETE'
       ? `CITY READY · ${(details.roadCount || 34275).toLocaleString()} CORRIDORS`
       : `${(details.cityName || 'CITY').toUpperCase()} · SYNCING DATA`;
+  } else if (type === 'MULTI_HAZARD_ANALYSIS') {
+    title = 'MULTI-HAZARD RESILIENCE ENGINE';
+    subtitle = `${details.cityName || 'CITY'} · CROSS-HAZARD COMPARISON`;
   }
 
   return (

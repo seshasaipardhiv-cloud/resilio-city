@@ -8,6 +8,7 @@ import RoadModal from '../components/RoadModal';
 import { validateAndProcessGISGraph, fitBounds, ThreeGISRendererEngine } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
+import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -138,6 +139,23 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
   const [cityBoundary, setCityBoundary] = useState<[number,number][] | null>(null);
   const [resilientCorridor, setResilientCorridor] = useState<any | null>(null);
   const [corridorNotice, setCorridorNotice] = useState<string | null>(null);
+
+  // ── Stage 9 Multi-Hazard Resilience State ─────────────────────────────────
+  const [showMultiHazardPanel, setShowMultiHazardPanel] = useState(false);
+  const [multiHazardMapLayer, setMultiHazardMapLayer] = useState<'none' | 'critical_roads' | 'earthquake' | 'flood' | 'cyclone'>('none');
+  const [criticalRoadIdsSet, setCriticalRoadIdsSet] = useState<Set<string>>(new Set());
+
+  const handleApplyMultiHazardLayer = (layer: 'none' | 'critical_roads' | 'earthquake' | 'flood' | 'cyclone', criticalRoads?: any[]) => {
+    setMultiHazardMapLayer(layer);
+    if (layer === 'critical_roads' && Array.isArray(criticalRoads)) {
+      const ids = new Set<string>(criticalRoads.map((r: any) => r.road_id));
+      setCriticalRoadIdsSet(ids);
+      showToast(`🚨 Displaying ${ids.size} Cross-Hazard Critical Lifelines on Map`, 'info');
+    } else {
+      setCriticalRoadIdsSet(new Set());
+      if (layer === 'none') showToast('Map overlay cleared', 'info');
+    }
+  };
 
   // ── Production GIS & Three.js Pipeline State (STEP 6, 8, 9, 11, 12, 13) ──
   const [mapError, setMapError] = useState<string | null>(null);
@@ -1017,6 +1035,21 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
         updateTriggers: { getColor: [activeEventIdx] },
       }),
+      // ─ STAGE 9 MULTI-HAZARD CRITICAL INFRASTRUCTURE CORRIDORS ─
+      ...(multiHazardMapLayer === 'critical_roads' && criticalRoadIdsSet.size > 0 ? [
+        new PathLayer({
+          id: 'multi-hazard-critical-corridors',
+          data: edges.filter((f: any) => criticalRoadIdsSet.has(f.properties?.id)),
+          getPath: (f: any) => f.geometry?.coordinates ?? [],
+          getColor: [255, 0, 128, 255], // High-contrast neon magenta
+          getWidth: 8,
+          widthUnits: 'pixels',
+          capRounded: true,
+          jointRounded: true,
+          pickable: true,
+          onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
+        })
+      ] : []),
       // ─ CRITICAL FAILURE NODES ─
       new ScatterplotLayer({
         id: 'critical-nodes',
@@ -1410,6 +1443,27 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
         </div>
 
         <div style={{ flex: 1 }} />
+
+        <button
+          onClick={() => setShowMultiHazardPanel(true)}
+          style={{
+            background: 'linear-gradient(135deg, rgba(0,212,255,0.2) 0%, rgba(189,147,249,0.2) 100%)',
+            border: '1px solid rgba(0,212,255,0.45)',
+            color: '#00d4ff',
+            padding: '6px 14px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            boxShadow: '0 0 12px rgba(0,212,255,0.2)'
+          }}
+        >
+          <span>⚡</span> Multi-Hazard Analysis
+        </button>
 
         <button
           className={`${showServices ? '' : ''}`}
@@ -2333,6 +2387,25 @@ export default function MapView({ cityId, cityName, onBack }: Props) {
           latestSimulation={simHistory.length ? simHistory[simHistory.length - 1] : null}
         />
       )}
+
+      {/* ── STAGE 9 MULTI-HAZARD ANALYSIS PANEL ── */}
+      <MultiHazardAnalysisPanel
+        cityId={cityId}
+        cityName={cityName}
+        snapshotVersion={opStatus.snapshotVersion || '4.0.0-snapshot'}
+        isOpen={showMultiHazardPanel}
+        onClose={() => setShowMultiHazardPanel(false)}
+        onSelectRoad={(roadId) => {
+          const r = edges.find((e: any) => e.id === roadId || e.properties?.id === roadId);
+          if (r) {
+            setSelectedRoad(r);
+            setShowMultiHazardPanel(false);
+            showToast(`📍 Selected Corridor: ${r.road_name || r.name || roadId}`, 'info');
+          }
+        }}
+        onApplyMapLayer={handleApplyMultiHazardLayer}
+        activeMapLayer={multiHazardMapLayer}
+      />
 
 
       {/* ── TOAST ── */}

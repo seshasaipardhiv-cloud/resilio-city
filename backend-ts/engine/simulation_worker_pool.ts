@@ -7,6 +7,9 @@ import { GeographicIntelligenceEngine, GeographicProfile } from './geographic_in
 import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
 import { EarthquakeModel } from './models/earthquake_model.js';
+import { FloodModel } from './models/flood_model.js';
+import { CycloneModel } from './models/cyclone_model.js';
+import { WildfireModel } from './models/wildfire_model.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 6));
@@ -22,6 +25,9 @@ export interface SimulatedEdgeUpdate {
   pga_g?: number | undefined;
   epicentral_distance_km?: number | undefined;
   age_provenance?: ('OBSERVED' | 'ESTIMATED_BY_HIERARCHY' | 'MISSING') | undefined;
+  structural_state?: ('INTACT' | 'DEGRADED' | 'COLLAPSED' | 'OBSTRUCTED') | undefined;
+  navigability?: ('PASSABLE' | 'CAUTION_NAVIGABLE' | 'IMPASSABLE') | undefined;
+  hazard_specific_metrics?: Record<string, any> | undefined;
 }
 
 export interface BatchProcessingResult {
@@ -74,6 +80,9 @@ export interface SimulationPipelineResult {
     pga_g?: number | undefined;
     epicentral_distance_km?: number | undefined;
     age_provenance?: string | undefined;
+    structural_state?: string | undefined;
+    navigability?: string | undefined;
+    hazard_specific_metrics?: Record<string, any> | undefined;
   }>;
   summary: string;
   provenance_meta?: any;
@@ -174,22 +183,42 @@ export class SimulationWorkerPool {
       let pgaVal: number | undefined = undefined;
       let epiDistKm: number | undefined = undefined;
       let ageProv: 'OBSERVED' | 'ESTIMATED_BY_HIERARCHY' | 'MISSING' | undefined = undefined;
+      let structuralState: 'INTACT' | 'DEGRADED' | 'COLLAPSED' | 'OBSTRUCTED' = 'INTACT';
+      let navigability: 'PASSABLE' | 'CAUTION_NAVIGABLE' | 'IMPASSABLE' = 'PASSABLE';
+      let hazardSpecificMetrics: Record<string, any> | undefined = undefined;
 
-      // 1. Hydrological Hazards (Flood, Cyclone, Storm Rain)
+      // 1. Hydrological Hazards (Flood, Cyclone Storm Rain, Water Inundation) — TWI Proxy Model
       if (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) {
-        const riverBonus = riverCheck.minDistanceMeters < 3500 ? (1.0 - (riverCheck.minDistanceMeters / 3500)) * 0.35 : 0.0;
-        const terrainDepressionIndex = Math.max(0.0, Math.min(1.0, (300 - meanElevation) / 180));
-        const vulnerabilityScore = normIntensity * 0.70 + riverBonus * 0.20 + terrainDepressionIndex * 0.15 - (edge.lanes >= 4 ? 0.08 : 0.0);
+        const floodEval = FloodModel.evaluateRoadSegment({
+          edge,
+          uNode: u,
+          vNode: v,
+          normIntensity,
+          rainfallMm: telemetry.rainfall_mm,
+          riverDistanceMeters: riverCheck.minDistanceMeters
+        });
+        hazardTriggered = floodEval.is_affected;
+        damageState = floodEval.damage_state;
+        structuralState = floodEval.structural_state;
+        navigability = floodEval.navigability;
+        damageType = floodEval.damage_type;
+        currentSpeed = floodEval.current_speed_kmh;
+        newFailProb = floodEval.failure_probability;
+        newRci = Math.max(5, (edge.rci || 85) - floodEval.rci_drop);
+        hazardSpecificMetrics = floodEval.hazard_specific_metrics;
 
-        if (vulnerabilityScore >= 0.42 + (1.0 - normIntensity) * 0.35 && !isBridge) {
-          hazardTriggered = true;
-          damageState = 'flooded';
-          damageType = 'water_intrusion';
+        if (damageState === 'flooded') {
           stats.arterialsFlooded++;
-          currentSpeed = Math.max(5, Math.round((edge.speed_limit_kmh || 50) * 0.2));
+          stats.roadsDegraded++;
+        } else {
+          stats.roadsIntact++;
+        }
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += floodEval.rci_drop;
         }
       }
-      // 2. Seismic Hazards (Earthquake, Ground Motion) — Boore-Atkinson 2008 GMPE + HAZUS MR4
+      // 2. Seismic Hazards (Earthquake, Ground Motion) — Boore-Atkinson 2008 GMPE + Calibrated Lifeline Fragility
       else if (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) {
         const seismicEval = EarthquakeModel.evaluateRoadSegment({
           edge,
@@ -208,6 +237,8 @@ export class SimulationWorkerPool {
 
         hazardTriggered = seismicEval.is_affected;
         damageState = seismicEval.damage_state;
+        structuralState = seismicEval.damage_state === 'collapsed' ? 'COLLAPSED' : seismicEval.damage_state === 'subsided' ? 'DEGRADED' : 'INTACT';
+        navigability = seismicEval.damage_state === 'collapsed' ? 'IMPASSABLE' : seismicEval.damage_state === 'subsided' ? 'CAUTION_NAVIGABLE' : 'PASSABLE';
         damageType = seismicEval.damage_type;
         currentSpeed = seismicEval.current_speed_kmh;
         newFailProb = seismicEval.failure_probability;
@@ -215,6 +246,13 @@ export class SimulationWorkerPool {
         pgaVal = seismicEval.pga_g;
         epiDistKm = seismicEval.epicentral_distance_km;
         ageProv = seismicEval.age_provenance;
+        hazardSpecificMetrics = {
+          pga_g: seismicEval.pga_g,
+          epicentral_distance_km: seismicEval.epicentral_distance_km,
+          rjb_km: seismicEval.rjb_km,
+          vs30_ms: seismicEval.vs30_ms,
+          effective_age_years: seismicEval.effective_age_years
+        };
 
         if (seismicEval.is_bridge && seismicEval.damage_state !== 'none') {
           stats.bridgesDamaged++;
@@ -233,54 +271,114 @@ export class SimulationWorkerPool {
           stats.totalRciDrop += seismicEval.rci_drop;
         }
       }
-      // 3. Cyclone / High Winds
+      // 3. Cyclone / High Winds — Holland (1980) Parametric Wind Model + FEMA P-58 Fragility
       else if (hazardKey.includes('cyclone') || hazardKey.includes('wind') || hazardKey.includes('storm')) {
-        const windVulnerability = normIntensity * 0.8 + (isBridge ? 0.2 : 0.0);
-        if (windVulnerability >= 0.50 + (1.0 - normIntensity) * 0.3) {
-          hazardTriggered = true;
-          damageState = isBridge ? 'collapsed' : 'obstructed';
-          damageType = 'wind_shear';
+        const cycloneEval = CycloneModel.evaluateRoadSegment({
+          edge,
+          normIntensity,
+          backgroundWindSpeedKmh: telemetry.wind_speed_kmh,
+          centerLat: context?.epicenter?.lat,
+          centerLon: context?.epicenter?.lon,
+          roadLat: latU,
+          roadLon: lonU
+        });
+
+        hazardTriggered = cycloneEval.is_affected;
+        damageState = cycloneEval.damage_state;
+        structuralState = cycloneEval.structural_state;
+        navigability = cycloneEval.navigability;
+        damageType = cycloneEval.damage_type;
+        currentSpeed = cycloneEval.current_speed_kmh;
+        newFailProb = cycloneEval.failure_probability;
+        newRci = Math.max(5, (edge.rci || 85) - cycloneEval.rci_drop);
+        hazardSpecificMetrics = cycloneEval.hazard_specific_metrics;
+
+        if (cycloneEval.damage_state === 'collapsed') {
+          stats.collapsesDetected++;
           if (isBridge) stats.bridgesDamaged++;
-          currentSpeed = 10;
+        } else if (cycloneEval.damage_state === 'subsided' || cycloneEval.damage_state === 'obstructed') {
+          stats.roadsDegraded++;
+        } else {
+          stats.roadsIntact++;
+        }
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += cycloneEval.rci_drop;
         }
       }
-      // 4. Landslide / Slope Hazards
+      // 4. Wildfire — NDVI Vegetation Flammability & Rothermel Wind Spread Proxy
+      else if (hazardKey.includes('wildfire') || hazardKey.includes('fire')) {
+        const fireEval = WildfireModel.evaluateRoadSegment({
+          edge,
+          normIntensity,
+          tempC: telemetry.temperature_celsius,
+          rhPercent: telemetry.humidity_percent,
+          windSpeedKmh: telemetry.wind_speed_kmh
+        });
+
+        hazardTriggered = fireEval.is_affected;
+        damageState = fireEval.damage_state;
+        structuralState = fireEval.structural_state;
+        navigability = fireEval.navigability;
+        damageType = fireEval.damage_type;
+        currentSpeed = fireEval.current_speed_kmh;
+        newFailProb = fireEval.failure_probability;
+        newRci = Math.max(5, (edge.rci || 85) - fireEval.rci_drop);
+        hazardSpecificMetrics = fireEval.hazard_specific_metrics;
+
+        if (fireEval.damage_state === 'obstructed' || fireEval.damage_state === 'subsided') {
+          stats.roadsDegraded++;
+        } else {
+          stats.roadsIntact++;
+        }
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += fireEval.rci_drop;
+        }
+      }
+      // 5. Landslide / Slope Hazards
       else if (hazardKey.includes('landslide')) {
         const slopePct = Math.abs(elevationU - elevationV) / Math.max(15, edge.length_meters || 100) * 100;
         const vulnerabilityScore = normIntensity * 0.75 + (slopePct / 30.0) * 0.25;
         if (vulnerabilityScore >= 0.45 + (1.0 - normIntensity) * 0.35) {
           hazardTriggered = true;
           damageState = 'obstructed';
+          structuralState = 'OBSTRUCTED';
+          navigability = 'CAUTION_NAVIGABLE';
           damageType = 'debris_flow';
           currentSpeed = 5;
+          const rciDrop = Math.round((edge.rci || 85) * (0.35 + 0.4 * normIntensity));
+          newRci = Math.max(5, (edge.rci || 85) - rciDrop);
+          newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
+          stats.roadsDegraded++;
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += rciDrop;
+        } else {
+          stats.roadsIntact++;
+          newFailProb = Math.min(0.08, newFailProb);
+          newRci = Math.max(82, newRci);
         }
       }
-      // 5. Heatwave / Wildfire
+      // 6. Heatwave / Other Hazards
       else {
         const vulnerabilityScore = normIntensity * 0.75;
         if (vulnerabilityScore >= 0.48 + (1.0 - normIntensity) * 0.3) {
           hazardTriggered = true;
           damageState = 'obstructed';
+          structuralState = 'OBSTRUCTED';
+          navigability = 'CAUTION_NAVIGABLE';
           damageType = 'thermal_rutting';
           currentSpeed = 15;
-        }
-      }
-
-      // Fallback RCI and failure probability calculations for non-seismic hazards
-      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic')) {
-        if (hazardTriggered) {
-          affectedRoadIds.push(edge.id);
-          const rciDrop = Math.round(newRci * (0.35 + 0.4 * normIntensity));
-          newRci = Math.max(5, newRci - rciDrop);
+          const rciDrop = Math.round((edge.rci || 85) * (0.35 + 0.4 * normIntensity));
+          newRci = Math.max(5, (edge.rci || 85) - rciDrop);
           newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
+          stats.roadsDegraded++;
+          affectedRoadIds.push(edge.id);
           stats.totalRciDrop += rciDrop;
-          if (damageState === 'subsided' || damageState === 'flooded' || damageState === 'obstructed') {
-            stats.roadsDegraded++;
-          }
         } else {
+          stats.roadsIntact++;
           newFailProb = Math.min(0.08, newFailProb);
           newRci = Math.max(82, newRci);
-          stats.roadsIntact++;
         }
       }
 
@@ -303,7 +401,10 @@ export class SimulationWorkerPool {
         is_affected: hazardTriggered,
         pga_g: pgaVal,
         epicentral_distance_km: epiDistKm,
-        age_provenance: ageProv
+        age_provenance: ageProv,
+        structural_state: structuralState,
+        navigability: navigability,
+        hazard_specific_metrics: hazardSpecificMetrics
       });
     }
 
@@ -494,6 +595,9 @@ export class SimulationWorkerPool {
       pga_g?: number | undefined;
       epicentral_distance_km?: number | undefined;
       age_provenance?: string | undefined;
+      structural_state?: string | undefined;
+      navigability?: string | undefined;
+      hazard_specific_metrics?: Record<string, any> | undefined;
     }> = [];
     const allAffectedRoadIds: string[] = [];
 
@@ -517,7 +621,10 @@ export class SimulationWorkerPool {
           is_affected: upd.is_affected,
           pga_g: upd.pga_g,
           epicentral_distance_km: upd.epicentral_distance_km,
-          age_provenance: upd.age_provenance
+          age_provenance: upd.age_provenance,
+          structural_state: upd.structural_state,
+          navigability: upd.navigability,
+          hazard_specific_metrics: upd.hazard_specific_metrics
         });
       }
       allAffectedRoadIds.push(...res.affectedRoadIds);
@@ -628,6 +735,54 @@ export class SimulationWorkerPool {
         fallback_inputs: [
           'OSM Highway Hierarchy Age Model for missing construction years',
           'Regional BIS IS:1893 Seismic Zone III Vs30 Proxy (540 m/s)'
+        ]
+      } : (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) ? {
+        hazard_model: 'Topographic Wetness Index (TWI) & Catchment Hydrodynamic Proxy',
+        hazard_model_version: '1.2.0-scientific',
+        source_model: 'Kinematic Basin Runoff and Topographic Wetness Accumulation',
+        source_reference: 'Beven & Kirkby (1979). Hydrol. Sci. Bull. 24(1):43-69',
+        scientific_basis: 'Analytical TWI = ln(a / tan(beta)) evaluated against SRTM 90m DEM terrain slope, local elevation depression, and waterway proximity',
+        limitations: [
+          'SRTM 90m DEM elevation resolution; micro-topography not resolved',
+          'Underground storm-water sewer network GIS not available for Indian cities',
+          'Waterway specific catchment area approximated from OSM classification'
+        ],
+        calibration_status: 'Transferred Approximation',
+        assumptions: [
+          'Rainfall scenario scaled against extreme 200mm/day precipitation benchmark',
+          'Water intrusion over 30cm depth creates impassable arterial conditions'
+        ]
+      } : (hazardKey.includes('cyclone') || hazardKey.includes('wind') || hazardKey.includes('storm')) ? {
+        hazard_model: 'Holland (1980) Parametric Wind Model & FEMA P-58 Wind Fragility',
+        hazard_model_version: '1.1.0-scientific',
+        source_model: 'Parametric Tropical Cyclone Surface Wind Field Model',
+        source_reference: 'Holland, G.J. (1980), Mon. Wea. Rev., 108:1212-1218; FEMA P-58 Concept',
+        scientific_basis: 'Analytical Holland radial wind equation coupled to infrastructure aerodynamic drag and signage/canopy failure thresholds',
+        limitations: [
+          'Radial symmetry assumed; storm forward motion asymmetry not resolved without real-time track',
+          'Urban canopy roughness layer boundary effects parameterized as drag proxy',
+          'Storm surge hydrodynamics not included (coastal surge requires ADCIRC)'
+        ],
+        calibration_status: 'Published Parametric Formulation',
+        assumptions: [
+          'Holland B shape parameter parameterized from intensity scalar (1.0 to 2.5)',
+          'Radius of maximum winds decreases with central pressure drop (80km down to 15km)',
+          'Vegetative and utility pole blowdown occurs above 25 m/s (90 km/h) threshold'
+        ]
+      } : (hazardKey.includes('wildfire') || hazardKey.includes('fire')) ? {
+        hazard_model: 'NDVI Vegetation Ignition Susceptibility & Rothermel Fire Spread Proxy',
+        hazard_model_version: '1.1.0-scientific',
+        source_model: 'Empirical Vegetation Flammability and Fuel Moisture Model',
+        source_reference: 'Chuvieco & Congalton (1989), Remote Sens. Environ. 29:147-159; Rothermel (1972) USDA INT-115',
+        scientific_basis: 'Fuel moisture equilibrium function coupled with highway vegetation exposure index and Rothermel wind spread multiplier',
+        limitations: [
+          'NDVI derived from OSM highway classification proxy; satellite multi-spectral bands not connected in real time',
+          'Directional fire front propagation not resolved'
+        ],
+        calibration_status: 'Transferred Approximation',
+        assumptions: [
+          'High ambient temperature (>35°C) and low relative humidity (<35%) accelerate fuel desiccation',
+          'Roadside tree canopy ignite and obstruct carriageway above 0.45 susceptibility index'
         ]
       } : undefined,
       execution_meta: {

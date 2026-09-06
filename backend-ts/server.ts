@@ -24,6 +24,7 @@ import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from '
 import { analyzeResilientEmergencyRoutes } from './engine/resilient_routing_engine.js';
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
+import { MultiHazardEngine } from './engine/multi_hazard_engine.js';
 import compression from 'compression';
 
 /**
@@ -816,7 +817,70 @@ app.get(['/api/simulations/:jobId', '/simulations/:jobId'], (req: Request, res: 
   }
 });
 
+// ── 11c. Stage 9 Multi-Hazard Resilience Analysis Endpoints ──────────────────
+// POST /api/cities/:cityId/multi-hazard-analysis -> compare multiple disaster scenarios on same city snapshot
+const handleMultiHazardAnalysis = async (req: Request, res: Response): Promise<void> => {
+  const cityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  let scenarios = req.body;
+  if (req.body?.scenarios && Array.isArray(req.body.scenarios)) {
+    scenarios = req.body.scenarios;
+  }
+  if (!Array.isArray(scenarios) || scenarios.length === 0) {
+    scenarios = [
+      { hazard: 'Earthquake', intensity: 0.65, seed: 42 },
+      { hazard: 'Flood', intensity: 0.70, seed: 42 },
+      { hazard: 'Cyclone', intensity: 0.60, seed: 42 }
+    ];
+  }
 
+  try {
+    const analysis = await MultiHazardEngine.runMultiHazardAnalysis({ cityId, scenarios });
+    res.setHeader('X-MultiHazard-Cache', analysis.cached ? 'HIT' : 'MISS');
+    res.json(analysis);
+  } catch (err: any) {
+    console.error(`[handleMultiHazardAnalysis Error]`, err);
+    res.status(500).json({ detail: `Multi-hazard analysis failed: ${err.message || err}` });
+  }
+};
+
+app.post('/api/cities/:cityId/multi-hazard-analysis', handleMultiHazardAnalysis);
+app.post('/cities/:cityId/multi-hazard-analysis', handleMultiHazardAnalysis);
+app.post('/api/multi-hazard-analysis', handleMultiHazardAnalysis);
+
+// GET /api/multi-hazard-analysis/:analysisId -> retrieve cached multi-hazard analysis
+app.get(['/api/multi-hazard-analysis/:analysisId', '/multi-hazard-analysis/:analysisId'], (req: Request, res: Response): void => {
+  const analysisId = String(req.params['analysisId'] || '').trim();
+  const analysis = MultiHazardEngine.getAnalysisById(analysisId);
+  if (!analysis) {
+    res.status(404).json({ detail: `Multi-hazard analysis '${analysisId}' not found.` });
+    return;
+  }
+  res.json(analysis);
+});
+
+// GET /api/cities/:cityId/critical-infrastructure -> retrieve cross-hazard prioritized critical infrastructure
+app.get(['/api/cities/:cityId/critical-infrastructure', '/cities/:cityId/critical-infrastructure'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = String(req.params['cityId'] || activeCity?.city_id || 'techno_hyderabad').trim();
+  try {
+    const defaultScenarios = [
+      { hazard: 'Earthquake', intensity: 0.65, seed: 42 },
+      { hazard: 'Flood', intensity: 0.70, seed: 42 },
+      { hazard: 'Cyclone', intensity: 0.60, seed: 42 }
+    ];
+    const analysis = await MultiHazardEngine.runMultiHazardAnalysis({ cityId, scenarios: defaultScenarios });
+    res.json({
+      city_id: cityId,
+      city_name: analysis.city_name,
+      snapshot_version: analysis.snapshot_version,
+      critical_infrastructure: analysis.cross_hazard_critical_roads,
+      total_critical: analysis.cross_hazard_critical_roads.length,
+      top_recommendations: analysis.cross_hazard_critical_roads.slice(0, 10),
+      optimization_candidates: analysis.optimization_candidates
+    });
+  } catch (err: any) {
+    res.status(500).json({ detail: `Failed to retrieve critical infrastructure: ${err.message || err}` });
+  }
+});
 
 // ── 12. Optimize Budget ──────────────────────────────────────────────────────
 app.post('/city/optimize', (req: Request, res: Response): void => {
