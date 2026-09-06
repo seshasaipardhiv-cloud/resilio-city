@@ -19,6 +19,7 @@ export interface CachedCityEntry {
   geography: any;
   boundary: any;
   boundaryMetadata?: any;
+  source?: string;
   viewport?: {
     longitude: number;
     latitude: number;
@@ -48,6 +49,14 @@ export function getCachedCity(cityId: string, version?: string): CachedCityEntry
   }
 
   if (!entry) return null;
+
+  // Enforce version invariance — do not serve mismatched snapshot versions from cache
+  if (version && entry.snapshotVersion && entry.snapshotVersion !== version) {
+    CITY_CACHE.delete(exactKey);
+    CITY_CACHE.delete(cityId);
+    return null;
+  }
+
   if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
     CITY_CACHE.delete(exactKey);
     CITY_CACHE.delete(cityId);
@@ -67,7 +76,8 @@ export function setCachedCity(
   boundary?: any,
   snapshotVersion: string = '4.0.0-snapshot',
   boundaryMetadata?: any,
-  viewport?: any
+  viewport?: any,
+  source?: string
 ): void {
   const entry: CachedCityEntry = {
     cityId,
@@ -80,6 +90,7 @@ export function setCachedCity(
     geography: geography || null,
     boundary: boundary || null,
     boundaryMetadata: boundaryMetadata || null,
+    source: source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass'),
     viewport: viewport || null,
     timestamp: Date.now()
   };

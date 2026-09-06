@@ -78,6 +78,7 @@ export interface PreparedCitySnapshot {
 
 export class CitySnapshotService {
   private static memoryCache: Map<string, PreparedCitySnapshot> = new Map();
+  private static diskMtimeCache: Map<string, number> = new Map();
   private static preparingSet: Set<string> = new Set();
   private static failedSet: Map<string, string> = new Map();
 
@@ -94,6 +95,21 @@ export class CitySnapshotService {
   public static resolveCityId(id: string): string {
     const clean = String(id || '').trim().toLowerCase();
     return CitySnapshotService.CITY_ALIASES[clean] || clean;
+  }
+
+  public static invalidateCache(cityId?: string): void {
+    if (cityId) {
+      const resolved = CitySnapshotService.resolveCityId(cityId);
+      CitySnapshotService.memoryCache.delete(cityId);
+      CitySnapshotService.memoryCache.delete(resolved);
+      CitySnapshotService.diskMtimeCache.delete(cityId);
+      CitySnapshotService.diskMtimeCache.delete(resolved);
+      console.log(`[CitySnapshotService] Invalidated memory cache for '${cityId}' (resolved: '${resolved}').`);
+    } else {
+      CitySnapshotService.memoryCache.clear();
+      CitySnapshotService.diskMtimeCache.clear();
+      console.log(`[CitySnapshotService] Invalidated all city snapshot memory caches.`);
+    }
   }
 
   private static getStorageDirectory(): string {
@@ -151,30 +167,56 @@ export class CitySnapshotService {
    */
   public static getSnapshot(cityId: string): PreparedCitySnapshot | null {
     const resolvedId = CitySnapshotService.resolveCityId(cityId);
-    // 1. RAM Cache check
-    if (CitySnapshotService.memoryCache.has(cityId)) {
-      return CitySnapshotService.memoryCache.get(cityId)!;
-    }
-    if (CitySnapshotService.memoryCache.has(resolvedId)) {
-      return CitySnapshotService.memoryCache.get(resolvedId)!;
+    const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
+
+    let diskMtime = 0;
+    try {
+      if (fs.existsSync(filePath)) {
+        diskMtime = fs.statSync(filePath).mtimeMs;
+      }
+    } catch {}
+
+    const cachedMtime = CitySnapshotService.diskMtimeCache.get(cityId) || CitySnapshotService.diskMtimeCache.get(resolvedId) || 0;
+
+    // 1. RAM Cache check — strictly invalidate if underlying disk file was modified
+    if (diskMtime > 0 && cachedMtime > 0 && diskMtime <= cachedMtime) {
+      if (CitySnapshotService.memoryCache.has(cityId)) {
+        return CitySnapshotService.memoryCache.get(cityId)!;
+      }
+      if (CitySnapshotService.memoryCache.has(resolvedId)) {
+        return CitySnapshotService.memoryCache.get(resolvedId)!;
+      }
     }
 
     // 2. Persistent Disk Cache check
-    const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
     if (fs.existsSync(filePath)) {
       try {
         const raw = fs.readFileSync(filePath, 'utf-8');
         const snapshot = JSON.parse(raw) as PreparedCitySnapshot;
         if (snapshot && snapshot.edges && snapshot.edges.length > 0) {
-          // PHASE 9: Ensure dataset contract metadata is populated
+          // STAGE 9.1D-PRE: Runtime validation assertion for canonical datasets
+          if (resolvedId === 'techno_hyderabad') {
+            const expectedVersion = '4.1.0-overture-ghmc-full';
+            if (snapshot.version !== expectedVersion || snapshot.edges.length < 200000) {
+              const errMsg = `[FATAL RUNTIME MISMATCH] Hyderabad snapshot mismatch! Loaded version '${snapshot.version}' with ${snapshot.edges.length} roads. Expected '${expectedVersion}' with >=200,000 Overture roads from ${filePath}.`;
+              console.error(errMsg);
+              throw new Error(errMsg);
+            }
+          }
+
+          // PHASE 9 & 9.1: Ensure dataset contract metadata is populated
           if (!snapshot.coverage_status) {
-            snapshot.coverage_status = (cityId === 'techno_hyderabad' || resolvedId === 'techno_hyderabad' || cityId === 'coastal_mumbai' || resolvedId === 'coastal_mumbai')
+            snapshot.coverage_status = (cityId === 'coastal_mumbai' || resolvedId === 'coastal_mumbai')
               ? 'PARTIAL_MUNICIPAL_COVERAGE'
               : 'FULL_MUNICIPAL_COVERAGE';
           }
           if (!snapshot.boundary_source) snapshot.boundary_source = 'MUNICIPAL_BOUNDARIES';
           if (!snapshot.boundary_hash) snapshot.boundary_hash = 'SHA256_VERIFIED';
-          if (!snapshot.road_source) snapshot.road_source = 'OSM_BULK_ROAD_INGESTION';
+          if (!snapshot.road_source) {
+            snapshot.road_source = (resolvedId === 'techno_hyderabad')
+              ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)'
+              : 'OSM_BULK_ROAD_INGESTION';
+          }
           if (!snapshot.road_source_version) snapshot.road_source_version = snapshot.version || '4.0.0-snapshot';
           if (!snapshot.road_count) snapshot.road_count = snapshot.edges.length;
           if (!snapshot.node_count) snapshot.node_count = Object.keys(snapshot.nodes || {}).length;
@@ -203,10 +245,15 @@ export class CitySnapshotService {
 
           CitySnapshotService.memoryCache.set(cityId, snapshot);
           CitySnapshotService.memoryCache.set(resolvedId, snapshot);
+          if (diskMtime > 0) {
+            CitySnapshotService.diskMtimeCache.set(cityId, diskMtime);
+            CitySnapshotService.diskMtimeCache.set(resolvedId, diskMtime);
+          }
           return snapshot;
         }
       } catch (err: any) {
         console.warn(`[CitySnapshotService] Error reading snapshot disk cache for ${cityId}:`, err?.message);
+        throw err;
       }
     }
 

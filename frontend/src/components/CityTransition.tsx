@@ -28,6 +28,7 @@ export interface CityTransitionReadyPayload {
   center: [number, number];
   bbox: [number, number, number, number];
   isCached: boolean;
+  roadSource?: string;
 }
 
 interface Props {
@@ -237,6 +238,8 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
       const muniCenterLon = muniBbox ? (muniBbox[0] + muniBbox[2]) / 2 : validated.centerLon;
       const muniCenterLat = muniBbox ? (muniBbox[1] + muniBbox[3]) / 2 : validated.centerLat;
 
+      const detectedRoadSource = loadData.road_source || loadData.source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM Overpass');
+
       // Cache the complete validated city state
       setCachedCity(
         cityId,
@@ -256,7 +259,8 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
           pitch: 52,
           bearing: -12,
           bbox: muniBbox || bbox,
-        }
+        },
+        detectedRoadSource
       );
 
       updatePhase(5, 'COMPLETE', `Ready · Baseline RCI: ${Math.round(analysis.average_rci || 78)}%`);
@@ -278,6 +282,7 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
           center: [muniCenterLon, muniCenterLat],
           bbox: muniBbox || bbox,
           isCached: false,
+          roadSource: detectedRoadSource,
         });
       }, 350);
 

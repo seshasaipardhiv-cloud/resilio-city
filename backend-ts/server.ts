@@ -306,7 +306,9 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     center_lat: snapshot.center_lat || muniConfig?.center_lat || 17.432,
     center_lon: snapshot.center_lon || muniConfig?.center_lon || 78.411,
     bbox: snapshot.bbox || muniConfig?.bbox,
-    source: 'City Snapshot Service (Persistent Snapshot Storage)',
+    source: snapshot.road_source || 'City Snapshot Service (Persistent Snapshot Storage)',
+    road_source: snapshot.road_source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION'),
+    coverage_status: snapshot.coverage_status || (cityId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE'),
     status: 'READY',
     cache_status: 'ready',
     satellite_telemetry: snapshot.satellite_telemetry,
@@ -452,41 +454,47 @@ app.get(['/api/cities/:id/geojson', '/cities/:id/geojson', '/api/city/:id/geojso
   const generation = req.headers['x-request-generation'] || '1';
   const clipToBoundary = req.query['clipped'] === 'true';
 
-  let cityEdges: any[] = [];
-  let cityNodes: Record<string, any> = {};
-  let snapshotVersion = '4.0.0-snapshot';
-
-  if (activeCity && (activeCity.city_id === cityId || activeCity.city_id === rawCityId)) {
-    cityEdges = activeCity.edges;
-    cityNodes = activeCity.nodes;
-    snapshotVersion = activeCity.version || '4.0.0-snapshot';
-  } else {
-    let snapshot = CitySnapshotService.getSnapshot(cityId);
-    if (!snapshot) {
-      const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
-      if (muniConfig) {
-        try {
-          console.log(`[GeoJSON Endpoint] Preparing snapshot on-demand for '${cityId}'...`);
-          snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId, muniConfig.name || cityId);
-        } catch (prepErr: any) {
-          console.error(`[GeoJSON Endpoint] Preparation failed for '${cityId}':`, prepErr?.message);
-        }
+  let snapshot = CitySnapshotService.getSnapshot(cityId);
+  if (!snapshot) {
+    const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
+    if (muniConfig) {
+      try {
+        console.log(`[GeoJSON Endpoint] Preparing snapshot on-demand for '${cityId}'...`);
+        snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId, muniConfig.name || cityId);
+      } catch (prepErr: any) {
+        console.error(`[GeoJSON Endpoint] Preparation failed for '${cityId}':`, prepErr?.message);
       }
     }
-
-    if (!snapshot) {
-      res.status(404).json({
-        detail: `Road network snapshot unavailable for city '${rawCityId}'. Preparation required.`,
-        error: 'ROAD NETWORK PREPARATION REQUIRED',
-        reason: 'snapshot unavailable',
-        city_id: rawCityId
-      });
-      return;
-    }
-    cityEdges = snapshot.edges;
-    cityNodes = snapshot.nodes;
-    snapshotVersion = snapshot.version || '4.0.0-snapshot';
   }
+
+  if (!snapshot) {
+    res.status(404).json({
+      detail: `Road network snapshot unavailable for city '${rawCityId}'. Preparation required.`,
+      error: 'ROAD NETWORK PREPARATION REQUIRED',
+      reason: 'snapshot unavailable',
+      city_id: rawCityId
+    });
+    return;
+  }
+
+  // Ensure activeCity matches the canonical snapshot on disk
+  if (!activeCity || (activeCity.city_id !== cityId && activeCity.city_id !== rawCityId) || activeCity.version !== snapshot.version || activeCity.edges.length !== snapshot.edges.length) {
+    activeCity = {
+      city_id: snapshot.city_id,
+      city_name: snapshot.city_name,
+      nodes: snapshot.nodes,
+      edges: snapshot.edges,
+      emergency_services: snapshot.emergency_services || [],
+      sim_history: [],
+      satellite_telemetry: snapshot.satellite_telemetry,
+      version: snapshot.version || 'v2026_prod',
+    };
+    resetRoadsToHealthyBaseline(activeCity);
+  }
+
+  const cityEdges = activeCity.edges;
+  const cityNodes = activeCity.nodes;
+  const snapshotVersion = activeCity.version || snapshot.version || '4.0.0-snapshot';
 
   // Fetch boundary if clipping requested
   let boundaryGeom: any = null;
@@ -517,7 +525,7 @@ app.get(['/api/cities/:id/geojson', '/cities/:id/geojson', '/api/city/:id/geojso
       Math.round(lat! * 100000) / 100000
     ]);
 
-    const boundaryStatus = boundaryGeom ? MunicipalBoundaryClipper.classifyRoadSegment(edge, cityNodes, boundaryGeom) : 'INSIDE';
+    const boundaryStatus = boundaryGeom ? MunicipalBoundaryClipper.classifyRoadSegment(edge, cityNodes as any, boundaryGeom) : 'INSIDE';
 
     return {
       type: 'Feature',
@@ -572,6 +580,15 @@ app.get(['/api/cities/:id/geojson', '/cities/:id/geojson', '/api/city/:id/geojso
     snapshot_version: snapshotVersion,
     request_generation: generation,
     total_features: features.length,
+    road_source: snapshot.road_source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION'),
+    coverage_status: snapshot.coverage_status || (cityId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE'),
+    metadata: {
+      road_source: snapshot.road_source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION'),
+      snapshot_version: snapshotVersion,
+      total_roads: features.length,
+      total_nodes: Object.keys(cityNodes).length,
+      coverage_status: snapshot.coverage_status || (cityId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE')
+    },
     features
   });
 });
@@ -1425,7 +1442,7 @@ app.listen(Number(PORT), '0.0.0.0', () => {
           satellite_telemetry: snap.satellite_telemetry,
           version: snap.version || 'v2026_prod',
         };
-        console.log(`[PRE-WARM COMPLETE] 'techno_hyderabad' snapshot preloaded into RAM (${snap.edges.length} roads). Instant readiness.`);
+        console.log(`[PRE-WARM COMPLETE] 'techno_hyderabad' snapshot preloaded into RAM (${snap.edges.length} roads, ${Object.keys(snap.nodes || {}).length} nodes, source: ${snap.road_source || snap.source}, version: ${snap.version}). Instant readiness.`);
       }
     } catch (e: any) {
       console.warn(`[PRE-WARM Notice] ${e.message}`);

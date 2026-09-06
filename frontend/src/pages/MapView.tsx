@@ -165,7 +165,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
   // ── Production GIS & Three.js Pipeline State (STEP 6, 8, 9, 11, 12, 13) ──
   const [mapError, setMapError] = useState<string | null>(null);
-  const [pipelineStats, setPipelineStats] = useState<{ roadCount: number; nodeCount: number; center: [number, number]; backendStatus: string; geometryStatus: string } | null>(null);
+  const [pipelineStats, setPipelineStats] = useState<{ roadCount: number; nodeCount: number; center: [number, number]; backendStatus: string; geometryStatus: string; source?: string } | null>(null);
   const [fps, setFps] = useState(60);
   const threeEngineRef = useRef<ThreeGISRendererEngine | null>(null);
   const threeCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -442,7 +442,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         nodeCount: preloadedData.validated.nodeCount,
         center: [preloadedData.validated.centerLon, preloadedData.validated.centerLat],
         backendStatus: 'ONLINE (Atomic City Transition)',
-        geometryStatus: `RESTORED (${preloadedData.validated.skippedCount || 0} anomalies skipped)`
+        geometryStatus: `RESTORED (${preloadedData.validated.skippedCount || 0} anomalies skipped)`,
+        source: preloadedData.roadSource || preloadedData.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass')
       });
 
       if (preloadedData.analysis) setAnalysis(preloadedData.analysis);
@@ -501,7 +502,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         nodeCount: cached.validated.nodeCount,
         center: [cached.validated.centerLon, cached.validated.centerLat],
         backendStatus: 'ONLINE (Instant Client Cache)',
-        geometryStatus: `RESTORED (${cached.validated.skippedCount} anomalies skipped)`
+        geometryStatus: `RESTORED (${cached.validated.skippedCount} anomalies skipped)`,
+        source: cached.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass')
       });
 
       if (cached.analysis) {
@@ -617,12 +619,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       }
       await threeEngineRef.current.buildRoadGeometryAsync(validated.validRoads, validated.centerLon, validated.centerLat);
 
+      const detectedSource = geo.data?.road_source || geo.data?.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass');
       setPipelineStats({
         roadCount: validated.validRoads.length,
         nodeCount: validated.nodeCount,
         center: [validated.centerLon, validated.centerLat],
-        backendStatus: 'ONLINE (OSM + Satellite Fusion)',
-        geometryStatus: `VALIDATED (${validated.skippedCount} anomalies skipped)`
+        backendStatus: detectedSource.includes('Overture') ? 'ONLINE (Overture + Satellite Fusion)' : 'ONLINE (OSM + Satellite Fusion)',
+        geometryStatus: `VALIDATED (${validated.skippedCount} anomalies skipped)`,
+        source: detectedSource
       });
 
       setOpStatus({
@@ -1949,7 +1953,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   { label: 'Roads Loaded', value: pipelineStats.roadCount.toLocaleString(), col: '#00ff9d' },
                   { label: 'Junctions', value: pipelineStats.nodeCount.toLocaleString(), col: '#00ff9d' },
                   { label: 'City', value: cityName.split('(')[0].trim(), col: '#fff' },
-                  { label: 'Source', value: 'OSM Overpass', col: '#fff' },
+                  { label: 'Source', value: pipelineStats.source ? (pipelineStats.source.includes('Overture') ? 'Overture Transportation' : pipelineStats.source.includes('Overpass') ? 'OSM Overpass' : pipelineStats.source) : (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass'), col: '#fff' },
                   { label: 'Lon', value: (viewState as any).longitude?.toFixed(5) ?? '–', col: '#ffd93d' },
                   { label: 'Lat', value: (viewState as any).latitude?.toFixed(5) ?? '–', col: '#ffd93d' },
                   { label: 'Pitch', value: ((viewState as any).pitch?.toFixed(0) ?? '55') + '°', col: '#aaa' },
