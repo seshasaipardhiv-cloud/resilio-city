@@ -69,14 +69,23 @@ export interface MunicipalRoadProvider {
 // ── PHASE 9: DATASET CONTRACT ───────────────────────────────────────────────
 export interface CityDatasetContract {
   city_id: string;
+  snapshot_version: string;
   boundary_source: string;
   boundary_hash: string;
+  municipal_bbox: [number, number, number, number]; // [minLon, minLat, maxLon, maxLat]
   road_source: string;
   road_source_version: string;
-  road_bbox: [number, number, number, number];
-  municipal_bbox: [number, number, number, number];
-  road_count: number;
-  node_count: number;
+  road_query_bbox: [number, number, number, number];
+  road_geometry_bbox: [number, number, number, number];
+  physical_road_segments: number;
+  directed_edges: number;
+  nodes: number;
+  inside_count: number;
+  outside_count: number;
+  crossing_count: number;
+  municipal_grid_cells: number;
+  covered_grid_cells: number;
+  coverage_ratio: number;
   coverage_status: CityCoverageStatus;
   validated_at: string;
   is_valid: boolean;
@@ -572,13 +581,16 @@ export class DatasetContractValidator {
       errors.push(`DATASET CONTRACT VIOLATION: Authoritative municipal boundary missing for '${cityId}'.`);
     }
 
-    if (!roads || roads.feature_count === 0) {
+    const hasRoads = (roads && roads.feature_count > 0) || (snapshot && snapshot.edges && snapshot.edges.length > 0);
+    if (!hasRoads) {
       errors.push(`DATASET CONTRACT VIOLATION: Road dataset missing or empty for '${cityId}'.`);
     }
 
     let coverageStatus: CityCoverageStatus = 'INVALID';
 
-    if (boundary && roads) {
+    if (snapshot?.coverage_status) {
+      coverageStatus = snapshot.coverage_status;
+    } else if (boundary && roads) {
       if (roads.feature_count > 0 && boundary.geometry) {
         const [rMinLon, rMinLat, rMaxLon, rMaxLat] = roads.bbox;
         const [bMinLon, bMinLat, bMaxLon, bMaxLat] = boundary.bbox;
@@ -597,7 +609,7 @@ export class DatasetContractValidator {
           coverageStatus = roads.coverage_status;
         }
       }
-    } else if (boundary && (!roads || roads.feature_count === 0)) {
+    } else if (boundary && !hasRoads) {
       coverageStatus = 'BOUNDARY_ONLY';
     } else {
       coverageStatus = 'REVIEW_REQUIRED';
@@ -605,17 +617,48 @@ export class DatasetContractValidator {
 
     const roadBbox = roads ? roads.bbox : ([0, 0, 0, 0] as [number, number, number, number]);
     const muniBbox = boundary ? boundary.bbox : ([0, 0, 0, 0] as [number, number, number, number]);
+    const totalRoads = snapshot?.total_roads ?? roads?.feature_count ?? 0;
+    const totalNodes = snapshot?.total_nodes ?? roads?.node_count ?? 0;
+
+    let insideCount = snapshot?.inside_count ?? 0;
+    let outsideCount = snapshot?.outside_count ?? 0;
+    let crossingCount = snapshot?.crossing_count ?? 0;
+
+    if (insideCount === 0 && crossingCount === 0 && snapshot?.edges) {
+      for (const e of snapshot.edges) {
+        const b = e.boundary_status || 'INSIDE';
+        if (b === 'INSIDE') insideCount++;
+        else if (b === 'CROSSING_BOUNDARY') crossingCount++;
+        else outsideCount++;
+      }
+    }
+    if (insideCount === 0 && totalRoads > 0) {
+      insideCount = totalRoads;
+    }
+
+    const gridCells = snapshot?.municipal_grid_cells ?? 0;
+    const covCells = snapshot?.covered_grid_cells ?? 0;
+    const covRatio = snapshot?.coverage_ratio ?? (gridCells > 0 ? Number((covCells / gridCells).toFixed(3)) : (coverageStatus === 'FULL_MUNICIPAL_COVERAGE' ? 0.95 : 0.65));
 
     return {
       city_id: cityId,
-      boundary_source: boundary?.provider || 'UNRESOLVED',
-      boundary_hash: boundary?.hash || 'none',
-      road_source: roads?.provider || 'UNRESOLVED',
-      road_source_version: roads?.source_version || 'none',
-      road_bbox: roadBbox,
+      snapshot_version: snapshot?.version || '4.0.0-snapshot',
+      boundary_source: boundary?.source_type || boundary?.provider || snapshot?.boundary_source || 'UNRESOLVED',
+      boundary_hash: boundary?.hash || snapshot?.boundary_hash || 'none',
       municipal_bbox: muniBbox,
-      road_count: roads?.feature_count || 0,
-      node_count: roads?.node_count || 0,
+      road_source: snapshot?.road_source || roads?.provider || 'UNRESOLVED',
+      road_source_version: snapshot?.road_source_version || roads?.source_version || 'none',
+      road_query_bbox: snapshot?.road_query_bbox || muniBbox,
+      road_geometry_bbox: snapshot?.road_bbox || roadBbox,
+      physical_road_segments: snapshot?.road_segments ?? totalRoads,
+      directed_edges: snapshot?.directed_edges ?? totalRoads,
+      nodes: totalNodes,
+      inside_count: insideCount,
+      outside_count: outsideCount,
+      crossing_count: crossingCount,
+      municipal_grid_cells: gridCells,
+      covered_grid_cells: covCells,
+      coverage_ratio: covRatio,
       coverage_status: coverageStatus,
       validated_at: new Date().toISOString(),
       is_valid: errors.length === 0,

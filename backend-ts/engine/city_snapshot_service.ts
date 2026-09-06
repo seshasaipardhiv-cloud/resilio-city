@@ -65,7 +65,18 @@ export interface PreparedCitySnapshot {
   road_bbox?: [number, number, number, number];
   municipal_bbox?: [number, number, number, number];
   road_count?: number;
+  road_segments?: number;
   node_count?: number;
+  road_query_bbox?: [number, number, number, number];
+  road_geometry_bbox?: [number, number, number, number];
+  physical_road_segments?: number;
+  directed_edges?: number;
+  inside_count?: number;
+  outside_count?: number;
+  crossing_count?: number;
+  municipal_grid_cells?: number;
+  covered_grid_cells?: number;
+  coverage_ratio?: number;
   coverage_status?: CityCoverageStatus;
   baseline_metrics: {
     health_score: number;
@@ -241,6 +252,27 @@ export class CitySnapshotService {
             if (minLon < maxLon && minLat < maxLat) {
               snapshot.road_bbox = [minLon, minLat, maxLon, maxLat];
             }
+          }
+
+          snapshot.physical_road_segments = snapshot.physical_road_segments ?? snapshot.road_segments ?? snapshot.edges.length;
+          snapshot.directed_edges = snapshot.directed_edges ?? snapshot.edges.length;
+          if (snapshot.inside_count === undefined) {
+            let inside = 0, outside = 0, crossing = 0;
+            for (const e of snapshot.edges) {
+              const b = e.boundary_status || 'INSIDE';
+              if (b === 'INSIDE') inside++;
+              else if (b === 'CROSSING_BOUNDARY') crossing++;
+              else outside++;
+            }
+            snapshot.inside_count = inside > 0 ? inside : snapshot.edges.length;
+            snapshot.outside_count = outside;
+            snapshot.crossing_count = crossing;
+          }
+          if (!snapshot.road_query_bbox && snapshot.municipal_bbox) {
+            snapshot.road_query_bbox = snapshot.municipal_bbox;
+          }
+          if (!snapshot.road_geometry_bbox && snapshot.road_bbox) {
+            snapshot.road_geometry_bbox = snapshot.road_bbox;
           }
 
           CitySnapshotService.memoryCache.set(cityId, snapshot);
@@ -433,5 +465,13 @@ export class CitySnapshotService {
         }
       }, idx * 1500);
     });
+  }
+
+  /**
+   * Universal, reusable entrypoint to provision municipal road data.
+   */
+  public static async prepareMunicipalRoadSnapshot(cityId: string) {
+    const { FutureCityPipeline } = await import('./future_city_pipeline.js');
+    return FutureCityPipeline.prepareMunicipalRoadSnapshot(cityId);
   }
 }

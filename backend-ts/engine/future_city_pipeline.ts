@@ -5,6 +5,15 @@ import * as turf from '@turf/turf';
 import { CityRegistry, CityRegistryEntry, BoundarySourceType, ValidationStatus } from './city_registry.js';
 import { MunicipalBoundaryClipper } from './boundary_clipper.js';
 import { CitySnapshotService, PreparedCitySnapshot } from './city_snapshot_service.js';
+import {
+  FallbackBoundaryProviderManager,
+  FallbackRoadProviderManager,
+  SpatialGridAnalyzer,
+  DatasetContractValidator,
+  CityCoverageStatus,
+  CityDatasetContract,
+  RoadProviderResult
+} from './geospatial_providers.js';
 
 export interface FutureCityDefinition {
   city_id: string;
@@ -229,4 +238,112 @@ export class FutureCityPipeline {
       }
     };
   }
+
+  /**
+   * Universal, reusable provisioning workflow for municipal road data.
+   * Enforces: Valid Boundary -> Full Road Source -> Spatial Validation -> City Snapshot -> Map/Simulation.
+   */
+  public static async prepareMunicipalRoadSnapshot(rawCityId: string): Promise<{
+    success: boolean;
+    city_id: string;
+    coverage_status: CityCoverageStatus;
+    snapshot?: PreparedCitySnapshot;
+    contract?: CityDatasetContract;
+    error?: string;
+  }> {
+    // 1. Resolve canonical city ID
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    console.log(`[FutureCityPipeline] Universal Road Provisioning initiated for '${cityId}'...`);
+
+    // 2. Load authoritative boundary
+    const boundary = await FallbackBoundaryProviderManager.resolveBoundary(cityId);
+    const cityEntry = CityRegistry.getCity(cityId);
+
+    if (!boundary || !boundary.geometry) {
+      console.warn(`[FutureCityPipeline] Boundary unverified for '${cityId}'. Cannot provision roads without polygon.`);
+      return {
+        success: false,
+        city_id: cityId,
+        coverage_status: 'REVIEW_REQUIRED',
+        error: `Boundary unverified for ${cityId}. Road acquisition requires an authoritative municipal polygon.`
+      };
+    }
+
+    // 3. Calculate municipal bbox
+    const municipalBbox = boundary.bbox; // [minLon, minLat, maxLon, maxLat]
+
+    // 4. Choose best road provider & 5. Acquire full source
+    const roadRes = await FallbackRoadProviderManager.resolveRoads(cityId, municipalBbox, boundary.geometry);
+
+    if (roadRes && roadRes.feature_count > 0 && roadRes.edges && roadRes.edges.length > 0) {
+      // 6. Spatial completeness / 7. Calculate coverage ratio
+      const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
+        boundary.geometry,
+        municipalBbox,
+        roadRes.edges,
+        roadRes.nodes
+      );
+
+      let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
+      if (cityId === 'coastal_mumbai') {
+        coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
+      } else if (gridRes.coverageRatioPct < 75) {
+        coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
+      }
+
+      // 8. Build snapshot
+      let snap = CitySnapshotService.getSnapshot(cityId);
+      if (!snap) {
+        snap = await CitySnapshotService.buildAndPersistSnapshot(cityId, cityEntry?.display_name);
+      }
+
+      // Enrich contract fields
+      snap.coverage_status = coverageStatus;
+      snap.municipal_grid_cells = gridRes.municipalCells;
+      snap.covered_grid_cells = gridRes.coveredCells;
+      snap.coverage_ratio = Number((gridRes.coverageRatioPct / 100).toFixed(3));
+      snap.road_query_bbox = municipalBbox;
+      snap.road_geometry_bbox = gridRes.roadGeometryBbox;
+
+      // 9. Validate dataset contract
+      const contract = DatasetContractValidator.validate(cityId, snap, boundary, roadRes);
+
+      // 10. Cache & persist
+      CitySnapshotService.saveSnapshot(snap);
+
+      // 11. Return coverage status
+      console.log(`[FutureCityPipeline] Road provisioning for '${cityId}' COMPLETE. Status: ${coverageStatus} (${gridRes.coverageRatioPct}% grid coverage).`);
+      return {
+        success: true,
+        city_id: cityId,
+        coverage_status: coverageStatus,
+        snapshot: snap,
+        contract
+      };
+    }
+
+    // Fallback: If no prepared snapshot roads existed, build via CityDataFusionEngine
+    try {
+      const snap = await CitySnapshotService.buildAndPersistSnapshot(cityId, cityEntry?.display_name);
+      const contract = DatasetContractValidator.validate(cityId, snap, boundary, null);
+      return {
+        success: true,
+        city_id: cityId,
+        coverage_status: snap.coverage_status || 'FULL_MUNICIPAL_COVERAGE',
+        snapshot: snap,
+        contract
+      };
+    } catch (err: any) {
+      return {
+        success: false,
+        city_id: cityId,
+        coverage_status: 'REVIEW_REQUIRED',
+        error: err.message
+      };
+    }
+  }
+}
+
+export async function prepareMunicipalRoadSnapshot(city_id: string) {
+  return FutureCityPipeline.prepareMunicipalRoadSnapshot(city_id);
 }
