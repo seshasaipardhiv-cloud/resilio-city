@@ -325,7 +325,7 @@ export class MunicipalBoundaryClipper {
     let source: BoundarySource = 'NOMINATIM_POLYGON';
     let confidence = 0.85;
 
-    if (cityId === 'coimbatore') {
+    if (cityId === 'coimbatore' || cityId === 'kanpur') {
       source = 'DATAMEET_OFFICIAL_WARDS';
       confidence = 0.98;
     } else if (geometry) {

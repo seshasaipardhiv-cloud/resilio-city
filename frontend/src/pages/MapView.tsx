@@ -5,7 +5,7 @@ import { LineLayer, ScatterplotLayer, BitmapLayer, PathLayer } from '@deck.gl/la
 import { TileLayer } from '@deck.gl/geo-layers';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import RoadModal from '../components/RoadModal';
-import { validateAndProcessGISGraph, fitBounds, ThreeGISRendererEngine } from '../utils/gis_pipeline';
+import { validateAndProcessGISGraph, fitBounds, fitMunicipalCamera, ThreeGISRendererEngine } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
 import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
@@ -411,11 +411,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if (preloadedData && preloadedData.cityId === cityId) {
       console.log(`[STAGE 1: Preloaded Atomic Twin] Initializing '${cityName}' from transition payload...`);
       setGeoData(preloadedData.geoData);
-      const bounds = fitBounds(
-        preloadedData.validated.minLon,
-        preloadedData.validated.minLat,
-        preloadedData.validated.maxLon,
-        preloadedData.validated.maxLat,
+      // Fit camera to authoritative municipal boundary extent (Stage 9.1)
+      const bounds = fitMunicipalCamera(
+        preloadedData.boundaryMetadata,
+        preloadedData.bbox,
+        preloadedData.validated,
         window.innerWidth,
         window.innerHeight
       );
@@ -470,7 +470,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if (cached) {
       console.log(`[STAGE 5: Client Cache Hit] Instant restore for '${cityName}' from client-side memory cache (<5ms)...`);
       setGeoData(cached.geoData);
-      const bounds = fitBounds(cached.validated.minLon, cached.validated.minLat, cached.validated.maxLon, cached.validated.maxLat, window.innerWidth, window.innerHeight);
+      // Fit camera to authoritative municipal boundary extent on warm-cache restore (Stage 9.1)
+      const bounds = fitMunicipalCamera(
+        cached.boundaryMetadata,
+        cached.viewport?.bbox || (cached as any).bbox,
+        cached.validated,
+        window.innerWidth,
+        window.innerHeight
+      );
       setViewState(v => ({
         ...v,
         longitude: bounds.longitude,
@@ -583,7 +590,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       setGeoData({ ...geo.data, features: validated.validRoads });
 
       // STEP 4 & 10: Compute Bounds & automatically call fitBounds(), center camera, never leave at (0,0,0)
-      const bounds = fitBounds(validated.minLon, validated.minLat, validated.maxLon, validated.maxLat, window.innerWidth, window.innerHeight);
+      // Fit camera to authoritative municipal boundary extent (Stage 9.1)
+      const bounds = fitMunicipalCamera(
+        geo.data?.boundary_metadata,
+        geo.data?.bbox,
+        validated,
+        window.innerWidth,
+        window.innerHeight
+      );
       setViewState(v => ({
         ...v,
         longitude: bounds.longitude,
@@ -1028,7 +1042,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     showToast(`📋 Displaying exact map results & report for ${event.hazard} (${event.t})`, 'info');
   };
 
-  const edges = geoData?.features ?? [];
+  // Strictly filter out OUTSIDE roads from map display; INSIDE and CROSSING are displayed (Stage 9.1)
+  const edges = useMemo(() => {
+    const raw = geoData?.features ?? [];
+    return raw.filter((f: any) => f.properties?.boundary_status !== 'OUTSIDE');
+  }, [geoData]);
   const failingCount = useMemo(() => edges.filter((f: any) => (f.properties?.failure_probability ?? 0) > 0.7).length, [edges]);
   const avgRci  = analysis?.average_rci   ?? 0;
   const avgCrit = analysis?.average_criticality ?? 0;

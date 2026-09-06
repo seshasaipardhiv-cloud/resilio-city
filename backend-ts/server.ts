@@ -26,6 +26,8 @@ import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
 import { MultiHazardEngine } from './engine/multi_hazard_engine.js';
 import { MunicipalBoundaryClipper, MunicipalBoundaryMetadata } from './engine/boundary_clipper.js';
+import { CityRegistry } from './engine/city_registry.js';
+import { FutureCityPipeline } from './engine/future_city_pipeline.js';
 import compression from 'compression';
 
 /**
@@ -105,19 +107,10 @@ app.get('/health', (_req: Request, res: Response): void => {
   res.json({ status: 'ok', server: 'Resilio City TS API v2.0', activeCity: activeCity?.city_id ?? null, ts: Date.now() });
 });
 
-export const CITY_ID_ALIASES: Record<string, string> = {
-  'hyderabad': 'techno_hyderabad',
-  'mumbai': 'coastal_mumbai',
-  'delhi': 'nova_delhi',
-  'new_delhi': 'nova_delhi',
-  'bangalore': 'cyber_bangalore',
-  'bengaluru': 'cyber_bangalore',
-  'jaipur': 'heritage_jaipur',
-};
+export const CITY_ID_ALIASES = CityRegistry.CANONICAL_ALIASES;
 
 export function normalizeCityId(id: string): string {
-  const clean = String(id || '').trim().toLowerCase();
-  return CITY_ID_ALIASES[clean] || clean;
+  return CityRegistry.normalizeCityId(id);
 }
 
 // ── 2. List ALL Cities (from MUNICIPAL_BOUNDARIES — 60+ cities) ───────────
@@ -210,6 +203,20 @@ app.get('/cities/cache-status', (_req: Request, res: Response): void => {
   const status: Record<string, string> = {};
   Object.keys(CITY_OSM_CONFIG).forEach((cid) => { status[cid] = 'ready'; });
   res.json(status);
+});
+
+// ── 3b. Future City Registration Pipeline (Stage 9.1) ────────────────────────
+app.post(['/api/cities/register', '/cities/register'], async (req: Request, res: Response): Promise<void> => {
+  try {
+    const result = await FutureCityPipeline.prepareCity(req.body);
+    if (result.success) {
+      res.status(201).json(result);
+    } else {
+      res.status(400).json(result);
+    }
+  } catch (err: any) {
+    res.status(500).json({ success: false, status: 'REJECTED', reason: err?.message || String(err) });
+  }
 });
 
 // ── 4. Load City (Via City Data Fusion Engine) ───────────────────────────────

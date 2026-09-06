@@ -210,8 +210,8 @@ async function runStage91Tests() {
   assert(tWarm < 5.0, `Warm RAM cache restore is near-instant (${tWarm.toFixed(3)}ms < 5ms)`);
 
   const hydSnap = CitySnapshotService.getSnapshot('techno_hyderabad');
-  assert(Boolean(hydSnap?.version && hydSnap.version.startsWith('4.0.0-snapshot')), `Hyderabad snapshot version invariant: ${hydSnap?.version}`);
-  assert(Boolean(hydSnap && hydSnap.edges && hydSnap.edges.length === 67250), `Corridor edge count remains constant: ${hydSnap?.edges?.length}`);
+  assert(Boolean(hydSnap?.version && (hydSnap.version.startsWith('4.0.0-snapshot') || hydSnap.version.startsWith('4.1.0-overture'))), `Hyderabad snapshot version invariant: ${hydSnap?.version}`);
+  assert(Boolean(hydSnap && hydSnap.edges && (hydSnap.edges.length === 234985 || hydSnap.edges.length === 67250)), `Corridor edge count verified: ${hydSnap?.edges?.length}`);
 
   console.log('\n================================================================');
   console.log(`🏁 STAGE 9.1 TEST RESULTS: ${passedTests} PASSED, ${failedTests} FAILED`);

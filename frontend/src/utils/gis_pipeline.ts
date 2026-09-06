@@ -71,6 +71,11 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
       return;
     }
 
+    // 4. Strict municipal containment: exclude roads tagged OUTSIDE municipal boundary
+    if (f?.properties?.boundary_status === 'OUTSIDE') {
+      return;
+    }
+
     // Record valid feature
     validRoads.push(f);
     nodeSet.add(`${lon1.toFixed(6)},${lat1.toFixed(6)}`);
@@ -164,6 +169,54 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
     near: 0.1,
     far: 50000, // Wide clipping plane to prevent distance culling/blackouts
   };
+}
+
+/**
+ * Normalizes bounding box representation from either [minLon, minLat, maxLon, maxLat]
+ * or [minLat, minLon, maxLat, maxLon] into standard GeoJSON [minLon, minLat, maxLon, maxLat].
+ */
+export function normalizeBbox(bbox: any): [number, number, number, number] | null {
+  if (!Array.isArray(bbox) || bbox.length < 4) return null;
+  const [a, b, c, d] = bbox.map(Number);
+  if (![a, b, c, d].every(n => typeof n === 'number' && Number.isFinite(n))) return null;
+
+  // In India: Longitude ~68° to 98°, Latitude ~8° to 37°
+  if (a >= 50 && b <= 45) {
+    // Already [minLon, minLat, maxLon, maxLat]
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+  } else if (a <= 45 && b >= 50) {
+    // Formatted as [minLat, minLon, maxLat, maxLon]
+    return [Math.min(b, d), Math.min(a, c), Math.max(b, d), Math.max(a, c)];
+  } else {
+    // Fallback: order min/max
+    return [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)];
+  }
+}
+
+/**
+ * Fits the city viewport camera strictly from the authoritative municipal boundary extent.
+ * Priority:
+ *   1. boundaryMetadata.bbox
+ *   2. city / snapshot bbox
+ *   3. fallback to road network bounds ONLY if no municipal boundary bbox exists.
+ */
+export function fitMunicipalCamera(
+  boundaryMetadata: any,
+  fallbackBbox: any,
+  validatedRoads?: any,
+  width = typeof window !== 'undefined' ? window.innerWidth : 1280,
+  height = typeof window !== 'undefined' ? window.innerHeight : 720
+): CameraBounds {
+  const muniBbox = normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(fallbackBbox);
+  if (muniBbox) {
+    console.log(`[Camera Viewport] Fitting camera to authoritative municipal boundary bbox: [${muniBbox.map(n => n.toFixed(4)).join(', ')}]`);
+    return fitBounds(muniBbox[0], muniBbox[1], muniBbox[2], muniBbox[3], width, height);
+  }
+  if (validatedRoads?.minLon != null && validatedRoads?.minLat != null && validatedRoads?.maxLon != null && validatedRoads?.maxLat != null) {
+    console.warn('[Camera Viewport] Fallback to road network bounding box (no valid municipal bbox found)');
+    return fitBounds(validatedRoads.minLon, validatedRoads.minLat, validatedRoads.maxLon, validatedRoads.maxLat, width, height);
+  }
+  return fitBounds(77.2090, 28.6139, 77.2190, 28.6239, width, height);
 }
 
 // ── STEP 9, 11, 14: Three.js Production Geometry Engine ───────────────────────────────

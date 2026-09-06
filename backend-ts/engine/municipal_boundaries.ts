@@ -561,6 +561,83 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     area_sq_km: 102, major_rivers: ["Periyar River"],
     average_elevation_meters: 2, state: "Kerala", osm_relation_id: 2278094
   },
+
+  // ─── GHAZIABAD ─────────────────────────────────────────────────────────────
+  ghaziabad: {
+    id: "ghaziabad",
+    name: "Ghaziabad (Nagar Nigam)",
+    administrative_authority: "Ghaziabad Municipal Corporation",
+    bbox: [28.6077, 77.3163, 28.7640, 77.5194],
+    center_lat: 28.6692, center_lon: 77.4538,
+    area_sq_km: 186.46, major_rivers: ["Hindon River"],
+    average_elevation_meters: 214, state: "Uttar Pradesh", osm_relation_id: 2278442
+  },
+
+  // ─── JALANDHAR ─────────────────────────────────────────────────────────────
+  jalandhar: {
+    id: "jalandhar",
+    name: "Jalandhar (MCJ)",
+    administrative_authority: "Municipal Corporation Jalandhar",
+    bbox: [31.2763, 75.5053, 31.4016, 75.6744],
+    center_lat: 31.3260, center_lon: 75.5762,
+    area_sq_km: 101.61, major_rivers: ["Beas River"],
+    average_elevation_meters: 228, state: "Punjab", osm_relation_id: 2278070
+  },
+
+  // ─── AURANGABAD / CHHATRAPATI SAMBHAJINAGAR ────────────────────────────────
+  aurangabad: {
+    id: "aurangabad",
+    name: "Chhatrapati Sambhajinagar",
+    administrative_authority: "Chhatrapati Sambhajinagar Municipal Corporation",
+    bbox: [19.7994, 75.2425, 19.9509, 75.4393],
+    center_lat: 19.8762, center_lon: 75.3433,
+    area_sq_km: 176.60, major_rivers: ["Kham River"],
+    average_elevation_meters: 569, state: "Maharashtra", osm_relation_id: 2278078
+  },
+
+  // ─── SOLAPUR ───────────────────────────────────────────────────────────────
+  solapur: {
+    id: "solapur",
+    name: "Solapur (SMC)",
+    administrative_authority: "Solapur Municipal Corporation",
+    bbox: [17.5802, 75.8130, 17.7311, 75.9636],
+    center_lat: 17.6599, center_lon: 75.9064,
+    area_sq_km: 179.69, major_rivers: ["Sina River"],
+    average_elevation_meters: 458, state: "Maharashtra", osm_relation_id: 2278080
+  },
+
+  // ─── SALEM ─────────────────────────────────────────────────────────────────
+  salem: {
+    id: "salem",
+    name: "Salem (Corporation)",
+    administrative_authority: "Salem City Municipal Corporation",
+    bbox: [11.6000, 78.1000, 11.7200, 78.2200],
+    center_lat: 11.6643, center_lon: 78.1460,
+    area_sq_km: 124.00, major_rivers: ["Thirumanimutharu River"],
+    average_elevation_meters: 278, state: "Tamil Nadu", osm_relation_id: 10322213
+  },
+
+  // ─── TIRUCHIRAPPALLI ───────────────────────────────────────────────────────
+  tiruchirappalli: {
+    id: "tiruchirappalli",
+    name: "Tiruchirappalli (Corporation)",
+    administrative_authority: "Tiruchirappalli City Municipal Corporation",
+    bbox: [10.7273, 78.6307, 10.8805, 78.7835],
+    center_lat: 10.7905, center_lon: 78.7047,
+    area_sq_km: 152.61, major_rivers: ["Kaveri River", "Kollidam River"],
+    average_elevation_meters: 88, state: "Tamil Nadu", osm_relation_id: 1553009
+  },
+
+  // ─── TIRUNELVELI ───────────────────────────────────────────────────────────
+  tirunelveli: {
+    id: "tirunelveli",
+    name: "Tirunelveli (Corporation)",
+    administrative_authority: "Tirunelveli City Municipal Corporation",
+    bbox: [8.6800, 77.6600, 8.7800, 77.7800],
+    center_lat: 8.7139, center_lon: 77.7567,
+    area_sq_km: 108.65, major_rivers: ["Thamirabarani River"],
+    average_elevation_meters: 47, state: "Tamil Nadu", osm_relation_id: 6553373
+  },
 };
 
 /**

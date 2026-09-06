@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { validateAndProcessGISGraph } from '../utils/gis_pipeline';
+import { validateAndProcessGISGraph, normalizeBbox } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -233,6 +233,10 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         sim_history: [],
       };
 
+      const muniBbox = normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(bbox);
+      const muniCenterLon = muniBbox ? (muniBbox[0] + muniBbox[2]) / 2 : validated.centerLon;
+      const muniCenterLat = muniBbox ? (muniBbox[1] + muniBbox[3]) / 2 : validated.centerLat;
+
       // Cache the complete validated city state
       setCachedCity(
         cityId,
@@ -246,12 +250,12 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         snapshotVersion,
         boundaryMetadata,
         {
-          longitude: validated.centerLon,
-          latitude: validated.centerLat,
+          longitude: muniCenterLon,
+          latitude: muniCenterLat,
           zoom: 12.5,
           pitch: 52,
           bearing: -12,
-          bbox,
+          bbox: muniBbox || bbox,
         }
       );
 
@@ -271,8 +275,8 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
           emergencyServices,
           boundary: boundaryMetadata?.boundary_geometry,
           boundaryMetadata,
-          center: [validated.centerLon, validated.centerLat],
-          bbox,
+          center: [muniCenterLon, muniCenterLat],
+          bbox: muniBbox || bbox,
           isCached: false,
         });
       }, 350);
