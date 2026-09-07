@@ -73,8 +73,8 @@ export class MultiHazardEngine {
       throw new Error('Multi-hazard analysis requires at least one scenario specification.');
     }
 
-    // 1. Resolve Shared Baseline City Snapshot
-    let snapshot = CitySnapshotService.getSnapshot(cityId);
+    // 1. Resolve Shared Baseline City Snapshot (Rule 7 & 8: Bounded lazy loading)
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
     if (!snapshot) {
       console.log(`[MultiHazardEngine] Snapshot for '${cityId}' not in memory, building from source...`);
       snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);

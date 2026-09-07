@@ -168,17 +168,14 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         if (axios.isCancel(geoErr) || geoErr.name === 'CanceledError' || geoErr.name === 'AbortError') {
           return;
         }
-        if (geoErr?.response?.status === 404) {
-          const reason = geoErr?.response?.data?.reason || 'snapshot unavailable';
-          updatePhase(3, 'FAILED', 'ROAD NETWORK PREPARATION REQUIRED');
-          setErrorState({
-            phase: 'PHASE 03: Road Network',
-            reason: `CITY PREPARATION FAILED — Reason: ${reason}`
-          });
-          setCurrentMessage('City preparation failed — snapshot unavailable.');
-          return;
-        }
-        throw geoErr;
+        const reason = geoErr?.response?.data?.reason || geoErr?.response?.data?.detail || geoErr?.message || 'Snapshot streaming error';
+        updatePhase(3, 'FAILED', 'ROAD NETWORK PREPARATION FAILED');
+        setErrorState({
+          phase: 'PHASE 03: Road Network',
+          reason: `ROAD NETWORK PREPARATION FAILED — ${reason}`
+        });
+        setCurrentMessage('Road network preparation failed — please retry.');
+        return;
       }
 
       if (generationTokenRef.current !== currentToken) return;

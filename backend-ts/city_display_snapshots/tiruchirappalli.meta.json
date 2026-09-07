@@ -1,0 +1,50 @@
+{
+  "city_id": "tiruchirappalli",
+  "resolved_city_id": "tiruchirappalli",
+  "city_name": "Tiruchirappalli",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 24929,
+  "raw_size_bytes": 18292198,
+  "compressed_size_bytes": 1613548,
+  "raw_sha256": "c4c7b77c9546612420528a44527ec3e24bf046344935ba640670b0053cbe2a32",
+  "compressed_sha256": "f3990710ba89daf9a5dd97d01ed8e7488394b9b3d239a90b20a12af498f7e9c6",
+  "center_lat": 10.803906,
+  "center_lon": 78.707094,
+  "bbox": [
+    10.727301,
+    78.630662,
+    10.880511,
+    78.783525
+  ],
+  "fit_bounds": [
+    [
+      78.630662,
+      10.727301
+    ],
+    [
+      78.783525,
+      10.880511
+    ]
+  ],
+  "total_roads": 24929,
+  "total_nodes": 20654,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "72ade70e3b7414ee88caad760e6e7bfd165cd72cdeb51cdb0e94d0cbe67a7f42",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 1246,
+    "critical_corridors_count": 499
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 1613548,
+  "simulation_file_size_bytes": 30274298,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:50.988Z"
+}

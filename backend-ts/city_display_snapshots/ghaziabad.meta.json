@@ -1,0 +1,50 @@
+{
+  "city_id": "ghaziabad",
+  "resolved_city_id": "ghaziabad",
+  "city_name": "Ghaziabad",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 50404,
+  "raw_size_bytes": 36809827,
+  "compressed_size_bytes": 3323357,
+  "raw_sha256": "310b33a3fb0ab394f948632f181d552ef6a1eb562ef0f5f93f8ab0ebf517e5a5",
+  "compressed_sha256": "1708a73e69192d2e53ebd9810b7be456685aa162ec13a2191bd3d0dd7a3b8e8f",
+  "center_lat": 28.685841,
+  "center_lon": 77.417823,
+  "bbox": [
+    28.607695,
+    77.316265,
+    28.763987,
+    77.51938
+  ],
+  "fit_bounds": [
+    [
+      77.316265,
+      28.607695
+    ],
+    [
+      77.51938,
+      28.763987
+    ]
+  ],
+  "total_roads": 50404,
+  "total_nodes": 44352,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "a15bd4e67b6360ea59c818669324fe10f55bf74557982237958b4b80b54ac63d",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 2520,
+    "critical_corridors_count": 1008
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 3323357,
+  "simulation_file_size_bytes": 61931934,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:30.086Z"
+}

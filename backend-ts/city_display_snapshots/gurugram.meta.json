@@ -1,0 +1,50 @@
+{
+  "city_id": "gurugram",
+  "resolved_city_id": "gurugram",
+  "city_name": "Gurugram",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 101960,
+  "raw_size_bytes": 77026804,
+  "compressed_size_bytes": 7423381,
+  "raw_sha256": "9caa17c2f0f47cf514f8c5dd4d45505261cb4d7c36fda6dbf2d68dfe6c27b2f7",
+  "compressed_sha256": "0e1b7a7dfb4d123bc21ab3c51c8ec07f316b6a0cbb6429c1b63867c333b2becf",
+  "center_lat": 28.370736,
+  "center_lon": 76.946444,
+  "bbox": [
+    28.200568,
+    76.65102,
+    28.540905,
+    77.241868
+  ],
+  "fit_bounds": [
+    [
+      76.65102,
+      28.200568
+    ],
+    [
+      77.241868,
+      28.540905
+    ]
+  ],
+  "total_roads": 101960,
+  "total_nodes": 99342,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "8ae56b3a47849182da4af59554df99b753c0625d3631320b04f17e06c25d5513",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 5098,
+    "critical_corridors_count": 2039
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 7423381,
+  "simulation_file_size_bytes": 133998560,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:31.960Z"
+}

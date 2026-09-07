@@ -1,0 +1,50 @@
+{
+  "city_id": "guwahati",
+  "resolved_city_id": "guwahati",
+  "city_name": "Guwahati",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 8294,
+  "raw_size_bytes": 6215920,
+  "compressed_size_bytes": 603863,
+  "raw_sha256": "dabe58e43e8bb5dd57c0812cf2dee747cab3aa68eba512c1610fdfd19c450c2d",
+  "compressed_sha256": "177c1f4a77e4931bb522ecd9125e1d65cfe32bf1c372bf7df57e1418205a7a48",
+  "center_lat": 26.157669,
+  "center_lon": 91.72336,
+  "bbox": [
+    26.105493,
+    91.626939,
+    26.209846,
+    91.819781
+  ],
+  "fit_bounds": [
+    [
+      91.626939,
+      26.105493
+    ],
+    [
+      91.819781,
+      26.209846
+    ]
+  ],
+  "total_roads": 8294,
+  "total_nodes": 8162,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "e1361afc65705fc603a25ae12eb19d5f6852b253097f3ec075f3f2802c5f0e8d",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 415,
+    "critical_corridors_count": 166
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 603863,
+  "simulation_file_size_bytes": 10782577,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:32.084Z"
+}

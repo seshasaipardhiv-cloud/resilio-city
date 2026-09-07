@@ -1,0 +1,23 @@
+{
+  "city_id": "aurangabad",
+  "city_name": "Chhatrapati Sambhajinagar",
+  "municipality_name": "Chhatrapati Sambhajinagar Municipal Corporation",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Chhatrapati Sambhajinagar, Maharashtra",
+  "admin_level": "Municipal Corporation (115 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:06Z",
+  "ward_count": 115,
+  "area_km2": 176.6,
+  "reference_area_km2": 139.0,
+  "area_diff_pct": 27.1,
+  "bbox": [
+    75.242487,
+    19.799416,
+    75.439256,
+    19.950921
+  ],
+  "sha256": "76a85792b5b6c4ef87ae13350beaa620f1eb6a68c76eff9c1eef03e969c2511c",
+  "validation_status": "VERIFIED"
+}

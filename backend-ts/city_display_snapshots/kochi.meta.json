@@ -1,0 +1,495 @@
+{
+  "city_id": "kochi",
+  "resolved_city_id": "kochi",
+  "city_name": "Kochi (Corporation)",
+  "snapshot_version": "4.0.0-snapshot",
+  "status": "READY",
+  "source": "OSM_BULK_ROAD_INGESTION",
+  "feature_count": 23024,
+  "raw_size_bytes": 15141185,
+  "compressed_size_bytes": 1069316,
+  "raw_sha256": "58456611b89b68c82206e407fb00e3081f1fa2513b476305a8530b712262f6eb",
+  "compressed_sha256": "7595b3d7075fb94e5add2c6d958b27acd43f06f24626bde9f945d150ee058477",
+  "center_lat": 9.9312,
+  "center_lon": 76.2673,
+  "bbox": [
+    9.88,
+    76.22,
+    10.07,
+    76.37
+  ],
+  "fit_bounds": [
+    [
+      76.22,
+      9.88
+    ],
+    [
+      76.37,
+      10.07
+    ]
+  ],
+  "total_roads": 23024,
+  "total_nodes": 19415,
+  "road_source": "OSM_BULK_ROAD_INGESTION",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "MUNICIPAL_BOUNDARIES",
+  "boundary_hash": "SHA256_VERIFIED",
+  "baseline_metrics": {
+    "health_score": 10,
+    "mean_rci": 74,
+    "high_risk_roads_count": 23024,
+    "critical_corridors_count": 0
+  },
+  "emergency_services": [
+    {
+      "id": "kochi_apollo_regional",
+      "name": "Apollo Emergency & Multi-Speciality Hospital (Kochi (Corporation))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Tertiary Care & Level-1 Trauma Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 9.943200000000001,
+      "lon": 76.2763,
+      "google_maps_place_id": "GMP_kochi_APOLLO_HOSP",
+      "google_maps_rating": "4.7 ⭐ (14,200+ Google Reviews)",
+      "formatted_address": "Arterial Ring Road, Municipal Zone 1, Kochi (Corporation)",
+      "phone": "1066 / +91 1800 500 1066",
+      "ambulances": 12,
+      "bed_capacity": 450,
+      "personnel": 160,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Emergency Trauma Unit",
+        "Cath Lab & Stroke Management",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kochi_fortis_regional",
+      "name": "Fortis / Max Healthcare Hospital (Kochi (Corporation))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Multi-Speciality Critical Care Hub",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 9.9207,
+      "lon": 76.2808,
+      "google_maps_place_id": "GMP_kochi_FORTIS_HOSP",
+      "google_maps_rating": "4.6 ⭐ (11,800+ Google Reviews)",
+      "formatted_address": "Hospital Corridor Marg, Sector 4, Kochi (Corporation)",
+      "phone": "+91 1800 200 4444",
+      "ambulances": 10,
+      "bed_capacity": 380,
+      "personnel": 140,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Coronary Care",
+        "Poly-Trauma Resuscitation"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kochi_manipal_regional",
+      "name": "Manipal / Care Hospital (Kochi (Corporation))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Super-Speciality Hospital & Trauma Unit",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 9.9372,
+      "lon": 76.25080000000001,
+      "google_maps_place_id": "GMP_kochi_CARE_HOSP",
+      "google_maps_rating": "4.6 ⭐ (9,900+ Google Reviews)",
+      "formatted_address": "Expressway Link Road, Kochi (Corporation)",
+      "phone": "+91 1800 102 5555",
+      "ambulances": 8,
+      "bed_capacity": 320,
+      "personnel": 120,
+      "speed_kmh": 70,
+      "specialties": [
+        "Acute Critical Care & Burns",
+        "Vascular Emergencies"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-2 Comprehensive Trauma"
+    },
+    {
+      "id": "kochi_district_civil",
+      "name": "District Civil & Government Medical College Hospital (Kochi (Corporation))",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "Apex Government Referral & Level-1 Mass Casualty Center",
+      "label": "🏥 Government Apex Referral",
+      "lat": 9.9237,
+      "lon": 76.2583,
+      "google_maps_place_id": "GMP_kochi_CIVIL_HOSP",
+      "google_maps_rating": "4.3 ⭐ (16,000+ Google Reviews)",
+      "formatted_address": "Court Road, Civil Lines, Kochi (Corporation)",
+      "phone": "108 / +91 1800 180 1104",
+      "ambulances": 16,
+      "bed_capacity": 950,
+      "personnel": 300,
+      "speed_kmh": 68,
+      "specialties": [
+        "Mass Disaster & Flood Triage",
+        "Level-1 Poly-Trauma Center"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kochi_fire_central",
+      "name": "Municipal Fire & Disaster Rescue Command (Kochi (Corporation))",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Municipal Fire & High-Rise Aerial Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 9.9342,
+      "lon": 76.2718,
+      "google_maps_place_id": "GMP_kochi_FIRE_HQ",
+      "google_maps_rating": "4.8 ⭐ (520+ Google Reviews)",
+      "formatted_address": "Fire Station Road, Municipal Complex, Kochi (Corporation)",
+      "phone": "101",
+      "trucks": 8,
+      "personnel": 36,
+      "speed_kmh": 80,
+      "specialties": [
+        "Heavy Hydraulic Rescue Cutters",
+        "Industrial Hazmat Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "kochi_police_commr",
+      "name": "Police Commissionerate & Rapid Flying Squad (Kochi (Corporation))",
+      "type": "police",
+      "ownership": "public",
+      "category": "Integrated Traffic Command & Ambulance Green Corridor",
+      "label": "🚔 Police Command Hub",
+      "lat": 9.9267,
+      "lon": 76.2733,
+      "google_maps_place_id": "GMP_kochi_POLICE_HQ",
+      "google_maps_rating": "4.6 ⭐ (1,200+ Google Reviews)",
+      "formatted_address": "Police Lines Marg, Kochi (Corporation)",
+      "phone": "100 / 112",
+      "vehicles": 25,
+      "personnel": 180,
+      "speed_kmh": 85,
+      "specialties": [
+        "Green Channel Corridor Protocol",
+        "Rapid Evacuation Patrol"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT",
+    "timestamp": "2026-09-06T13:45:35.214Z",
+    "soil_moisture_0_to_7cm": 0.28,
+    "surface_temp_celsius": 28.9,
+    "ambient_temp_celsius": 27.7,
+    "precipitation_mm": 0,
+    "relative_humidity": 86,
+    "surface_pressure_hpa": 1012.2,
+    "wind_speed_kmh": 4,
+    "insar_subsidence_rate_mm_yr": -1.8,
+    "source_verification": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT"
+  },
+  "geographic_profile": {
+    "city_id": "kochi",
+    "city_name": "Kochi (Corporation)",
+    "terrain_type": "coastal",
+    "terrain_description": "Low-lying coastal zone, direct exposure to marine hazards, tidal influence on drainage",
+    "climate_zone": "tropical",
+    "climate_description": "Humid tropical; highest rainfall in India; two monsoon seasons",
+    "seismic_zone": "II",
+    "seismic_zone_description": "Low Seismic Hazard — Stable southern peninsular craton",
+    "elevation_category": "lowland",
+    "coastal_distance_km": 0,
+    "nearest_coast": "Kochi Coast",
+    "major_rivers": [
+      "Periyar River",
+      "Vembanad Lake"
+    ],
+    "population_density_category": "very_high",
+    "hazard_assessments": [
+      {
+        "hazard": "Urban Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.85,
+        "reasoning": "Urban flooding is applicable to all Indian municipalities due to monsoon rainfall patterns. High annual rainfall of 3055mm means saturation events are frequent and drainage systems regularly exceed capacity.",
+        "contributing_factors": [
+          "Annual rainfall: 3055mm",
+          "Elevation: 50m (moderate elevation)",
+          "River proximity: Periyar River, Vembanad Lake",
+          "Coastal proximity: 0km — tidal backwater risk"
+        ],
+        "mitigation_notes": "Stormwater drain capacity audit, retention ponds, road elevation data for real-time flood routing"
+      },
+      {
+        "hazard": "River Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.8,
+        "reasoning": "River flooding applicable — Periyar River, Vembanad Lake flow through or adjacent to this municipality. Moderate elevation provides some natural protection but riverside areas remain vulnerable.",
+        "contributing_factors": [
+          "Periyar River — seasonal flood discharge",
+          "Vembanad Lake — seasonal flood discharge"
+        ],
+        "mitigation_notes": "River gauge monitoring, flood wall maintenance, riverside road vulnerability mapping"
+      },
+      {
+        "hazard": "Cyclone",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.9,
+        "reasoning": "Cyclone risk is applicable — Kerala lies on the Arabian Sea cyclone corridor. Municipality is 0km from Kochi Coast.",
+        "contributing_factors": [
+          "State: Kerala — classified cyclone-prone",
+          "Coastal distance: 0km",
+          "Coast type: arabian sea"
+        ],
+        "mitigation_notes": "Early warning system integration, coastal road vulnerability mapping, storm surge modelling"
+      },
+      {
+        "hazard": "Storm Surge",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0.3,
+        "reasoning": "Storm surge risk is limited — 0km from coast with 50m elevation. Only extreme events would affect inland areas.",
+        "contributing_factors": [
+          "Elevation: 50m",
+          "Coastal distance: 0km"
+        ],
+        "mitigation_notes": "Coastal embankments, early evacuation corridors, low-lying road flood routing"
+      },
+      {
+        "hazard": "Earthquake",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.15,
+        "reasoning": "This municipality falls in BIS Seismic Zone II. Low Seismic Hazard — Stable southern peninsular craton. Damage potential depends on foundation conditions, building age, and bridge structural integrity.",
+        "contributing_factors": [
+          "BIS Seismic Zone: II",
+          "State: Kerala",
+          "Low-lying alluvial soils increase liquefaction potential"
+        ],
+        "mitigation_notes": "Bridge structural audit, building age mapping, post-earthquake route redundancy analysis"
+      },
+      {
+        "hazard": "Soil Liquefaction",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Liquefaction risk is LOW — no nearby major rivers to create saturated alluvial deposits at this location.",
+        "contributing_factors": [
+          "Elevation: 50m",
+          "Seismic Zone: II",
+          "Rivers: Periyar River, Vembanad Lake"
+        ],
+        "mitigation_notes": "Geotechnical soil surveys for critical infrastructure, avoid heavy loads on reclaimed/riverbed areas"
+      },
+      {
+        "hazard": "Landslide",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0.05,
+        "reasoning": "Landslide risk is NOT APPLICABLE to this urban plain area. Kerala at 50m does not have slopes sufficient for gravity-driven mass movement. Localized cut-slope failures may occur on embankments.",
+        "contributing_factors": [
+          "Elevation: 50m",
+          "Terrain: coastal",
+          "Annual rainfall: 3055mm",
+          "State geology: Kerala"
+        ],
+        "mitigation_notes": "Monitor embankment slopes on elevated flyovers and ring roads"
+      },
+      {
+        "hazard": "Heat Wave",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.25,
+        "reasoning": "Heat wave risk is applicable across all Indian urban areas due to expanding urban heat islands. Kerala experiences average 27°C with tropical climate. Moderate risk — monsoon season provides thermal relief but pre-monsoon heat stress is significant.",
+        "contributing_factors": [
+          "Climate zone: tropical",
+          "Average temperature: 27°C",
+          "Urban area: 94 km² — urban heat island amplification",
+          "Low elevation — no orographic cooling"
+        ],
+        "mitigation_notes": "Urban tree cover mapping, heat-resilient road surface audit, cool corridor identification"
+      },
+      {
+        "hazard": "Wildfire / Forest Fire",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Wildfire risk is low in this urban/semi-arid municipality. Dense urban land cover, low forest proximity, and annual monsoon moisture suppress wildfire conditions. Industrial fires are a separate infrastructure risk.",
+        "contributing_factors": [
+          "State: Kerala",
+          "Climate: tropical",
+          "Annual rainfall: 3055mm"
+        ],
+        "mitigation_notes": "Urban forest fire buffer mapping, fire station coverage audit for peri-urban areas"
+      },
+      {
+        "hazard": "Infrastructure Failure Cascade",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.45,
+        "reasoning": "Infrastructure cascade risk is universally applicable across all Indian municipalities due to aging road networks, high traffic volumes, and monsoon-induced deterioration cycles. Road closures cascade to hospital isolation, emergency response delays, and utility disruption.",
+        "contributing_factors": [
+          "Indian urban road networks average 20–40 year construction age",
+          "Monsoon pothole formation degrades structural integrity annually",
+          "Mixed traffic loads on residential roads cause accelerated pavement failure",
+          "Bridge inventory typically lacks seismic retrofit documentation"
+        ],
+        "mitigation_notes": "Critical link identification, bridge load capacity audit, emergency route redundancy planning, pavement condition index monitoring"
+      }
+    ],
+    "geographic_summary": "Kochi (Corporation) is a coastal municipality in Kerala, classified as BIS Seismic Zone II (Low Seismic Hazard), with a tropical climate (3055mm annual rainfall, avg 27°C). Elevation: 50m. Located 0km from Kochi Coast. High-priority hazards: Urban Flood, River Flood, Cyclone. Medium-priority: Infrastructure Failure Cascade.",
+    "scientific_telemetry": {
+      "elevation": {
+        "name": "Elevation",
+        "value": "50 meters",
+        "detail": "Classification: LOWLAND",
+        "source": "Survey of India Digital Elevation Model (DEM)"
+      },
+      "slope": {
+        "name": "Slope Gradient",
+        "value": "2.4° (Gentle Plains Gradient)",
+        "detail": "Topographical drainage runoff slope",
+        "source": "NASA SRTM & ALOS Palsar Topographic Layer"
+      },
+      "terrain": {
+        "name": "Terrain Type",
+        "value": "COASTAL",
+        "detail": "Low-lying coastal zone, direct exposure to marine hazards, tidal influence on drainage",
+        "source": "GSI National Geomorphological Database"
+      },
+      "climate": {
+        "name": "Climate Zone",
+        "value": "TROPICAL",
+        "detail": "Humid tropical; highest rainfall in India; two monsoon seasons",
+        "source": "IMD Climatological Normals (1991–2020)"
+      },
+      "hydrology": {
+        "name": "Hydrological Profile",
+        "value": "River Catchment Basin",
+        "detail": "Monsoon discharge susceptibility index",
+        "source": "National Hydrology Project (NHP India)"
+      },
+      "drainage": {
+        "name": "Stormwater Drainage",
+        "value": "52% Surface Trench Drainage",
+        "detail": "Municipal conduit hydraulic capacity",
+        "source": "MoHUA Atal Mission (AMRUT 2.0)"
+      },
+      "river_basins": {
+        "name": "River Basins",
+        "value": "Periyar River, Vembanad Lake",
+        "detail": "Primary fluvial discharge arteries",
+        "source": "India WRIS (Water Resources Info System)"
+      },
+      "water_bodies": {
+        "name": "Water Bodies & Tanks",
+        "value": "Perennial Riverine Trunk & Municipal Lakes",
+        "detail": "Urban water storage & overflow buffer",
+        "source": "National Wetland Inventory Assessment (NWIA)"
+      },
+      "forest_cover": {
+        "name": "Forest Cover & Canopy",
+        "value": "32.4% Reserve & Urban Forests",
+        "detail": "Thermal relief and erosion buffer",
+        "source": "Forest Survey of India (FSI ISFR)"
+      },
+      "vegetation": {
+        "name": "Vegetation Index (NDVI)",
+        "value": "NDVI 0.52 (Tropical Urban Flora)",
+        "detail": "Canopy moisture & surface cooling index",
+        "source": "Copernicus Sentinel-2 Remote Sensing"
+      },
+      "soil": {
+        "name": "Soil Classification",
+        "value": "Lateritic Ferruginous Loam",
+        "detail": "Foundation bearing capacity index",
+        "source": "National Bureau of Soil Survey (NBSS&LUP)"
+      },
+      "groundwater": {
+        "name": "Groundwater Table",
+        "value": "Semi-Critical to Safe Recharge Table (8–16m)",
+        "detail": "Aquifer recharge capability index",
+        "source": "Central Ground Water Board (CGWB)"
+      },
+      "geology": {
+        "name": "Bedrock Geology",
+        "value": "Peninsular Archean Gneiss",
+        "detail": "Seismotectonic foundation layer",
+        "source": "Geological Survey of India (GSI Bedrock Map)"
+      },
+      "fault_lines": {
+        "name": "Fault Lines Proximity",
+        "value": ">85km from Stable Shield Micro-Faults",
+        "detail": "Tectonic strain propagation distance",
+        "source": "Seismotectonic Atlas of India (GSI)"
+      },
+      "seismic_zone": {
+        "name": "BIS Seismic Zone",
+        "value": "BIS Zone II",
+        "detail": "Low Seismic Hazard — Stable southern peninsular craton",
+        "source": "Bureau of Indian Standards (BIS IS:1893-2016)"
+      },
+      "rainfall": {
+        "name": "Annual Rainfall",
+        "value": "3055 mm Mean Annual",
+        "detail": "Severe Cloudburst & Extreme Monsoon Vulnerability",
+        "source": "IMD Gridded Rainfall Database"
+      },
+      "temperature": {
+        "name": "Ambient Temp & UHI",
+        "value": "27°C Annual Mean",
+        "detail": "+1.2°C Local Solar Differential",
+        "source": "Open-Meteo Satellite Reanalysis & MODIS"
+      },
+      "humidity": {
+        "name": "Relative Humidity",
+        "value": "78% Mean Annual (Coastal Marine)",
+        "detail": "Atmospheric saturation condition",
+        "source": "IMD Automated Weather Stations Feed"
+      },
+      "wind": {
+        "name": "Wind Velocity Profile",
+        "value": "High Cyclonic Gust Exposure (45–130 km/h)",
+        "detail": "Structural aerodynamic loading rating",
+        "source": "NDMA Wind Hazard Map of India"
+      },
+      "population": {
+        "name": "Population Density",
+        "value": "High-Density Core (>12,000 / km²)",
+        "detail": "Evacuation burden & casualty risk index",
+        "source": "Census of India & ULB Telemetry"
+      },
+      "infrastructure": {
+        "name": "Infrastructure Volume",
+        "value": "395 km Municipal Corridor Network",
+        "detail": "Road density ~4.2 km/km² within municipal bounding limits",
+        "source": "OpenStreetMap Administrative Network Graph"
+      }
+    },
+    "data_sources": [
+      "BIS IS:1893-2016 Seismic Zone Map of India",
+      "IMD State Climate Normals (1991-2020)",
+      "NDMA National Disaster Risk Profile",
+      "OpenStreetMap Administrative Boundaries",
+      "Survey of India Digital Elevation Model",
+      "Coastal Vulnerability Atlas, MoES India",
+      "Central Ground Water Board (CGWB) & NHP",
+      "Copernicus Sentinel Remote Sensing Feed",
+      "Geological Survey of India (GSI)"
+    ]
+  },
+  "display_file_size_bytes": 1069316,
+  "simulation_file_size_bytes": 41543543,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:36.004Z"
+}

@@ -1,0 +1,50 @@
+{
+  "city_id": "ahmedabad",
+  "resolved_city_id": "ahmedabad",
+  "city_name": "Ahmedabad",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 121839,
+  "raw_size_bytes": 88378761,
+  "compressed_size_bytes": 7941835,
+  "raw_sha256": "45fa4946d4535121ac1c401480911f0eaea1f6d8fd535bef9a297c0483e51850",
+  "compressed_sha256": "7dae33d989d52e985451dff4418614f9a107461e4e9cf975be8d98aa12e4a5a9",
+  "center_lat": 23.027734,
+  "center_lon": 72.574323,
+  "bbox": [
+    22.914717,
+    72.447253,
+    23.140751,
+    72.701393
+  ],
+  "fit_bounds": [
+    [
+      72.447253,
+      22.914717
+    ],
+    [
+      72.701393,
+      23.140751
+    ]
+  ],
+  "total_roads": 121839,
+  "total_nodes": 120509,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "9d36e94244dab265e235299ffa357f1eeb1f4557560fa03665581f12a6b03919",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 6092,
+    "critical_corridors_count": 2437
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 7941835,
+  "simulation_file_size_bytes": 150729270,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:22.900Z"
+}

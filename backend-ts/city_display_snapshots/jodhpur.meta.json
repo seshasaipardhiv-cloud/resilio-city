@@ -1,0 +1,50 @@
+{
+  "city_id": "jodhpur",
+  "resolved_city_id": "jodhpur",
+  "city_name": "Jodhpur",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 36535,
+  "raw_size_bytes": 26254211,
+  "compressed_size_bytes": 2305490,
+  "raw_sha256": "66284565156c7298d20c9ce25a2c186b46a85068ac1e7debb151f9152a6fa8c4",
+  "compressed_sha256": "aa3058816b8996bca521b863835cc8705fda20d2cf62cd3900f5de5e9ff0a238",
+  "center_lat": 26.279825,
+  "center_lon": 73.018723,
+  "bbox": [
+    26.205984,
+    72.948575,
+    26.353666,
+    73.088872
+  ],
+  "fit_bounds": [
+    [
+      72.948575,
+      26.205984
+    ],
+    [
+      73.088872,
+      26.353666
+    ]
+  ],
+  "total_roads": 36535,
+  "total_nodes": 30624,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "88f39c1f1f1738e93781a6fb119753e6b53bb20956bb0c7a6057530eb1c2894f",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 1827,
+    "critical_corridors_count": 731
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 2305490,
+  "simulation_file_size_bytes": 43576194,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:35.607Z"
+}

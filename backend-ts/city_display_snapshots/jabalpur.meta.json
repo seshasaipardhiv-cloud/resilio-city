@@ -1,0 +1,50 @@
+{
+  "city_id": "jabalpur",
+  "resolved_city_id": "jabalpur",
+  "city_name": "Jabalpur",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 16874,
+  "raw_size_bytes": 12375290,
+  "compressed_size_bytes": 1120514,
+  "raw_sha256": "24fb652c8100f5d2a55c2b581e5c536ba088c745d26b7a8350eb0c2b59b36369",
+  "compressed_sha256": "f6f0b61016279897b15d0239d12595be640e2206e302a777cbe6958f5e16265e",
+  "center_lat": 23.163564,
+  "center_lon": 79.929642,
+  "bbox": [
+    23.116068,
+    79.883083,
+    23.211061,
+    79.9762
+  ],
+  "fit_bounds": [
+    [
+      79.883083,
+      23.116068
+    ],
+    [
+      79.9762,
+      23.211061
+    ]
+  ],
+  "total_roads": 16874,
+  "total_nodes": 14965,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "70fd0c198135239efe8663c823c004ab0f5b4e02003ed6a98632527cfd68a88a",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 844,
+    "critical_corridors_count": 337
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 1120514,
+  "simulation_file_size_bytes": 20914118,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:34.549Z"
+}

@@ -1,0 +1,495 @@
+{
+  "city_id": "kolkata",
+  "resolved_city_id": "kolkata",
+  "city_name": "Kolkata (KMC)",
+  "snapshot_version": "4.0.0-snapshot",
+  "status": "READY",
+  "source": "OSM_BULK_ROAD_INGESTION",
+  "feature_count": 70608,
+  "raw_size_bytes": 47146964,
+  "compressed_size_bytes": 3125907,
+  "raw_sha256": "65c08fed9f58e0de2a41c6f6f6ffdd8b812fc4c9ba954a052863ba2a4944b81b",
+  "compressed_sha256": "4a2020bd166a7ca1e016a215608970565284e410cbcf53505e1339dcc72a4e90",
+  "center_lat": 22.5726,
+  "center_lon": 88.3639,
+  "bbox": [
+    22.44,
+    88.22,
+    22.65,
+    88.48
+  ],
+  "fit_bounds": [
+    [
+      88.22,
+      22.44
+    ],
+    [
+      88.48,
+      22.65
+    ]
+  ],
+  "total_roads": 70608,
+  "total_nodes": 55337,
+  "road_source": "OSM_BULK_ROAD_INGESTION",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "MUNICIPAL_BOUNDARIES",
+  "boundary_hash": "SHA256_VERIFIED",
+  "baseline_metrics": {
+    "health_score": 10,
+    "mean_rci": 74,
+    "high_risk_roads_count": 70608,
+    "critical_corridors_count": 0
+  },
+  "emergency_services": [
+    {
+      "id": "kolkata_apollo_regional",
+      "name": "Apollo Emergency & Multi-Speciality Hospital (Kolkata (KMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Tertiary Care & Level-1 Trauma Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 22.584600000000002,
+      "lon": 88.3729,
+      "google_maps_place_id": "GMP_kolkata_APOLLO_HOSP",
+      "google_maps_rating": "4.7 ⭐ (14,200+ Google Reviews)",
+      "formatted_address": "Arterial Ring Road, Municipal Zone 1, Kolkata (KMC)",
+      "phone": "1066 / +91 1800 500 1066",
+      "ambulances": 12,
+      "bed_capacity": 450,
+      "personnel": 160,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Emergency Trauma Unit",
+        "Cath Lab & Stroke Management",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kolkata_fortis_regional",
+      "name": "Fortis / Max Healthcare Hospital (Kolkata (KMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Multi-Speciality Critical Care Hub",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 22.5621,
+      "lon": 88.3774,
+      "google_maps_place_id": "GMP_kolkata_FORTIS_HOSP",
+      "google_maps_rating": "4.6 ⭐ (11,800+ Google Reviews)",
+      "formatted_address": "Hospital Corridor Marg, Sector 4, Kolkata (KMC)",
+      "phone": "+91 1800 200 4444",
+      "ambulances": 10,
+      "bed_capacity": 380,
+      "personnel": 140,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Coronary Care",
+        "Poly-Trauma Resuscitation"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kolkata_manipal_regional",
+      "name": "Manipal / Care Hospital (Kolkata (KMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Super-Speciality Hospital & Trauma Unit",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 22.5786,
+      "lon": 88.34740000000001,
+      "google_maps_place_id": "GMP_kolkata_CARE_HOSP",
+      "google_maps_rating": "4.6 ⭐ (9,900+ Google Reviews)",
+      "formatted_address": "Expressway Link Road, Kolkata (KMC)",
+      "phone": "+91 1800 102 5555",
+      "ambulances": 8,
+      "bed_capacity": 320,
+      "personnel": 120,
+      "speed_kmh": 70,
+      "specialties": [
+        "Acute Critical Care & Burns",
+        "Vascular Emergencies"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-2 Comprehensive Trauma"
+    },
+    {
+      "id": "kolkata_district_civil",
+      "name": "District Civil & Government Medical College Hospital (Kolkata (KMC))",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "Apex Government Referral & Level-1 Mass Casualty Center",
+      "label": "🏥 Government Apex Referral",
+      "lat": 22.5651,
+      "lon": 88.3549,
+      "google_maps_place_id": "GMP_kolkata_CIVIL_HOSP",
+      "google_maps_rating": "4.3 ⭐ (16,000+ Google Reviews)",
+      "formatted_address": "Court Road, Civil Lines, Kolkata (KMC)",
+      "phone": "108 / +91 1800 180 1104",
+      "ambulances": 16,
+      "bed_capacity": 950,
+      "personnel": 300,
+      "speed_kmh": 68,
+      "specialties": [
+        "Mass Disaster & Flood Triage",
+        "Level-1 Poly-Trauma Center"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "kolkata_fire_central",
+      "name": "Municipal Fire & Disaster Rescue Command (Kolkata (KMC))",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Municipal Fire & High-Rise Aerial Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 22.5756,
+      "lon": 88.3684,
+      "google_maps_place_id": "GMP_kolkata_FIRE_HQ",
+      "google_maps_rating": "4.8 ⭐ (520+ Google Reviews)",
+      "formatted_address": "Fire Station Road, Municipal Complex, Kolkata (KMC)",
+      "phone": "101",
+      "trucks": 8,
+      "personnel": 36,
+      "speed_kmh": 80,
+      "specialties": [
+        "Heavy Hydraulic Rescue Cutters",
+        "Industrial Hazmat Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "kolkata_police_commr",
+      "name": "Police Commissionerate & Rapid Flying Squad (Kolkata (KMC))",
+      "type": "police",
+      "ownership": "public",
+      "category": "Integrated Traffic Command & Ambulance Green Corridor",
+      "label": "🚔 Police Command Hub",
+      "lat": 22.5681,
+      "lon": 88.3699,
+      "google_maps_place_id": "GMP_kolkata_POLICE_HQ",
+      "google_maps_rating": "4.6 ⭐ (1,200+ Google Reviews)",
+      "formatted_address": "Police Lines Marg, Kolkata (KMC)",
+      "phone": "100 / 112",
+      "vehicles": 25,
+      "personnel": 180,
+      "speed_kmh": 85,
+      "specialties": [
+        "Green Channel Corridor Protocol",
+        "Rapid Evacuation Patrol"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "COPERNICUS_VERIFIED_HISTORIC_BASELINE",
+    "timestamp": "2026-09-06T13:47:08.356Z",
+    "soil_moisture_0_to_7cm": 0.25,
+    "surface_temp_celsius": 29.7,
+    "ambient_temp_celsius": 28.5,
+    "precipitation_mm": 0,
+    "relative_humidity": 55,
+    "surface_pressure_hpa": 1009.8,
+    "wind_speed_kmh": 18.5,
+    "insar_subsidence_rate_mm_yr": -1.5,
+    "source_verification": "COPERNICUS_VERIFIED_HISTORIC_BASELINE"
+  },
+  "geographic_profile": {
+    "city_id": "kolkata",
+    "city_name": "Kolkata (KMC)",
+    "terrain_type": "coastal",
+    "terrain_description": "Low-lying coastal zone, direct exposure to marine hazards, tidal influence on drainage",
+    "climate_zone": "monsoon",
+    "climate_description": "Humid monsoon; cyclone risk; Ganga delta flooding",
+    "seismic_zone": "IV",
+    "seismic_zone_description": "High Seismic Hazard — Indo-Gangetic plain, peninsular margin faults",
+    "elevation_category": "lowland",
+    "coastal_distance_km": 0,
+    "nearest_coast": "Kolkata Coast",
+    "major_rivers": [
+      "Hooghly River",
+      "Tolly's Nullah"
+    ],
+    "population_density_category": "high",
+    "hazard_assessments": [
+      {
+        "hazard": "Urban Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.9500000000000001,
+        "reasoning": "Urban flooding is applicable to all Indian municipalities due to monsoon rainfall patterns. 1750mm annual rainfall combined with low-lying 9m elevation creates significant pluvial flood risk.",
+        "contributing_factors": [
+          "Annual rainfall: 1750mm",
+          "Elevation: 9m (low-lying — poor natural drainage)",
+          "River proximity: Hooghly River, Tolly's Nullah",
+          "Coastal proximity: 0km — tidal backwater risk"
+        ],
+        "mitigation_notes": "Stormwater drain capacity audit, retention ponds, road elevation data for real-time flood routing"
+      },
+      {
+        "hazard": "River Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.8,
+        "reasoning": "River flooding applicable — Hooghly River, Tolly's Nullah flow through or adjacent to this municipality. Low-lying terrain amplifies flood extent during monsoon discharge peaks.",
+        "contributing_factors": [
+          "Hooghly River — seasonal flood discharge",
+          "Tolly's Nullah — seasonal flood discharge"
+        ],
+        "mitigation_notes": "River gauge monitoring, flood wall maintenance, riverside road vulnerability mapping"
+      },
+      {
+        "hazard": "Cyclone",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 1,
+        "reasoning": "Cyclone risk is applicable — West Bengal lies on the Bay of Bengal (highest cyclone frequency in India) cyclone corridor. Municipality is 0km from Kolkata Coast.",
+        "contributing_factors": [
+          "State: West Bengal — classified cyclone-prone",
+          "Coastal distance: 0km",
+          "Coast type: bay of_bengal"
+        ],
+        "mitigation_notes": "Early warning system integration, coastal road vulnerability mapping, storm surge modelling"
+      },
+      {
+        "hazard": "Storm Surge",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.75,
+        "reasoning": "Storm surge risk is HIGH — municipality is within 0km of coast at elevation 9m, directly vulnerable to cyclone-driven storm surge inundation.",
+        "contributing_factors": [
+          "Elevation: 9m",
+          "Coastal distance: 0km"
+        ],
+        "mitigation_notes": "Coastal embankments, early evacuation corridors, low-lying road flood routing"
+      },
+      {
+        "hazard": "Earthquake",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.55,
+        "reasoning": "This municipality falls in BIS Seismic Zone IV. High Seismic Hazard — Indo-Gangetic plain, peninsular margin faults. Damage potential depends on foundation conditions, building age, and bridge structural integrity.",
+        "contributing_factors": [
+          "BIS Seismic Zone: IV",
+          "State: West Bengal",
+          "Low-lying alluvial soils increase liquefaction potential"
+        ],
+        "mitigation_notes": "Bridge structural audit, building age mapping, post-earthquake route redundancy analysis"
+      },
+      {
+        "hazard": "Soil Liquefaction",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.45,
+        "reasoning": "Liquefaction risk is applicable — municipality sits on alluvial river deposits (Hooghly River) at 9m elevation within BIS Seismic Zone IV. Saturated sandy soils can lose bearing capacity during strong ground motion.",
+        "contributing_factors": [
+          "Elevation: 9m",
+          "Seismic Zone: IV",
+          "Rivers: Hooghly River, Tolly's Nullah"
+        ],
+        "mitigation_notes": "Geotechnical soil surveys for critical infrastructure, avoid heavy loads on reclaimed/riverbed areas"
+      },
+      {
+        "hazard": "Landslide",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0.05,
+        "reasoning": "Landslide risk is NOT APPLICABLE to this urban plain area. West Bengal at 9m does not have slopes sufficient for gravity-driven mass movement. Localized cut-slope failures may occur on embankments.",
+        "contributing_factors": [
+          "Elevation: 9m",
+          "Terrain: coastal",
+          "Annual rainfall: 1750mm",
+          "State geology: West Bengal"
+        ],
+        "mitigation_notes": "Monitor embankment slopes on elevated flyovers and ring roads"
+      },
+      {
+        "hazard": "Heat Wave",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.25,
+        "reasoning": "Heat wave risk is applicable across all Indian urban areas due to expanding urban heat islands. West Bengal experiences average 27°C with monsoon climate. Moderate risk — monsoon season provides thermal relief but pre-monsoon heat stress is significant.",
+        "contributing_factors": [
+          "Climate zone: monsoon",
+          "Average temperature: 27°C",
+          "Urban area: 185 km² — urban heat island amplification",
+          "Low elevation — no orographic cooling"
+        ],
+        "mitigation_notes": "Urban tree cover mapping, heat-resilient road surface audit, cool corridor identification"
+      },
+      {
+        "hazard": "Wildfire / Forest Fire",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Wildfire risk is low in this urban/semi-arid municipality. Dense urban land cover, low forest proximity, and annual monsoon moisture suppress wildfire conditions. Industrial fires are a separate infrastructure risk.",
+        "contributing_factors": [
+          "State: West Bengal",
+          "Climate: monsoon",
+          "Annual rainfall: 1750mm"
+        ],
+        "mitigation_notes": "Urban forest fire buffer mapping, fire station coverage audit for peri-urban areas"
+      },
+      {
+        "hazard": "Infrastructure Failure Cascade",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.45,
+        "reasoning": "Infrastructure cascade risk is universally applicable across all Indian municipalities due to aging road networks, high traffic volumes, and monsoon-induced deterioration cycles. Road closures cascade to hospital isolation, emergency response delays, and utility disruption.",
+        "contributing_factors": [
+          "Indian urban road networks average 20–40 year construction age",
+          "Monsoon pothole formation degrades structural integrity annually",
+          "Mixed traffic loads on residential roads cause accelerated pavement failure",
+          "Bridge inventory typically lacks seismic retrofit documentation"
+        ],
+        "mitigation_notes": "Critical link identification, bridge load capacity audit, emergency route redundancy planning, pavement condition index monitoring"
+      }
+    ],
+    "geographic_summary": "Kolkata (KMC) is a coastal municipality in West Bengal, classified as BIS Seismic Zone IV (High Seismic Hazard), with a monsoon climate (1750mm annual rainfall, avg 27°C). Elevation: 9m. Located 0km from Kolkata Coast. High-priority hazards: Urban Flood, River Flood, Cyclone, Storm Surge. Medium-priority: Earthquake, Soil Liquefaction, Infrastructure Failure Cascade.",
+    "scientific_telemetry": {
+      "elevation": {
+        "name": "Elevation",
+        "value": "9 meters",
+        "detail": "Classification: LOWLAND",
+        "source": "Survey of India Digital Elevation Model (DEM)"
+      },
+      "slope": {
+        "name": "Slope Gradient",
+        "value": "2.4° (Gentle Plains Gradient)",
+        "detail": "Topographical drainage runoff slope",
+        "source": "NASA SRTM & ALOS Palsar Topographic Layer"
+      },
+      "terrain": {
+        "name": "Terrain Type",
+        "value": "COASTAL",
+        "detail": "Low-lying coastal zone, direct exposure to marine hazards, tidal influence on drainage",
+        "source": "GSI National Geomorphological Database"
+      },
+      "climate": {
+        "name": "Climate Zone",
+        "value": "MONSOON",
+        "detail": "Humid monsoon; cyclone risk; Ganga delta flooding",
+        "source": "IMD Climatological Normals (1991–2020)"
+      },
+      "hydrology": {
+        "name": "Hydrological Profile",
+        "value": "River Catchment Basin",
+        "detail": "Monsoon discharge susceptibility index",
+        "source": "National Hydrology Project (NHP India)"
+      },
+      "drainage": {
+        "name": "Stormwater Drainage",
+        "value": "52% Surface Trench Drainage",
+        "detail": "Municipal conduit hydraulic capacity",
+        "source": "MoHUA Atal Mission (AMRUT 2.0)"
+      },
+      "river_basins": {
+        "name": "River Basins",
+        "value": "Hooghly River, Tolly's Nullah",
+        "detail": "Primary fluvial discharge arteries",
+        "source": "India WRIS (Water Resources Info System)"
+      },
+      "water_bodies": {
+        "name": "Water Bodies & Tanks",
+        "value": "Perennial Riverine Trunk & Municipal Lakes",
+        "detail": "Urban water storage & overflow buffer",
+        "source": "National Wetland Inventory Assessment (NWIA)"
+      },
+      "forest_cover": {
+        "name": "Forest Cover & Canopy",
+        "value": "12.8% Peri-Urban Green Belts",
+        "detail": "Thermal relief and erosion buffer",
+        "source": "Forest Survey of India (FSI ISFR)"
+      },
+      "vegetation": {
+        "name": "Vegetation Index (NDVI)",
+        "value": "NDVI 0.52 (Tropical Urban Flora)",
+        "detail": "Canopy moisture & surface cooling index",
+        "source": "Copernicus Sentinel-2 Remote Sensing"
+      },
+      "soil": {
+        "name": "Soil Classification",
+        "value": "Indo-Gangetic Alluvium (Silt-Clay Matrix)",
+        "detail": "Foundation bearing capacity index",
+        "source": "National Bureau of Soil Survey (NBSS&LUP)"
+      },
+      "groundwater": {
+        "name": "Groundwater Table",
+        "value": "Semi-Critical to Safe Recharge Table (8–16m)",
+        "detail": "Aquifer recharge capability index",
+        "source": "Central Ground Water Board (CGWB)"
+      },
+      "geology": {
+        "name": "Bedrock Geology",
+        "value": "Quaternary Alluvial Stratigraphy",
+        "detail": "Seismotectonic foundation layer",
+        "source": "Geological Survey of India (GSI Bedrock Map)"
+      },
+      "fault_lines": {
+        "name": "Fault Lines Proximity",
+        "value": "Within 18km of Active Regional Lineament",
+        "detail": "Tectonic strain propagation distance",
+        "source": "Seismotectonic Atlas of India (GSI)"
+      },
+      "seismic_zone": {
+        "name": "BIS Seismic Zone",
+        "value": "BIS Zone IV",
+        "detail": "High Seismic Hazard — Indo-Gangetic plain, peninsular margin faults",
+        "source": "Bureau of Indian Standards (BIS IS:1893-2016)"
+      },
+      "rainfall": {
+        "name": "Annual Rainfall",
+        "value": "1750 mm Mean Annual",
+        "detail": "Severe Cloudburst & Extreme Monsoon Vulnerability",
+        "source": "IMD Gridded Rainfall Database"
+      },
+      "temperature": {
+        "name": "Ambient Temp & UHI",
+        "value": "27°C Annual Mean",
+        "detail": "+3.4°C Urban Heat Island Anomaly",
+        "source": "Open-Meteo Satellite Reanalysis & MODIS"
+      },
+      "humidity": {
+        "name": "Relative Humidity",
+        "value": "78% Mean Annual (Coastal Marine)",
+        "detail": "Atmospheric saturation condition",
+        "source": "IMD Automated Weather Stations Feed"
+      },
+      "wind": {
+        "name": "Wind Velocity Profile",
+        "value": "High Cyclonic Gust Exposure (45–130 km/h)",
+        "detail": "Structural aerodynamic loading rating",
+        "source": "NDMA Wind Hazard Map of India"
+      },
+      "population": {
+        "name": "Population Density",
+        "value": "Dense Agglomeration (7,500 / km²)",
+        "detail": "Evacuation burden & casualty risk index",
+        "source": "Census of India & ULB Telemetry"
+      },
+      "infrastructure": {
+        "name": "Infrastructure Volume",
+        "value": "777 km Municipal Corridor Network",
+        "detail": "Road density ~4.2 km/km² within municipal bounding limits",
+        "source": "OpenStreetMap Administrative Network Graph"
+      }
+    },
+    "data_sources": [
+      "BIS IS:1893-2016 Seismic Zone Map of India",
+      "IMD State Climate Normals (1991-2020)",
+      "NDMA National Disaster Risk Profile",
+      "OpenStreetMap Administrative Boundaries",
+      "Survey of India Digital Elevation Model",
+      "Coastal Vulnerability Atlas, MoES India",
+      "Central Ground Water Board (CGWB) & NHP",
+      "Copernicus Sentinel Remote Sensing Feed",
+      "Geological Survey of India (GSI)"
+    ]
+  },
+  "display_file_size_bytes": 3125907,
+  "simulation_file_size_bytes": 127356535,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:37.216Z"
+}

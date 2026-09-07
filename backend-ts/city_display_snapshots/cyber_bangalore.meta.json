@@ -1,0 +1,204 @@
+{
+  "city_id": "cyber_bangalore",
+  "resolved_city_id": "cyber_bangalore",
+  "city_name": "Bengaluru (BBMP)",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 267745,
+  "raw_size_bytes": 194988436,
+  "compressed_size_bytes": 17044162,
+  "raw_sha256": "3a7e074207fc21f85ab40c873daaf5fad96b329c11dd4668ce19b366b3207185",
+  "compressed_sha256": "286b0f9a9019c4672aaa3444f67727c201e99f05e58901a4580426d2d3cae779",
+  "center_lat": 12.9716,
+  "center_lon": 77.5946,
+  "bbox": [
+    12.83349,
+    77.45988,
+    13.14262,
+    77.784064
+  ],
+  "fit_bounds": [
+    [
+      77.45988,
+      12.83349
+    ],
+    [
+      77.784064,
+      13.14262
+    ]
+  ],
+  "total_roads": 267745,
+  "total_nodes": 241386,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "08123a57319b329bb0130e9d902ee3e119ff0ae99754e83fdbcd106e972e6740",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 13387,
+    "critical_corridors_count": 5355
+  },
+  "emergency_services": [
+    {
+      "id": "blr_manipal_hal",
+      "name": "Manipal Hospital — Old Airport Road",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Level-1 Tertiary Multi-Speciality Institute",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 12.9582,
+      "lon": 77.6486,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkA",
+      "google_maps_rating": "4.7 ⭐ (34,500+ reviews)",
+      "formatted_address": "98, HAL Old Airport Rd, Kodihalli, Bengaluru 560017",
+      "phone": "+91 80 2502 4444",
+      "ambulances": 16,
+      "bed_capacity": 650,
+      "personnel": 230,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Stroke & Chest Pain Unit",
+        "Poly-Trauma Resuscitation",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "blr_apollo_banner",
+      "name": "Apollo Hospitals — Bannerghatta Road",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Tertiary Care & Super-Speciality Hospital",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 12.8936,
+      "lon": 77.5974,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkB",
+      "google_maps_rating": "4.6 ⭐ (21,200+ reviews)",
+      "formatted_address": "154/11, Opp IIMB, Bannerghatta Main Rd, Bengaluru 560076",
+      "phone": "+91 80 2630 4050",
+      "ambulances": 12,
+      "bed_capacity": 280,
+      "personnel": 150,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Trauma & Minimal Access Surgery",
+        "Cardiology Interventions"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "blr_aster_hebbal",
+      "name": "Aster CMI Hospital — Hebbal",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Advanced Critical Care & Transplant Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 13.0562,
+      "lon": 77.5925,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkC",
+      "google_maps_rating": "4.7 ⭐ (19,800+ reviews)",
+      "formatted_address": "No. 43/42, NH 44, Sahakar Nagar, Hebbal, Bengaluru 560092",
+      "phone": "+91 80 4344 0100",
+      "ambulances": 14,
+      "bed_capacity": 500,
+      "personnel": 210,
+      "speed_kmh": 75,
+      "specialties": [
+        "High-Velocity Airport Highway Trauma",
+        "Pediatric & Neonatal ICU"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "blr_narayana_health",
+      "name": "Narayana Health City — Bommasandra",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Global Cardiac & Comprehensive Emergency Campus",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 12.8124,
+      "lon": 77.6931,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkD",
+      "google_maps_rating": "4.8 ⭐ (38,000+ reviews)",
+      "formatted_address": "258/A, Bommasandra Industrial Area, Anekal Taluk, Bengaluru 560099",
+      "phone": "+91 80 7122 2222",
+      "ambulances": 20,
+      "bed_capacity": 1400,
+      "personnel": 420,
+      "speed_kmh": 78,
+      "specialties": [
+        "Mega Cardiac Resuscitation Hub",
+        "Trauma & Burn ICU Units"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "blr_fire_shiva",
+      "name": "Karnataka Fire & Emergency Services — Shivajinagar",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Central Metro Rapid Fire & Heavy Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 12.9851,
+      "lon": 77.6001,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkE",
+      "google_maps_rating": "4.7 ⭐ (490+ reviews)",
+      "formatted_address": "Queens Road, Shivajinagar, Bengaluru 560051",
+      "phone": "101 / +91 80 2297 1500",
+      "trucks": 10,
+      "personnel": 45,
+      "speed_kmh": 80,
+      "specialties": [
+        "High-Pressure Hydraulic Extrication Cutters",
+        "Industrial Chemical Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "blr_pol_central",
+      "name": "Bengaluru City Police Command & Control Centre",
+      "type": "police",
+      "ownership": "public",
+      "category": "AI Corridor Escort & Emergency Flying Squad",
+      "label": "🚔 Police Command Hub",
+      "lat": 12.975,
+      "lon": 77.593,
+      "google_maps_place_id": "ChIJz2i1v86RyzsR9x4UfF1rCkF",
+      "google_maps_rating": "4.6 ⭐ (1,950+ reviews)",
+      "formatted_address": "Infantry Road, Bengaluru 560001",
+      "phone": "112 / 100",
+      "vehicles": 35,
+      "personnel": 260,
+      "speed_kmh": 86,
+      "specialties": [
+        "Namma 112 Rapid PCR Flying Squads",
+        "Green Channel Traffic Clearance"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT",
+    "timestamp": "2026-09-06T13:44:17.357Z",
+    "soil_moisture_0_to_7cm": 0.28,
+    "surface_temp_celsius": 28.9,
+    "ambient_temp_celsius": 27.7,
+    "precipitation_mm": 0,
+    "relative_humidity": 49,
+    "surface_pressure_hpa": 914.1,
+    "wind_speed_kmh": 9.1,
+    "insar_subsidence_rate_mm_yr": -1.8,
+    "source_verification": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT"
+  },
+  "geographic_profile": null,
+  "display_file_size_bytes": 17044162,
+  "simulation_file_size_bytes": 325422983,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:18.576Z"
+}

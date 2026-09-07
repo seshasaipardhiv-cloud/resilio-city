@@ -1,0 +1,23 @@
+{
+  "city_id": "bhopal",
+  "city_name": "Bhopal",
+  "municipality_name": "Bhopal Municipal Corporation (BMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Bhopal, Madhya Pradesh",
+  "admin_level": "Municipal Corporation (85 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:35Z",
+  "ward_count": 85,
+  "area_km2": 411.81,
+  "reference_area_km2": 285.0,
+  "area_diff_pct": 44.5,
+  "bbox": [
+    77.260475,
+    23.110947,
+    77.535832,
+    23.339287
+  ],
+  "sha256": "096875c917e8a042de74a3fca88a7a841bd87728307a8c375a61e9bcefb8ac6c",
+  "validation_status": "VERIFIED"
+}

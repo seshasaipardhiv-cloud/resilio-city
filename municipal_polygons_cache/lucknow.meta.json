@@ -1,0 +1,23 @@
+{
+  "city_id": "lucknow",
+  "city_name": "Lucknow",
+  "municipality_name": "Lucknow Municipal Corporation (LMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Lucknow, Uttar Pradesh",
+  "admin_level": "Municipal Corporation (110 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:36Z",
+  "ward_count": 110,
+  "area_km2": 287.14,
+  "reference_area_km2": 310.0,
+  "area_diff_pct": 7.4,
+  "bbox": [
+    80.8341,
+    26.746116,
+    81.052685,
+    26.945967
+  ],
+  "sha256": "95e91c3b9c45c036d9e658e2d74ed11eed3bf8e3bab042a6660cb7f35a898956",
+  "validation_status": "VERIFIED"
+}

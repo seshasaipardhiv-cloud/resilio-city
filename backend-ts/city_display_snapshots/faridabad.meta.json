@@ -1,0 +1,50 @@
+{
+  "city_id": "faridabad",
+  "resolved_city_id": "faridabad",
+  "city_name": "Faridabad",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 75776,
+  "raw_size_bytes": 56257496,
+  "compressed_size_bytes": 5171367,
+  "raw_sha256": "13e79d10f0dc96ed671a53867cd1369dc9f24eb38ded64ae43e9488a612ce998",
+  "compressed_sha256": "dabb0b0b9e32b073ff4258fe8d6fb6deff40836410bbceaef0357703c84e9064",
+  "center_lat": 28.356941,
+  "center_lon": 77.328173,
+  "bbox": [
+    28.200428,
+    77.149277,
+    28.513453,
+    77.507069
+  ],
+  "fit_bounds": [
+    [
+      77.149277,
+      28.200428
+    ],
+    [
+      77.507069,
+      28.513453
+    ]
+  ],
+  "total_roads": 75776,
+  "total_nodes": 69983,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "7916e8180e84ea87e726c9932bfdab0e0a73bb8a22ef2db107382b29a147aed5",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 3789,
+    "critical_corridors_count": 1516
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 5171367,
+  "simulation_file_size_bytes": 96192752,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:29.369Z"
+}

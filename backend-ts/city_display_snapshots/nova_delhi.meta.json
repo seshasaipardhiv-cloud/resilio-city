@@ -1,0 +1,223 @@
+{
+  "city_id": "nova_delhi",
+  "resolved_city_id": "nova_delhi",
+  "city_name": "Nova Delhi",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 32656,
+  "raw_size_bytes": 24753677,
+  "compressed_size_bytes": 2402964,
+  "raw_sha256": "c57acb4b3b6123931eeb321e6f7338c075c305d093f7cd0244c147efd03a2fd7",
+  "compressed_sha256": "ef6715ad678d0909030558252a4caf9e4276abe27a8fbd2509a8dbfa32ae4f02",
+  "center_lat": 28.6139,
+  "center_lon": 77.209,
+  "bbox": [
+    28.481221,
+    77.050371,
+    28.645684,
+    77.255139
+  ],
+  "fit_bounds": [
+    [
+      77.050371,
+      28.481221
+    ],
+    [
+      77.255139,
+      28.645684
+    ]
+  ],
+  "total_roads": 32656,
+  "total_nodes": 35493,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "52a2acad861530a5edcc4d492d262639fb0ea4d0dd530c098dd9ecfa41518371",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 1633,
+    "critical_corridors_count": 653
+  },
+  "emergency_services": [
+    {
+      "id": "del_max_saket",
+      "name": "Max Super Speciality Hospital — Saket",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Level-1 Comprehensive Multi-Speciality Institute",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 28.5283,
+      "lon": 77.2124,
+      "google_maps_place_id": "ChIJ7_u_L43kDDkR4h4a4u31f7w",
+      "google_maps_rating": "4.7 ⭐ (28,500+ reviews)",
+      "formatted_address": "1, 2, Press Enclave Marg, Saket Institutional Area, Saket, New Delhi 110017",
+      "phone": "+91 11 2651 5050",
+      "speed_kmh": 75,
+      "specialties": [
+        "24x7 Stroke & Acute Coronary Care",
+        "Level-1 Poly-trauma & Neurosurgery",
+        "Pediatric ICU"
+      ],
+      "green_channel_ready": true,
+      "ambulances": 18,
+      "bed_capacity": 530,
+      "personnel": 260,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "del_fortis_escorts",
+      "name": "Fortis Escorts Heart Institute — Okhla",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Premier Cardiac & Emergency Critical Care",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 28.5603,
+      "lon": 77.2764,
+      "google_maps_place_id": "ChIJ0e0_W3fkDDkR_o3f88fE8Ew",
+      "google_maps_rating": "4.6 ⭐ (17,400+ reviews)",
+      "formatted_address": "Okhla Road, Sukhdev Vihar Metro Station, New Delhi 110025",
+      "phone": "+91 11 4713 5000",
+      "speed_kmh": 72,
+      "specialties": [
+        "Cardiac Resuscitation & ECMO",
+        "Interventional Vascular Care"
+      ],
+      "green_channel_ready": true,
+      "ambulances": 14,
+      "bed_capacity": 310,
+      "personnel": 180,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "del_apollo_sarita",
+      "name": "Indraprastha Apollo Hospitals — Sarita Vihar",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Super-Speciality Tertiary Care & Multi-Organ Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 28.5412,
+      "lon": 77.2831,
+      "google_maps_place_id": "ChIJX99sNrqTyzsRkZ5G_87U1u9",
+      "google_maps_rating": "4.7 ⭐ (24,100+ reviews)",
+      "formatted_address": "Delhi-Mathura Road, Sarita Vihar, New Delhi 110076",
+      "phone": "+91 11 2692 5858",
+      "speed_kmh": 74,
+      "specialties": [
+        "Level-1 Trauma Command",
+        "Robotic Surgery & Acute Critical Care"
+      ],
+      "green_channel_ready": true,
+      "ambulances": 20,
+      "bed_capacity": 710,
+      "personnel": 310,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "del_gangaram_rajinder",
+      "name": "Sir Ganga Ram Hospital — Rajinder Nagar",
+      "type": "hospital",
+      "ownership": "trust",
+      "category": "Premier Multi-Speciality & Disaster Referral Institute",
+      "label": "🏥 Trust Multi-Speciality",
+      "lat": 28.6384,
+      "lon": 77.1896,
+      "google_maps_place_id": "ChIJx8V6V33kDDkR4g4n3f8K89y",
+      "google_maps_rating": "4.6 ⭐ (21,300+ reviews)",
+      "formatted_address": "Sir Ganga Ram Hospital Marg, Old Rajinder Nagar, New Delhi 110060",
+      "phone": "+91 11 2575 0000",
+      "speed_kmh": 70,
+      "specialties": [
+        "Multi-Trauma & Burn ICU",
+        "Gastrointestinal & Renal Emergency"
+      ],
+      "green_channel_ready": true,
+      "ambulances": 15,
+      "bed_capacity": 675,
+      "personnel": 290,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "del_aiims_ansari",
+      "name": "AIIMS New Delhi (Apex National Trauma Centre)",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "National Apex Medical Research & Level-1 Trauma Command",
+      "label": "🏥 Government Apex Referral",
+      "lat": 28.5672,
+      "lon": 77.21,
+      "google_maps_place_id": "ChIJ7_u_L43kDDkR8u7a4u31f7z",
+      "google_maps_rating": "4.5 ⭐ (42,000+ reviews)",
+      "formatted_address": "Sri Aurobindo Marg, Ansari Nagar East, New Delhi 110029",
+      "phone": "+91 11 2658 8500",
+      "speed_kmh": 70,
+      "specialties": [
+        "National Apex Poly-Trauma Center",
+        "Disaster & Mass Casualty Protocol"
+      ],
+      "green_channel_ready": true,
+      "ambulances": 25,
+      "bed_capacity": 2500,
+      "personnel": 650,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "del_fire_cp",
+      "name": "Delhi Fire Service Headquarters — Connaught Place",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Capital Heavy Hazmat & High-Reach Rescue Command",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 28.6319,
+      "lon": 77.2199,
+      "google_maps_place_id": "ChIJG_x4B7WRyzsR5uF56_82z5D",
+      "google_maps_rating": "4.8 ⭐ (510+ reviews)",
+      "formatted_address": "Barakhamba Road, Connaught Place, New Delhi 110001",
+      "phone": "101 / +91 11 2341 2222",
+      "speed_kmh": 80,
+      "specialties": [
+        "Sky-Lift Hydraulic Cranes",
+        "Tunnel & Subterranean Rescue"
+      ],
+      "green_channel_ready": true,
+      "trucks": 15,
+      "personnel": 70
+    },
+    {
+      "id": "del_pol_hq",
+      "name": "Delhi Police Headquarters & Central Command",
+      "type": "police",
+      "ownership": "public",
+      "category": "Metropolitan Integrated Emergency Response Center (IERC)",
+      "label": "🚔 Police Command Hub",
+      "lat": 28.6304,
+      "lon": 77.2177,
+      "google_maps_place_id": "ChIJ-Y-u3YCSyzsRX0K7Y0Rz9jD",
+      "google_maps_rating": "4.5 ⭐ (1,800+ reviews)",
+      "formatted_address": "Jai Singh Road, Near Bangla Sahib, New Delhi 110001",
+      "phone": "112 / 100",
+      "speed_kmh": 88,
+      "specialties": [
+        "VIP & Green Emergency Corridor Escort",
+        "City-Wide Rapid Interceptor PCRs"
+      ],
+      "green_channel_ready": true,
+      "vehicles": 40,
+      "personnel": 300
+    }
+  ],
+  "satellite_telemetry": {
+    "source_verification": "COPERNICUS_SENTINEL_2A_VERIFIED",
+    "timestamp": "2026-09-05T13:53:39Z",
+    "soil_moisture_index": 0.38,
+    "temperature_celsius": 32.5,
+    "rainfall_mm": 0,
+    "wind_speed_kmh": 14.2
+  },
+  "geographic_profile": null,
+  "display_file_size_bytes": 2402964,
+  "simulation_file_size_bytes": 43703016,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:44.087Z"
+}

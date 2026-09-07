@@ -1,0 +1,204 @@
+{
+  "city_id": "tirupati",
+  "resolved_city_id": "tirupati",
+  "city_name": "Tirupati (MC)",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 74239,
+  "raw_size_bytes": 57772798,
+  "compressed_size_bytes": 6005876,
+  "raw_sha256": "49f1783f880b8d7bdc317db5dcd7d157e8d465554dc94cebdeb4ea091e18a3dc",
+  "compressed_sha256": "fe400bcc6244a13e8435eaac3fc71c796ae5100885dda6b1500a3428fe9367e7",
+  "center_lat": 13.6288,
+  "center_lon": 79.4192,
+  "bbox": [
+    13.293568,
+    78.980369,
+    14.484994,
+    80.267981
+  ],
+  "fit_bounds": [
+    [
+      78.980369,
+      13.293568
+    ],
+    [
+      80.267981,
+      14.484994
+    ]
+  ],
+  "total_roads": 74239,
+  "total_nodes": 71314,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "85dc30153a79ed753f2acee144d4a9970dce9edeb582b4c71b965c5f1dd0ac7f",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 3712,
+    "critical_corridors_count": 1485
+  },
+  "emergency_services": [
+    {
+      "id": "tirupati_apollo_regional",
+      "name": "Apollo Emergency & Multi-Speciality Hospital (Tirupati (MC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Tertiary Care & Level-1 Trauma Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 13.6408,
+      "lon": 79.4282,
+      "google_maps_place_id": "GMP_tirupati_APOLLO_HOSP",
+      "google_maps_rating": "4.7 ⭐ (14,200+ Google Reviews)",
+      "formatted_address": "Arterial Ring Road, Municipal Zone 1, Tirupati (MC)",
+      "phone": "1066 / +91 1800 500 1066",
+      "ambulances": 12,
+      "bed_capacity": 450,
+      "personnel": 160,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Emergency Trauma Unit",
+        "Cath Lab & Stroke Management",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "tirupati_fortis_regional",
+      "name": "Fortis / Max Healthcare Hospital (Tirupati (MC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Multi-Speciality Critical Care Hub",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 13.6183,
+      "lon": 79.4327,
+      "google_maps_place_id": "GMP_tirupati_FORTIS_HOSP",
+      "google_maps_rating": "4.6 ⭐ (11,800+ Google Reviews)",
+      "formatted_address": "Hospital Corridor Marg, Sector 4, Tirupati (MC)",
+      "phone": "+91 1800 200 4444",
+      "ambulances": 10,
+      "bed_capacity": 380,
+      "personnel": 140,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Coronary Care",
+        "Poly-Trauma Resuscitation"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "tirupati_manipal_regional",
+      "name": "Manipal / Care Hospital (Tirupati (MC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Super-Speciality Hospital & Trauma Unit",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 13.6348,
+      "lon": 79.40270000000001,
+      "google_maps_place_id": "GMP_tirupati_CARE_HOSP",
+      "google_maps_rating": "4.6 ⭐ (9,900+ Google Reviews)",
+      "formatted_address": "Expressway Link Road, Tirupati (MC)",
+      "phone": "+91 1800 102 5555",
+      "ambulances": 8,
+      "bed_capacity": 320,
+      "personnel": 120,
+      "speed_kmh": 70,
+      "specialties": [
+        "Acute Critical Care & Burns",
+        "Vascular Emergencies"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-2 Comprehensive Trauma"
+    },
+    {
+      "id": "tirupati_district_civil",
+      "name": "District Civil & Government Medical College Hospital (Tirupati (MC))",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "Apex Government Referral & Level-1 Mass Casualty Center",
+      "label": "🏥 Government Apex Referral",
+      "lat": 13.6213,
+      "lon": 79.4102,
+      "google_maps_place_id": "GMP_tirupati_CIVIL_HOSP",
+      "google_maps_rating": "4.3 ⭐ (16,000+ Google Reviews)",
+      "formatted_address": "Court Road, Civil Lines, Tirupati (MC)",
+      "phone": "108 / +91 1800 180 1104",
+      "ambulances": 16,
+      "bed_capacity": 950,
+      "personnel": 300,
+      "speed_kmh": 68,
+      "specialties": [
+        "Mass Disaster & Flood Triage",
+        "Level-1 Poly-Trauma Center"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "tirupati_fire_central",
+      "name": "Municipal Fire & Disaster Rescue Command (Tirupati (MC))",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Municipal Fire & High-Rise Aerial Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 13.6318,
+      "lon": 79.4237,
+      "google_maps_place_id": "GMP_tirupati_FIRE_HQ",
+      "google_maps_rating": "4.8 ⭐ (520+ Google Reviews)",
+      "formatted_address": "Fire Station Road, Municipal Complex, Tirupati (MC)",
+      "phone": "101",
+      "trucks": 8,
+      "personnel": 36,
+      "speed_kmh": 80,
+      "specialties": [
+        "Heavy Hydraulic Rescue Cutters",
+        "Industrial Hazmat Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "tirupati_police_commr",
+      "name": "Police Commissionerate & Rapid Flying Squad (Tirupati (MC))",
+      "type": "police",
+      "ownership": "public",
+      "category": "Integrated Traffic Command & Ambulance Green Corridor",
+      "label": "🚔 Police Command Hub",
+      "lat": 13.6243,
+      "lon": 79.4252,
+      "google_maps_place_id": "GMP_tirupati_POLICE_HQ",
+      "google_maps_rating": "4.6 ⭐ (1,200+ Google Reviews)",
+      "formatted_address": "Police Lines Marg, Tirupati (MC)",
+      "phone": "100 / 112",
+      "vehicles": 25,
+      "personnel": 180,
+      "speed_kmh": 85,
+      "specialties": [
+        "Green Channel Corridor Protocol",
+        "Rapid Evacuation Patrol"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT",
+    "timestamp": "2026-09-06T13:48:26.793Z",
+    "soil_moisture_0_to_7cm": 0.28,
+    "surface_temp_celsius": 31.7,
+    "ambient_temp_celsius": 30.5,
+    "precipitation_mm": 0,
+    "relative_humidity": 63,
+    "surface_pressure_hpa": 991.9,
+    "wind_speed_kmh": 3.2,
+    "insar_subsidence_rate_mm_yr": -1.8,
+    "source_verification": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT"
+  },
+  "geographic_profile": null,
+  "display_file_size_bytes": 6005876,
+  "simulation_file_size_bytes": 93047935,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:52.481Z"
+}

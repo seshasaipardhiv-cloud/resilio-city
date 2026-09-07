@@ -7,9 +7,11 @@ import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
 import { GeographicIntelligenceEngine } from './geographic_intelligence.js';
 import { CityCoverageStatus } from './geospatial_providers.js';
+import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './display_snapshot_service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const APP_ROOT = path.resolve(__dirname, '..');
 
 export interface PreparedCitySnapshot {
   city_id: string;
@@ -112,24 +114,17 @@ export class CitySnapshotService {
 
   private static putInMemoryCache(cityId: string, resolvedId: string, snapshot: PreparedCitySnapshot): void {
     const canonicalId = snapshot.city_id || resolvedId;
+    const isLarge = DisplaySnapshotService.isLargeCity(canonicalId);
+    const maxCapacity = isLarge ? 1 : CitySnapshotService.MAX_MEMORY_SNAPSHOTS;
+
+    while (CitySnapshotService.memoryCacheOrder.length >= maxCapacity) {
+      const evictId = CitySnapshotService.memoryCacheOrder.shift();
+      if (evictId) {
+        CitySnapshotService.evictCityGraph(evictId);
+      }
+    }
 
     if (!CitySnapshotService.memoryCacheOrder.includes(canonicalId)) {
-      while (CitySnapshotService.memoryCacheOrder.length >= CitySnapshotService.MAX_MEMORY_SNAPSHOTS) {
-        const evictId = CitySnapshotService.memoryCacheOrder.shift();
-        if (evictId) {
-          const toDelete: string[] = [];
-          for (const [k, v] of CitySnapshotService.memoryCache.entries()) {
-            if (v.city_id === evictId || k === evictId) {
-              toDelete.push(k);
-            }
-          }
-          toDelete.forEach(k => CitySnapshotService.memoryCache.delete(k));
-          console.log(`[CitySnapshotService] Evicted '${evictId}' from memory cache to conserve heap.`);
-        }
-      }
-      CitySnapshotService.memoryCacheOrder.push(canonicalId);
-    } else {
-      CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== canonicalId);
       CitySnapshotService.memoryCacheOrder.push(canonicalId);
     }
 
@@ -138,16 +133,38 @@ export class CitySnapshotService {
     CitySnapshotService.memoryCache.set(canonicalId, snapshot);
   }
 
+  /**
+   * Explicitly evict a city's large simulation graph from memory to conserve container heap.
+   */
+  public static evictCityGraph(cityId: string): void {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    const toDelete: string[] = [];
+    for (const [k, v] of CitySnapshotService.memoryCache.entries()) {
+      if (v.city_id === cityId || v.city_id === resolvedId || k === cityId || k === resolvedId) {
+        toDelete.push(k);
+      }
+    }
+    toDelete.forEach(k => {
+      CitySnapshotService.memoryCache.delete(k);
+    });
+
+    CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== cityId && id !== resolvedId);
+    CitySnapshotService.diskMtimeCache.delete(cityId);
+    CitySnapshotService.diskMtimeCache.delete(resolvedId);
+    console.log(`[CitySnapshotService] Released simulation graph for '${cityId}' (resolved: '${resolvedId}') from memory.`);
+
+    if (typeof global.gc === 'function') {
+      try { global.gc(); } catch {}
+    }
+  }
+
   public static invalidateCache(cityId?: string): void {
     if (cityId) {
-      const resolved = CitySnapshotService.resolveCityId(cityId);
-      CitySnapshotService.memoryCache.delete(cityId);
-      CitySnapshotService.memoryCache.delete(resolved);
-      CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== cityId && id !== resolved);
-      CitySnapshotService.diskMtimeCache.delete(cityId);
-      CitySnapshotService.diskMtimeCache.delete(resolved);
-      console.log(`[CitySnapshotService] Invalidated memory cache for '${cityId}' (resolved: '${resolved}').`);
+      CitySnapshotService.evictCityGraph(cityId);
     } else {
+      for (const id of [...CitySnapshotService.memoryCacheOrder]) {
+        CitySnapshotService.evictCityGraph(id);
+      }
       CitySnapshotService.memoryCache.clear();
       CitySnapshotService.memoryCacheOrder = [];
       CitySnapshotService.diskMtimeCache.clear();
@@ -157,6 +174,7 @@ export class CitySnapshotService {
 
   private static getStorageDirectory(): string {
     const candidates = [
+      path.join(APP_ROOT, 'city_snapshots'),
       path.join(process.cwd(), 'city_snapshots'),
       path.join(process.cwd(), 'backend-ts', 'city_snapshots'),
       path.join(__dirname, '..', 'city_snapshots')
@@ -183,15 +201,60 @@ export class CitySnapshotService {
   }
 
   /**
-   * Check if a city snapshot is ready in memory or on disk.
+   * Check if a city snapshot is ready in memory or on disk (display or simulation).
    */
   public static isCityReady(cityId: string): boolean {
     const resolvedId = CitySnapshotService.resolveCityId(cityId);
     if (CitySnapshotService.memoryCache.has(cityId) || CitySnapshotService.memoryCache.has(resolvedId)) {
       return true;
     }
+    if (DisplaySnapshotService.hasDisplaySnapshot(cityId) || DisplaySnapshotService.hasDisplaySnapshot(resolvedId)) {
+      return true;
+    }
     const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
     return fs.existsSync(filePath);
+  }
+
+  /**
+   * Fast retrieval of lightweight preparation metadata without deserializing the full graph into memory.
+   */
+  public static getCityMetadata(cityId: string): CityDisplayMetadata | null {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    let meta = DisplaySnapshotService.getDisplayMetadata(cityId) || DisplaySnapshotService.getDisplayMetadata(resolvedId);
+    if (meta) return meta;
+
+    // If display metadata does not exist but simulation snapshot exists, generate display snapshot on-demand
+    if (CitySnapshotService.isCityReady(cityId)) {
+      try {
+        DisplaySnapshotService.buildDisplaySnapshotFromSimulation(cityId);
+        return DisplaySnapshotService.getDisplayMetadata(cityId);
+      } catch (e: any) {
+        console.warn(`[CitySnapshotService] Failed generating display metadata on-demand for '${cityId}':`, e?.message);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Lazy load the full simulation graph only when explicitly required by simulation or routing.
+   * Evicts previous city simulation graphs if needed to enforce memory bounds.
+   */
+  public static getSimulationGraph(cityId: string): PreparedCitySnapshot | null {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    const cached = CitySnapshotService.memoryCache.get(cityId) || CitySnapshotService.memoryCache.get(resolvedId);
+    if (cached && cached.edges && cached.edges.length > 0) {
+      return cached;
+    }
+
+    // If another city's simulation graph is in memory, evict it to enforce bounded container memory
+    const existingOrder = [...CitySnapshotService.memoryCacheOrder];
+    for (const existingId of existingOrder) {
+      if (existingId !== cityId && existingId !== resolvedId) {
+        CitySnapshotService.evictCityGraph(existingId);
+      }
+    }
+
+    return CitySnapshotService.getSnapshot(cityId);
   }
 
   /**

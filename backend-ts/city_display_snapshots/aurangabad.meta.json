@@ -1,0 +1,50 @@
+{
+  "city_id": "aurangabad",
+  "resolved_city_id": "aurangabad",
+  "city_name": "Aurangabad",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 37269,
+  "raw_size_bytes": 26906652,
+  "compressed_size_bytes": 2366347,
+  "raw_sha256": "817e2a5e798289d78c6d025e58fed30c2a2d2c9fe7157544507eb90165170fee",
+  "compressed_sha256": "cf4f16f366d8504ac47dbfcba35d06590ad1a8383bdd3f4dbec0d974fad6120d",
+  "center_lat": 19.875168,
+  "center_lon": 75.340871,
+  "bbox": [
+    19.799416,
+    75.242487,
+    19.950921,
+    75.439256
+  ],
+  "fit_bounds": [
+    [
+      75.242487,
+      19.799416
+    ],
+    [
+      75.439256,
+      19.950921
+    ]
+  ],
+  "total_roads": 37269,
+  "total_nodes": 31877,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "76a85792b5b6c4ef87ae13350beaa620f1eb6a68c76eff9c1eef03e969c2511c",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 1863,
+    "critical_corridors_count": 745
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 2366347,
+  "simulation_file_size_bytes": 44773661,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:24.014Z"
+}

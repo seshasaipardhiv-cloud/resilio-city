@@ -41,5 +41,5 @@
     "moduleDetection": "force",
     "skipLibCheck": true
   },
-  "include": ["server.ts", "engine/**/*", "test_simulation_engine.ts", "test_stage8_resilient_routing.ts", "test_stage8_1_seismic_model.ts", "audit_stage8_1_sweep.ts", "test_stage9_multi_hazard.ts", "test_stage9_1_city_transition.ts", "audit_global_cities.ts", "test_stage9_1_geospatial_integrity.ts", "measure_stage9_1_performance.ts", "test_stage9_1d_road_provisioning.ts"]
+  "include": ["server.ts", "engine/**/*", "scripts/**/*", "test_simulation_engine.ts", "test_stage8_resilient_routing.ts", "test_stage8_1_seismic_model.ts", "audit_stage8_1_sweep.ts", "test_stage9_multi_hazard.ts", "test_stage9_1_city_transition.ts", "audit_global_cities.ts", "test_stage9_1_geospatial_integrity.ts", "measure_stage9_1_performance.ts", "test_stage9_1d_road_provisioning.ts"]
 }

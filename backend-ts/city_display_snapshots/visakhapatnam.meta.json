@@ -1,0 +1,50 @@
+{
+  "city_id": "visakhapatnam",
+  "resolved_city_id": "visakhapatnam",
+  "city_name": "Visakhapatnam",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 69757,
+  "raw_size_bytes": 52150175,
+  "compressed_size_bytes": 4827378,
+  "raw_sha256": "a6f207ee9555e44d99f17f8920834dfd9420a30daec6cd64949840364c6ba6c7",
+  "compressed_sha256": "5214aedac52f12c4bd9c1cc1a12d484c427c28b9c423358b712bc1ae57ea02fd",
+  "center_lat": 17.805499,
+  "center_lon": 83.317409,
+  "bbox": [
+    17.546176,
+    83.109813,
+    18.064822,
+    83.525006
+  ],
+  "fit_bounds": [
+    [
+      83.109813,
+      17.546176
+    ],
+    [
+      83.525006,
+      18.064822
+    ]
+  ],
+  "total_roads": 69757,
+  "total_nodes": 63989,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "1e7c59ad8ca4caa0b55748e550442f3c38672a3750338383cf248d112cf0fc03",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 3488,
+    "critical_corridors_count": 1395
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 4827378,
+  "simulation_file_size_bytes": 88798295,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:55.040Z"
+}

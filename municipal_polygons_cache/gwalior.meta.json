@@ -1,0 +1,23 @@
+{
+  "city_id": "gwalior",
+  "city_name": "Gwalior",
+  "municipality_name": "Gwalior Municipal Corporation (GMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Gwalior, Madhya Pradesh",
+  "admin_level": "Municipal Corporation (68 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:10Z",
+  "ward_count": 68,
+  "area_km2": 437.69,
+  "reference_area_km2": 289.0,
+  "area_diff_pct": 51.4,
+  "bbox": [
+    78.062154,
+    26.085816,
+    78.337553,
+    26.360886
+  ],
+  "sha256": "ede1fd247b250292fa995a713afccbc975a5fd47734c0be14a3de68b274198d9",
+  "validation_status": "VERIFIED"
+}

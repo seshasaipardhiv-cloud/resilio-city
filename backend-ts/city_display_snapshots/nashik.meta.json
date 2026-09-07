@@ -1,0 +1,50 @@
+{
+  "city_id": "nashik",
+  "resolved_city_id": "nashik",
+  "city_name": "Nashik",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 40244,
+  "raw_size_bytes": 29010943,
+  "compressed_size_bytes": 2598858,
+  "raw_sha256": "0debd804609aa0d93f447927600744ad4e2d077f21793085f66f4b646c966d94",
+  "compressed_sha256": "c63232b5a07fd9d038f8365d030bf438480817ed9ca26893c94de425cf180552",
+  "center_lat": 19.995523,
+  "center_lon": 73.794822,
+  "bbox": [
+    19.905549,
+    73.68717,
+    20.085497,
+    73.902474
+  ],
+  "fit_bounds": [
+    [
+      73.68717,
+      19.905549
+    ],
+    [
+      73.902474,
+      20.085497
+    ]
+  ],
+  "total_roads": 40244,
+  "total_nodes": 38677,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "c8b147ca8edf6bdf5886e4435b6775b7e18a8b9b12409344d47fdc61fa59a2a1",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 2012,
+    "critical_corridors_count": 805
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 2598858,
+  "simulation_file_size_bytes": 49418394,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:42.944Z"
+}

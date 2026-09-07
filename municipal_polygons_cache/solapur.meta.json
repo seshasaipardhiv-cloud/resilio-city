@@ -1,0 +1,23 @@
+{
+  "city_id": "solapur",
+  "city_name": "Solapur",
+  "municipality_name": "Solapur Municipal Corporation (SMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Solapur, Maharashtra",
+  "admin_level": "Municipal Corporation (26 Prabhags)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:07Z",
+  "ward_count": 26,
+  "area_km2": 179.69,
+  "reference_area_km2": 178.0,
+  "area_diff_pct": 0.9,
+  "bbox": [
+    75.812985,
+    17.580231,
+    75.963617,
+    17.731128
+  ],
+  "sha256": "8a91c2b1664e3fa4bf0ab177f7b663af38fc272b816261a8f94056b4207ac974",
+  "validation_status": "VERIFIED"
+}

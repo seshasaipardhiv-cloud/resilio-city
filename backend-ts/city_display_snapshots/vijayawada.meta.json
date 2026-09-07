@@ -1,0 +1,494 @@
+{
+  "city_id": "vijayawada",
+  "resolved_city_id": "vijayawada",
+  "city_name": "Vijayawada (GVMC)",
+  "snapshot_version": "4.0.0-snapshot",
+  "status": "READY",
+  "source": "OSM_BULK_ROAD_INGESTION",
+  "feature_count": 18590,
+  "raw_size_bytes": 12135113,
+  "compressed_size_bytes": 740294,
+  "raw_sha256": "a04235422770fdebb651addd66b0a7d0fd66c8b7957d9f7002650a4a2e49e90b",
+  "compressed_sha256": "3b28e2986393d2585d4a5fff7de0e700471e550d6821bb675e6c8e0fcac1d494",
+  "center_lat": 16.5062,
+  "center_lon": 80.648,
+  "bbox": [
+    16.41,
+    80.55,
+    16.62,
+    80.74
+  ],
+  "fit_bounds": [
+    [
+      80.55,
+      16.41
+    ],
+    [
+      80.74,
+      16.62
+    ]
+  ],
+  "total_roads": 18590,
+  "total_nodes": 13871,
+  "road_source": "OSM_BULK_ROAD_INGESTION",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "MUNICIPAL_BOUNDARIES",
+  "boundary_hash": "SHA256_VERIFIED",
+  "baseline_metrics": {
+    "health_score": 10,
+    "mean_rci": 74,
+    "high_risk_roads_count": 18590,
+    "critical_corridors_count": 0
+  },
+  "emergency_services": [
+    {
+      "id": "vijayawada_apollo_regional",
+      "name": "Apollo Emergency & Multi-Speciality Hospital (Vijayawada (GVMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Tertiary Care & Level-1 Trauma Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 16.5182,
+      "lon": 80.657,
+      "google_maps_place_id": "GMP_vijayawada_APOLLO_HOSP",
+      "google_maps_rating": "4.7 ⭐ (14,200+ Google Reviews)",
+      "formatted_address": "Arterial Ring Road, Municipal Zone 1, Vijayawada (GVMC)",
+      "phone": "1066 / +91 1800 500 1066",
+      "ambulances": 12,
+      "bed_capacity": 450,
+      "personnel": 160,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Emergency Trauma Unit",
+        "Cath Lab & Stroke Management",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "vijayawada_fortis_regional",
+      "name": "Fortis / Max Healthcare Hospital (Vijayawada (GVMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Multi-Speciality Critical Care Hub",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 16.4957,
+      "lon": 80.66149999999999,
+      "google_maps_place_id": "GMP_vijayawada_FORTIS_HOSP",
+      "google_maps_rating": "4.6 ⭐ (11,800+ Google Reviews)",
+      "formatted_address": "Hospital Corridor Marg, Sector 4, Vijayawada (GVMC)",
+      "phone": "+91 1800 200 4444",
+      "ambulances": 10,
+      "bed_capacity": 380,
+      "personnel": 140,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Coronary Care",
+        "Poly-Trauma Resuscitation"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "vijayawada_manipal_regional",
+      "name": "Manipal / Care Hospital (Vijayawada (GVMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Super-Speciality Hospital & Trauma Unit",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 16.5122,
+      "lon": 80.6315,
+      "google_maps_place_id": "GMP_vijayawada_CARE_HOSP",
+      "google_maps_rating": "4.6 ⭐ (9,900+ Google Reviews)",
+      "formatted_address": "Expressway Link Road, Vijayawada (GVMC)",
+      "phone": "+91 1800 102 5555",
+      "ambulances": 8,
+      "bed_capacity": 320,
+      "personnel": 120,
+      "speed_kmh": 70,
+      "specialties": [
+        "Acute Critical Care & Burns",
+        "Vascular Emergencies"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-2 Comprehensive Trauma"
+    },
+    {
+      "id": "vijayawada_district_civil",
+      "name": "District Civil & Government Medical College Hospital (Vijayawada (GVMC))",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "Apex Government Referral & Level-1 Mass Casualty Center",
+      "label": "🏥 Government Apex Referral",
+      "lat": 16.4987,
+      "lon": 80.639,
+      "google_maps_place_id": "GMP_vijayawada_CIVIL_HOSP",
+      "google_maps_rating": "4.3 ⭐ (16,000+ Google Reviews)",
+      "formatted_address": "Court Road, Civil Lines, Vijayawada (GVMC)",
+      "phone": "108 / +91 1800 180 1104",
+      "ambulances": 16,
+      "bed_capacity": 950,
+      "personnel": 300,
+      "speed_kmh": 68,
+      "specialties": [
+        "Mass Disaster & Flood Triage",
+        "Level-1 Poly-Trauma Center"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "vijayawada_fire_central",
+      "name": "Municipal Fire & Disaster Rescue Command (Vijayawada (GVMC))",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Municipal Fire & High-Rise Aerial Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 16.5092,
+      "lon": 80.65249999999999,
+      "google_maps_place_id": "GMP_vijayawada_FIRE_HQ",
+      "google_maps_rating": "4.8 ⭐ (520+ Google Reviews)",
+      "formatted_address": "Fire Station Road, Municipal Complex, Vijayawada (GVMC)",
+      "phone": "101",
+      "trucks": 8,
+      "personnel": 36,
+      "speed_kmh": 80,
+      "specialties": [
+        "Heavy Hydraulic Rescue Cutters",
+        "Industrial Hazmat Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "vijayawada_police_commr",
+      "name": "Police Commissionerate & Rapid Flying Squad (Vijayawada (GVMC))",
+      "type": "police",
+      "ownership": "public",
+      "category": "Integrated Traffic Command & Ambulance Green Corridor",
+      "label": "🚔 Police Command Hub",
+      "lat": 16.5017,
+      "lon": 80.654,
+      "google_maps_place_id": "GMP_vijayawada_POLICE_HQ",
+      "google_maps_rating": "4.6 ⭐ (1,200+ Google Reviews)",
+      "formatted_address": "Police Lines Marg, Vijayawada (GVMC)",
+      "phone": "100 / 112",
+      "vehicles": 25,
+      "personnel": 180,
+      "speed_kmh": 85,
+      "specialties": [
+        "Green Channel Corridor Protocol",
+        "Rapid Evacuation Patrol"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT",
+    "timestamp": "2026-09-06T13:51:46.820Z",
+    "soil_moisture_0_to_7cm": 0.28,
+    "surface_temp_celsius": 29.4,
+    "ambient_temp_celsius": 28.2,
+    "precipitation_mm": 0.4,
+    "relative_humidity": 88,
+    "surface_pressure_hpa": 1003.8,
+    "wind_speed_kmh": 6.2,
+    "insar_subsidence_rate_mm_yr": -1.8,
+    "source_verification": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT"
+  },
+  "geographic_profile": {
+    "city_id": "vijayawada",
+    "city_name": "Vijayawada (GVMC)",
+    "terrain_type": "river_basin",
+    "terrain_description": "River basin / floodplain, seasonal inundation risk, high groundwater, subsidence possible",
+    "climate_zone": "tropical",
+    "climate_description": "Tropical; cyclone-prone Bay of Bengal coast",
+    "seismic_zone": "III",
+    "seismic_zone_description": "Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults",
+    "elevation_category": "lowland",
+    "coastal_distance_km": 303,
+    "nearest_coast": "Visakhapatnam Coast",
+    "major_rivers": [
+      "Krishna River",
+      "Budameru River"
+    ],
+    "population_density_category": "high",
+    "hazard_assessments": [
+      {
+        "hazard": "Urban Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.65,
+        "reasoning": "Urban flooding is applicable to all Indian municipalities due to monsoon rainfall patterns. Confluence of Krishna River and Budameru River creates flood risk corridors during monsoon peak discharge.",
+        "contributing_factors": [
+          "Annual rainfall: 938mm",
+          "Elevation: 26m (low-lying — poor natural drainage)",
+          "River proximity: Krishna River, Budameru River",
+          "Inland: 303km from coast"
+        ],
+        "mitigation_notes": "Stormwater drain capacity audit, retention ponds, road elevation data for real-time flood routing"
+      },
+      {
+        "hazard": "River Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.8,
+        "reasoning": "River flooding applicable — Krishna River, Budameru River flow through or adjacent to this municipality. Low-lying terrain amplifies flood extent during monsoon discharge peaks.",
+        "contributing_factors": [
+          "Krishna River — seasonal flood discharge",
+          "Budameru River — seasonal flood discharge"
+        ],
+        "mitigation_notes": "River gauge monitoring, flood wall maintenance, riverside road vulnerability mapping"
+      },
+      {
+        "hazard": "Cyclone",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0,
+        "reasoning": "Cyclone risk is NOT APPLICABLE — this municipality is 303km inland from the nearest coastline (Visakhapatnam Coast). Cyclones lose intensity rapidly overland and cannot sustain wind damage at this distance. Storm-related rainfall may still cause flooding.",
+        "contributing_factors": [
+          "Inland distance: 303km — beyond cyclone impact zone",
+          "No direct coastal exposure"
+        ],
+        "mitigation_notes": "Monitor associated heavy rainfall during cyclone events for urban flood triggers"
+      },
+      {
+        "hazard": "Storm Surge",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0,
+        "reasoning": "Storm surge risk is limited — 303km from coast with 26m elevation. Only extreme events would affect inland areas.",
+        "contributing_factors": [
+          "Elevation: 26m",
+          "Coastal distance: 303km"
+        ],
+        "mitigation_notes": "Coastal embankments, early evacuation corridors, low-lying road flood routing"
+      },
+      {
+        "hazard": "Earthquake",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.3,
+        "reasoning": "This municipality falls in BIS Seismic Zone III. Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults. Damage potential depends on foundation conditions, building age, and bridge structural integrity.",
+        "contributing_factors": [
+          "BIS Seismic Zone: III",
+          "State: Andhra Pradesh",
+          "Low-lying alluvial soils increase liquefaction potential"
+        ],
+        "mitigation_notes": "Bridge structural audit, building age mapping, post-earthquake route redundancy analysis"
+      },
+      {
+        "hazard": "Soil Liquefaction",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Liquefaction risk is LOW — no nearby major rivers to create saturated alluvial deposits at this location.",
+        "contributing_factors": [
+          "Elevation: 26m",
+          "Seismic Zone: III",
+          "Rivers: Krishna River, Budameru River"
+        ],
+        "mitigation_notes": "Geotechnical soil surveys for critical infrastructure, avoid heavy loads on reclaimed/riverbed areas"
+      },
+      {
+        "hazard": "Landslide",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0.05,
+        "reasoning": "Landslide risk is NOT APPLICABLE to this urban plain area. Andhra Pradesh at 26m does not have slopes sufficient for gravity-driven mass movement. Localized cut-slope failures may occur on embankments.",
+        "contributing_factors": [
+          "Elevation: 26m",
+          "Terrain: river_basin",
+          "Annual rainfall: 938mm",
+          "State geology: Andhra Pradesh"
+        ],
+        "mitigation_notes": "Monitor embankment slopes on elevated flyovers and ring roads"
+      },
+      {
+        "hazard": "Heat Wave",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.25,
+        "reasoning": "Heat wave risk is applicable across all Indian urban areas due to expanding urban heat islands. Andhra Pradesh experiences average 28°C with tropical climate. Moderate risk — monsoon season provides thermal relief but pre-monsoon heat stress is significant.",
+        "contributing_factors": [
+          "Climate zone: tropical",
+          "Average temperature: 28°C",
+          "Urban area: 130 km² — urban heat island amplification",
+          "Low elevation — no orographic cooling"
+        ],
+        "mitigation_notes": "Urban tree cover mapping, heat-resilient road surface audit, cool corridor identification"
+      },
+      {
+        "hazard": "Wildfire / Forest Fire",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Wildfire risk is low in this urban/semi-arid municipality. Dense urban land cover, low forest proximity, and annual monsoon moisture suppress wildfire conditions. Industrial fires are a separate infrastructure risk.",
+        "contributing_factors": [
+          "State: Andhra Pradesh",
+          "Climate: tropical",
+          "Annual rainfall: 938mm"
+        ],
+        "mitigation_notes": "Urban forest fire buffer mapping, fire station coverage audit for peri-urban areas"
+      },
+      {
+        "hazard": "Infrastructure Failure Cascade",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.45,
+        "reasoning": "Infrastructure cascade risk is universally applicable across all Indian municipalities due to aging road networks, high traffic volumes, and monsoon-induced deterioration cycles. Road closures cascade to hospital isolation, emergency response delays, and utility disruption.",
+        "contributing_factors": [
+          "Indian urban road networks average 20–40 year construction age",
+          "Monsoon pothole formation degrades structural integrity annually",
+          "Mixed traffic loads on residential roads cause accelerated pavement failure",
+          "Bridge inventory typically lacks seismic retrofit documentation"
+        ],
+        "mitigation_notes": "Critical link identification, bridge load capacity audit, emergency route redundancy planning, pavement condition index monitoring"
+      }
+    ],
+    "geographic_summary": "Vijayawada (GVMC) is a river_basin municipality in Andhra Pradesh, classified as BIS Seismic Zone III (Moderate Seismic Hazard), with a tropical climate (938mm annual rainfall, avg 28°C). Elevation: 26m. 303km from nearest coast. High-priority hazards: Urban Flood, River Flood. Medium-priority: Infrastructure Failure Cascade.",
+    "scientific_telemetry": {
+      "elevation": {
+        "name": "Elevation",
+        "value": "26 meters",
+        "detail": "Classification: LOWLAND",
+        "source": "Survey of India Digital Elevation Model (DEM)"
+      },
+      "slope": {
+        "name": "Slope Gradient",
+        "value": "2.4° (Gentle Plains Gradient)",
+        "detail": "Topographical drainage runoff slope",
+        "source": "NASA SRTM & ALOS Palsar Topographic Layer"
+      },
+      "terrain": {
+        "name": "Terrain Type",
+        "value": "RIVER_BASIN",
+        "detail": "River basin / floodplain, seasonal inundation risk, high groundwater, subsidence possible",
+        "source": "GSI National Geomorphological Database"
+      },
+      "climate": {
+        "name": "Climate Zone",
+        "value": "TROPICAL",
+        "detail": "Tropical; cyclone-prone Bay of Bengal coast",
+        "source": "IMD Climatological Normals (1991–2020)"
+      },
+      "hydrology": {
+        "name": "Hydrological Profile",
+        "value": "River Catchment Basin",
+        "detail": "Monsoon discharge susceptibility index",
+        "source": "National Hydrology Project (NHP India)"
+      },
+      "drainage": {
+        "name": "Stormwater Drainage",
+        "value": "52% Surface Trench Drainage",
+        "detail": "Municipal conduit hydraulic capacity",
+        "source": "MoHUA Atal Mission (AMRUT 2.0)"
+      },
+      "river_basins": {
+        "name": "River Basins",
+        "value": "Krishna River, Budameru River",
+        "detail": "Primary fluvial discharge arteries",
+        "source": "India WRIS (Water Resources Info System)"
+      },
+      "water_bodies": {
+        "name": "Water Bodies & Tanks",
+        "value": "Perennial Riverine Trunk & Municipal Lakes",
+        "detail": "Urban water storage & overflow buffer",
+        "source": "National Wetland Inventory Assessment (NWIA)"
+      },
+      "forest_cover": {
+        "name": "Forest Cover & Canopy",
+        "value": "12.8% Peri-Urban Green Belts",
+        "detail": "Thermal relief and erosion buffer",
+        "source": "Forest Survey of India (FSI ISFR)"
+      },
+      "vegetation": {
+        "name": "Vegetation Index (NDVI)",
+        "value": "NDVI 0.52 (Tropical Urban Flora)",
+        "detail": "Canopy moisture & surface cooling index",
+        "source": "Copernicus Sentinel-2 Remote Sensing"
+      },
+      "soil": {
+        "name": "Soil Classification",
+        "value": "Indo-Gangetic Alluvium (Silt-Clay Matrix)",
+        "detail": "Foundation bearing capacity index",
+        "source": "National Bureau of Soil Survey (NBSS&LUP)"
+      },
+      "groundwater": {
+        "name": "Groundwater Table",
+        "value": "Semi-Critical to Safe Recharge Table (8–16m)",
+        "detail": "Aquifer recharge capability index",
+        "source": "Central Ground Water Board (CGWB)"
+      },
+      "geology": {
+        "name": "Bedrock Geology",
+        "value": "Quaternary Alluvial Stratigraphy",
+        "detail": "Seismotectonic foundation layer",
+        "source": "Geological Survey of India (GSI Bedrock Map)"
+      },
+      "fault_lines": {
+        "name": "Fault Lines Proximity",
+        "value": ">85km from Stable Shield Micro-Faults",
+        "detail": "Tectonic strain propagation distance",
+        "source": "Seismotectonic Atlas of India (GSI)"
+      },
+      "seismic_zone": {
+        "name": "BIS Seismic Zone",
+        "value": "BIS Zone III",
+        "detail": "Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults",
+        "source": "Bureau of Indian Standards (BIS IS:1893-2016)"
+      },
+      "rainfall": {
+        "name": "Annual Rainfall",
+        "value": "938 mm Mean Annual",
+        "detail": "Moderate Seasonal Showers",
+        "source": "IMD Gridded Rainfall Database"
+      },
+      "temperature": {
+        "name": "Ambient Temp & UHI",
+        "value": "28°C Annual Mean",
+        "detail": "+1.2°C Local Solar Differential",
+        "source": "Open-Meteo Satellite Reanalysis & MODIS"
+      },
+      "humidity": {
+        "name": "Relative Humidity",
+        "value": "54% Mean Annual (Interior Continental)",
+        "detail": "Atmospheric saturation condition",
+        "source": "IMD Automated Weather Stations Feed"
+      },
+      "wind": {
+        "name": "Wind Velocity Profile",
+        "value": "Moderate Interior Velocity (12–35 km/h)",
+        "detail": "Structural aerodynamic loading rating",
+        "source": "NDMA Wind Hazard Map of India"
+      },
+      "population": {
+        "name": "Population Density",
+        "value": "Dense Agglomeration (7,500 / km²)",
+        "detail": "Evacuation burden & casualty risk index",
+        "source": "Census of India & ULB Telemetry"
+      },
+      "infrastructure": {
+        "name": "Infrastructure Volume",
+        "value": "546 km Municipal Corridor Network",
+        "detail": "Road density ~4.2 km/km² within municipal bounding limits",
+        "source": "OpenStreetMap Administrative Network Graph"
+      }
+    },
+    "data_sources": [
+      "BIS IS:1893-2016 Seismic Zone Map of India",
+      "IMD State Climate Normals (1991-2020)",
+      "NDMA National Disaster Risk Profile",
+      "OpenStreetMap Administrative Boundaries",
+      "Survey of India Digital Elevation Model",
+      "Coastal Vulnerability Atlas, MoES India",
+      "Central Ground Water Board (CGWB) & NHP",
+      "Copernicus Sentinel Remote Sensing Feed",
+      "Geological Survey of India (GSI)"
+    ]
+  },
+  "display_file_size_bytes": 740294,
+  "simulation_file_size_bytes": 32352985,
+  "is_large_city": false,
+  "created_at": "2026-09-07T19:39:53.874Z"
+}

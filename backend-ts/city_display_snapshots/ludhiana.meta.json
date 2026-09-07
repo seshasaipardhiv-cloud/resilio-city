@@ -1,0 +1,50 @@
+{
+  "city_id": "ludhiana",
+  "resolved_city_id": "ludhiana",
+  "city_name": "Ludhiana",
+  "snapshot_version": "4.1.0-overture-full",
+  "status": "READY",
+  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "feature_count": 54062,
+  "raw_size_bytes": 38690476,
+  "compressed_size_bytes": 3327400,
+  "raw_sha256": "9215c188a5d38481e7023fd34a42f90fd8c6126c3ed3d84adbc44023a165264d",
+  "compressed_sha256": "596357ad0db6eac829dc09fa573ac77fb3c80b6707e8847f8c34465a315cb425",
+  "center_lat": 30.894801,
+  "center_lon": 75.861526,
+  "bbox": [
+    30.833654,
+    75.765127,
+    30.955948,
+    75.957926
+  ],
+  "fit_bounds": [
+    [
+      75.765127,
+      30.833654
+    ],
+    [
+      75.957926,
+      30.955948
+    ]
+  ],
+  "total_roads": 54062,
+  "total_nodes": 45161,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "boundary_hash": "567887b280045f1f440cb2d82ec24938834b52ab6033ed19d47cd16b7aeed670",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 85,
+    "high_risk_roads_count": 2703,
+    "critical_corridors_count": 1081
+  },
+  "emergency_services": [],
+  "satellite_telemetry": {},
+  "geographic_profile": null,
+  "display_file_size_bytes": 3327400,
+  "simulation_file_size_bytes": 63963096,
+  "is_large_city": true,
+  "created_at": "2026-09-07T19:39:40.216Z"
+}

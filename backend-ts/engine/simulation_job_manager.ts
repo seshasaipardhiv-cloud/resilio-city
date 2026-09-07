@@ -315,8 +315,8 @@ export class SimulationJobManager {
     const { cityId, hazard, intensity, intensityValue, targetRoadIds } = params;
     const seed = params.simulationSeed || 42;
 
-    // Load prepared city snapshot (read-only baseline)
-    let snapshot = CitySnapshotService.getSnapshot(cityId);
+    // Load prepared city snapshot (read-only baseline, memory bounded)
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
     if (!snapshot) {
       snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
     }
