@@ -102,6 +102,21 @@ export interface SimulationPipelineResult {
 }
 
 export class SimulationWorkerPool {
+  private static cancelledCities: Set<string> = new Set();
+
+  public static cancelCitySimulations(cityId: string): void {
+    if (!cityId) return;
+    SimulationWorkerPool.cancelledCities.add(cityId);
+    console.log(`[SimulationWorkerPool] Cancellation signal issued for city '${cityId}'.`);
+    setTimeout(() => {
+      SimulationWorkerPool.cancelledCities.delete(cityId);
+    }, 2000);
+  }
+
+  public static isCityCancelled(cityId: string): boolean {
+    return SimulationWorkerPool.cancelledCities.has(cityId);
+  }
+
   /**
    * Road Partitioner: Slices N roads into exact batches of ROAD_BATCH_SIZE (10).
    * E.g. 1000 roads -> 100 batches of 10
@@ -549,13 +564,21 @@ export class SimulationWorkerPool {
 
     console.log(`[SimulationWorkerPool] Starting Phase A: Partitioned ${edges.length} roads into ${totalBatches} batches (batch size: ${ROAD_BATCH_SIZE}). Concurrency: ${MAX_SIMULATION_WORKERS} workers.`);
 
+    // Clear any previous cancellation signal for this city before starting
+    SimulationWorkerPool.cancelledCities.delete(cityId);
+
     // Work queue with concurrency limit MAX_SIMULATION_WORKERS
     let nextBatchIdx = 0;
+    let completedBatchesCount = 0;
     const workerPromises: Promise<void>[] = [];
 
     for (let workerId = 0; workerId < Math.min(MAX_SIMULATION_WORKERS, totalBatches); workerId++) {
       workerPromises.push((async () => {
         while (nextBatchIdx < totalBatches) {
+          if (SimulationWorkerPool.isCityCancelled(cityId)) {
+            console.log(`[SimulationWorkerPool] Aborting Phase A worker for '${cityId}' due to cancellation.`);
+            return;
+          }
           const currentIdx = nextBatchIdx++;
           const batchEdges = batches[currentIdx]!;
           const res = await SimulationWorkerPool.processBatchPhaseA(
@@ -572,11 +595,18 @@ export class SimulationWorkerPool {
             }
           );
           batchResults[currentIdx] = res;
+          completedBatchesCount++;
+          if (completedBatchesCount % 500 === 0 || completedBatchesCount === totalBatches) {
+            console.log(`[SimulationWorkerPool] Progress: ${completedBatchesCount} / ${totalBatches} road batches processed (${((completedBatchesCount / totalBatches) * 100).toFixed(1)}%).`);
+          }
         }
       })());
     }
 
     await Promise.all(workerPromises);
+    if (SimulationWorkerPool.isCityCancelled(cityId)) {
+      throw new Error(`Simulation cancelled on city switch for '${cityId}'`);
+    }
     const phaseATime = Date.now() - phaseAStart;
     console.log(`[SimulationWorkerPool] Phase A complete in ${phaseATime}ms across ${totalBatches} batches.`);
 

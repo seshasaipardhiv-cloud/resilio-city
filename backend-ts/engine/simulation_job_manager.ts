@@ -12,8 +12,8 @@ export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 8));
 export const MAX_BATCH_RETRIES = 3;
 
-export type ParentJobStatus = 'QUEUED' | 'PROCESSING' | 'AGGREGATING' | 'COMPLETED' | 'FAILED';
-export type ChildTaskStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'RETRYING' | 'FAILED';
+export type ParentJobStatus = 'QUEUED' | 'PROCESSING' | 'AGGREGATING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+export type ChildTaskStatus = 'QUEUED' | 'PROCESSING' | 'COMPLETED' | 'RETRYING' | 'FAILED' | 'CANCELLED';
 
 export interface ChildSimulationTask {
   task_id: string;
@@ -81,6 +81,46 @@ export class SimulationJobManager {
 
   public static getAllJobs(): SimulationJob[] {
     return Array.from(SimulationJobManager.jobs.values());
+  }
+
+  public static cancelJobsForCity(cityId: string): number {
+    let cancelled = 0;
+    const resolved = CitySnapshotService.resolveCityId(cityId);
+    for (const job of SimulationJobManager.jobs.values()) {
+      if ((job.city_id === cityId || job.city_id === resolved) && (job.status === 'QUEUED' || job.status === 'PROCESSING' || job.status === 'AGGREGATING')) {
+        job.status = 'CANCELLED';
+        job.completion_time = Date.now();
+        job.error = `Simulation cancelled on city switch away from '${cityId}'`;
+        for (const task of job.tasks) {
+          if (task.status === 'QUEUED' || task.status === 'PROCESSING' || task.status === 'RETRYING') {
+            task.status = 'CANCELLED';
+          }
+        }
+        cancelled++;
+      }
+    }
+    if (cancelled > 0) {
+      console.log(`[SimulationJobManager] Cancelled ${cancelled} running/queued simulation job(s) for city '${cityId}'.`);
+    }
+    return cancelled;
+  }
+
+  public static cancelAllJobs(): number {
+    let cancelled = 0;
+    for (const job of SimulationJobManager.jobs.values()) {
+      if (job.status === 'QUEUED' || job.status === 'PROCESSING' || job.status === 'AGGREGATING') {
+        job.status = 'CANCELLED';
+        job.completion_time = Date.now();
+        job.error = `Simulation cancelled during reset.`;
+        for (const task of job.tasks) {
+          if (task.status === 'QUEUED' || task.status === 'PROCESSING' || task.status === 'RETRYING') {
+            task.status = 'CANCELLED';
+          }
+        }
+        cancelled++;
+      }
+    }
+    return cancelled;
   }
 
   /**
@@ -430,6 +470,9 @@ export class SimulationJobManager {
 
     const workerLoop = async (workerId: number) => {
       while (nextBatchIdx < totalBatches) {
+        if ((job.status as string) === 'CANCELLED') {
+          return;
+        }
         const batchIdx = nextBatchIdx++;
         const childTask = job.tasks[batchIdx]!;
         childTask.status = 'PROCESSING';
@@ -477,6 +520,11 @@ export class SimulationJobManager {
       workers.push(workerLoop(i));
     }
     await Promise.all(workers);
+
+    if ((job.status as string) === 'CANCELLED') {
+      job.active_workers = 0;
+      return;
+    }
 
     job.active_workers = 0;
     const phaseATime = Date.now() - phaseAStart;

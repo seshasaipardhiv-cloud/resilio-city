@@ -6,6 +6,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import Landing from './pages/Landing';
 import MapView from './pages/MapView';
 import CityTransition, { type CityTransitionReadyPayload } from './components/CityTransition';
+import ResilioErrorBoundary from './components/ResilioErrorBoundary';
 import { initProductionPrewarm } from './utils/prewarm';
 import './index.css';
 
@@ -203,7 +204,14 @@ export default function App() {
 
   if (page === 'map' && activeCityId) {
     return (
-      <>
+      <ResilioErrorBoundary
+        scope="MAP_VIEW"
+        cityName={activeCityName}
+        onRetry={() => {
+          handleSelectCity(activeCityId, activeCityName);
+        }}
+        onReturnToCities={() => setPage('landing')}
+      >
         <div className="app-bg" />
         <div className="scanlines" />
         <MapView
@@ -213,7 +221,7 @@ export default function App() {
           onSwitchCity={handleSelectCity}
           onBack={() => setPage('landing')}
         />
-      </>
+      </ResilioErrorBoundary>
     );
   }
 

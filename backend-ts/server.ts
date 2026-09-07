@@ -286,6 +286,12 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     }
   }
 
+  // Cancel running simulations for previous city if switching
+  if (activeCity && activeCity.city_id !== cityId) {
+    SimulationJobManager.cancelJobsForCity(activeCity.city_id);
+    SimulationWorkerPool.cancelCitySimulations(activeCity.city_id);
+  }
+
   // 3. Set activeCity from snapshot
   activeCity = {
     city_id: snapshot.city_id,
@@ -1031,10 +1037,47 @@ app.get(['/api/simulations/:jobId', '/simulations/:jobId'], (req: Request, res: 
       failed_batches: job.failed_batches,
       retry_count: job.retry_count,
       active_workers: job.active_workers,
+      progress_batches: `${job.completed_batches} / ${job.total_batches} batches`,
+      progress_percentage: Math.round((job.completed_batches / Math.max(1, job.total_batches)) * 100),
+      progress_roads: `${job.completed_batches * ROAD_BATCH_SIZE} / ${job.total_batches * ROAD_BATCH_SIZE} roads`,
       start_time: job.start_time,
       error: job.error || null
     });
   }
+});
+
+// POST /api/cities/:cityId/cancel-simulations or /api/simulations/:jobId/cancel
+app.post(['/api/cities/:cityId/cancel-simulations', '/cities/:cityId/cancel-simulations'], (req: Request, res: Response): void => {
+  const cityId = String(req.params['cityId'] || '').trim();
+  const cancelledJobs = SimulationJobManager.cancelJobsForCity(cityId);
+  SimulationWorkerPool.cancelCitySimulations(cityId);
+  res.json({
+    message: `Cancelled simulations for city '${cityId}'.`,
+    city_id: cityId,
+    cancelled_jobs: cancelledJobs
+  });
+});
+
+app.post(['/api/simulations/:jobId/cancel', '/simulations/:jobId/cancel'], (req: Request, res: Response): void => {
+  const jobId = String(req.params['jobId'] || '').trim();
+  const job = SimulationJobManager.getJob(jobId);
+  if (!job) {
+    res.status(404).json({ detail: `Simulation job '${jobId}' not found.` });
+    return;
+  }
+  job.status = 'CANCELLED';
+  job.completion_time = Date.now();
+  job.error = `User cancelled simulation job '${jobId}'.`;
+  for (const task of job.tasks) {
+    if (task.status === 'QUEUED' || task.status === 'PROCESSING' || task.status === 'RETRYING') {
+      task.status = 'CANCELLED';
+    }
+  }
+  res.json({
+    message: `Simulation job '${jobId}' cancelled successfully.`,
+    job_id: jobId,
+    status: 'CANCELLED'
+  });
 });
 
 // ── 11c. Stage 9 Multi-Hazard Resilience Analysis Endpoints ──────────────────
