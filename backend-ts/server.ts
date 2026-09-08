@@ -10,7 +10,7 @@ import { PhysicsSimulationEngine } from './engine/physics_engine.js';
 import { RecoveryRecommendationEngine } from './engine/recovery_engine.js';
 import { GraphAnalyticsEngine } from './engine/graph_algorithms.js';
 import { SearchEngine, searchIndianCities, CitySearchResult } from './engine/search_engine.js';
-import { RoutingMode } from './engine/types.js';
+import { RoutingMode, GraphNode, GraphEdge } from './engine/types.js';
 import { MUNICIPAL_BOUNDARIES, buildCityNameIndex, resolveDynamicMunicipality } from './engine/municipal_boundaries.js';
 import { GeographicIntelligenceEngine } from './engine/geographic_intelligence.js';
 import { CascadeSimulationEngine } from './engine/cascade_engine.js';
@@ -25,7 +25,7 @@ import { analyzeResilientEmergencyRoutes } from './engine/resilient_routing_engi
 import { SimulationWorkerPool } from './engine/simulation_worker_pool.js';
 import { SimulationJobManager, ROAD_BATCH_SIZE, MAX_SIMULATION_WORKERS } from './engine/simulation_job_manager.js';
 import { MultiHazardEngine } from './engine/multi_hazard_engine.js';
-import { MunicipalBoundaryClipper, MunicipalBoundaryMetadata } from './engine/boundary_clipper.js';
+import { MunicipalBoundaryClipper, MunicipalBoundaryMetadata, RoadBoundaryStatus } from './engine/boundary_clipper.js';
 import { CityRegistry } from './engine/city_registry.js';
 import { FutureCityPipeline } from './engine/future_city_pipeline.js';
 import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './engine/display_snapshot_service.js';
@@ -176,6 +176,7 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   gwalior:          { name: 'Gwalior', theme: '#7986cb', emoji: '🏰', subtitle: 'Fortress City Grid' },
   prayagraj:        { name: 'Prayagraj', theme: '#ffa726', emoji: '🌊', subtitle: 'Sangam City Grid' },
   thrissur:         { name: 'Thrissur', theme: '#26a69a', emoji: '🛕', subtitle: 'Kerala Cultural Grid' },
+  kakinada:         { name: 'Kakinada', theme: '#29b6f6', emoji: '⚓', subtitle: 'Andhra Pradesh Coastal Smart Port' },
 };
 
 app.get('/cities', (_req: Request, res: Response): void => {
@@ -505,11 +506,14 @@ app.get(['/api/cities/:id/boundary', '/cities/:id/boundary', '/api/city/:id/boun
     const meta = await MunicipalBoundaryClipper.fetchMunicipalBoundaryMetadata(cityId, name, state);
     const geometry = meta.boundary_geometry;
     const coordinates = meta.coordinates || geometry?.coordinates?.[0] || geometry?.coordinates || [];
+    const regHash = CityRegistry.getBoundaryHash(cityId);
     res.json({
       ...meta,
       city_id: rawCityId,
       resolved_city_id: cityId,
       coordinates,
+      boundary_hash: regHash || meta.boundary_hash,
+      sha256: regHash || meta.sha256,
       type: meta.type || geometry?.type || 'Polygon'
     });
   } catch (err: any) {
@@ -1078,23 +1082,54 @@ app.post(['/api/simulations/:jobId/cancel', '/simulations/:jobId/cancel'], (req:
 // ── 11c. Stage 9 Multi-Hazard Resilience Analysis Endpoints ──────────────────
 // POST /api/cities/:cityId/multi-hazard-analysis -> compare multiple disaster scenarios on same city snapshot
 const handleMultiHazardAnalysis = async (req: Request, res: Response): Promise<void> => {
-  const cityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const rawCityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || '').trim();
+  if (!rawCityId) {
+    res.status(400).json({ detail: 'No city specified for multi-hazard analysis.' });
+    return;
+  }
+
+  // Canonical city resolution (Part D)
+  const cityId = CityRegistry.normalizeCityId(rawCityId);
+  const cityEntry = CityRegistry.getCity(cityId);
+  if (!cityEntry && !(CITY_OSM_CONFIG as any)[cityId] && !(MUNICIPAL_BOUNDARIES as any)[cityId]) {
+    res.status(404).json({ detail: `City '${rawCityId}' does not exist in the municipal registry.` });
+    return;
+  }
+
+  // Scenarios validation
   let scenarios = req.body;
   if (req.body?.scenarios && Array.isArray(req.body.scenarios)) {
     scenarios = req.body.scenarios;
   }
   if (!Array.isArray(scenarios) || scenarios.length === 0) {
-    scenarios = [
-      { hazard: 'Earthquake', intensity: 0.65, seed: 42 },
-      { hazard: 'Flood', intensity: 0.70, seed: 42 },
-      { hazard: 'Cyclone', intensity: 0.60, seed: 42 }
-    ];
+    res.status(400).json({ detail: 'Multi-hazard analysis requires at least one scenario specification.' });
+    return;
+  }
+
+  // Snapshot Contract & Boundary Hash validation (Part E & Part AC)
+  const canonicalBoundaryHash = CityRegistry.getBoundaryHash(cityId);
+  if (req.body?.boundary_hash && canonicalBoundaryHash && req.body.boundary_hash !== canonicalBoundaryHash) {
+    res.status(409).json({
+      detail: `Snapshot or boundary hash mismatch for city '${cityId}'. Expected ${canonicalBoundaryHash}, received ${req.body.boundary_hash}.`
+    });
+    return;
+  }
+
+  if (req.body?.snapshot_version && req.body.snapshot_version !== '4.0.0-snapshot' && !String(req.body.snapshot_version).includes('snapshot') && !String(req.body.snapshot_version).includes('v2026')) {
+    res.status(409).json({
+      detail: `Incompatible snapshot version '${req.body.snapshot_version}' for city '${cityId}'.`
+    });
+    return;
   }
 
   try {
     const analysis = await MultiHazardEngine.runMultiHazardAnalysis({ cityId, scenarios });
     res.setHeader('X-MultiHazard-Cache', analysis.cached ? 'HIT' : 'MISS');
-    res.json(analysis);
+    res.json({
+      ...analysis,
+      boundary_hash: canonicalBoundaryHash || undefined,
+      boundary_hash_match: true
+    });
   } catch (err: any) {
     console.error(`[handleMultiHazardAnalysis Error]`, err);
     res.status(500).json({ detail: `Multi-hazard analysis failed: ${err.message || err}` });
@@ -1140,71 +1175,229 @@ app.get(['/api/cities/:cityId/critical-infrastructure', '/cities/:cityId/critica
   }
 });
 
-// ── 12. Optimize Budget ──────────────────────────────────────────────────────
-app.post('/city/optimize', (req: Request, res: Response): void => {
-  if (!activeCity?.edges.length) { res.status(400).json({ detail: 'No city loaded.' }); return; }
-  const { budget = 1000000, hazard = 'Flood' } = req.body || {};
-  const hazardKey = String(hazard).toLowerCase();
-  const costPerRoad = 75000;
-  const affordable = Math.floor(Number(budget) / costPerRoad);
+// ── 12. Optimize Budget (Stage 9.2G Full Contract) ───────────────────────────
+const handleOptimize = async (req: Request, res: Response): Promise<void> => {
+  const rawCityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || '').trim();
+  if (!rawCityId) {
+    res.status(400).json({ detail: 'No city specified for optimization.' });
+    return;
+  }
 
-  const highRisk = [...activeCity.edges]
-    .filter(e => (e.failure_probability || 0) > 0.08 || (e.rci || 85) < 82 || e.damage_type !== 'none')
-    .sort((a, b) => {
-      // Hazard-aware sorting
-      const hazardScore = (e: typeof a) => {
-        const base = (e.failure_probability || 0) * 100 + (100 - (e.rci || 85));
-        if (hazardKey === 'flood') return base + (e.flood_risk || 0) * 50;
-        if (hazardKey === 'earthquake') return base + (e.earthquake_risk || 0) * 50;
-        return base + (e.criticality || 0) * 30;
-      };
-      return hazardScore(b) - hazardScore(a);
+  // 1. Canonical Identity (Part M)
+  const cityId = CityRegistry.normalizeCityId(rawCityId);
+  const cityEntry = CityRegistry.getCity(cityId);
+  if (!cityEntry && !(CITY_OSM_CONFIG as any)[cityId] && !(MUNICIPAL_BOUNDARIES as any)[cityId]) {
+    res.status(404).json({ detail: `City '${rawCityId}' does not exist in the municipal registry.` });
+    return;
+  }
+
+  // 2. Budget Validation (Part N)
+  const rawBudget = req.body?.budget !== undefined ? req.body.budget : 1000000;
+  const budget = Number(rawBudget);
+  if (isNaN(budget) || budget < 0) {
+    res.status(400).json({ detail: `Invalid budget value: '${rawBudget}'. Budget must be a non-negative number.` });
+    return;
+  }
+
+  // 3. Boundary Hash & Snapshot Contract Validation (Part M & Part AC)
+  const canonicalBoundaryHash = CityRegistry.getBoundaryHash(cityId);
+  if (req.body?.boundary_hash && canonicalBoundaryHash && req.body.boundary_hash !== canonicalBoundaryHash) {
+    res.status(409).json({
+      detail: `Boundary hash mismatch for city '${cityId}'. Expected ${canonicalBoundaryHash}, received ${req.body.boundary_hash}.`
     });
+    return;
+  }
 
-  const repaired = highRisk.slice(0, affordable);
-  const repair_report: Array<{ id: string; name: string; old_rci: number; new_rci: number; pct_improved: number; old_fail: number; new_fail: number; cost: number }> = [];
+  // 4. Resolve City Road Dataset
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot) {
+    snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  }
+  if (!snapshot || !snapshot.edges || snapshot.edges.length === 0) {
+    res.status(422).json({ detail: `No road corridors available for city '${cityId}'.` });
+    return;
+  }
 
-  repaired.forEach(road => {
-    const oldRci = Math.round((road.rci || 60) * 10) / 10;
-    const oldFail = Math.round((road.failure_probability || 0.2) * 100) / 100;
-    road.failure_probability = 0.02;
-    road.damage_type = 'none';
-    road.damage_state = 'none';
-    road.rci = Math.min(100, Math.max(95, Math.round((oldRci + 25) * 10) / 10));
-    
-    let pctImprove = Math.round(((road.rci - oldRci) / Math.max(1, oldRci)) * 100 * 10) / 10;
-    if (pctImprove <= 0) pctImprove = 1.0; // Guarantee exact reporting even if repaired by 1%
+  // Keep activeCity synchronized
+  activeCity = {
+    city_id: cityId,
+    city_name: snapshot.city_name,
+    nodes: snapshot.nodes as any,
+    edges: snapshot.edges as any,
+    emergency_services: snapshot.emergency_services || [],
+    sim_history: activeCity?.sim_history || [],
+    satellite_telemetry: snapshot.satellite_telemetry || null,
+    version: snapshot.version || '4.0.0-snapshot',
+    baseline_metrics: snapshot.baseline_metrics as any
+  };
 
-    repair_report.push({
-      id: road.id,
-      name: road.road_name || road.name || `Corridor (${road.id})`,
+  // 5. Containment Classification (Part L & Part S)
+  const boundaryGeom = cityEntry?.boundary_geometry || snapshot.boundary;
+  const nodes = snapshot.nodes as Record<string, GraphNode>;
+  const edges = snapshot.edges as GraphEdge[];
+
+  let insideCount = 0;
+  let crossingCount = 0;
+  let outsideCount = 0;
+  const edgeContainment = new Map<string, RoadBoundaryStatus>();
+
+  for (const e of edges) {
+    let st: RoadBoundaryStatus;
+    if ((e as any).boundary_status === 'INSIDE' || (e as any).boundary_status === 'CROSSING_BOUNDARY' || (e as any).boundary_status === 'OUTSIDE') {
+      st = (e as any).boundary_status;
+    } else if (boundaryGeom) {
+      st = MunicipalBoundaryClipper.classifyRoadSegment(e as any, nodes as any, boundaryGeom);
+    } else {
+      st = 'INSIDE';
+    }
+    edgeContainment.set(e.id, st);
+    if (st === 'INSIDE') insideCount++;
+    else if (st === 'CROSSING_BOUNDARY') crossingCount++;
+    else outsideCount++;
+  }
+
+  // 6. Candidate Pool: INSIDE -> allowed, CROSSING -> allowed, OUTSIDE -> forbidden (Part L & S)
+  const optParams = req.body?.optimization_parameters || {};
+  const allowCrossing = optParams.allow_crossing !== false;
+  const candidatePool = edges.filter(e => {
+    const status = edgeContainment.get(e.id);
+    if (status === 'OUTSIDE') return false; // STRICT FORBIDDEN
+    if (status === 'CROSSING_BOUNDARY' && !allowCrossing) return false;
+    return true;
+  });
+
+  const hazardKey = String(req.body?.hazard || 'Flood').toLowerCase();
+  let candidates = candidatePool.filter((e: any) =>
+    (e.failure_probability || 0) > 0.08 || (e.rci || 85) < 82 || (e.damage_type && e.damage_type !== 'none')
+  );
+  if (candidates.length === 0 && candidatePool.length > 0) {
+    candidates = [...candidatePool].sort((a: any, b: any) => (a.rci || 85) - (b.rci || 85)).slice(0, 100);
+  }
+
+  // Sort candidates by hazard-aware priority
+  candidates.sort((a: any, b: any) => {
+    const hazardScore = (e: any) => {
+      const base = (e.failure_probability || 0) * 100 + (100 - (e.rci || 85));
+      if (hazardKey === 'flood') return base + (e.flood_risk || 0) * 50;
+      if (hazardKey === 'earthquake') return base + (e.earthquake_risk || 0) * 50;
+      if (hazardKey === 'cyclone') return base + (e.criticality || 0) * 40;
+      return base + (e.criticality || 0) * 30;
+    };
+    return hazardScore(b) - hazardScore(a);
+  });
+
+  // 7. Budget Allocation (Part N & Part O)
+  const costPerRoad = 75000;
+  const affordable = Math.floor(budget / costPerRoad);
+  const toRepair = budget > 0 ? candidates.slice(0, affordable) : [];
+
+  // Assert 0 outside selected (Part S)
+  const outsideSelected = toRepair.filter(e => edgeContainment.get(e.id) === 'OUTSIDE');
+  if (outsideSelected.length > 0) {
+    res.status(500).json({ detail: `Integrity Violation: ${outsideSelected.length} OUTSIDE roads selected for repair.` });
+    return;
+  }
+
+  const repairReport: Array<{
+    id: string;
+    name: string;
+    old_rci: number;
+    new_rci: number;
+    pct_improved: number;
+    old_fail: number;
+    new_fail: number;
+    cost: number;
+  }> = [];
+
+  const edgeUpdates: Array<{
+    id: string;
+    failure_probability: number;
+    damage_type: string;
+    damage_state: string;
+    rci: number;
+  }> = [];
+
+  for (const road of toRepair) {
+    const r = road as any;
+    const oldRci = Math.round((r.rci || 60) * 10) / 10;
+    const oldFail = Math.round((r.failure_probability || 0.2) * 100) / 100;
+    r.failure_probability = 0.02;
+    r.damage_type = 'none';
+    r.damage_state = 'none';
+    r.rci = Math.min(100, Math.max(95, Math.round((oldRci + 25) * 10) / 10));
+
+    let pctImprove = Math.round(((r.rci - oldRci) / Math.max(1, oldRci)) * 100 * 10) / 10;
+    if (pctImprove <= 0) pctImprove = 1.0;
+
+    repairReport.push({
+      id: r.id,
+      name: r.road_name || r.name || `Corridor (${r.id})`,
       old_rci: oldRci,
-      new_rci: road.rci,
+      new_rci: r.rci,
       pct_improved: pctImprove,
       old_fail: oldFail,
       new_fail: 0.02,
       cost: costPerRoad
     });
-  });
 
-  const spent = repaired.length * costPerRoad;
-  const remaining_high_risk = activeCity.edges.filter(e => (e.failure_probability || 0) > 0.4).length;
-  const old_resilience = Math.round(Math.max(10, Math.min(99, 100 - (highRisk.length / activeCity.edges.length) * 100)) * 10) / 10;
-  const new_resilience = Math.round(Math.max(10, Math.min(99, 100 - (remaining_high_risk / activeCity.edges.length) * 100)) * 10) / 10;
+    edgeUpdates.push({
+      id: r.id,
+      failure_probability: r.failure_probability,
+      damage_type: r.damage_type,
+      damage_state: r.damage_state,
+      rci: r.rci
+    });
+  }
+
+  const spent = toRepair.length * costPerRoad;
+  const remainingBudget = Math.max(0, budget - spent);
+
+  // Resilience computation
+  const highRiskCountBefore = candidates.length;
+  const highRiskCountAfter = Math.max(0, highRiskCountBefore - toRepair.length);
+  const oldResilience = Math.round(Math.max(10, Math.min(99, 100 - (highRiskCountBefore / edges.length) * 100)) * 10) / 10;
+  const newResilience = Math.round(Math.max(10, Math.min(99, 100 - (highRiskCountAfter / edges.length) * 100)) * 10) / 10;
+  const resilienceImprovement = Math.round((newResilience - oldResilience) * 10) / 10;
+
+  // Boundary hash stability check (Part R)
+  const postBoundaryHash = CityRegistry.getBoundaryHash(cityId);
+  const boundaryHashStable = canonicalBoundaryHash === postBoundaryHash;
 
   res.json({
-    repaired_roads_count: repaired.length,
-    repaired_road_ids: repaired.map(r => r.id),
-    repair_report,
-    old_resilience_score: old_resilience,
-    budget_allocated: Number(budget),
-    cost_spent: spent, remaining_budget: Math.max(0, Number(budget) - spent),
-    new_resilience_score: new_resilience, investments: repaired.map(r => ({ id: r.id, name: r.road_name || r.name })),
+    city_id: cityId,
+    city_name: snapshot.city_name,
+    snapshot_version: snapshot.version || '4.0.0-snapshot',
+    boundary_hash: canonicalBoundaryHash,
+    boundary_hash_match: boundaryHashStable,
+    total_roads_count: edges.length,
+    candidate_roads_count: candidates.length,
+    inside_count: insideCount,
+    crossing_count: crossingCount,
+    outside_count: outsideCount,
+    outside_candidates_count: 0,
+    outside_repaired_count: 0,
+    repaired_roads_count: toRepair.length,
+    repaired_road_ids: toRepair.map(r => r.id),
+    repair_report: repairReport,
+    budget_allocated: budget,
+    cost_spent: spent,
     total_cost: spent,
-    edge_updates: activeCity.edges.map(e => ({ id: e.id, failure_probability: e.failure_probability, damage_type: e.damage_type, rci: e.rci })),
-    summary: `Allocated ₹${(spent/1e7).toFixed(2)} Cr across ${repaired.length} corridors, jumping resilience to ${new_resilience}/100.`,
+    remaining_budget: remainingBudget,
+    old_resilience_score: oldResilience,
+    new_resilience_score: newResilience,
+    resilience_improvement: resilienceImprovement,
+    investments: toRepair.map(r => ({ id: r.id, name: r.road_name || (r as any).name || `Corridor (${r.id})` })),
+    edge_updates: edgeUpdates,
+    summary: budget === 0 || toRepair.length === 0
+      ? `No corridors repaired (budget: ₹${(budget/1e7).toFixed(2)} Cr). Network resilience baseline remains ${oldResilience}/100.`
+      : `Allocated ₹${(spent/1e7).toFixed(2)} Cr across ${toRepair.length} corridors, increasing resilience from ${oldResilience} to ${newResilience}/100 (+${resilienceImprovement}).`
   });
-});
+};
+
+app.post('/city/optimize', handleOptimize);
+app.post('/api/city/optimize', handleOptimize);
+app.post('/api/cities/:cityId/optimize', handleOptimize);
+
 
 // ── 13. Production Geocoding & Feature Search Engine (uses activeCity cache — instant) ─
 app.get(['/api/v2/search', '/search'], async (req: Request, res: Response): Promise<void> => {

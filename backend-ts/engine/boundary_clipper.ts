@@ -1,7 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import crypto from 'crypto';
 import axios from 'axios';
+import * as turf from '@turf/turf';
 import { GraphNode, GraphEdge } from './types.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -24,9 +26,11 @@ export interface MunicipalBoundaryMetadata {
   boundary_crs: 'EPSG:4326';
   boundary_confidence: number;
   bbox: [number, number, number, number]; // [minLat, minLon, maxLat, maxLon]
-  area_sq_km?: number;
+  boundary_hash?: string | undefined;
+  sha256?: string | undefined;
+  area_sq_km?: number | undefined;
   coordinates?: any;
-  type?: string;
+  type?: string | undefined;
 }
 
 export type RoadBoundaryStatus = 'INSIDE' | 'CROSSING_BOUNDARY' | 'OUTSIDE';
@@ -94,7 +98,7 @@ export class MunicipalBoundaryClipper {
   }
 
   /**
-   * Compute standard bounding box [minLat, minLon, maxLat, maxLon] from geometry coordinates
+   * Compute standard GeoJSON bounding box [minLon, minLat, maxLon, maxLat] from geometry coordinates
    */
   public static computeGeometryBbox(geometry: any): [number, number, number, number] {
     if (!geometry || !geometry.coordinates) return [0, 0, 0, 0];
@@ -111,7 +115,7 @@ export class MunicipalBoundaryClipper {
       }
     };
     checkPt(geometry.coordinates);
-    return [minLat, minLon, maxLat, maxLon];
+    return [minLon, minLat, maxLon, maxLat];
   }
 
   /**
@@ -219,12 +223,23 @@ export class MunicipalBoundaryClipper {
         });
 
         if (res.data && res.data.features && Array.isArray(res.data.features)) {
-          // Find first result with actual polygonal area geometry
-          const polyFeature = res.data.features.find((f: any) => 
-            f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon')
-          );
+          // Section 2 & 7: Reject districts, revenue districts, tehsils, taluks, and oversized extents
+          const polyFeature = res.data.features.find((f: any) => {
+            if (!f.geometry || (f.geometry.type !== 'Polygon' && f.geometry.type !== 'MultiPolygon')) return false;
+            const props = f.properties || {};
+            const typeStr = String(props.type || props.addresstype || '').toLowerCase();
+            const displayName = String(props.display_name || '').toLowerCase();
+            if (['district', 'revenue_district', 'state_district', 'tehsil', 'taluk', 'subdistrict', 'county'].includes(typeStr)) return false;
+            if (displayName.includes('district') && !displayName.includes('municipal')) return false;
+            try {
+              const area = turf.area(turf.feature(f.geometry)) / 1e6;
+              if (area > 650 && cityId !== 'nova_delhi' && cityId !== 'cyber_bangalore') return false;
+              if (area < 5) return false;
+            } catch { return false; }
+            return true;
+          });
           if (polyFeature && polyFeature.geometry) {
-            console.log(`[Geospatial Boundary Clipper] Successfully discovered ${polyFeature.geometry.type} boundary for ${cleanName} (${polyFeature.properties?.display_name || q}). Saving to disk cache.`);
+            console.log(`[Geospatial Boundary Clipper] Successfully discovered validated ${polyFeature.geometry.type} boundary for ${cleanName} (${polyFeature.properties?.display_name || q}). Saving to disk cache.`);
             const savePath = candidatePaths[0]!;
             fs.writeFileSync(savePath, JSON.stringify(polyFeature.geometry), 'utf-8');
             return polyFeature.geometry;
@@ -325,7 +340,7 @@ export class MunicipalBoundaryClipper {
     let source: BoundarySource = 'NOMINATIM_POLYGON';
     let confidence = 0.85;
 
-    if (cityId === 'coimbatore' || cityId === 'kanpur') {
+    if (cityId === 'coimbatore' || cityId === 'kanpur' || cityId === 'agra') {
       source = 'DATAMEET_OFFICIAL_WARDS';
       confidence = 0.98;
     } else if (geometry) {
@@ -334,6 +349,16 @@ export class MunicipalBoundaryClipper {
     } else {
       source = 'GEOMETRIC_FALLBACK';
       confidence = 0.70;
+    }
+
+    let areaKm2: number | undefined = undefined;
+    let bdryHash: string | undefined = undefined;
+    if (geometry) {
+      try {
+        const feat = turf.feature(geometry);
+        areaKm2 = Number((turf.area(feat) / 1e6).toFixed(2));
+        bdryHash = crypto.createHash('sha256').update(JSON.stringify(geometry)).digest('hex');
+      } catch {}
     }
 
     const coords = geometry?.coordinates?.[0] || geometry?.coordinates || [];
@@ -347,6 +372,9 @@ export class MunicipalBoundaryClipper {
       boundary_crs: 'EPSG:4326',
       boundary_confidence: confidence,
       bbox: bbox as [number, number, number, number],
+      boundary_hash: bdryHash,
+      sha256: bdryHash,
+      area_sq_km: areaKm2,
       coordinates: coords,
       type: geometry?.type || 'Polygon',
     };

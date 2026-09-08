@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+
+const API = (import.meta as any).env?.VITE_API_URL || 'http://localhost:3000';
 
 export interface MultiHazardAnalysisPanelProps {
   cityId: string;
   cityName: string;
   snapshotVersion: string;
+  boundaryHash?: string;
   isOpen: boolean;
   onClose: () => void;
   onSelectRoad?: (roadId: string) => void;
@@ -15,6 +18,7 @@ export function MultiHazardAnalysisPanel({
   cityId,
   cityName,
   snapshotVersion,
+  boundaryHash,
   isOpen,
   onClose,
   onSelectRoad,
@@ -31,9 +35,34 @@ export function MultiHazardAnalysisPanel({
 
   const [activeTab, setActiveTab] = useState<'comparison' | 'critical_infra' | 'matrix' | 'emergency' | 'investments'>('comparison');
   const [loading, setLoading] = useState(false);
+  const [progressPhase, setProgressPhase] = useState<string>('ANALYSIS INITIALIZED');
   const [analysisResult, setAnalysisResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
+  const [errorCause, setErrorCause] = useState<string | null>(null);
   const [matrixFilter, setMatrixFilter] = useState('');
+
+  // Cancellation and city isolation refs (Part H & I)
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const generationTokenRef = useRef<number>(0);
+  const currentCityIdRef = useRef<string>(cityId);
+
+  // Clear state and abort in-flight requests on city switch (Part H & Part I)
+  useEffect(() => {
+    if (currentCityIdRef.current !== cityId) {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+      generationTokenRef.current += 1;
+      currentCityIdRef.current = cityId;
+      setAnalysisResult(null);
+      setError(null);
+      setErrorStatus(null);
+      setErrorCause(null);
+      setLoading(false);
+    }
+  }, [cityId]);
 
   // Fetch or trigger analysis
   const handleRunAnalysis = async () => {
@@ -47,37 +76,92 @@ export function MultiHazardAnalysisPanel({
 
     if (selectedScenarios.length === 0) {
       setError('Please enable at least one hazard scenario to analyze.');
+      setErrorStatus(400);
+      setErrorCause('No scenarios enabled in configuration');
       return;
     }
 
+    // Abort any prior in-flight request
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const requestToken = ++generationTokenRef.current;
+    const targetCityId = cityId;
+
     setLoading(true);
     setError(null);
+    setErrorStatus(null);
+    setErrorCause(null);
+    setProgressPhase('ANALYSIS INITIALIZED');
 
     try {
-      const resp = await fetch(`/api/cities/${cityId}/multi-hazard-analysis`, {
+      setProgressPhase('SCENARIOS LOADED');
+      await new Promise(r => setTimeout(r, 80));
+      if (requestToken !== generationTokenRef.current) return;
+
+      setProgressPhase('ROAD HAZARDS EVALUATING');
+
+      const resp = await fetch(`${API}/api/cities/${encodeURIComponent(cityId)}/multi-hazard-analysis`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scenarios: selectedScenarios })
+        body: JSON.stringify({
+          city_id: cityId,
+          snapshot_version: snapshotVersion,
+          boundary_hash: boundaryHash,
+          scenarios: selectedScenarios
+        }),
+        signal: controller.signal
       });
+
+      if (requestToken !== generationTokenRef.current) return;
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.detail || `Analysis request failed with status ${resp.status}`);
+        const status = resp.status;
+        let cause = 'Internal server simulation error';
+        if (status === 404) cause = 'City resource not found in municipal registry';
+        else if (status === 409) cause = 'Incompatible baseline snapshot or boundary hash mismatch';
+        else if (status === 400) cause = 'Invalid scenario specification';
+        else if (status === 422) cause = 'Road simulation graph dataset not available';
+
+        setErrorStatus(status);
+        setErrorCause(cause);
+        throw new Error(errData.detail || `Analysis request failed with status ${status}`);
       }
 
       const data = await resp.json();
+      if (requestToken !== generationTokenRef.current) return;
+
+      setProgressPhase('CROSS-HAZARD MATRIX');
+      await new Promise(r => setTimeout(r, 60));
+      setProgressPhase('CRITICAL CORRIDORS');
+      await new Promise(r => setTimeout(r, 60));
+      setProgressPhase('RESILIENCE INVESTMENTS');
+      await new Promise(r => setTimeout(r, 60));
+      setProgressPhase('ANALYSIS COMPLETE');
+
       setAnalysisResult(data);
     } catch (err: any) {
-      console.error('[MultiHazardAnalysisPanel] Error:', err);
+      if (err.name === 'AbortError') {
+        console.log(`[MultiHazardAnalysisPanel] Cancelled prior request for token ${requestToken}`);
+        return;
+      }
+      console.error('[Multi-Hazard Diagnostic Full Trace]:', err);
       setError(err.message || 'Failed to complete multi-hazard analysis.');
+      if (!errorStatus) setErrorStatus(500);
+      if (!errorCause) setErrorCause('Simulation pipeline connection error');
     } finally {
-      setLoading(false);
+      if (requestToken === generationTokenRef.current) {
+        setLoading(false);
+      }
     }
   };
 
-  // Run on mount if open and no results yet
+  // Run on mount or city switch if open and no results yet
   useEffect(() => {
-    if (isOpen && !analysisResult && !loading) {
+    if (isOpen && !analysisResult && !loading && !error) {
       handleRunAnalysis();
     }
   }, [isOpen, cityId]);
@@ -326,7 +410,77 @@ export function MultiHazardAnalysisPanel({
 
         {/* ── MAIN CONTENT BODY ── */}
         <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px' }}>
-          {error && (
+          {error && !loading && !analysisResult && (
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '60px 24px',
+              textAlign: 'center'
+            }}>
+              <div style={{ fontSize: 42, marginBottom: 14 }}>⚠️</div>
+              <h3 style={{ fontSize: 18, fontWeight: 900, color: '#ff3b6b', textTransform: 'uppercase', letterSpacing: 1.5, margin: '0 0 16px 0' }}>
+                MULTI-HAZARD ANALYSIS FAILED
+              </h3>
+              <div style={{
+                background: 'rgba(255, 59, 107, 0.08)',
+                border: '1px solid rgba(255, 59, 107, 0.3)',
+                borderRadius: 12,
+                padding: '16px 24px',
+                maxWidth: 520,
+                marginBottom: 24,
+                textAlign: 'left'
+              }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: '#fff', marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
+                  <span>HTTP Status:</span>
+                  <span style={{ color: '#ff3b6b', fontFamily: 'monospace' }}>{errorStatus || 'NETWORK_ERROR'}</span>
+                </div>
+                <div style={{ fontSize: 12, color: 'rgba(160, 200, 230, 0.8)', marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Cause:</span>
+                  <strong style={{ color: '#ffd93d' }}>{errorCause || 'Unknown Diagnostic Category'}</strong>
+                </div>
+                <div style={{ fontSize: 11, color: 'rgba(255, 255, 255, 0.6)', borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: 8 }}>
+                  Detail: {error}
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 14 }}>
+                <button
+                  onClick={handleRunAnalysis}
+                  style={{
+                    background: 'linear-gradient(135deg, #00d4ff 0%, #0077ff 100%)',
+                    border: 'none',
+                    borderRadius: 8,
+                    color: '#fff',
+                    padding: '10px 24px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 14px rgba(0, 212, 255, 0.3)'
+                  }}
+                >
+                  Retry Analysis
+                </button>
+                <button
+                  onClick={onClose}
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.15)',
+                    borderRadius: 8,
+                    color: 'rgba(160, 200, 230, 0.8)',
+                    padding: '10px 24px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && !loading && analysisResult && (
             <div style={{
               background: 'rgba(255,59,107,0.12)',
               border: '1px solid rgba(255,59,107,0.4)',
@@ -342,10 +496,55 @@ export function MultiHazardAnalysisPanel({
 
           {loading && (
             <div style={{ textAlign: 'center', padding: '60px 0' }}>
-              <div style={{ fontSize: 32, marginBottom: 12, animation: 'pulse 1s infinite' }}>⚡</div>
-              <div style={{ fontSize: 14, fontWeight: 700, color: '#00d4ff' }}>Computing Cross-Hazard Resilience Analysis</div>
-              <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.5)', marginTop: 4 }}>
-                Evaluating multiple physical disaster engines on immutable snapshot ({snapshotVersion})...
+              <div style={{ fontSize: 36, marginBottom: 14, animation: 'pulse 1s infinite' }}>⚡</div>
+              <div style={{ fontSize: 15, fontWeight: 900, color: '#00d4ff', letterSpacing: 1.5, textTransform: 'uppercase', marginBottom: 8 }}>
+                {progressPhase}
+              </div>
+              <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.6)', maxWidth: 460, margin: '0 auto 20px auto' }}>
+                Evaluating physical disaster scenarios against immutable municipal snapshot ({snapshotVersion})...
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 8, flexWrap: 'wrap', maxWidth: 650, margin: '0 auto' }}>
+                {[
+                  'ANALYSIS INITIALIZED',
+                  'SCENARIOS LOADED',
+                  'ROAD HAZARDS EVALUATING',
+                  'CROSS-HAZARD MATRIX',
+                  'CRITICAL CORRIDORS',
+                  'RESILIENCE INVESTMENTS',
+                  'ANALYSIS COMPLETE'
+                ].map((step, idx) => {
+                  const stepIndex = [
+                    'ANALYSIS INITIALIZED',
+                    'SCENARIOS LOADED',
+                    'ROAD HAZARDS EVALUATING',
+                    'CROSS-HAZARD MATRIX',
+                    'CRITICAL CORRIDORS',
+                    'RESILIENCE INVESTMENTS',
+                    'ANALYSIS COMPLETE'
+                  ].indexOf(progressPhase);
+                  const isDone = stepIndex > idx;
+                  const isCurrent = stepIndex === idx;
+                  return (
+                    <div
+                      key={step}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        background: isCurrent ? 'rgba(0, 212, 255, 0.15)' : isDone ? 'rgba(0, 255, 157, 0.1)' : 'rgba(255, 255, 255, 0.03)',
+                        border: `1px solid ${isCurrent ? '#00d4ff' : isDone ? '#00ff9d' : 'rgba(255, 255, 255, 0.08)'}`,
+                        borderRadius: 6,
+                        padding: '4px 8px',
+                        fontSize: 9,
+                        fontWeight: 700,
+                        color: isCurrent ? '#00d4ff' : isDone ? '#00ff9d' : 'rgba(160, 200, 230, 0.4)'
+                      }}
+                    >
+                      <span>{isDone ? '✓' : isCurrent ? '▶' : '○'}</span>
+                      <span>{step}</span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

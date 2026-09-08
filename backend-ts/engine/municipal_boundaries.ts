@@ -182,9 +182,9 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "visakhapatnam",
     name: "Visakhapatnam (GVMC)",
     administrative_authority: "Greater Visakhapatnam Municipal Corporation",
-    bbox: [17.5800, 83.1300, 17.8200, 83.4000],
-    center_lat: 17.6868, center_lon: 83.2185,
-    area_sq_km: 681, major_rivers: ["Gosthani River","Varaha River"],
+    bbox: [17.54593, 82.99194, 17.94093, 83.45666],
+    center_lat: 17.74343, center_lon: 83.22430,
+    area_sq_km: 654.67, major_rivers: ["Gosthani River","Varaha River"],
     average_elevation_meters: 45, state: "Andhra Pradesh", osm_relation_id: 1990822
   },
 
@@ -279,22 +279,22 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
   // ─── FARIDABAD ─────────────────────────────────────────────────────────────
   faridabad: {
     id: "faridabad",
-    name: "Faridabad (MC)",
+    name: "Faridabad (MCF)",
     administrative_authority: "Faridabad Municipal Corporation",
-    bbox: [28.3300, 77.2300, 28.5200, 77.4200],
-    center_lat: 28.4089, center_lon: 77.3178,
-    area_sq_km: 204, major_rivers: ["Yamuna River","Agra Canal"],
+    bbox: [28.29628, 77.21518, 28.51230, 77.36259],
+    center_lat: 28.40429, center_lon: 77.28888,
+    area_sq_km: 195.06, major_rivers: ["Yamuna River","Agra Canal"],
     average_elevation_meters: 198, state: "Haryana", osm_relation_id: 2278436
   },
 
   // ─── GURGAON / GURUGRAM ────────────────────────────────────────────────────
   gurugram: {
     id: "gurugram",
-    name: "Gurugram (GMC)",
+    name: "Gurugram (MCG)",
     administrative_authority: "Municipal Corporation of Gurugram",
-    bbox: [28.3500, 76.9700, 28.5500, 77.1500],
-    center_lat: 28.4595, center_lon: 77.0266,
-    area_sq_km: 251, major_rivers: ["Sahibi River","Najafgarh Lake"],
+    bbox: [28.36948, 76.92887, 28.53198, 77.12376],
+    center_lat: 28.45073, center_lon: 77.02632,
+    area_sq_km: 194.80, major_rivers: ["Sahibi River","Najafgarh Lake"],
     average_elevation_meters: 217, state: "Haryana", osm_relation_id: 2278438
   },
 
@@ -358,9 +358,9 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "ranchi",
     name: "Ranchi (RMC)",
     administrative_authority: "Ranchi Municipal Corporation",
-    bbox: [23.2400, 85.2500, 23.4600, 85.4200],
-    center_lat: 23.3441, center_lon: 85.3096,
-    area_sq_km: 175, major_rivers: ["Subarnarekha River","Jumar River"],
+    bbox: [23.24357, 85.24976, 23.43651, 85.40046],
+    center_lat: 23.34004, center_lon: 85.32511,
+    area_sq_km: 161.91, major_rivers: ["Subarnarekha River","Jumar River"],
     average_elevation_meters: 651, state: "Jharkhand", osm_relation_id: 2278460
   },
 
@@ -402,9 +402,9 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "dehradun",
     name: "Dehradun (MC)",
     administrative_authority: "Dehradun Municipal Corporation",
-    bbox: [30.2400, 77.9700, 30.4400, 78.1600],
-    center_lat: 30.3165, center_lon: 78.0322,
-    area_sq_km: 300, major_rivers: ["Tons River","Song River"],
+    bbox: [30.23304, 77.97698, 30.41071, 78.10635],
+    center_lat: 30.32188, center_lon: 78.04166,
+    area_sq_km: 82.83, major_rivers: ["Tons River","Song River"],
     average_elevation_meters: 447, state: "Uttarakhand", osm_relation_id: 2278490
   },
 
@@ -444,11 +444,11 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
   // ─── TIRUPATI ──────────────────────────────────────────────────────────────
   tirupati: {
     id: "tirupati",
-    name: "Tirupati (MC)",
+    name: "Tirupati (TMC)",
     administrative_authority: "Tirupati Municipal Corporation",
-    bbox: [13.2936, 78.9804, 14.4850, 80.2680],
-    center_lat: 13.6288, center_lon: 79.4192,
-    area_sq_km: 10019.73, major_rivers: ["Swarnamukhi River"],
+    bbox: [13.61345, 79.36970, 13.65999, 79.45769],
+    center_lat: 13.63672, center_lon: 79.41370,
+    area_sq_km: 33.54, major_rivers: ["Swarnamukhi River"],
     average_elevation_meters: 167, state: "Andhra Pradesh", osm_relation_id: 13997802
   },
 
@@ -501,9 +501,9 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "thrissur",
     name: "Thrissur (Corporation)",
     administrative_authority: "Thrissur Municipal Corporation",
-    bbox: [10.5100, 76.1600, 10.5600, 76.2500],
-    center_lat: 10.5276, center_lon: 76.2144,
-    area_sq_km: 102, major_rivers: ["Periyar River"],
+    bbox: [10.44438, 76.14687, 10.57332, 76.30903],
+    center_lat: 10.50885, center_lon: 76.22795,
+    area_sq_km: 101.99, major_rivers: ["Periyar River"],
     average_elevation_meters: 2, state: "Kerala", osm_relation_id: 2278094
   },
 
@@ -572,7 +572,19 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     area_sq_km: 152.61, major_rivers: ["Kaveri River", "Kollidam River"],
     average_elevation_meters: 88, state: "Tamil Nadu", osm_relation_id: 1553009
   },
+
+  // ─── KAKINADA ─────────────────────────────────────────────────────────────
+  kakinada: {
+    id: "kakinada",
+    name: "Kakinada (KMC)",
+    administrative_authority: "Kakinada Municipal Corporation",
+    bbox: [16.70451, 81.90193, 17.53650, 82.60463],
+    center_lat: 16.9437, center_lon: 82.2351,
+    area_sq_km: 190.5, major_rivers: ["Godavari Canal", "Upputeru River", "Bay of Bengal"],
+    average_elevation_meters: 2, state: "Andhra Pradesh", osm_relation_id: 10139090
+  },
 };
+
 
 /**
  * Compute Camera FitBounds array format from Bounding Box

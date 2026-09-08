@@ -1,0 +1,494 @@
+{
+  "city_id": "ranchi",
+  "resolved_city_id": "ranchi",
+  "city_name": "Ranchi (RMC)",
+  "snapshot_version": "4.0.0-snapshot",
+  "status": "READY",
+  "source": "OSM_BULK_ROAD_INGESTION",
+  "feature_count": 30960,
+  "raw_size_bytes": 21355142,
+  "compressed_size_bytes": 1494586,
+  "raw_sha256": "f74aafc80e78b00cb08649d6127d589a93dcd95240a3a0b99ced77c9a7bcdd47",
+  "compressed_sha256": "89603e6eb2344311292819dcf59be7e1809c5286020b4c3b9c16a7973230b6fd",
+  "center_lat": 23.34004,
+  "center_lon": 85.32511,
+  "bbox": [
+    23.24357,
+    85.24976,
+    23.43651,
+    85.40046
+  ],
+  "fit_bounds": [
+    [
+      85.24976,
+      23.24357
+    ],
+    [
+      85.40046,
+      23.43651
+    ]
+  ],
+  "total_roads": 30960,
+  "total_nodes": 25005,
+  "road_source": "OSM_BULK_ROAD_INGESTION",
+  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
+  "boundary_source": "MUNICIPAL_BOUNDARIES",
+  "boundary_hash": "58280552d431d416a54d5c579535bcab6cf9db157956de4eea644c17b4f7c53e",
+  "baseline_metrics": {
+    "health_score": 10,
+    "mean_rci": 74,
+    "high_risk_roads_count": 30960,
+    "critical_corridors_count": 0
+  },
+  "emergency_services": [
+    {
+      "id": "ranchi_apollo_regional",
+      "name": "Apollo Emergency & Multi-Speciality Hospital (Ranchi (RMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Tertiary Care & Level-1 Trauma Center",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 23.35204,
+      "lon": 85.33411,
+      "google_maps_place_id": "GMP_ranchi_APOLLO_HOSP",
+      "google_maps_rating": "4.7 ⭐ (14,200+ Google Reviews)",
+      "formatted_address": "Arterial Ring Road, Municipal Zone 1, Ranchi (RMC)",
+      "phone": "1066 / +91 1800 500 1066",
+      "ambulances": 12,
+      "bed_capacity": 450,
+      "personnel": 160,
+      "speed_kmh": 72,
+      "specialties": [
+        "24x7 Emergency Trauma Unit",
+        "Cath Lab & Stroke Management",
+        "ICU on Wheels"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "ranchi_fortis_regional",
+      "name": "Fortis / Max Healthcare Hospital (Ranchi (RMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Multi-Speciality Critical Care Hub",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 23.329539999999998,
+      "lon": 85.33860999999999,
+      "google_maps_place_id": "GMP_ranchi_FORTIS_HOSP",
+      "google_maps_rating": "4.6 ⭐ (11,800+ Google Reviews)",
+      "formatted_address": "Hospital Corridor Marg, Sector 4, Ranchi (RMC)",
+      "phone": "+91 1800 200 4444",
+      "ambulances": 10,
+      "bed_capacity": 380,
+      "personnel": 140,
+      "speed_kmh": 70,
+      "specialties": [
+        "Emergency Coronary Care",
+        "Poly-Trauma Resuscitation"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "ranchi_manipal_regional",
+      "name": "Manipal / Care Hospital (Ranchi (RMC))",
+      "type": "hospital",
+      "ownership": "private",
+      "category": "Private Super-Speciality Hospital & Trauma Unit",
+      "label": "🏥 Private Multi-Speciality",
+      "lat": 23.34604,
+      "lon": 85.30861,
+      "google_maps_place_id": "GMP_ranchi_CARE_HOSP",
+      "google_maps_rating": "4.6 ⭐ (9,900+ Google Reviews)",
+      "formatted_address": "Expressway Link Road, Ranchi (RMC)",
+      "phone": "+91 1800 102 5555",
+      "ambulances": 8,
+      "bed_capacity": 320,
+      "personnel": 120,
+      "speed_kmh": 70,
+      "specialties": [
+        "Acute Critical Care & Burns",
+        "Vascular Emergencies"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-2 Comprehensive Trauma"
+    },
+    {
+      "id": "ranchi_district_civil",
+      "name": "District Civil & Government Medical College Hospital (Ranchi (RMC))",
+      "type": "hospital",
+      "ownership": "government",
+      "category": "Apex Government Referral & Level-1 Mass Casualty Center",
+      "label": "🏥 Government Apex Referral",
+      "lat": 23.332539999999998,
+      "lon": 85.31611,
+      "google_maps_place_id": "GMP_ranchi_CIVIL_HOSP",
+      "google_maps_rating": "4.3 ⭐ (16,000+ Google Reviews)",
+      "formatted_address": "Court Road, Civil Lines, Ranchi (RMC)",
+      "phone": "108 / +91 1800 180 1104",
+      "ambulances": 16,
+      "bed_capacity": 950,
+      "personnel": 300,
+      "speed_kmh": 68,
+      "specialties": [
+        "Mass Disaster & Flood Triage",
+        "Level-1 Poly-Trauma Center"
+      ],
+      "green_channel_ready": true,
+      "trauma_level": "Level-1 Trauma & Critical Care"
+    },
+    {
+      "id": "ranchi_fire_central",
+      "name": "Municipal Fire & Disaster Rescue Command (Ranchi (RMC))",
+      "type": "fire_station",
+      "ownership": "public",
+      "category": "Municipal Fire & High-Rise Aerial Extrication",
+      "label": "🚒 Municipal Fire Rescue",
+      "lat": 23.34304,
+      "lon": 85.32960999999999,
+      "google_maps_place_id": "GMP_ranchi_FIRE_HQ",
+      "google_maps_rating": "4.8 ⭐ (520+ Google Reviews)",
+      "formatted_address": "Fire Station Road, Municipal Complex, Ranchi (RMC)",
+      "phone": "101",
+      "trucks": 8,
+      "personnel": 36,
+      "speed_kmh": 80,
+      "specialties": [
+        "Heavy Hydraulic Rescue Cutters",
+        "Industrial Hazmat Response"
+      ],
+      "green_channel_ready": true
+    },
+    {
+      "id": "ranchi_police_commr",
+      "name": "Police Commissionerate & Rapid Flying Squad (Ranchi (RMC))",
+      "type": "police",
+      "ownership": "public",
+      "category": "Integrated Traffic Command & Ambulance Green Corridor",
+      "label": "🚔 Police Command Hub",
+      "lat": 23.335539999999998,
+      "lon": 85.33111,
+      "google_maps_place_id": "GMP_ranchi_POLICE_HQ",
+      "google_maps_rating": "4.6 ⭐ (1,200+ Google Reviews)",
+      "formatted_address": "Police Lines Marg, Ranchi (RMC)",
+      "phone": "100 / 112",
+      "vehicles": 25,
+      "personnel": 180,
+      "speed_kmh": 85,
+      "specialties": [
+        "Green Channel Corridor Protocol",
+        "Rapid Evacuation Patrol"
+      ],
+      "green_channel_ready": true
+    }
+  ],
+  "satellite_telemetry": {
+    "constellation": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT",
+    "timestamp": "2026-09-08T11:39:45.366Z",
+    "soil_moisture_0_to_7cm": 0.28,
+    "surface_temp_celsius": 27,
+    "ambient_temp_celsius": 25.8,
+    "precipitation_mm": 0,
+    "relative_humidity": 88,
+    "surface_pressure_hpa": 933.7,
+    "wind_speed_kmh": 7.5,
+    "insar_subsidence_rate_mm_yr": -1.8,
+    "source_verification": "OPEN_METEO_LIVE_AND_COPERNICUS_SENTINEL_AND_NASA_LANDSAT"
+  },
+  "geographic_profile": {
+    "city_id": "ranchi",
+    "city_name": "Ranchi (RMC)",
+    "terrain_type": "plateau",
+    "terrain_description": "Deccan Plateau, hard basaltic rock, moderate-stable terrain, low coastal risk",
+    "climate_zone": "subtropical",
+    "climate_description": "Subtropical plateau; mineral belt; moderate earthquake risk",
+    "seismic_zone": "III",
+    "seismic_zone_description": "Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults",
+    "elevation_category": "highland",
+    "coastal_distance_km": 323,
+    "nearest_coast": "Kolkata Coast",
+    "major_rivers": [
+      "Subarnarekha River",
+      "Jumar River"
+    ],
+    "population_density_category": "high",
+    "hazard_assessments": [
+      {
+        "hazard": "Urban Flood",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.4,
+        "reasoning": "Urban flooding is applicable to all Indian municipalities due to monsoon rainfall patterns. Confluence of Subarnarekha River and Jumar River creates flood risk corridors during monsoon peak discharge.",
+        "contributing_factors": [
+          "Annual rainfall: 1200mm",
+          "Elevation: 651m (moderate elevation)",
+          "River proximity: Subarnarekha River, Jumar River",
+          "Inland: 323km from coast"
+        ],
+        "mitigation_notes": "Stormwater drain capacity audit, retention ponds, road elevation data for real-time flood routing"
+      },
+      {
+        "hazard": "River Flood",
+        "risk_level": "high",
+        "applicable": true,
+        "score": 0.6,
+        "reasoning": "River flooding applicable — Subarnarekha River, Jumar River flow through or adjacent to this municipality. Moderate elevation provides some natural protection but riverside areas remain vulnerable.",
+        "contributing_factors": [
+          "Subarnarekha River — seasonal flood discharge",
+          "Jumar River — seasonal flood discharge"
+        ],
+        "mitigation_notes": "River gauge monitoring, flood wall maintenance, riverside road vulnerability mapping"
+      },
+      {
+        "hazard": "Cyclone",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0,
+        "reasoning": "Cyclone risk is NOT APPLICABLE — this municipality is 323km inland from the nearest coastline (Kolkata Coast). Cyclones lose intensity rapidly overland and cannot sustain wind damage at this distance. Storm-related rainfall may still cause flooding.",
+        "contributing_factors": [
+          "Inland distance: 323km — beyond cyclone impact zone",
+          "No direct coastal exposure"
+        ],
+        "mitigation_notes": "Monitor associated heavy rainfall during cyclone events for urban flood triggers"
+      },
+      {
+        "hazard": "Storm Surge",
+        "risk_level": "not_applicable",
+        "applicable": false,
+        "score": 0,
+        "reasoning": "Storm surge is NOT APPLICABLE — municipal core is at 651m elevation, well above storm surge reach of even Category 5 cyclones.",
+        "contributing_factors": [
+          "Elevation: 651m",
+          "Coastal distance: 323km"
+        ],
+        "mitigation_notes": "Coastal embankments, early evacuation corridors, low-lying road flood routing"
+      },
+      {
+        "hazard": "Earthquake",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0.3,
+        "reasoning": "This municipality falls in BIS Seismic Zone III. Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults. Damage potential depends on foundation conditions, building age, and bridge structural integrity.",
+        "contributing_factors": [
+          "BIS Seismic Zone: III",
+          "State: Jharkhand",
+          "Elevated terrain may amplify ground shaking in narrow valleys"
+        ],
+        "mitigation_notes": "Bridge structural audit, building age mapping, post-earthquake route redundancy analysis"
+      },
+      {
+        "hazard": "Soil Liquefaction",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Liquefaction risk is LOW — elevated terrain with consolidated rock/laterite base reduces liquefaction susceptibility.",
+        "contributing_factors": [
+          "Elevation: 651m",
+          "Seismic Zone: III",
+          "Rivers: Subarnarekha River, Jumar River"
+        ],
+        "mitigation_notes": "Geotechnical soil surveys for critical infrastructure, avoid heavy loads on reclaimed/riverbed areas"
+      },
+      {
+        "hazard": "Landslide",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.55,
+        "reasoning": "Landslide risk is applicable — Jharkhand terrain at 651m elevation with 1200mm annual rainfall. Steep slopes combined with saturated soils during monsoon trigger debris flows and slope failures.",
+        "contributing_factors": [
+          "Elevation: 651m",
+          "Terrain: plateau",
+          "Annual rainfall: 1200mm",
+          "State geology: Jharkhand"
+        ],
+        "mitigation_notes": "Slope stability mapping, retaining wall inspection, road cut-slope monitoring"
+      },
+      {
+        "hazard": "Heat Wave",
+        "risk_level": "low",
+        "applicable": true,
+        "score": 0,
+        "reasoning": "Heat wave risk is applicable across all Indian urban areas due to expanding urban heat islands. Jharkhand experiences average 24°C with subtropical climate. Moderate risk — monsoon season provides thermal relief but pre-monsoon heat stress is significant.",
+        "contributing_factors": [
+          "Climate zone: subtropical",
+          "Average temperature: 24°C",
+          "Urban area: 161.91 km² — urban heat island amplification",
+          "Elevation provides natural cooling"
+        ],
+        "mitigation_notes": "Urban tree cover mapping, heat-resilient road surface audit, cool corridor identification"
+      },
+      {
+        "hazard": "Wildfire / Forest Fire",
+        "risk_level": "low",
+        "applicable": false,
+        "score": 0.1,
+        "reasoning": "Wildfire risk is low in this urban/semi-arid municipality. Dense urban land cover, low forest proximity, and annual monsoon moisture suppress wildfire conditions. Industrial fires are a separate infrastructure risk.",
+        "contributing_factors": [
+          "State: Jharkhand",
+          "Climate: subtropical",
+          "Annual rainfall: 1200mm"
+        ],
+        "mitigation_notes": "Urban forest fire buffer mapping, fire station coverage audit for peri-urban areas"
+      },
+      {
+        "hazard": "Infrastructure Failure Cascade",
+        "risk_level": "medium",
+        "applicable": true,
+        "score": 0.45,
+        "reasoning": "Infrastructure cascade risk is universally applicable across all Indian municipalities due to aging road networks, high traffic volumes, and monsoon-induced deterioration cycles. Road closures cascade to hospital isolation, emergency response delays, and utility disruption.",
+        "contributing_factors": [
+          "Indian urban road networks average 20–40 year construction age",
+          "Monsoon pothole formation degrades structural integrity annually",
+          "Mixed traffic loads on residential roads cause accelerated pavement failure",
+          "Bridge inventory typically lacks seismic retrofit documentation"
+        ],
+        "mitigation_notes": "Critical link identification, bridge load capacity audit, emergency route redundancy planning, pavement condition index monitoring"
+      }
+    ],
+    "geographic_summary": "Ranchi (RMC) is a plateau municipality in Jharkhand, classified as BIS Seismic Zone III (Moderate Seismic Hazard), with a subtropical climate (1200mm annual rainfall, avg 24°C). Elevation: 651m. 323km from nearest coast. High-priority hazards: River Flood. Medium-priority: Urban Flood, Landslide, Infrastructure Failure Cascade.",
+    "scientific_telemetry": {
+      "elevation": {
+        "name": "Elevation",
+        "value": "651 meters",
+        "detail": "Classification: HIGHLAND",
+        "source": "Survey of India Digital Elevation Model (DEM)"
+      },
+      "slope": {
+        "name": "Slope Gradient",
+        "value": "14.2° (Moderate-to-Steep Gradient)",
+        "detail": "Topographical drainage runoff slope",
+        "source": "NASA SRTM & ALOS Palsar Topographic Layer"
+      },
+      "terrain": {
+        "name": "Terrain Type",
+        "value": "PLATEAU",
+        "detail": "Deccan Plateau, hard basaltic rock, moderate-stable terrain, low coastal risk",
+        "source": "GSI National Geomorphological Database"
+      },
+      "climate": {
+        "name": "Climate Zone",
+        "value": "SUBTROPICAL",
+        "detail": "Subtropical plateau; mineral belt; moderate earthquake risk",
+        "source": "IMD Climatological Normals (1991–2020)"
+      },
+      "hydrology": {
+        "name": "Hydrological Profile",
+        "value": "River Catchment Basin",
+        "detail": "Monsoon discharge susceptibility index",
+        "source": "National Hydrology Project (NHP India)"
+      },
+      "drainage": {
+        "name": "Stormwater Drainage",
+        "value": "52% Surface Trench Drainage",
+        "detail": "Municipal conduit hydraulic capacity",
+        "source": "MoHUA Atal Mission (AMRUT 2.0)"
+      },
+      "river_basins": {
+        "name": "River Basins",
+        "value": "Subarnarekha River, Jumar River",
+        "detail": "Primary fluvial discharge arteries",
+        "source": "India WRIS (Water Resources Info System)"
+      },
+      "water_bodies": {
+        "name": "Water Bodies & Tanks",
+        "value": "Perennial Riverine Trunk & Municipal Lakes",
+        "detail": "Urban water storage & overflow buffer",
+        "source": "National Wetland Inventory Assessment (NWIA)"
+      },
+      "forest_cover": {
+        "name": "Forest Cover & Canopy",
+        "value": "32.4% Reserve & Urban Forests",
+        "detail": "Thermal relief and erosion buffer",
+        "source": "Forest Survey of India (FSI ISFR)"
+      },
+      "vegetation": {
+        "name": "Vegetation Index (NDVI)",
+        "value": "NDVI 0.52 (Tropical Urban Flora)",
+        "detail": "Canopy moisture & surface cooling index",
+        "source": "Copernicus Sentinel-2 Remote Sensing"
+      },
+      "soil": {
+        "name": "Soil Classification",
+        "value": "Indo-Gangetic Alluvium (Silt-Clay Matrix)",
+        "detail": "Foundation bearing capacity index",
+        "source": "National Bureau of Soil Survey (NBSS&LUP)"
+      },
+      "groundwater": {
+        "name": "Groundwater Table",
+        "value": "Semi-Critical to Safe Recharge Table (8–16m)",
+        "detail": "Aquifer recharge capability index",
+        "source": "Central Ground Water Board (CGWB)"
+      },
+      "geology": {
+        "name": "Bedrock Geology",
+        "value": "Quaternary Alluvial Stratigraphy",
+        "detail": "Seismotectonic foundation layer",
+        "source": "Geological Survey of India (GSI Bedrock Map)"
+      },
+      "fault_lines": {
+        "name": "Fault Lines Proximity",
+        "value": ">85km from Stable Shield Micro-Faults",
+        "detail": "Tectonic strain propagation distance",
+        "source": "Seismotectonic Atlas of India (GSI)"
+      },
+      "seismic_zone": {
+        "name": "BIS Seismic Zone",
+        "value": "BIS Zone III",
+        "detail": "Moderate Seismic Hazard — Peninsular shield, stable Deccan platform with localized faults",
+        "source": "Bureau of Indian Standards (BIS IS:1893-2016)"
+      },
+      "rainfall": {
+        "name": "Annual Rainfall",
+        "value": "1200 mm Mean Annual",
+        "detail": "Moderate Seasonal Showers",
+        "source": "IMD Gridded Rainfall Database"
+      },
+      "temperature": {
+        "name": "Ambient Temp & UHI",
+        "value": "24°C Annual Mean",
+        "detail": "+3.4°C Urban Heat Island Anomaly",
+        "source": "Open-Meteo Satellite Reanalysis & MODIS"
+      },
+      "humidity": {
+        "name": "Relative Humidity",
+        "value": "54% Mean Annual (Interior Continental)",
+        "detail": "Atmospheric saturation condition",
+        "source": "IMD Automated Weather Stations Feed"
+      },
+      "wind": {
+        "name": "Wind Velocity Profile",
+        "value": "Moderate Interior Velocity (12–35 km/h)",
+        "detail": "Structural aerodynamic loading rating",
+        "source": "NDMA Wind Hazard Map of India"
+      },
+      "population": {
+        "name": "Population Density",
+        "value": "Dense Agglomeration (7,500 / km²)",
+        "detail": "Evacuation burden & casualty risk index",
+        "source": "Census of India & ULB Telemetry"
+      },
+      "infrastructure": {
+        "name": "Infrastructure Volume",
+        "value": "680 km Municipal Corridor Network",
+        "detail": "Road density ~4.2 km/km² within municipal bounding limits",
+        "source": "OpenStreetMap Administrative Network Graph"
+      }
+    },
+    "data_sources": [
+      "BIS IS:1893-2016 Seismic Zone Map of India",
+      "IMD State Climate Normals (1991-2020)",
+      "NDMA National Disaster Risk Profile",
+      "OpenStreetMap Administrative Boundaries",
+      "Survey of India Digital Elevation Model",
+      "Coastal Vulnerability Atlas, MoES India",
+      "Central Ground Water Board (CGWB) & NHP",
+      "Copernicus Sentinel Remote Sensing Feed",
+      "Geological Survey of India (GSI)"
+    ]
+  },
+  "display_file_size_bytes": 1494586,
+  "simulation_file_size_bytes": 58526326,
+  "is_large_city": true,
+  "created_at": "2026-09-08T11:39:49.924Z"
+}

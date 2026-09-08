@@ -33,7 +33,7 @@
   "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
   "coverage_status": "FULL_MUNICIPAL_COVERAGE",
   "boundary_source": "DataMeet / Survey of India Official GHMC Dissolved Polygon",
-  "boundary_hash": "e1423088c8ec6ebea432f9c4f20b682e192c599ff34b2b790edba6c90a4e5677",
+  "boundary_hash": "cc6b4e5d38560cf36cd471aca94a981441216046ef4bb20881410ce70f90730b",
   "baseline_metrics": {
     "health_score": 95,
     "mean_rci": 84.7,

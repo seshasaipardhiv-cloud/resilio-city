@@ -33,7 +33,7 @@
   "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
   "coverage_status": "FULL_MUNICIPAL_COVERAGE",
   "boundary_source": "Official Municipal Authority Verified Polygon",
-  "boundary_hash": "b0b05c9c028491be0d2eeb832591ad4e7f60dee5054c3baf94c6df676b7c73d6",
+  "boundary_hash": "742a753d281a754366acc1cc46adce1080f49ec083dc7946e58637cc7de99986",
   "baseline_metrics": {
     "health_score": 85,
     "mean_rci": 85,

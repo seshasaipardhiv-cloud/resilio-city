@@ -52,7 +52,7 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
       return;
     }
 
-    const [src, tgt] = coords;
+    const [src, tgt] = [coords[0], coords[coords.length - 1]];
     // 2. Check No NaN, no undefined, no Infinity
     if (!Array.isArray(src) || !Array.isArray(tgt) || src.length < 2 || tgt.length < 2 ||
         !isValidCoord(src[0]) || !isValidCoord(src[1]) || !isValidCoord(tgt[0]) || !isValidCoord(tgt[1])) {
@@ -61,11 +61,19 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
       return;
     }
 
-    const [lon1, lat1] = src;
-    const [lon2, lat2] = tgt;
+    let [lon1, lat1] = src;
+    let [lon2, lat2] = tgt;
+
+    // Detect inverted coordinate order (in India, lat is 6-38, lon is 68-98)
+    if (lon1 >= 5 && lon1 <= 40 && lat1 >= 65 && lat1 <= 100) {
+      const tmp = lon1; lon1 = lat1; lat1 = tmp;
+    }
+    if (lon2 >= 5 && lon2 <= 40 && lat2 >= 65 && lat2 <= 100) {
+      const tmp = lon2; lon2 = lat2; lat2 = tmp;
+    }
 
     // 3. Check duplicate coordinates (zero length geometry)
-    if (lon1 === lon2 && lat1 === lat2) {
+    if (lon1 === lon2 && lat1 === lat2 && coords.length === 2) {
       console.warn(`[STEP 5 Road Validation] Skipped Road ${roadId}: Duplicate coordinates (zero length geometry).`);
       skippedCount++;
       return;
@@ -81,10 +89,17 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
     nodeSet.add(`${lon1.toFixed(6)},${lat1.toFixed(6)}`);
     nodeSet.add(`${lon2.toFixed(6)},${lat2.toFixed(6)}`);
 
-    if (lat1 < minLat) minLat = lat1; if (lat1 > maxLat) maxLat = lat1;
-    if (lat2 < minLat) minLat = lat2; if (lat2 > maxLat) maxLat = lat2;
-    if (lon1 < minLon) minLon = lon1; if (lon1 > maxLon) maxLon = lon1;
-    if (lon2 < minLon) minLon = lon2; if (lon2 > maxLon) maxLon = lon2;
+    // Scan all vertices along the polyline to compute exact convex envelope
+    for (const pt of coords) {
+      if (Array.isArray(pt) && pt.length >= 2 && isValidCoord(pt[0]) && isValidCoord(pt[1])) {
+        let pLon = pt[0], pLat = pt[1];
+        if (pLon >= 5 && pLon <= 40 && pLat >= 65 && pLat <= 100) {
+          const t = pLon; pLon = pLat; pLat = t;
+        }
+        if (pLat < minLat) minLat = pLat; if (pLat > maxLat) maxLat = pLat;
+        if (pLon < minLon) minLon = pLon; if (pLon > maxLon) maxLon = pLon;
+      }
+    }
   });
 
   if (validRoads.length === 0 || nodeSet.size === 0) {
@@ -151,20 +166,30 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
     console.warn('[STEP 4 WARNING] Computed center was (0,0,0). Forced camera repositioning to safe non-zero coordinate.');
   }
 
-  const lonDiff = Math.abs(maxLon - minLon) || 0.02;
-  const latDiff = Math.abs(maxLat - minLat) || 0.02;
+  const lonDiff = Math.max(0.005, Math.abs(maxLon - minLon));
 
-  const zoomLon = Math.log2(width / (lonDiff * 256));
-  const zoomLat = Math.log2(height / (latDiff * 256));
-  const computedZoom = Math.max(10, Math.min(16.5, Math.floor(Math.min(zoomLon, zoomLat) * 10) / 10));
+  // In WebMercator: world is 256 * 2^Z pixels across 360 degrees longitude
+  // width * padding = (lonDiff / 360) * 256 * 2^Z
+  const padding = 0.85;
+  const zoomLon = Math.log2((width * padding * 360) / (lonDiff * 256));
 
-  console.log(`[STEP 4 & 10: Camera Auto-Center] Executed fitBounds(). Camera centered at [${lon.toFixed(4)}, ${lat.toFixed(4)}] at zoom ${computedZoom}`);
+  // For latitude in WebMercator: y = ln(tan(pi/4 + lat/2))
+  const latRad1 = Math.max(-85, Math.min(85, minLat)) * Math.PI / 180;
+  const latRad2 = Math.max(-85, Math.min(85, maxLat)) * Math.PI / 180;
+  const y1 = Math.log(Math.tan(Math.PI / 4 + latRad1 / 2));
+  const y2 = Math.log(Math.tan(Math.PI / 4 + latRad2 / 2));
+  const yDiff = Math.max(0.0001, Math.abs(y2 - y1));
+  const zoomLat = Math.log2((height * padding * 2 * Math.PI) / (yDiff * 256));
+
+  const computedZoom = Math.max(9, Math.min(16.5, Math.floor(Math.min(zoomLon, zoomLat) * 10) / 10));
+
+  console.log(`[Camera Viewport] Auto-Center: [${lon.toFixed(4)}, ${lat.toFixed(4)}] at zoom ${computedZoom} (LonZoom: ${zoomLon.toFixed(2)}, LatZoom: ${zoomLat.toFixed(2)})`);
 
   return {
-    longitude: lon,
-    latitude: lat,
+    longitude: Math.round(lon * 10000) / 10000,
+    latitude: Math.round(lat * 10000) / 10000,
     zoom: computedZoom,
-    pitch: 55,
+    pitch: 50,
     bearing: -10,
     near: 0.1,
     far: 50000, // Wide clipping plane to prevent distance culling/blackouts
@@ -194,11 +219,118 @@ export function normalizeBbox(bbox: any): [number, number, number, number] | nul
 }
 
 /**
+ * Universally extracts clean PathLayer paths from any municipal boundary representation.
+ * Supports GeoJSON Feature, FeatureCollection, Polygon, MultiPolygon, nested arrays, and boundary metadata objects.
+ * Enforces [longitude, latitude] coordinate order, closes rings, and rejects invalid vertices.
+ */
+export function extractBoundaryPaths(boundaryInput: any): Array<{ path: [number, number][] }> {
+  if (!boundaryInput) return [];
+  let geom = boundaryInput;
+  if (geom.boundary_geometry) geom = geom.boundary_geometry;
+  if (geom.geometry) geom = geom.geometry;
+
+  const paths: Array<{ path: [number, number][] }> = [];
+
+  const sanitizePoint = (pt: any): [number, number] | null => {
+    if (!Array.isArray(pt) || pt.length < 2) return null;
+    let [lon, lat] = pt;
+    if (typeof lon !== 'number' || typeof lat !== 'number' || !Number.isFinite(lon) || !Number.isFinite(lat)) return null;
+    // Detect swapped lat/lon (in India, lat is 6-38, lon is 68-98)
+    if (lon >= 5 && lon <= 40 && lat >= 65 && lat <= 100) {
+      const tmp = lon; lon = lat; lat = tmp;
+    }
+    if (Math.abs(lon) > 180 || Math.abs(lat) > 90) return null;
+    return [Math.round(lon * 100000) / 100000, Math.round(lat * 100000) / 100000];
+  };
+
+  const processRing = (ring: any[]) => {
+    if (!Array.isArray(ring) || ring.length < 3) return;
+    const cleanRing: [number, number][] = [];
+    for (const pt of ring) {
+      const p = sanitizePoint(pt);
+      if (p) cleanRing.push(p);
+    }
+    if (cleanRing.length >= 3) {
+      // Ensure ring is closed
+      const first = cleanRing[0]!;
+      const last = cleanRing[cleanRing.length - 1]!;
+      if (first[0] !== last[0] || first[1] !== last[1]) {
+        cleanRing.push([first[0], first[1]]);
+      }
+      paths.push({ path: cleanRing });
+    }
+  };
+
+  if (geom.type === 'FeatureCollection' && Array.isArray(geom.features)) {
+    for (const feat of geom.features) {
+      paths.push(...extractBoundaryPaths(feat));
+    }
+  } else if (geom.type === 'Feature' && geom.geometry) {
+    paths.push(...extractBoundaryPaths(geom.geometry));
+  } else if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+    for (const ring of geom.coordinates) processRing(ring);
+  } else if (geom.type === 'MultiPolygon' && Array.isArray(geom.coordinates)) {
+    for (const poly of geom.coordinates) {
+      if (Array.isArray(poly)) {
+        for (const ring of poly) processRing(ring);
+      }
+    }
+  } else if (Array.isArray(geom)) {
+    if (geom.length > 0 && typeof geom[0]?.[0] === 'number') {
+      processRing(geom);
+    } else if (geom.length > 0 && Array.isArray(geom[0]) && typeof geom[0]?.[0]?.[0] === 'number') {
+      for (const ring of geom) processRing(ring);
+    } else if (geom.length > 0 && Array.isArray(geom[0]) && Array.isArray(geom[0]?.[0]) && typeof geom[0]?.[0]?.[0]?.[0] === 'number') {
+      for (const poly of geom) {
+        if (Array.isArray(poly)) {
+          for (const ring of poly) processRing(ring);
+        }
+      }
+    }
+  }
+  return paths;
+}
+
+/**
  * Fits the city viewport camera strictly from the authoritative municipal boundary extent.
  * Priority:
- *   1. boundaryMetadata.bbox
- *   2. city / snapshot bbox
- *   3. fallback to road network bounds ONLY if no municipal boundary bbox exists.
+ *   1. Direct geometry vertices via extractBoundaryPaths (authoritative true envelope)
+ *   2. boundaryMetadata.bbox
+ *   3. fallbackBbox
+ *   4. fallback to road network bounds ONLY if no municipal boundary exists.
+ */
+export function fitMunicipalBoundary(
+  cityBoundary: any,
+  width = typeof window !== 'undefined' ? window.innerWidth : 1280,
+  height = typeof window !== 'undefined' ? window.innerHeight : 720
+): CameraBounds {
+  const paths = extractBoundaryPaths(cityBoundary);
+  if (paths.length > 0) {
+    let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
+    for (const p of paths) {
+      for (const [lon, lat] of p.path) {
+        if (lon < minLon) minLon = lon; if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+      }
+    }
+    if (minLon < maxLon && minLat < maxLat) {
+      console.log(`[Camera Viewport] Fitting camera to authoritative municipal boundary envelope: [${minLon.toFixed(4)}, ${minLat.toFixed(4)}] to [${maxLon.toFixed(4)}, ${maxLat.toFixed(4)}]`);
+      return fitBounds(minLon, minLat, maxLon, maxLat, width, height);
+    }
+  }
+
+  // Fallback to bbox if coordinates array not yet populated
+  const rawBbox = cityBoundary?.bbox || cityBoundary?.boundary_metadata?.bbox;
+  const normBbox = normalizeBbox(rawBbox);
+  if (normBbox) {
+    return fitBounds(normBbox[0], normBbox[1], normBbox[2], normBbox[3], width, height);
+  }
+
+  return fitBounds(78.2387, 17.2916, 78.6224, 17.5608, width, height);
+}
+
+/**
+ * Compatibility alias for fitMunicipalCamera -> delegates to fitMunicipalBoundary
  */
 export function fitMunicipalCamera(
   boundaryMetadata: any,
@@ -207,13 +339,14 @@ export function fitMunicipalCamera(
   width = typeof window !== 'undefined' ? window.innerWidth : 1280,
   height = typeof window !== 'undefined' ? window.innerHeight : 720
 ): CameraBounds {
-  const muniBbox = normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(fallbackBbox);
+  if (boundaryMetadata) {
+    return fitMunicipalBoundary(boundaryMetadata, width, height);
+  }
+  const muniBbox = normalizeBbox(fallbackBbox);
   if (muniBbox) {
-    console.log(`[Camera Viewport] Fitting camera to authoritative municipal boundary bbox: [${muniBbox.map(n => n.toFixed(4)).join(', ')}]`);
     return fitBounds(muniBbox[0], muniBbox[1], muniBbox[2], muniBbox[3], width, height);
   }
   if (validatedRoads?.minLon != null && validatedRoads?.minLat != null && validatedRoads?.maxLon != null && validatedRoads?.maxLat != null) {
-    console.warn('[Camera Viewport] Fallback to road network bounding box (no valid municipal bbox found)');
     return fitBounds(validatedRoads.minLon, validatedRoads.minLat, validatedRoads.maxLon, validatedRoads.maxLat, width, height);
   }
   return fitBounds(77.2090, 28.6139, 77.2190, 28.6239, width, height);

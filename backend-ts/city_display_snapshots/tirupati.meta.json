@@ -10,22 +10,22 @@
   "compressed_size_bytes": 6005876,
   "raw_sha256": "49f1783f880b8d7bdc317db5dcd7d157e8d465554dc94cebdeb4ea091e18a3dc",
   "compressed_sha256": "fe400bcc6244a13e8435eaac3fc71c796ae5100885dda6b1500a3428fe9367e7",
-  "center_lat": 13.6288,
-  "center_lon": 79.4192,
+  "center_lat": 13.636719,
+  "center_lon": 79.413695,
   "bbox": [
-    13.293568,
-    78.980369,
-    14.484994,
-    80.267981
+    13.613449999223674,
+    79.36970413121828,
+    13.659988941205205,
+    79.45768621890306
   ],
   "fit_bounds": [
     [
-      78.980369,
-      13.293568
+      79.36970413121828,
+      13.613449999223674
     ],
     [
-      80.267981,
-      14.484994
+      79.45768621890306,
+      13.659988941205205
     ]
   ],
   "total_roads": 74239,
@@ -33,7 +33,7 @@
   "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
   "coverage_status": "FULL_MUNICIPAL_COVERAGE",
   "boundary_source": "Official Municipal Authority Verified Polygon",
-  "boundary_hash": "85dc30153a79ed753f2acee144d4a9970dce9edeb582b4c71b965c5f1dd0ac7f",
+  "boundary_hash": "966310c5e89a042117997e4e8b32f4f9707c70bcfcf88234c3f4f27a2f0fca77",
   "baseline_metrics": {
     "health_score": 85,
     "mean_rci": 85,

@@ -1,0 +1,24 @@
+{
+  "city_id": "faridabad",
+  "city_name": "Faridabad",
+  "municipality_name": "Faridabad Municipal Corporation (MCF)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "DATAMEET_MUNICIPAL_SPATIAL_DATA (Faridabad_Boundary.geojson, 195.06 km²)",
+  "source_2": "ESRI_INDIA_WARD_BOUNDARIES (Town = Faridabad, 40 wards, 207.15 km²)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Authoritative municipal corporation GIS boundary exactly matching 40-ward delimitation (195.06 km²), eliminating 742 km² district.",
+  "source_id": "Faridabad_Boundary.geojson (DataMeet Municipal Spatial Data)",
+  "admin_level": "Municipal Corporation (40 Wards)",
+  "ward_count": 40,
+  "area_km2": 195.06,
+  "reference_area_km2": 195,
+  "bbox": [
+    77.21518,
+    28.29628,
+    77.36259,
+    28.5123
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "8875ecc3410d2dd682aecc08fe4683fc2eb5863bf19e3ecbf436bf0fd0ad0c1e"
+}

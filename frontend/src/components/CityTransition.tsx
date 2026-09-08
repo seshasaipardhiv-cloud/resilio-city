@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import { validateAndProcessGISGraph, normalizeBbox } from '../utils/gis_pipeline';
+import { validateAndProcessGISGraph, normalizeBbox, fitMunicipalBoundary } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
@@ -231,11 +231,17 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         sim_history: [],
       };
 
-      const muniBbox = normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(bbox);
-      const muniCenterLon = muniBbox ? (muniBbox[0] + muniBbox[2]) / 2 : validated.centerLon;
-      const muniCenterLat = muniBbox ? (muniBbox[1] + muniBbox[3]) / 2 : validated.centerLat;
+      const cameraBounds = fitMunicipalBoundary(
+        boundaryMetadata?.boundary_geometry || boundaryMetadata,
+        window.innerWidth,
+        window.innerHeight
+      );
+      const muniBbox = cameraBounds.bbox || normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(bbox);
+      const muniCenterLon = cameraBounds.longitude;
+      const muniCenterLat = cameraBounds.latitude;
 
       const detectedRoadSource = loadData.road_source || loadData.source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM Overpass');
+      const boundaryGeom = boundaryMetadata?.boundary_geometry || boundaryMetadata;
 
       // Cache the complete validated city state
       setCachedCity(
@@ -246,18 +252,19 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         analysis,
         emergencyServices,
         loadData.geographic_profile,
-        boundaryMetadata?.boundary_geometry,
+        boundaryGeom,
         snapshotVersion,
         boundaryMetadata,
         {
           longitude: muniCenterLon,
           latitude: muniCenterLat,
-          zoom: 12.5,
-          pitch: 52,
-          bearing: -12,
+          zoom: cameraBounds.zoom,
+          pitch: cameraBounds.pitch,
+          bearing: cameraBounds.bearing,
           bbox: muniBbox || bbox,
         },
-        detectedRoadSource
+        detectedRoadSource,
+        boundaryMetadata?.sha256 || boundaryMetadata?.boundary_hash
       );
 
       updatePhase(5, 'COMPLETE', `Ready · Baseline RCI: ${Math.round(analysis.average_rci || 78)}%`);
@@ -274,7 +281,7 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
           validated,
           analysis,
           emergencyServices,
-          boundary: boundaryMetadata?.boundary_geometry,
+          boundary: boundaryGeom,
           boundaryMetadata,
           center: [muniCenterLon, muniCenterLat],
           bbox: muniBbox || bbox,

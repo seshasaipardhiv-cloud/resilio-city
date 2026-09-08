@@ -6,6 +6,7 @@ import * as turf from '@turf/turf';
 import { GraphNode, GraphEdge, CityRoadGraph } from './types.js';
 import { MUNICIPAL_BOUNDARIES, MunicipalExtent } from './municipal_boundaries.js';
 import { MunicipalBoundaryClipper, RoadBoundaryStatus } from './boundary_clipper.js';
+import { CityRegistry } from './city_registry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -193,8 +194,17 @@ export class VerifiedOsmRelationBoundaryProvider implements MunicipalBoundaryPro
         if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
           const feat = turf.feature(geom);
           const area = Number((turf.area(feat) / 1e6).toFixed(2));
+          // Section 7 Fallback Safety: Reject district-scale polygons (>650 km² unless verified megacity)
+          if (area > 650 && cityId !== 'nova_delhi' && cityId !== 'cyber_bangalore') {
+            console.warn(`[VerifiedOsmRelationBoundaryProvider] Rejected ${cityId} (${area} km²): exceeds municipal threshold (>650 km²), indicating district scale.`);
+            return null;
+          }
+          if (area < 5) {
+            console.warn(`[VerifiedOsmRelationBoundaryProvider] Rejected ${cityId} (${area} km²): micro-scale (<5 km²).`);
+            return null;
+          }
           const rawBbox = turf.bbox(feat);
-          const hash = crypto.createHash('sha256').update(raw).digest('hex');
+          const hash = crypto.createHash('sha256').update(JSON.stringify(geom)).digest('hex');
           const muni = MUNICIPAL_BOUNDARIES[cityId];
           const relId = muni?.osm_relation_id || 'OSM_REL';
 
@@ -229,6 +239,13 @@ export class FallbackBoundaryProviderManager {
   ].sort((a, b) => a.priority - b.priority);
 
   public static async resolveBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
+    // Section 7 & 14: Never silently accept or return geometry if entity is REVIEW_REQUIRED
+    const cityEntry = CityRegistry.getCity(cityId);
+    if (cityEntry && cityEntry.status === 'REVIEW_REQUIRED') {
+      console.warn(`[FallbackBoundaryProviderManager] City '${cityId}' is classified as REVIEW_REQUIRED. Fallback provider will NOT silently return unproven boundary.`);
+      return null;
+    }
+
     for (const provider of this.providers) {
       try {
         const res = await provider.getBoundary(cityId);

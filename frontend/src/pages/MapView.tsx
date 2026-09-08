@@ -5,7 +5,7 @@ import { LineLayer, ScatterplotLayer, BitmapLayer, PathLayer } from '@deck.gl/la
 import { TileLayer } from '@deck.gl/geo-layers';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
 import RoadModal from '../components/RoadModal';
-import { validateAndProcessGISGraph, fitBounds, fitMunicipalCamera, ThreeGISRendererEngine } from '../utils/gis_pipeline';
+import { validateAndProcessGISGraph, fitBounds, fitMunicipalCamera, fitMunicipalBoundary, extractBoundaryPaths, ThreeGISRendererEngine } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
 import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
@@ -142,9 +142,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showLegend, setShowLegend] = useState(true);
   const [showTwinStatus, setShowTwinStatus] = useState(true);
   const [geoProfile, setGeoProfile] = useState<any>(null);
-  const [cityBoundary, setCityBoundary] = useState<[number,number][] | null>(null);
+  const [cityBoundary, setCityBoundary] = useState<any | null>(null);
   const [showBoundaryPolygon, setShowBoundaryPolygon] = useState(true);
   const [showGeoDebugOverlay, setShowGeoDebugOverlay] = useState(false);
+  const [renderMode, setRenderMode] = useState<'ALL' | 'BOUNDARY_ONLY' | 'ROADS_ONLY' | 'OVERLAY'>('ALL');
+  const [debugContainmentColors, setDebugContainmentColors] = useState<boolean>(false);
   const [boundaryMetadata, setBoundaryMetadata] = useState<any>(null);
   const [roadBbox, setRoadBbox] = useState<[number, number, number, number] | null>(null);
   const [resilientCorridor, setResilientCorridor] = useState<any | null>(null);
@@ -198,7 +200,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     { id: 'jalandhar', name: 'Jalandhar' },
     { id: 'aurangabad', name: 'Chhatrapati Sambhajinagar' },
     { id: 'solapur', name: 'Solapur' },
-    { id: 'ghaziabad', name: 'Ghaziabad' }
+    { id: 'ghaziabad', name: 'Ghaziabad' },
+    { id: 'kakinada', name: 'Kakinada' }
   ]);
 
   useEffect(() => {
@@ -479,8 +482,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if (preloadedData && preloadedData.cityId === cityId) {
       console.log(`[STAGE 1: Preloaded Atomic Twin] Initializing '${cityName}' from transition payload...`);
       setGeoData(preloadedData.geoData);
-      // Fit camera to authoritative municipal boundary extent (Stage 9.1)
-      const bounds = fitMunicipalCamera(
+      // Fit camera to authoritative municipal boundary extent (Stage 9.2D)
+      const bounds = fitMunicipalBoundary(
+        preloadedData.boundaryMetadata || preloadedData.boundary,
+        window.innerWidth,
+        window.innerHeight
+      ) || fitMunicipalCamera(
         preloadedData.boundaryMetadata,
         preloadedData.bbox,
         preloadedData.validated,
@@ -541,8 +548,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if (cached) {
       console.log(`[STAGE 5: Client Cache Hit] Instant restore for '${cityName}' from client-side memory cache (<5ms)...`);
       setGeoData(cached.geoData);
-      // Fit camera to authoritative municipal boundary extent on warm-cache restore (Stage 9.1)
-      const bounds = fitMunicipalCamera(
+      // Fit camera to authoritative municipal boundary extent on warm-cache restore (Stage 9.2D)
+      const bounds = fitMunicipalBoundary(
+        cached.boundaryMetadata || cached.boundary,
+        window.innerWidth,
+        window.innerHeight
+      ) || fitMunicipalCamera(
         cached.boundaryMetadata,
         cached.viewport?.bbox || (cached as any).bbox,
         cached.validated,
@@ -668,8 +679,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       }
 
       // STEP 4 & 10: Compute Bounds & automatically call fitBounds(), center camera, never leave at (0,0,0)
-      // Fit camera to authoritative municipal boundary extent (Stage 9.1)
-      const bounds = fitMunicipalCamera(
+      // Fit camera to authoritative municipal boundary extent (Stage 9.2D)
+      const bounds = fitMunicipalBoundary(
+        geo.data?.boundary_metadata,
+        window.innerWidth,
+        window.innerHeight
+      ) || fitMunicipalCamera(
         geo.data?.boundary_metadata,
         geo.data?.bbox,
         validated,
@@ -753,13 +768,29 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         let bdryMetadataObj = geo.data?.boundary_metadata || null;
         try {
           const bdry = await axios.get(`${API}/city/${cityId}/boundary`, { timeout: 15000 });
-          if (bdry.data?.coordinates && Array.isArray(bdry.data.coordinates)) {
+          if (bdry.data?.boundary_geometry) {
+            boundaryData = bdry.data.boundary_geometry;
+            setCityBoundary(bdry.data.boundary_geometry);
+          } else if (bdry.data?.coordinates && Array.isArray(bdry.data.coordinates)) {
             boundaryData = bdry.data.coordinates;
             setCityBoundary(bdry.data.coordinates);
+          } else if (bdry.data) {
+            boundaryData = bdry.data;
+            setCityBoundary(bdry.data);
           }
           if (bdry.data) {
             bdryMetadataObj = bdry.data;
             setBoundaryMetadata(bdry.data);
+            const refined = fitMunicipalBoundary(bdry.data, window.innerWidth, window.innerHeight);
+            if (refined) {
+              setViewState(v => ({
+                ...v,
+                longitude: refined.longitude,
+                latitude: refined.latitude,
+                zoom: refined.zoom,
+                transitionDuration: 1000
+              } as any));
+            }
           }
         } catch { /* boundary fallback - not critical */ }
       } catch { /* Non-critical telemetry fallback */ }
@@ -1009,17 +1040,60 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setOpStatus({
       state: 'RUNNING',
       operation: 'OPTIMIZATION',
-      phase: 'Candidate Evaluation',
-      phaseStep: 2,
+      phase: 'OPTIMIZATION INITIALIZED',
+      phaseStep: 1,
       budget,
       candidateEvaluationStatus: 'RUNNING',
       totalRoads: geoData.features?.length || 0,
-      message: `Analyzing candidate road upgrades for ₹${(budget / 1e7).toFixed(2)} Cr...`,
+      message: `Initializing municipal corridor optimization for ₹${(budget / 1e7).toFixed(2)} Cr...`,
       timestamp: Date.now()
     });
 
     try {
-      const r = await axios.post(`${API}/city/optimize`, { budget, hazard });
+      // Step 2 Progress
+      setOpStatus(prev => ({
+        ...prev,
+        phase: 'CANDIDATES IDENTIFIED',
+        phaseStep: 2,
+        message: 'Evaluating municipal boundary containment & high-risk corridors...'
+      }));
+
+      // Step 3 Progress
+      setOpStatus(prev => ({
+        ...prev,
+        phase: 'BUDGET ALLOCATION',
+        phaseStep: 3,
+        message: `Allocating ₹${(budget / 1e7).toFixed(2)} Cr across eligible municipal corridors...`
+      }));
+
+      const r = await axios.post(`${API}/city/optimize`, {
+        city_id: cityId,
+        snapshot_version: opStatus.snapshotVersion || '4.0.0-snapshot',
+        boundary_hash: boundaryMetadata?.sha256 || boundaryMetadata?.boundary_hash,
+        budget,
+        hazard,
+        optimization_parameters: {
+          allow_crossing: true,
+          forbid_outside: true
+        }
+      });
+
+      // Step 4 Progress
+      setOpStatus(prev => ({
+        ...prev,
+        phase: 'REPAIR SELECTION',
+        phaseStep: 4,
+        message: `Selected ${r.data?.repaired_roads_count || 0} corridors for structural reinforcement.`
+      }));
+
+      // Step 5 Progress
+      setOpStatus(prev => ({
+        ...prev,
+        phase: 'NETWORK IMPACT',
+        phaseStep: 5,
+        message: `Recalculating network resilience: ${r.data?.old_resilience_score} → ${r.data?.new_resilience_score}/100...`
+      }));
+
       if (r.data?.edge_updates && geoData?.features) {
         const updateMap = new Map(r.data.edge_updates.map((u: any) => [u.id, u]));
         const updatedFeatures = geoData.features.map((f: any) => {
@@ -1028,19 +1102,27 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           if (upd) {
             return {
               ...f,
-              properties: { ...f.properties, failure_probability: upd.failure_probability, damage_type: upd.damage_type, rci: upd.rci }
+              properties: {
+                ...f.properties,
+                failure_probability: upd.failure_probability,
+                damage_type: upd.damage_type,
+                damage_state: upd.damage_state || 'none',
+                rci: upd.rci
+              }
             };
           }
           return f;
         });
         setGeoData({ ...geoData, features: updatedFeatures });
       }
+
       let anaData = null;
       try {
         const ana = await axios.get(`${API}/city/analysis`);
         anaData = ana.data;
         setAnalysis(anaData);
       } catch { /* Fallback */ }
+
       setRepairReport(r.data);
       const optEntry = {
         t: `T${simHistory.length+1} (Opt)`,
@@ -1060,18 +1142,18 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         return newHist;
       });
 
-      const upgradedCount = r.data?.repaired_roads_count || 14;
+      const upgradedCount = r.data?.repaired_roads_count || 0;
       setOpStatus({
         state: 'COMPLETE',
         operation: 'OPTIMIZATION',
-        phase: 'Optimization Complete',
-        phaseStep: 4,
+        phase: 'OPTIMIZATION COMPLETE',
+        phaseStep: 6,
         budget,
         candidateEvaluationStatus: 'COMPLETE',
         roadsUpgraded: upgradedCount,
-        budgetUtilized: budget,
+        budgetUtilized: r.data?.total_cost || 0,
         totalRoads: geoData.features?.length || 0,
-        message: r.data.summary || `Restored ${upgradedCount} corridors with ₹${(budget / 1e7).toFixed(2)} Cr budget.`,
+        message: r.data.summary || `Restored ${upgradedCount} corridors with ₹${((r.data?.total_cost || budget) / 1e7).toFixed(2)} Cr budget.`,
         timestamp: Date.now()
       });
       setTimeout(() => {
@@ -1086,7 +1168,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         operation: 'OPTIMIZATION',
         phase: 'Optimization Interrupted',
         budget,
-        errorMessage: err?.response?.data?.detail || err?.message || 'Budget optimization algorithm execution timeout.',
+        errorMessage: err?.response?.data?.detail || err?.message || 'Budget optimization execution error.',
         retryAvailable: true,
         message: 'Infrastructure optimization failed.',
         timestamp: Date.now()
@@ -1186,11 +1268,29 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
   // NOTE: edges must be in deps so color refreshes after simulation updates features
   const getEdgeColor = useCallback((f: any): [number,number,number,number] => {
+    if (debugContainmentColors) {
+      const muniBbox = boundaryMetadata?.bbox || geoProfile?.bbox;
+      if (muniBbox && Array.isArray(muniBbox) && muniBbox.length >= 4) {
+        let [bMinLon, bMinLat, bMaxLon, bMaxLat] = muniBbox;
+        if (bMinLon < 50 && bMinLat > 60) {
+          [bMinLon, bMinLat, bMaxLon, bMaxLat] = [bMinLat, bMinLon, bMaxLat, bMaxLon];
+        }
+        const coords = f.geometry?.coordinates;
+        if (coords && coords.length >= 2) {
+          const c1 = coords[0];
+          const c2 = coords[coords.length - 1];
+          const p1In = c1[0] >= bMinLon && c1[0] <= bMaxLon && c1[1] >= bMinLat && c1[1] <= bMaxLat;
+          const p2In = c2[0] >= bMinLon && c2[0] <= bMaxLon && c2[1] >= bMinLat && c2[1] <= bMaxLat;
+          if (p1In && p2In) return [0, 255, 157, 240]; // INSIDE (Green)
+          if (p1In || p2In) return [255, 217, 61, 240]; // CROSSING (Yellow)
+          return [255, 59, 107, 240]; // OUTSIDE (Pink/Red)
+        }
+      }
+    }
     const rci = f.properties?.rci ?? 85;
     const fp  = f.properties?.failure_probability ?? 0;
     return rciColor(rci, fp);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [edges]);
+  }, [edges, debugContainmentColors, boundaryMetadata, geoProfile]);
 
   const rciHist = useMemo(() => [0, 20, 40, 60, 80].map(b => ({
     range: `${b}–${b+20}`,
@@ -1225,7 +1325,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
   // ── Memoized Heavy Base Road Layers ────────────────────────────────────────
   const baseRoadLayers = useMemo(() => {
-    if (!edges.length) return [];
+    if (!edges.length || renderMode === 'BOUNDARY_ONLY') return [];
     const selectedId = selectedRoad?.properties?.id;
     const unselectedRoads = edges.filter((f: any) => f.properties?.id !== selectedId);
     const criticalRoads = edges.filter((f: any) => (f.properties?.failure_probability ?? 0) > 0.7);
@@ -1255,7 +1355,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         widthUnits: 'pixels',
         capRounded: false, jointRounded: false,
         pickable: false,
-        updateTriggers: { getColor: [activeEventIdx] },
+        updateTriggers: { getColor: [activeEventIdx, debugContainmentColors] },
       }),
       // ─ MAIN ROAD LAYER: Full polyline PathLayer ─
       new PathLayer({
@@ -1278,7 +1378,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         pickable: true,
         autoHighlight: true, highlightColor: [255, 255, 255, 200],
         onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
-        updateTriggers: { getColor: [activeEventIdx] },
+        updateTriggers: { getColor: [activeEventIdx, debugContainmentColors] },
       }),
       // ─ STAGE 9 MULTI-HAZARD CRITICAL INFRASTRUCTURE CORRIDORS ─
       ...(multiHazardMapLayer === 'critical_roads' && criticalRoadIdsSet.size > 0 ? [
@@ -1317,15 +1417,18 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         pickable: false,
       }),
     ];
-  }, [edges, selectedRoad?.properties?.id, activeEventIdx, potholes, getEdgeColor]);
+  }, [edges, selectedRoad?.properties?.id, activeEventIdx, potholes, getEdgeColor, renderMode, debugContainmentColors, multiHazardMapLayer, criticalRoadIdsSet]);
 
   // ── DeckGL Combined Layers (Fast lightweight updates for selected road flow) ──
   const layers = useMemo(() => {
-    if (!edges.length) return [];
-    const combined: any[] = [...baseRoadLayers];
+    if (!edges.length && !cityBoundary && !boundaryMetadata) return [];
+    const combined: any[] = [];
+    if (renderMode !== 'BOUNDARY_ONLY') {
+      combined.push(...baseRoadLayers);
+    }
 
     // ── SELECTED ROAD: Full PathLayer highlight with animated glow ──
-    if (selectedRoad) {
+    if (selectedRoad && renderMode !== 'BOUNDARY_ONLY') {
       const sc = selectedRoad.geometry?.coordinates;
       if (sc && sc.length >= 2) {
         // Outer glow halo
@@ -1396,38 +1499,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       } as any) as any);
     }
 
-    // ── CITY ADMINISTRATIVE BOUNDARY ── Official municipal border
-    const boundaryPaths: Array<{ path: [number, number][] }> = [];
-    if (cityBoundary) {
-      if (Array.isArray(cityBoundary) && cityBoundary.length >= 3 && typeof cityBoundary[0][0] === 'number') {
-        boundaryPaths.push({ path: [...cityBoundary, cityBoundary[0]] });
-      } else if (cityBoundary.type === 'Polygon' && Array.isArray(cityBoundary.coordinates)) {
-        for (const ring of cityBoundary.coordinates) {
-          if (Array.isArray(ring) && ring.length >= 3) {
-            boundaryPaths.push({ path: ring.map((pt: any) => [pt[0], pt[1]]) });
-          }
-        }
-      } else if (cityBoundary.type === 'MultiPolygon' && Array.isArray(cityBoundary.coordinates)) {
-        for (const poly of cityBoundary.coordinates) {
-          if (Array.isArray(poly)) {
-            for (const ring of poly) {
-              if (Array.isArray(ring) && ring.length >= 3) {
-                boundaryPaths.push({ path: ring.map((pt: any) => [pt[0], pt[1]]) });
-              }
-            }
-          }
-        }
-      }
-    }
+    // ── CITY ADMINISTRATIVE BOUNDARY ── Official municipal border (Stage 9.2D)
+    const boundaryPaths = extractBoundaryPaths(cityBoundary || boundaryMetadata);
 
-    if (showBoundaryPolygon && boundaryPaths.length > 0) {
+    if (renderMode !== 'ROADS_ONLY' && showBoundaryPolygon && boundaryPaths.length > 0) {
       // Outer glow (wide, low opacity)
       combined.push(new PathLayer({
         id: 'city-boundary-glow',
         data: boundaryPaths,
         getPath: (d: any) => d.path,
-        getColor: [0, 220, 255, 40],
-        getWidth: 14,
+        getColor: renderMode === 'OVERLAY' ? [0, 255, 255, 90] : [0, 220, 255, 40],
+        getWidth: renderMode === 'OVERLAY' ? 20 : 14,
         widthUnits: 'pixels',
         capRounded: true, jointRounded: true,
         pickable: false,
@@ -1437,8 +1519,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         id: 'city-boundary-mid',
         data: boundaryPaths,
         getPath: (d: any) => d.path,
-        getColor: [0, 220, 255, 100],
-        getWidth: 4,
+        getColor: renderMode === 'OVERLAY' ? [0, 255, 255, 180] : [0, 220, 255, 100],
+        getWidth: renderMode === 'OVERLAY' ? 6 : 4,
         widthUnits: 'pixels',
         capRounded: true, jointRounded: true,
         pickable: false,
@@ -1448,12 +1530,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         id: 'city-boundary-line',
         data: boundaryPaths,
         getPath: (d: any) => d.path,
-        getColor: [0, 255, 240, 220],
-        getWidth: 2,
+        getColor: [0, 255, 240, 240],
+        getWidth: renderMode === 'OVERLAY' ? 3 : 2,
         widthUnits: 'pixels',
         capRounded: true, jointRounded: true,
         pickable: false,
-        getDashArray: [8, 4],
+        getDashArray: renderMode === 'OVERLAY' ? [12, 4] : [8, 4],
         dashJustified: true,
       }));
     }
@@ -1578,7 +1660,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
 
     return combined;
-  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, showBoundaryPolygon, resilientCorridor]);
+  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -2717,6 +2799,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         cityId={cityId}
         cityName={cityName}
         snapshotVersion={opStatus.snapshotVersion || '4.0.0-snapshot'}
+        boundaryHash={boundaryMetadata?.sha256 || boundaryMetadata?.boundary_hash}
         isOpen={showMultiHazardPanel}
         onClose={() => setShowMultiHazardPanel(false)}
         onSelectRoad={(roadId) => {
@@ -2787,6 +2870,86 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             >
               ✕
             </button>
+          </div>
+
+          {/* Section: Render Mode Selector (Stage 9.2D) */}
+          <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(0, 220, 255, 0.25)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#00f0ff', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>Display Render Mode</span>
+              <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(0, 240, 255, 0.15)', color: '#00f0ff', border: '1px solid rgba(0, 240, 255, 0.3)' }}>
+                {renderMode}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+              {[
+                { id: 'ALL', label: '🌐 All (Default)' },
+                { id: 'BOUNDARY_ONLY', label: '🏛️ Boundary Only' },
+                { id: 'ROADS_ONLY', label: '🛣️ Roads Only' },
+                { id: 'OVERLAY', label: '⚡ Overlay (Emphasized)' },
+              ].map(m => (
+                <button
+                  key={m.id}
+                  onClick={() => {
+                    setRenderMode(m.id as any);
+                    showToast(`Render Mode: ${m.label}`, 'info');
+                  }}
+                  style={{
+                    background: renderMode === m.id ? 'rgba(0, 240, 255, 0.25)' : 'rgba(255, 255, 255, 0.04)',
+                    border: `1px solid ${renderMode === m.id ? '#00f0ff' : 'rgba(255, 255, 255, 0.1)'}`,
+                    borderRadius: 7,
+                    color: renderMode === m.id ? '#fff' : 'rgba(160, 200, 230, 0.7)',
+                    padding: '6px 8px',
+                    fontSize: 10.5,
+                    fontWeight: renderMode === m.id ? 800 : 500,
+                    cursor: 'pointer',
+                    transition: 'all 0.15s',
+                    textAlign: 'center'
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Section: Diagnostic Containment Coloring Toggle (Section 8) */}
+          <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(0, 255, 157, 0.2)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Spatial Containment Colors
+                </div>
+                <div style={{ fontSize: 9.5, color: 'rgba(160, 200, 230, 0.6)', marginTop: 1 }}>
+                  Color roads by municipal boundary relationship
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setDebugContainmentColors(prev => !prev);
+                  showToast(debugContainmentColors ? 'Containment colors disabled' : 'Containment colors active (Green=Inside, Yellow=Crossing, Red=Outside)', 'info');
+                }}
+                style={{
+                  background: debugContainmentColors ? 'rgba(0, 255, 157, 0.2)' : 'rgba(255, 255, 255, 0.06)',
+                  border: `1px solid ${debugContainmentColors ? '#00ff9d' : 'rgba(255, 255, 255, 0.15)'}`,
+                  color: debugContainmentColors ? '#00ff9d' : 'rgba(160, 200, 230, 0.7)',
+                  fontSize: 10,
+                  fontWeight: 800,
+                  padding: '5px 10px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {debugContainmentColors ? 'ACTIVE' : 'OFF'}
+              </button>
+            </div>
+            {debugContainmentColors && (
+              <div style={{ display: 'flex', gap: 10, marginTop: 6, padding: '6px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 6, fontSize: 9.5 }}>
+                <span style={{ color: '#00ff9d', fontWeight: 700 }}>■ Inside</span>
+                <span style={{ color: '#ffd93d', fontWeight: 700 }}>■ Crossing</span>
+                <span style={{ color: '#ff3b6b', fontWeight: 700 }}>■ Outside</span>
+              </div>
+            )}
           </div>
 
           {/* Section 1: Municipal Wireframe Toggle */}
@@ -2947,10 +3110,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <button
               onClick={() => {
-                const muniBbox = boundaryMetadata?.bbox || geoProfile?.bbox;
-                const b = fitMunicipalCamera(
+                const b = fitMunicipalBoundary(
+                  boundaryMetadata || cityBoundary || geoProfile?.boundary_metadata,
+                  window.innerWidth,
+                  window.innerHeight
+                ) || fitMunicipalCamera(
                   boundaryMetadata || geoProfile?.boundary_metadata,
-                  muniBbox,
+                  boundaryMetadata?.bbox || geoProfile?.bbox,
                   roadBbox ? { minLon: roadBbox[0], minLat: roadBbox[1], maxLon: roadBbox[2], maxLat: roadBbox[3], centerLon: (roadBbox[0] + roadBbox[2]) / 2, centerLat: (roadBbox[1] + roadBbox[3]) / 2 } : undefined,
                   window.innerWidth,
                   window.innerHeight
@@ -2964,7 +3130,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   bearing: b.bearing,
                   transitionDuration: 1200
                 } as any));
-                showToast('🎯 Viewport aligned to Municipal Boundary', 'info');
+                showToast(`🎯 Viewport aligned to Municipal Boundary (Zoom ${b.zoom.toFixed(2)})`, 'info');
               }}
               style={{
                 background: 'rgba(0, 212, 255, 0.12)',

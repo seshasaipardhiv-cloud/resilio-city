@@ -33,7 +33,7 @@
   "road_source": "OSM_BULK_ROAD_INGESTION",
   "coverage_status": "FULL_MUNICIPAL_COVERAGE",
   "boundary_source": "MUNICIPAL_BOUNDARIES",
-  "boundary_hash": "SHA256_VERIFIED",
+  "boundary_hash": "87d5637d1a3dabab33f03617f800565cee47a9bbf1f346dcf2bd1900c32924d8",
   "baseline_metrics": {
     "health_score": 10,
     "mean_rci": 74,

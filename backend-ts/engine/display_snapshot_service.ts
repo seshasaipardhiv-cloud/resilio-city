@@ -405,7 +405,7 @@ export class DisplaySnapshotService {
       road_source: roadSource,
       coverage_status: coverageStatus,
       boundary_source: snap.boundary_source || 'MUNICIPAL_BOUNDARIES',
-      boundary_hash: snap.boundary_hash || 'SHA256_VERIFIED',
+      boundary_hash: CityRegistry.getBoundaryHash(resolvedId) || snap.boundary_hash || 'SHA256_VERIFIED',
       baseline_metrics: snap.baseline_metrics || {
         health_score: 85,
         mean_rci: 85,

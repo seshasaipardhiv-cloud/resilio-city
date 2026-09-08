@@ -12,6 +12,7 @@ export interface CachedCityEntry {
   cityId: string;
   cityName: string;
   snapshotVersion: string;
+  boundaryHash?: string;
   geoData: any;
   validated: ValidatedGraph;
   analysis: any;
@@ -34,35 +35,40 @@ export interface CachedCityEntry {
 const CITY_CACHE = new Map<string, CachedCityEntry>();
 const CACHE_TTL_MS = 60 * 60 * 1000; // 60 minutes TTL
 
-function makeCacheKey(cityId: string, version?: string): string {
-  return version ? `${cityId}_${version}` : cityId;
+export function makeCacheKey(cityId: string, version?: string, boundaryHash?: string): string {
+  const v = version || 'v1';
+  const b = boundaryHash || 'none';
+  return `${cityId}__${v}__${b}`;
 }
 
-export function getCachedCity(cityId: string, version?: string): CachedCityEntry | null {
-  // Check exact key first
-  const exactKey = makeCacheKey(cityId, version);
-  let entry = CITY_CACHE.get(exactKey);
-
-  // If not found and version was provided, fallback to cityId key
-  if (!entry && version) {
-    entry = CITY_CACHE.get(cityId);
+export function getCachedCity(cityId: string, version?: string, boundaryHash?: string): CachedCityEntry | null {
+  // Check exact tripartite key first: city_id + snapshot_version + boundary_hash (Section 14)
+  if (version && boundaryHash) {
+    const tripartiteKey = makeCacheKey(cityId, version, boundaryHash);
+    const entry = CITY_CACHE.get(tripartiteKey);
+    if (entry) {
+      if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+        CITY_CACHE.delete(tripartiteKey);
+        return null;
+      }
+      return entry;
+    }
   }
 
-  if (!entry) return null;
-
-  // Enforce version invariance — do not serve mismatched snapshot versions from cache
-  if (version && entry.snapshotVersion && entry.snapshotVersion !== version) {
-    CITY_CACHE.delete(exactKey);
-    CITY_CACHE.delete(cityId);
-    return null;
+  // Fallback check
+  for (const [key, entry] of CITY_CACHE.entries()) {
+    if (entry.cityId === cityId) {
+      if (version && entry.snapshotVersion && entry.snapshotVersion !== version) continue;
+      if (boundaryHash && entry.boundaryHash && entry.boundaryHash !== boundaryHash) continue;
+      if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
+        CITY_CACHE.delete(key);
+        continue;
+      }
+      return entry;
+    }
   }
 
-  if (Date.now() - entry.timestamp > CACHE_TTL_MS) {
-    CITY_CACHE.delete(exactKey);
-    CITY_CACHE.delete(cityId);
-    return null;
-  }
-  return entry;
+  return null;
 }
 
 export function setCachedCity(
@@ -77,12 +83,15 @@ export function setCachedCity(
   snapshotVersion: string = '4.0.0-snapshot',
   boundaryMetadata?: any,
   viewport?: any,
-  source?: string
+  source?: string,
+  boundaryHash?: string
 ): void {
+  const resolvedBoundaryHash = boundaryHash || boundaryMetadata?.sha256 || boundaryMetadata?.boundary_hash || 'none';
   const entry: CachedCityEntry = {
     cityId,
     cityName,
     snapshotVersion,
+    boundaryHash: resolvedBoundaryHash,
     geoData,
     validated,
     analysis,
@@ -95,8 +104,9 @@ export function setCachedCity(
     timestamp: Date.now()
   };
 
+  const exactKey = makeCacheKey(cityId, snapshotVersion, resolvedBoundaryHash);
+  CITY_CACHE.set(exactKey, entry);
   CITY_CACHE.set(cityId, entry);
-  CITY_CACHE.set(`${cityId}_${snapshotVersion}`, entry);
 }
 
 export function invalidateCityCache(cityId?: string): void {
