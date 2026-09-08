@@ -1,18 +1,20 @@
 services:
-  # ── Backend: Python FastAPI REST Server ─────────────────────────
+  # ── Backend: TypeScript Express Node.js Server ──────────────────
   - type: web
     name: resilio-city-api
-    runtime: python
+    runtime: node
     region: singapore
     plan: free
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    rootDir: backend-ts
+    buildCommand: npm install && npm run build
+    startCommand: npm start
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.11.9
-      - key: MAX_SIMULATION_WORKERS
-        value: 6
+      - key: NODE_VERSION
+        value: 20
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=4096
+      - key: PORT
+        value: 3000
 
   # ── Frontend: React Static Site ───────────────────────────────────
   - type: web

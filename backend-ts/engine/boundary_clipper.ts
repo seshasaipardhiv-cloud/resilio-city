@@ -200,10 +200,14 @@ export class MunicipalBoundaryClipper {
       candidateQueries.push('Bengaluru, Karnataka, India', 'Bruhat Bengaluru Mahanagara Palike, India');
     } else {
       candidateQueries.push(
-        `${cleanName}, ${stateName}, India`,
+        `${cleanName} Municipal Corporation, ${stateName}, India`,
         `${cleanName} Municipal Corporation, India`,
-        `${cleanName} District, India`,
-        `${cleanName}, India`
+        `${cleanName} Municipality, ${stateName}, India`,
+        `${cleanName} Urban, ${stateName}, India`,
+        `${cleanName} Urban Local Body, India`,
+        `${cleanName} Nagar Nigam, India`,
+        `${cleanName} Municipal Council, India`,
+        `${cleanName}, ${stateName}, India`
       );
     }
 
@@ -216,6 +220,8 @@ export class MunicipalBoundaryClipper {
             q,
             format: 'geojson',
             polygon_geojson: 1,
+            extratags: 1,
+            addressdetails: 1,
             limit: 5
           },
           headers: { 'User-Agent': 'ResilioCity-GIS-DigitalTwin/2.0 (Deepmind-Antigravity)' },
@@ -223,17 +229,26 @@ export class MunicipalBoundaryClipper {
         });
 
         if (res.data && res.data.features && Array.isArray(res.data.features)) {
-          // Section 2 & 7: Reject districts, revenue districts, tehsils, taluks, and oversized extents
+          // Strict rejection of revenue districts, tehsils, taluks, and oversized extents
           const polyFeature = res.data.features.find((f: any) => {
             if (!f.geometry || (f.geometry.type !== 'Polygon' && f.geometry.type !== 'MultiPolygon')) return false;
             const props = f.properties || {};
             const typeStr = String(props.type || props.addresstype || '').toLowerCase();
             const displayName = String(props.display_name || '').toLowerCase();
+            const extratags = props.extratags || {};
+            const adminLevel = Number(extratags.admin_level || props.admin_level || 0);
+
+            // Strict admin_level guard: admin_level 5 in India is ALWAYS a District (Revenue District)
+            if (adminLevel > 0 && adminLevel <= 5 && cityId !== 'nova_delhi' && cityId !== 'delhi') return false;
             if (['district', 'revenue_district', 'state_district', 'tehsil', 'taluk', 'subdistrict', 'county'].includes(typeStr)) return false;
-            if (displayName.includes('district') && !displayName.includes('municipal')) return false;
+            if (displayName.includes('district') && !displayName.includes('municipal') && !displayName.includes('island city')) return false;
+            if (String(props.official_name || '').toLowerCase().includes('district')) return false;
+            if (String(props.name || '').toLowerCase().includes('district')) return false;
+
             try {
               const area = turf.area(turf.feature(f.geometry)) / 1e6;
-              if (area > 650 && cityId !== 'nova_delhi' && cityId !== 'cyber_bangalore') return false;
+              const maxAllowed = (cityId === 'nova_delhi' || cityId === 'delhi') ? 1500 : (cityId === 'cyber_bangalore' || cityId === 'techno_hyderabad') ? 750 : 500;
+              if (area > maxAllowed) return false;
               if (area < 5) return false;
             } catch { return false; }
             return true;
@@ -241,7 +256,17 @@ export class MunicipalBoundaryClipper {
           if (polyFeature && polyFeature.geometry) {
             console.log(`[Geospatial Boundary Clipper] Successfully discovered validated ${polyFeature.geometry.type} boundary for ${cleanName} (${polyFeature.properties?.display_name || q}). Saving to disk cache.`);
             const savePath = candidatePaths[0]!;
-            fs.writeFileSync(savePath, JSON.stringify(polyFeature.geometry), 'utf-8');
+            fs.writeFileSync(savePath, JSON.stringify(polyFeature.geometry, null, 2), 'utf-8');
+            const metaPath = savePath.replace('.json', '.meta.json');
+            const areaKm2 = Number((turf.area(polyFeature.geometry) / 1e6).toFixed(2));
+            const hash = crypto.createHash('sha256').update(JSON.stringify(polyFeature.geometry)).digest('hex');
+            fs.writeFileSync(metaPath, JSON.stringify({
+              city_id: resolvedId,
+              sha256: hash,
+              area_sq_km: areaKm2,
+              status: 'VERIFIED',
+              bbox: turf.bbox(polyFeature.geometry)
+            }, null, 2), 'utf-8');
             return polyFeature.geometry;
           }
         }

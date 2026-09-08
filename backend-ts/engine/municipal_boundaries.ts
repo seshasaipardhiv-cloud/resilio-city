@@ -578,9 +578,9 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
     id: "kakinada",
     name: "Kakinada (KMC)",
     administrative_authority: "Kakinada Municipal Corporation",
-    bbox: [16.70451, 81.90193, 17.53650, 82.60463],
-    center_lat: 16.9437, center_lon: 82.2351,
-    area_sq_km: 190.5, major_rivers: ["Godavari Canal", "Upputeru River", "Bay of Bengal"],
+    bbox: [16.91441, 82.19662, 16.98891, 82.26717],
+    center_lat: 16.95166, center_lon: 82.23189,
+    area_sq_km: 36.64, major_rivers: ["Godavari Canal", "Upputeru River", "Bay of Bengal"],
     average_elevation_meters: 2, state: "Andhra Pradesh", osm_relation_id: 10139090
   },
 };
@@ -657,11 +657,13 @@ export async function resolveDynamicMunicipality(
   // 4. Resolve via Nominatim
   const cleanName = rawCityName.replace(/\s*\([^)]*\)/g, '').trim();
   const queries = [
-    `${cleanName}, India`,
     `${cleanName} Municipal Corporation, India`,
+    `${cleanName} Municipality, India`,
+    `${cleanName} Urban, India`,
+    `${cleanName} Nagar Nigam, India`,
     `${cleanName} Municipal Council, India`,
     `${cleanName} Urban Local Body, India`,
-    `${cleanName} Nagar Nigam, India`,
+    `${cleanName}, India`,
   ];
 
   for (const q of queries) {
@@ -670,7 +672,7 @@ export async function resolveDynamicMunicipality(
         params: {
           q,
           format: 'json',
-          limit: 1,
+          limit: 5,
           addressdetails: 1,
           extratags: 1,
           polygon_geojson: 0, // we only need bbox here
@@ -683,7 +685,19 @@ export async function resolveDynamicMunicipality(
       const results = resp.data as any[];
       if (!results || results.length === 0) continue;
 
-      const r = results[0];
+      // Filter results to prefer Municipal Corporation / Urban Local Body and reject Revenue Districts
+      const r = results.find((item: any) => {
+        const typeStr = String(item.type || item.addresstype || '').toLowerCase();
+        const displayName = String(item.display_name || '').toLowerCase();
+        const adminLevel = Number(item.extratags?.admin_level || 0);
+        if (adminLevel > 0 && adminLevel <= 5 && !displayName.includes('delhi')) return false;
+        if (['district', 'revenue_district', 'state_district', 'tehsil', 'taluk', 'subdistrict', 'county'].includes(typeStr)) return false;
+        if (displayName.includes('district') && !displayName.includes('municipal') && !displayName.includes('island city')) return false;
+        return true;
+      }) || (q.includes('Municipal') ? results[0] : null);
+
+      if (!r) continue;
+
       const bb = r.boundingbox as [string, string, string, string]; // [minLat, maxLat, minLon, maxLon]
       if (!bb || bb.length < 4) continue;
 
@@ -702,6 +716,12 @@ export async function resolveDynamicMunicipality(
       const latKm = (northLat - southLat) * 111;
       const lonKm = (eastLon - westLon) * 111 * Math.cos(centerLat * Math.PI / 180);
       const estAreaKm2 = Math.round(latKm * lonKm);
+
+      // Strict area sanity guard: Municipal corporations in India rarely exceed 650 km²
+      if (estAreaKm2 > 700 && !cleanName.toLowerCase().includes('delhi') && !cleanName.toLowerCase().includes('bengaluru')) {
+        console.warn(`[Dynamic Municipality] BBox area ${estAreaKm2} km² exceeds municipal threshold for '${cleanName}'. Skipping district-level entity.`);
+        continue;
+      }
 
       // Extract state from address
       const addr = r.address || {};

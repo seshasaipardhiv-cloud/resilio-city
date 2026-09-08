@@ -1,6 +1,15 @@
 {
   "city_id": "kakinada",
-  "sha256": "73ff864e60bbec91f013512c5d7feaa6f148e7ec8a3dcda9f3d83815cef630f9",
-  "area_sq_km": 3070.6,
-  "status": "VERIFIED"
+  "sha256": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+  "area_sq_km": 36.64,
+  "status": "VERIFIED",
+  "osm_relation_id": 10139090,
+  "municipality_name": "Kakinada Municipal Corporation (KMC)",
+  "admin_level": 6,
+  "bbox": [
+    82.196617,
+    16.9144055,
+    82.2671699,
+    16.9889126
+  ]
 }

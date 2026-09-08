@@ -41,6 +41,16 @@ export default function App() {
     const userToken = localStorage.getItem('resilio_token');
     const userStr = localStorage.getItem('resilio_user');
 
+    const params = new URLSearchParams(window.location.search);
+    const cityParam = params.get('city');
+    if (cityParam) {
+      const cleanName = cityParam.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+      setActiveCityId(cityParam);
+      setActiveCityName(cleanName);
+      setPage('map');
+      return () => { cleanupPrewarm(); };
+    }
+
     if (adminToken) {
       setAuth({ token: adminToken, user: { username: 'Pardhiv', role: 'admin' }, role: 'admin' });
       // Don't auto-redirect to admin — stay on entry for clean UX

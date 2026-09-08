@@ -5,39 +5,39 @@
   "snapshot_version": "4.0.0-snapshot",
   "status": "READY",
   "source": "OSM_BULK_ROAD_INGESTION",
-  "feature_count": 42391,
-  "raw_size_bytes": 28419052,
-  "compressed_size_bytes": 1808778,
-  "raw_sha256": "a2a082eeb642be40aeb460430900b6e5c0bed0e36a136ee362c102ec84d5cd3f",
-  "compressed_sha256": "9c0310a73d2fdd55410d3617577af21b0855ba86ae8e3c88ecf50b70f1e61164",
-  "center_lat": 16.9437385,
-  "center_lon": 82.23506069999999,
+  "feature_count": 7514,
+  "raw_size_bytes": 4892168,
+  "compressed_size_bytes": 312780,
+  "raw_sha256": "f9a85822c52286559bee203ca5ef4344d86b4206ae1f2bc8032e793b80ef11a7",
+  "compressed_sha256": "9dad27fb84f29655cbd923e4f037b75767ccef9b53156a96380670601508dae3",
+  "center_lat": 16.95165905,
+  "center_lon": 82.23189345,
   "bbox": [
-    16.7637385,
-    82.0550607,
-    17.123738499999998,
-    82.4150607
+    82.196617,
+    16.9144055,
+    82.2671699,
+    16.9889126
   ],
   "fit_bounds": [
     [
-      82.0550607,
-      16.7637385
+      82.196617,
+      16.9144055
     ],
     [
-      82.4150607,
-      17.123738499999998
+      82.2671699,
+      16.9889126
     ]
   ],
-  "total_roads": 42391,
+  "total_roads": 7514,
   "total_nodes": 32475,
   "road_source": "OSM_BULK_ROAD_INGESTION",
   "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "MUNICIPAL_BOUNDARIES",
-  "boundary_hash": "73ff864e60bbec91f013512c5d7feaa6f148e7ec8a3dcda9f3d83815cef630f9",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_hash": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
   "baseline_metrics": {
-    "health_score": 10,
-    "mean_rci": 74,
-    "high_risk_roads_count": 42391,
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 601,
     "critical_corridors_count": 0
   },
   "emergency_services": [
@@ -487,5 +487,19 @@
   "display_file_size_bytes": 1808778,
   "simulation_file_size_bytes": 76651306,
   "is_large_city": true,
-  "created_at": "2026-09-08T06:11:22.290Z"
+  "created_at": "2026-09-08T06:11:22.290Z",
+  "boundary_source_id": 10139090,
+  "boundary_metadata": {
+    "boundary_hash": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+    "sha256": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+    "area_sq_km": 36.64,
+    "bbox": [
+      82.196617,
+      16.9144055,
+      82.2671699,
+      16.9889126
+    ],
+    "osm_relation_id": 10139090
+  },
+  "boundary_area_sq_km": 36.64
 }

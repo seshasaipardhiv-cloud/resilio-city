@@ -150,6 +150,26 @@ export class FutureCityPipeline {
 
     const areaDiffPct = expectedArea > 0 ? Number((((calcArea - expectedArea) / expectedArea) * 100).toFixed(2)) : 0;
 
+    // Absolute Municipal Corporation Scale Guard:
+    // Reject any boundary > 750 km² (unless Delhi NCT) as regional district/revenue boundary
+    const isSpecialMegaMetro = ['delhi', 'nova_delhi'].includes(cityId);
+    if (calcArea > (isSpecialMegaMetro ? 1500 : 750)) {
+      return {
+        success: false,
+        city_id: cityId,
+        status: 'REJECTED',
+        reason: `CITY REGISTRATION REJECTED: Entity area of ${calcArea} km² exceeds maximum municipal corporation threshold (750 km²). This indicates a regional Revenue District, Taluk, or County, NOT an Urban Local Body.`,
+        validation_diagnostics: {
+          admin_level_valid: false,
+          area_sanity_check: false,
+          geometry_valid: true,
+          calculated_area_sq_km: calcArea,
+          expected_area_sq_km: expectedArea,
+          area_difference_pct: areaDiffPct,
+        }
+      };
+    }
+
     // Reject if calculated area deviates wildly from expected area (> +400% indicates full regional district/tehsil)
     if (expectedArea > 0 && calcArea > expectedArea * 5) {
       return {

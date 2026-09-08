@@ -107,7 +107,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   });
   const [hazard, setHazard]           = useState('Flood');
   const [intensity, setIntensity]     = useState(0.5);
-  const [budget, setBudget]           = useState(5000000);
+  const [budget, setBudget]           = useState(50000000);
   const [simHistory, setSimHistory]   = useState<any[]>([]);
   const [toast, setToast]             = useState<{msg: string; type: 'info'|'success'|'warning'|'error'}>({msg:'', type:'info'});
   const [simRunning, setSim]          = useState(false);
@@ -746,6 +746,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       let emergencyData: any[] = [];
       let geoProfileData = null;
       let boundaryData = null;
+      let bdryMetadataObj: any = geo.data?.boundary_metadata || null;
 
       try {
         const ana = await axios.get(`${API}/city/analysis`);
@@ -765,7 +766,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }
         } catch { /* geo profile fallback */ }
         // Fetch administrative boundary polygon from OSM cache
-        let bdryMetadataObj = geo.data?.boundary_metadata || null;
         try {
           const bdry = await axios.get(`${API}/city/${cityId}/boundary`, { timeout: 15000 });
           if (bdry.data?.boundary_geometry) {
@@ -1974,14 +1974,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <div style={{ marginBottom: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
                 <label style={{ fontSize: 11, color: 'rgba(160,200,230,0.6)', fontWeight: 600 }}>Repair Budget</label>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#00ff9d', fontFamily: 'Space Grotesk' }}>₹{(budget/1e6).toFixed(1)} Cr</span>
+                <span style={{ fontSize: 13, fontWeight: 800, color: '#00ff9d', fontFamily: 'Space Grotesk' }}>₹{(budget/1e7).toFixed(1)} Cr</span>
               </div>
               <div style={{ position: 'relative', height: 24, display: 'flex', alignItems: 'center', marginBottom: 4 }}>
                 <div style={{ position: 'absolute', width: '100%', height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 6, pointerEvents: 'none' }}>
-                  <div style={{ width: `${((budget - 1000000) / 49000000) * 100}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
+                  <div style={{ width: `${Math.min(100, Math.max(0, ((budget - 10000000) / 90000000) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
                 </div>
                 <input
-                  type="range" min="1000000" max="50000000" step="1000000" value={budget}
+                  type="range" min="10000000" max="100000000" step="5000000" value={budget}
                   onChange={e => setBudget(Number(e.target.value))}
                   style={{ width: '100%', margin: 0, opacity: 0, cursor: 'pointer', position: 'relative', zIndex: 5, height: 24 }}
                 />
