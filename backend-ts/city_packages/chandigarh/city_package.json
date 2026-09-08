@@ -1,0 +1,72 @@
+{
+  "city_id": "chandigarh",
+  "official_name": "Chandigarh",
+  "entity_name": "Municipal Corporation Chandigarh",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Municipal Corporation Chandigarh",
+  "municipality_type": "Municipal Corporation",
+  "state": "Chandigarh UT",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1184741,
+  "boundary_hash": "8dd118d3b6705dcf85c31dcf724fa4dc6591eeb6284766cd85d16ba4be956dae",
+  "boundary_area": 116.53,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 23435,
+  "inside_count": 23189,
+  "crossing_count": 244,
+  "outside_count": 2,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:49.595Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1184741",
+    "source_id": 1184741,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 116.53,
+    "bbox": [
+      76.7049857,
+      30.664974,
+      76.849028,
+      30.7949512
+    ],
+    "sha256": "8dd118d3b6705dcf85c31dcf724fa4dc6591eeb6284766cd85d16ba4be956dae",
+    "retrieved_at": "2026-09-06T20:07:10Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 23435,
+    "node_count": 20880,
+    "inside_count": 23189,
+    "crossing_count": 244,
+    "outside_count": 2,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/chandigarh.geojson.gz",
+    "simulation_snapshot": "city_snapshots/chandigarh.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:49.596Z"
+  },
+  "fit_bounds": [
+    [
+      76.7049857,
+      30.664974
+    ],
+    [
+      76.849028,
+      30.7949512
+    ]
+  ],
+  "center_lat": 30.7299626,
+  "center_lon": 76.77700684999999,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Chandigarh UT Municipal Grid"
+}

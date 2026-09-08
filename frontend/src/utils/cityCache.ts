@@ -99,7 +99,7 @@ export function setCachedCity(
     geography: geography || null,
     boundary: boundary || null,
     boundaryMetadata: boundaryMetadata || null,
-    source: source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass'),
+    source: source || 'Authoritative Municipal Network',
     viewport: viewport || null,
     timestamp: Date.now()
   };

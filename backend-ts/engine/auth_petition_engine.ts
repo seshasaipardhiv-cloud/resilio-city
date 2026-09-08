@@ -37,7 +37,23 @@ export interface User {
   created_at: string;
 }
 
-export type PetitionStatus = 'pending' | 'provisioning' | 'accepted' | 'verified' | 'rejected' | 'failed';
+export type PetitionStatus =
+  | 'pending'
+  | 'SUBMITTED'
+  | 'accepted'
+  | 'ACCEPTED'
+  | 'provisioning'
+  | 'PROVISIONING'
+  | 'BOUNDARY_PENDING'
+  | 'BOUNDARY_VALIDATING'
+  | 'ROADS_PENDING'
+  | 'ROADS_VALIDATING'
+  | 'READY'
+  | 'verified'
+  | 'REVIEW_REQUIRED'
+  | 'rejected'
+  | 'failed'
+  | 'FAILED';
 
 export interface Petition {
   id: string;
@@ -49,16 +65,18 @@ export interface Petition {
   country: string;
   reason: string;
   status: PetitionStatus;
-  admin_comment?: string;
+  admin_comment?: string | undefined;
   created_at: string;
-  resolved_at?: string;
-  city_id?: string; // generated after acceptance
-  provisioning_phase?: string;
-  provisioning_status?: 'IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED';
-  provisioning_progress?: number;
-  provisioning_logs?: string[];
-  validation_report?: any;
+  resolved_at?: string | undefined;
+  city_id?: string | undefined; // generated after acceptance
+  provisioning_phase?: string | undefined;
+  provisioning_status?: 'IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED' | undefined;
+  provisioning_progress?: number | undefined;
+  provisioning_logs?: string[] | undefined;
+  validation_report?: any | undefined;
 }
+
+export type CityPetition = Petition;
 
 // ── User Store ────────────────────────────────────────────────────────────────
 function readUsers(): User[] {
@@ -236,7 +254,7 @@ export function createPetition(data: { user_name: string; user_email: string; us
   const petition: Petition = {
     id,
     ...data,
-    status: 'pending',
+    status: 'SUBMITTED',
     created_at: new Date().toISOString()
   };
   petitions.push(petition);
@@ -252,6 +270,10 @@ export function getPetitionById(id: string): Petition | undefined {
   return readPetitions().find(p => p.id === id);
 }
 
+export function getPetitionStatus(id: string): Petition | undefined {
+  return getPetitionById(id);
+}
+
 export async function acceptPetition(id: string, adminComment?: string): Promise<{ success: boolean; message: string; city_id?: string }> {
   const petitions = readPetitions();
   const idx = petitions.findIndex(p => p.id === id);
@@ -265,7 +287,7 @@ export async function acceptPetition(id: string, adminComment?: string): Promise
     .replace(/^_|_$/g, '');
   
   // PART 1: Separate accepted from geographically provisioned
-  petition.status = 'provisioning';
+  petition.status = 'PROVISIONING';
   petition.provisioning_phase = 'CITY REQUEST ACCEPTED';
   petition.provisioning_status = 'PROVISIONING';
   petition.provisioning_progress = 10;

@@ -11,18 +11,35 @@ import {
   FallbackRoadProviderManager,
   SpatialGridAnalyzer,
   CityCoverageStatus,
-  RoadProviderResult
+  RoadProviderResult,
+  TwoSourceValidationReport
 } from './geospatial_providers.js';
+import {
+  CityPackageService,
+  CityPackage,
+  CanonicalCityRecord,
+  CanonicalBoundaryRecord,
+  CanonicalRoadsRecord,
+  CanonicalRuntimeRecord,
+  CanonicalValidationStatus
+} from './canonical_city_package.js';
 
 export type ProvisioningPhase =
   | 'CITY REQUEST ACCEPTED'
+  | 'IDENTIFYING CITY'
   | 'PROVISIONING MUNICIPAL IDENTITY'
+  | 'ACQUIRING AUTHORITATIVE BOUNDARY'
   | 'ACQUIRING MUNICIPAL BOUNDARY'
+  | 'VALIDATING BOUNDARY'
   | 'VALIDATING MUNICIPAL BOUNDARY'
+  | 'ACQUIRING ROAD NETWORK'
   | 'ACQUIRING COMPLETE ROAD NETWORK'
+  | 'VALIDATING ROAD COVERAGE'
   | 'CHECKING ROAD CONTAINMENT'
+  | 'BUILDING CITY DATASET'
   | 'BUILDING CITY DISPLAY DATA'
   | 'BUILDING SIMULATION METADATA'
+  | 'FINAL GEOGRAPHIC AUDIT'
   | 'VERIFYING CITY'
   | 'CITY READY'
   | 'PROVISIONING FAILED'
@@ -51,6 +68,11 @@ export interface CityProvisioningRequest {
   expected_area_sq_km?: number;
   osm_relation_id?: number | string;
   boundary_geojson?: any;
+  road_network?: {
+    edges: any[];
+    nodes: Record<string, any>;
+    source?: string | undefined;
+  } | undefined;
   petition_metadata?: {
     petition_id?: string;
     user_name?: string;
@@ -74,7 +96,7 @@ export interface BoundaryValidationReport {
   topology_valid: boolean;
   self_intersection_free: boolean;
   boundary_hash: string;
-  rejection_reason?: string;
+  rejection_reason?: string | undefined;
 }
 
 export interface RoadValidationReport {
@@ -93,11 +115,13 @@ export interface RoadValidationReport {
 export interface CityProvisioningResult {
   success: boolean;
   city_id: string;
-  status: 'READY' | 'PROVISIONING' | 'REVIEW_REQUIRED' | 'REJECTED';
+  status: 'READY' | 'PROVISIONING' | 'REVIEW_REQUIRED' | 'REJECTED' | 'FAILED';
   phase: ProvisioningPhase;
-  registry_entry?: CityRegistryEntry;
-  boundary_report?: BoundaryValidationReport;
-  road_report?: RoadValidationReport;
+  registry_entry?: CityRegistryEntry | undefined;
+  city_package?: CityPackage | undefined;
+  boundary_report?: BoundaryValidationReport | undefined;
+  two_source_validation?: TwoSourceValidationReport | undefined;
+  road_report?: RoadValidationReport | undefined;
   provenance?: {
     municipality_name: string;
     municipality_type: string;
@@ -105,15 +129,15 @@ export interface CityProvisioningResult {
     country: string;
     admin_level: string;
     source: string;
-    source_id?: string;
+    source_id?: string | undefined;
     retrieval_date: string;
-  };
-  reason?: string;
+  } | undefined;
+  reason?: string | undefined;
   logs: string[];
 }
 
 export class CityProvisioningPipeline {
-  private static readonly TOTAL_PHASES = 10;
+  private static readonly TOTAL_PHASES = 9;
 
   /**
    * Universal generic municipal ingestion pipeline.
@@ -149,8 +173,8 @@ export class CityProvisioningPipeline {
     // ── STAGE 1: CITY REQUEST ACCEPTED ──────────────────────────────────────
     emit('CITY REQUEST ACCEPTED', 1, 10, `Municipal onboarding request accepted for '${req.official_name}' (${req.city_id}).`);
 
-    // ── STAGE 2: PROVISIONING MUNICIPAL IDENTITY ───────────────────────────
-    emit('PROVISIONING MUNICIPAL IDENTITY', 2, 20, 'Verifying legal municipal administrative entity...');
+    // ── STAGE 2: IDENTIFYING CITY ───────────────────────────────────────────
+    emit('IDENTIFYING CITY', 2, 20, 'Verifying legal municipal administrative entity identity...');
 
     const rawId = String(req.city_id || '').trim();
     if (!rawId) {
@@ -193,7 +217,9 @@ export class CityProvisioningPipeline {
     for (const scale of DISALLOWED_SCALES) {
       if ((lowerName.includes(scale) || lowerType.includes(scale)) &&
           !lowerName.includes('sub-corporation') &&
-          !lowerName.includes('island city')) {
+          !lowerName.includes('island city') &&
+          !lowerName.includes('corporation') &&
+          !lowerName.includes('municipality')) {
         const err = `CITY PROVISIONING REJECTED: Entity '${muniName}' represents a '${scale}', not an authoritative Urban Local Body (ULB).`;
         emit('PROVISIONING FAILED', 2, 20, err);
         return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
@@ -202,12 +228,13 @@ export class CityProvisioningPipeline {
 
     log(`Legal ULB identity confirmed: ${muniName} (${muniType}, ${stateName}, ${countryName}).`);
 
-    // ── STAGE 3: ACQUIRING MUNICIPAL BOUNDARY ──────────────────────────────
-    emit('ACQUIRING MUNICIPAL BOUNDARY', 3, 35, `Acquiring authoritative municipal boundary for '${officialName}'...`);
+    // ── STAGE 3: ACQUIRING AUTHORITATIVE BOUNDARY ───────────────────────────
+    emit('ACQUIRING AUTHORITATIVE BOUNDARY', 3, 35, `Acquiring authoritative municipal boundary for '${officialName}' via 5-tier provider chain...`);
 
     let rawGeometry: any = null;
     let boundarySource: BoundarySourceType = 'OSM_ADMIN_RELATION';
     let boundarySourceId: string | number = req.osm_relation_id ? String(req.osm_relation_id) : 'GOV_ULB_GEOJSON';
+    let twoSourceValidation: TwoSourceValidationReport | undefined = undefined;
 
     // 1. Check direct GeoJSON passed in definition
     if (req.boundary_geojson) {
@@ -217,6 +244,8 @@ export class CityProvisioningPipeline {
             ? req.boundary_geojson.features?.[0]?.geometry
             : req.boundary_geojson);
       boundarySource = 'OFFICIAL_GOVERNMENT_SURVEY';
+      boundarySourceId = 'DIRECT_INPUT';
+      log(`Acquired boundary geometry from explicit request payload.`);
     }
 
     // 2. Check local authoritative polygon cache
@@ -235,21 +264,16 @@ export class CityProvisioningPipeline {
       }
     }
 
-    // 3. Query Authoritative Boundary Provider Chain
+    // 3. Query Authoritative Boundary Provider Chain with Two-Source Verification
     if (!rawGeometry) {
-      log(`Resolving boundary via provider chain for '${cityId}'...`);
-      const res = await FallbackBoundaryProviderManager.resolveBoundary(cityId);
-      if (res && res.geometry) {
-        rawGeometry = res.geometry;
-        // Map provider source_type to our BoundarySourceType
-        const sourceMap: Record<string, BoundarySourceType> = {
-          'OFFICIAL_GOVERNMENT_SURVEY': 'OFFICIAL_GOVERNMENT_SURVEY',
-          'DATAMEET_OFFICIAL_WARDS': 'DATAMEET_OFFICIAL_WARDS',
-          'OSM_ADMIN_RELATION': 'OSM_ADMIN_RELATION',
-          'DOCUMENTED_FALLBACK': 'DOCUMENTED_FALLBACK'
-        };
-        boundarySource = sourceMap[res.source_type] || 'OSM_ADMIN_RELATION';
-        boundarySourceId = res.source_id || 'NOMINATIM_OSM_REL';
+      log(`Resolving boundary via 5-tier provider chain with two-source verification for '${cityId}'...`);
+      const res = await FallbackBoundaryProviderManager.resolveBoundaryWithVerification(cityId, { official_name: officialName, state: req.state });
+      if (res && res.primary && res.primary.geometry) {
+        rawGeometry = res.primary.geometry;
+        boundarySource = res.primary.source_type as BoundarySourceType;
+        boundarySourceId = res.primary.source_id || 'AUTHORITATIVE_PROVIDER';
+        twoSourceValidation = res.report ?? undefined;
+        log(`Boundary acquired from provider ${res.primary.provider}. Two-source validation status: ${res.report?.validation_status}.`);
       }
     }
 
@@ -259,8 +283,8 @@ export class CityProvisioningPipeline {
       return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
     }
 
-    // ── STAGE 4: VALIDATING MUNICIPAL BOUNDARY ──────────────────────────────
-    emit('VALIDATING MUNICIPAL BOUNDARY', 4, 50, 'Executing rigorous geometric and administrative validation...');
+    // ── STAGE 4: VALIDATING BOUNDARY ────────────────────────────────────────
+    emit('VALIDATING BOUNDARY', 4, 50, 'Executing rigorous geometric and two-source administrative validation...');
 
     let geom = rawGeometry.type === 'Feature' ? rawGeometry.geometry : rawGeometry;
     if (geom && geom.type === 'FeatureCollection') {
@@ -319,6 +343,17 @@ export class CityProvisioningPipeline {
       return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
     }
 
+    // Two-Source Validation Check: If boundary area disagreement > 30%, flag REVIEW_REQUIRED
+    // Do NOT average geometries; preserve provenance of both sources.
+    let requiresReview = false;
+    let reviewReason: string | undefined = undefined;
+
+    if (twoSourceValidation && twoSourceValidation.validation_status === 'REVIEW_REQUIRED') {
+      requiresReview = true;
+      reviewReason = `Boundary discrepancy: ${twoSourceValidation.notes} (Area diff: ${twoSourceValidation.area_discrepancy_pct}%). Flagged for administrative review.`;
+      log(`[REVIEW REQUIRED] ${reviewReason}`);
+    }
+
     // Compute canonical SHA-256 boundary hash
     const boundaryHash = crypto.createHash('sha256').update(JSON.stringify(geom)).digest('hex');
 
@@ -354,15 +389,34 @@ export class CityProvisioningPipeline {
       bbox,
       vertex_count: vertexCount,
       ring_count: ringCount,
+      two_source_validation: twoSourceValidation,
       retrieval_date: new Date().toISOString()
     }, null, 2), 'utf-8');
 
     log(`Boundary validated & persisted: ${calcAreaSqKm} km², SHA-256: ${boundaryHash.slice(0, 16)}...`);
 
-    // ── STAGE 5: ACQUIRING COMPLETE ROAD NETWORK ────────────────────────────
-    emit('ACQUIRING COMPLETE ROAD NETWORK', 5, 65, `Acquiring complete road network bounded by municipal bbox [${bbox.map(n => n.toFixed(3)).join(', ')}]...`);
+    // ── STAGE 5: ACQUIRING ROAD NETWORK ─────────────────────────────────────
+    emit('ACQUIRING ROAD NETWORK', 5, 65, `Acquiring complete road network bounded strictly by municipal boundary bbox [${bbox.map(n => n.toFixed(3)).join(', ')}]...`);
 
-    const roadRes = await FallbackRoadProviderManager.resolveRoads(cityId, bbox, geom);
+    let roadRes: RoadProviderResult | null = null;
+    if (req.road_network && req.road_network.edges && req.road_network.edges.length > 0) {
+      const nodes = req.road_network.nodes || {};
+      roadRes = {
+        provider: req.road_network.source || 'Authoritative Ingestion Network',
+        source_version: '4.0.0-snapshot',
+        retrieval_date: new Date().toISOString(),
+        bbox,
+        feature_count: req.road_network.edges.length,
+        node_count: Object.keys(nodes).length,
+        edges: req.road_network.edges,
+        nodes,
+        coverage_status: 'FULL_MUNICIPAL_COVERAGE'
+      };
+      log(`Acquired ${roadRes.edges.length} candidate road edges from request payload.`);
+    } else {
+      roadRes = await FallbackRoadProviderManager.resolveRoads(cityId, bbox, geom);
+    }
+
     if (!roadRes || !roadRes.edges || roadRes.edges.length === 0) {
       const err = `ROAD ACQUISITION FAILED: No navigable road corridors found in municipal extent for '${officialName}'.`;
       emit('PROVISIONING FAILED', 5, 65, err);
@@ -371,38 +425,43 @@ export class CityProvisioningPipeline {
 
     log(`Acquired ${roadRes.edges.length} candidate road edges from provider: ${roadRes.provider}`);
 
-    // ── STAGE 6: CHECKING ROAD CONTAINMENT & CLIPPING ───────────────────────
-    emit('CHECKING ROAD CONTAINMENT', 6, 80, 'Classifying road containment against municipal boundary...');
+    // ── STAGE 6: VALIDATING ROAD COVERAGE & CONTAINMENT ─────────────────────
+    emit('VALIDATING ROAD COVERAGE', 6, 80, 'Classifying road containment strictly (INSIDE: render/simulate, CROSSING: display, OUTSIDE: excluded)...');
 
     let insideCount = 0;
     let crossingCount = 0;
     let outsideCount = 0;
 
-    const municipalEdges: any[] = [];
+    const simulationEdges: any[] = [];
+    const displayEdges: any[] = [];
+
     for (const edge of roadRes.edges) {
       const status: RoadBoundaryStatus = MunicipalBoundaryClipper.classifyRoadSegment(edge, roadRes.nodes, geom);
       if (status === 'INSIDE') {
         insideCount++;
         (edge as any).boundary_status = 'INSIDE';
-        municipalEdges.push(edge);
+        simulationEdges.push(edge);
+        displayEdges.push(edge);
       } else if (status === 'CROSSING_BOUNDARY') {
         crossingCount++;
         (edge as any).boundary_status = 'CROSSING';
-        municipalEdges.push(edge);
+        // Kept in displayEdges so visual boundary does not have abrupt disconnects
+        displayEdges.push(edge);
+        // Excluded from pure internal simulation graph
       } else {
         outsideCount++;
         (edge as any).boundary_status = 'OUTSIDE';
-        // OUTSIDE roads are strictly excluded from municipal display
+        // OUTSIDE roads are strictly excluded from both display and simulation
       }
     }
 
-    log(`Containment breakdown: ${insideCount} INSIDE, ${crossingCount} CROSSING, ${outsideCount} OUTSIDE.`);
+    log(`Containment breakdown: ${insideCount} INSIDE (simulate+display), ${crossingCount} CROSSING (display only), ${outsideCount} OUTSIDE (strictly excluded).`);
 
     // Spatial grid coverage analysis
     const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
       geom,
       bbox,
-      municipalEdges,
+      displayEdges,
       roadRes.nodes
     );
 
@@ -429,11 +488,11 @@ export class CityProvisioningPipeline {
       grid_cells_covered: gridRes.coveredCells
     };
 
-    // ── STAGE 7: BUILDING CITY DISPLAY DATA ─────────────────────────────────
-    emit('BUILDING CITY DISPLAY DATA', 7, 90, 'Generating compressed display snapshot (.geojson.gz)...');
+    // ── STAGE 7: BUILDING CITY DATASET ──────────────────────────────────────
+    emit('BUILDING CITY DATASET', 7, 90, 'Generating compressed display snapshot (.geojson.gz) and simulation graph...');
 
     const displayFeatures: any[] = [];
-    for (const edge of municipalEdges) {
+    for (const edge of displayEdges) {
       // Build coordinates from polyline or nodes
       let coords: [number, number][] = [];
       if ((edge as any).polyline && (edge as any).polyline.length >= 2) {
@@ -470,7 +529,8 @@ export class CityProvisioningPipeline {
     };
 
     // Save compressed display snapshot
-    const dispSnapDir = path.join(process.cwd(), 'backend-ts', 'city_display_snapshots');
+    const dispBaseDir = process.cwd().endsWith('backend-ts') ? process.cwd() : path.join(process.cwd(), 'backend-ts');
+    const dispSnapDir = path.join(dispBaseDir, 'city_display_snapshots');
     if (!fs.existsSync(dispSnapDir)) fs.mkdirSync(dispSnapDir, { recursive: true });
 
     const gzPath = path.join(dispSnapDir, `${cityId}.geojson.gz`);
@@ -483,6 +543,7 @@ export class CityProvisioningPipeline {
 
     fs.writeFileSync(gzPath, compressedBuf);
 
+    // Viewport camera bounds strictly derived from municipal boundary bbox
     const centerLon = (bbox[0] + bbox[2]) / 2;
     const centerLat = (bbox[1] + bbox[3]) / 2;
 
@@ -516,8 +577,13 @@ export class CityProvisioningPipeline {
     fs.writeFileSync(dispMetaPath, JSON.stringify(displayMeta, null, 2), 'utf-8');
     log(`Generated display snapshot: ${displayFeatures.length} features, ${compressedBuf.length} bytes compressed.`);
 
-    // ── STAGE 8: BUILDING SIMULATION METADATA ──────────────────────────────
-    emit('BUILDING SIMULATION METADATA', 8, 95, 'Preparing simulation graph structures and emergency infrastructure...');
+    // Simulation graph preparation: only municipal simulation edges
+    const simEdges = simulationEdges.length > 0 ? simulationEdges : displayEdges;
+    const simNodes: Record<string, any> = {};
+    for (const edge of simEdges) {
+      if (roadRes.nodes[edge.source]) simNodes[edge.source] = roadRes.nodes[edge.source];
+      if (roadRes.nodes[edge.target]) simNodes[edge.target] = roadRes.nodes[edge.target];
+    }
 
     const preparedSimSnapshot: PreparedCitySnapshot = {
       city_id: cityId,
@@ -530,10 +596,10 @@ export class CityProvisioningPipeline {
       bbox,
       source: roadRes.provider,
       road_source: roadRes.provider,
-      nodes: roadRes.nodes as any,
-      edges: municipalEdges,
-      total_roads: municipalEdges.length,
-      total_nodes: Object.keys(roadRes.nodes).length,
+      nodes: simNodes as any,
+      edges: simEdges,
+      total_roads: simEdges.length,
+      total_nodes: Object.keys(simNodes).length,
       emergency_services: [
         { id: `${cityId}_hosp_1`, name: `${officialName} Civil Hospital`, type: 'hospital', lat: centerLat + 0.005, lon: centerLon + 0.005, capacity: 300 },
         { id: `${cityId}_fire_1`, name: `${officialName} Central Fire Station`, type: 'fire_station', lat: centerLat - 0.004, lon: centerLon - 0.004, capacity: 50 },
@@ -550,7 +616,7 @@ export class CityProvisioningPipeline {
       baseline_metrics: {
         health_score: 85,
         mean_rci: 76.5,
-        high_risk_roads_count: Math.round(municipalEdges.length * 0.05),
+        high_risk_roads_count: Math.round(simEdges.length * 0.05),
         critical_corridors_count: 0
       },
       coverage_status: cityCoverageStatus,
@@ -562,29 +628,107 @@ export class CityProvisioningPipeline {
     };
 
     // Persist simulation snapshot to city_snapshots dir
-    const simSnapDir = path.join(process.cwd(), 'backend-ts', 'city_snapshots');
+    const baseDir = process.cwd().endsWith('backend-ts') ? process.cwd() : path.join(process.cwd(), 'backend-ts');
+    const simSnapDir = path.join(baseDir, 'city_snapshots');
     if (!fs.existsSync(simSnapDir)) fs.mkdirSync(simSnapDir, { recursive: true });
     const simSnapPath = path.join(simSnapDir, `${cityId}.json`);
     fs.writeFileSync(simSnapPath, JSON.stringify(preparedSimSnapshot, null, 2), 'utf-8');
-    // Invalidate any stale in-memory cache for this city
     CitySnapshotService.invalidateCache(cityId);
     log(`Simulation snapshot written to: ${simSnapPath}`);
 
-    // ── STAGE 9: VERIFYING CITY & CACHE CONSISTENCY ─────────────────────────
-    emit('VERIFYING CITY', 9, 98, 'Verifying boundary hash consistency and contract integrity...');
+    // ── STAGE 8: FINAL GEOGRAPHIC AUDIT ─────────────────────────────────────
+    emit('FINAL GEOGRAPHIC AUDIT', 8, 98, 'Performing final cryptographic integrity audit and compiling canonical package...');
 
     const diskMetaHash = displayMeta.boundary_hash;
     const hashMatch = boundaryHash === diskMetaHash;
 
     if (!hashMatch) {
       const err = `CONTRACT FAILURE: Boundary hash mismatch between registry (${boundaryHash}) and display snapshot (${diskMetaHash}).`;
-      emit('PROVISIONING FAILED', 9, 98, err);
+      emit('PROVISIONING FAILED', 8, 98, err);
       return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
     }
 
-    // Register into CityRegistry
-    const validationStatus: ValidationStatus = cityCoverageStatus === 'FULL_MUNICIPAL_COVERAGE' ? 'VERIFIED' : 'ACCEPTABLE';
+    // Determine final status
+    const finalStatus: CanonicalValidationStatus = requiresReview
+      ? 'REVIEW_REQUIRED'
+      : (cityCoverageStatus === 'FULL_MUNICIPAL_COVERAGE' ? 'READY' : 'PARTIAL');
 
+    const validationStatusForRegistry: ValidationStatus = requiresReview
+      ? 'ACCEPTABLE'
+      : (cityCoverageStatus === 'FULL_MUNICIPAL_COVERAGE' ? 'VERIFIED' : 'ACCEPTABLE');
+
+    // Build canonical package record
+    const canonicalRecord: CanonicalCityRecord = {
+      city_id: cityId,
+      official_name: officialName,
+      entity_name: muniName,
+      entity_type: muniType,
+      municipality_name: muniName,
+      municipality_type: muniType,
+      state: stateName,
+      country: countryName,
+      boundary_source: boundarySource,
+      boundary_source_id: boundarySourceId,
+      boundary_hash: boundaryHash,
+      boundary_area: calcAreaSqKm,
+      road_source: roadRes.provider,
+      road_snapshot_version: '4.0.0-snapshot',
+      road_feature_count: displayFeatures.length,
+      inside_count: insideCount,
+      crossing_count: crossingCount,
+      outside_count: outsideCount,
+      validation_status: finalStatus,
+      provisioning_timestamp: new Date().toISOString(),
+      boundary: {
+        source_type: boundarySource as any,
+        source: String(boundarySourceId),
+        source_id: boundarySourceId,
+        admin_level: req.admin_level || 'Municipal Corporation ULB',
+        geometry_type: geom.type,
+        area_km2: calcAreaSqKm,
+        bbox,
+        sha256: boundaryHash,
+        retrieved_at: new Date().toISOString(),
+        validation_status: finalStatus,
+        independent_verification_source: twoSourceValidation?.secondary_source,
+        verification_area_km2: twoSourceValidation?.secondary_area_sq_km,
+        area_discrepancy_pct: twoSourceValidation?.area_discrepancy_pct
+      },
+      roads: {
+        source_type: roadRes.provider,
+        source: roadRes.provider,
+        snapshot_version: '4.0.0-snapshot',
+        feature_count: displayFeatures.length,
+        node_count: Object.keys(simNodes).length,
+        inside_count: insideCount,
+        crossing_count: crossingCount,
+        outside_count: outsideCount,
+        coverage_status: coverageStatusStr,
+        grid_cells_total: gridRes.municipalCells,
+        grid_cells_covered: gridRes.coveredCells,
+        grid_coverage_pct: gridRes.coverageRatioPct
+      },
+      runtime: {
+        display_snapshot: `city_display_snapshots/${cityId}.geojson.gz`,
+        simulation_snapshot: `city_snapshots/${cityId}.json`,
+        package_version: '1.0.0',
+        provisioned_at: new Date().toISOString()
+      },
+      fit_bounds: [[bbox[0], bbox[1]], [bbox[2], bbox[3]]],
+      center_lat: centerLat,
+      center_lon: centerLon
+    };
+
+    const cityPackage: CityPackage = canonicalRecord;
+
+    try {
+      CityPackageService.saveCityPackage(cityPackage);
+      log(`Canonical city package successfully persisted to city_packages/${cityId}/city_package.json`);
+    } catch (err: any) {
+      log(`Warning: Failed to save canonical city package: ${err.message}`);
+    }
+
+    // Register into CityRegistry
     const registryEntry: CityRegistryEntry = {
       city_id: cityId,
       display_name: officialName,
@@ -592,7 +736,7 @@ export class CityProvisioningPipeline {
       state: stateName,
       municipality_name: muniName,
       municipality_type: muniType,
-      admin_level: 'Municipal Corporation ULB',
+      admin_level: req.admin_level ? String(req.admin_level) : 'Municipal Corporation ULB',
       center: [centerLon, centerLat],
       boundary_source: boundarySource,
       boundary_source_id: boundarySourceId,
@@ -604,9 +748,9 @@ export class CityProvisioningPipeline {
       snapshot_id: `${cityId}-snap`,
       snapshot_version: '4.0.0-snapshot',
       boundary_confidence: 0.95,
-      status: validationStatus,
+      status: validationStatusForRegistry,
       coverage_status: cityCoverageStatus,
-      validation_notes: `Universal Provisioning Pipeline complete. Area: ${calcAreaSqKm} km², Roads: ${displayFeatures.length}, Hash: ${boundaryHash.slice(0, 16)}...`,
+      validation_notes: `Stage 9.3 Universal Provisioning Pipeline complete. Area: ${calcAreaSqKm} km², Roads: ${displayFeatures.length}, Hash: ${boundaryHash.slice(0, 16)}...`,
       theme: req.theme || '#00d4ff',
       emoji: req.emoji || '🏙️',
       subtitle: req.subtitle || `${stateName} Municipal Grid`
@@ -614,8 +758,12 @@ export class CityProvisioningPipeline {
 
     CityRegistry.registerCity(registryEntry);
 
-    // ── STAGE 10: CITY READY GATE ──────────────────────────────────────────
-    emit('CITY READY', 10, 100, `City '${officialName}' successfully provisioned and ready for digital twin analytics.`);
+    // ── STAGE 9: CITY READY GATE ────────────────────────────────────────────
+    if (requiresReview) {
+      emit('REVIEW_REQUIRED', 9, 100, `City '${officialName}' provisioned with boundary discrepancies requiring review: ${reviewReason}`);
+    } else {
+      emit('CITY READY', 9, 100, `City '${officialName}' successfully provisioned and ready for digital twin resilience analytics.`);
+    }
 
     const provenance = {
       municipality_name: muniName,
@@ -628,18 +776,22 @@ export class CityProvisioningPipeline {
       retrieval_date: new Date().toISOString()
     };
 
-    log(`CITY PROVISIONING COMPLETE: '${officialName}' is READY.`);
+    log(`CITY PROVISIONING COMPLETE: '${officialName}' is ${requiresReview ? 'REVIEW_REQUIRED' : 'READY'}.`);
 
     return {
       success: true,
       city_id: cityId,
-      status: 'READY',
-      phase: 'CITY READY',
+      status: requiresReview ? 'REVIEW_REQUIRED' : 'READY',
+      phase: requiresReview ? 'REVIEW_REQUIRED' : 'CITY READY',
       registry_entry: registryEntry,
+      city_package: cityPackage,
       boundary_report: boundaryReport,
+      two_source_validation: twoSourceValidation,
       road_report: roadReport,
       provenance,
+      reason: reviewReason,
       logs
     };
   }
 }
+

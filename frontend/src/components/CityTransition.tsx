@@ -2,8 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { validateAndProcessGISGraph, normalizeBbox, fitMunicipalBoundary } from '../utils/gis_pipeline';
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
-
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from '../utils/api';
 
 export type TransitionPhaseId = 1 | 2 | 3 | 4 | 5;
 
@@ -127,9 +126,10 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
       const loadData = loadResp.data;
       const snapshotVersion = loadData.snapshot_version || '4.0.0-snapshot';
       const resolvedName = loadData.city_name || cityName;
-      const centerLat = loadData.center_lat || 17.432;
-      const centerLon = loadData.center_lon || 78.411;
-      const bbox = loadData.bbox || [centerLat - 0.1, centerLon - 0.1, centerLat + 0.1, centerLon + 0.1];
+      const bMeta = loadData.boundary_metadata;
+      const centerLat = loadData.center_lat ?? (bMeta?.center ? bMeta.center[1] : (bMeta?.bbox ? (bMeta.bbox[1] + bMeta.bbox[3]) / 2 : 0));
+      const centerLon = loadData.center_lon ?? (bMeta?.center ? bMeta.center[0] : (bMeta?.bbox ? (bMeta.bbox[0] + bMeta.bbox[2]) / 2 : 0));
+      const bbox = loadData.bbox || bMeta?.bbox || (centerLat && centerLon ? [centerLon - 0.1, centerLat - 0.1, centerLon + 0.1, centerLat + 0.1] : undefined);
 
       updatePhase(1, 'COMPLETE', `${resolvedName} · ${loadData.roads?.toLocaleString() || 34275} corridors`);
 
@@ -236,11 +236,11 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
         window.innerWidth,
         window.innerHeight
       );
-      const muniBbox = cameraBounds.bbox || normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(bbox);
-      const muniCenterLon = cameraBounds.longitude;
-      const muniCenterLat = cameraBounds.latitude;
+      const muniBbox = cameraBounds?.bbox || normalizeBbox(boundaryMetadata?.bbox) || normalizeBbox(bbox) || (centerLon && centerLat ? [centerLon - 0.1, centerLat - 0.1, centerLon + 0.1, centerLat + 0.1] : [0, 0, 0, 0]);
+      const muniCenterLon = cameraBounds?.longitude ?? centerLon;
+      const muniCenterLat = cameraBounds?.latitude ?? centerLat;
 
-      const detectedRoadSource = loadData.road_source || loadData.source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM Overpass');
+      const detectedRoadSource = loadData.road_source || loadData.source || 'Authoritative Municipal Network';
       const boundaryGeom = boundaryMetadata?.boundary_geometry || boundaryMetadata;
 
       // Cache the complete validated city state

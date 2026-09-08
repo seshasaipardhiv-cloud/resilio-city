@@ -1,0 +1,72 @@
+{
+  "city_id": "shimla",
+  "official_name": "Shimla",
+  "entity_name": "Shimla Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Shimla Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "India",
+  "country": "India",
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "DISK_CACHE_shimla",
+  "boundary_hash": "b7e665b9f375e178942280fbae1b38c7acf6c974efa24c0ad54ce7e1fbf692c6",
+  "boundary_area": 5130.11,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 5038,
+  "inside_count": 4972,
+  "crossing_count": 66,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T17:24:42.294Z",
+  "boundary": {
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "DISK_CACHE_shimla",
+    "source_id": "DISK_CACHE_shimla",
+    "admin_level": "Municipal Corporation ULB",
+    "geometry_type": "Polygon",
+    "area_km2": 5130.11,
+    "bbox": [
+      76.9888719,
+      30.7640334,
+      78.3171097,
+      31.7140399
+    ],
+    "sha256": "b7e665b9f375e178942280fbae1b38c7acf6c974efa24c0ad54ce7e1fbf692c6",
+    "retrieved_at": "2026-09-08T12:43:05.309Z",
+    "validation_status": "PARTIAL"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 5038,
+    "node_count": 4819,
+    "inside_count": 4972,
+    "crossing_count": 66,
+    "outside_count": 0,
+    "coverage_status": "TRUNCATED",
+    "grid_coverage_pct": 12.3
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/shimla.geojson.gz",
+    "simulation_snapshot": "city_snapshots/shimla.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:42.295Z"
+  },
+  "fit_bounds": [
+    [
+      76.9888719,
+      30.7640334
+    ],
+    [
+      78.3171097,
+      31.7140399
+    ]
+  ],
+  "center_lat": 31.23903665,
+  "center_lon": 77.6529908,
+  "theme": "#00d4ff",
+  "emoji": "🏙️",
+  "subtitle": "India Municipal Grid"
+}

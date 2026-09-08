@@ -1,0 +1,72 @@
+{
+  "city_id": "ghaziabad",
+  "official_name": "Ghaziabad",
+  "entity_name": "Ghaziabad Municipal Corporation (Nagar Nigam Ghaziabad)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Ghaziabad Municipal Corporation (Nagar Nigam Ghaziabad)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Ghaziabad (Esri Living Atlas)",
+  "boundary_hash": "a15bd4e67b6360ea59c818669324fe10f55bf74557982237958b4b80b54ac63d",
+  "boundary_area": 187.32,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 50404,
+  "inside_count": 49651,
+  "crossing_count": 752,
+  "outside_count": 1,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:12.301Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Ghaziabad (Esri Living Atlas)",
+    "source_id": "Town: Ghaziabad (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 187.32,
+    "bbox": [
+      77.31626515686561,
+      28.607695086945636,
+      77.51938022268988,
+      28.763987073062054
+    ],
+    "sha256": "a15bd4e67b6360ea59c818669324fe10f55bf74557982237958b4b80b54ac63d",
+    "retrieved_at": "2026-09-06T20:14:51Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 50404,
+    "node_count": 44352,
+    "inside_count": 49651,
+    "crossing_count": 752,
+    "outside_count": 1,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.9
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/ghaziabad.geojson.gz",
+    "simulation_snapshot": "city_snapshots/ghaziabad.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:12.306Z"
+  },
+  "fit_bounds": [
+    [
+      77.31626515686561,
+      28.607695086945636
+    ],
+    [
+      77.51938022268988,
+      28.763987073062054
+    ]
+  ],
+  "center_lat": 28.685841080003847,
+  "center_lon": 77.41782268977775,
+  "theme": "#78909c",
+  "emoji": "🏢",
+  "subtitle": "National Capital Region Industrial Hub"
+}

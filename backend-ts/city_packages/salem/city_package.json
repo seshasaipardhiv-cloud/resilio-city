@@ -1,0 +1,72 @@
+{
+  "city_id": "salem",
+  "official_name": "Salem",
+  "entity_name": "Salem City Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Salem City Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 10322213,
+  "boundary_hash": "61823f24b9caebf42f36bc5918360cd0ad057402b7ec42b95f247c2939647c06",
+  "boundary_area": 294.76,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 12388,
+  "inside_count": 12163,
+  "crossing_count": 225,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T17:24:41.834Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "10322213",
+    "source_id": 10322213,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 294.76,
+    "bbox": [
+      78.1101107,
+      11.5374474,
+      78.3186149,
+      11.7836934
+    ],
+    "sha256": "61823f24b9caebf42f36bc5918360cd0ad057402b7ec42b95f247c2939647c06",
+    "retrieved_at": "2026-09-08T13:10:57.737Z",
+    "validation_status": "PARTIAL"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 12388,
+    "node_count": 9935,
+    "inside_count": 12163,
+    "crossing_count": 225,
+    "outside_count": 0,
+    "coverage_status": "TRUNCATED",
+    "grid_coverage_pct": 32.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/salem.geojson.gz",
+    "simulation_snapshot": "city_snapshots/salem.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:41.835Z"
+  },
+  "fit_bounds": [
+    [
+      78.1101107,
+      11.5374474
+    ],
+    [
+      78.3186149,
+      11.7836934
+    ]
+  ],
+  "center_lat": 11.660570400000001,
+  "center_lon": 78.2143628,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Tamil Nadu Municipal Grid"
+}

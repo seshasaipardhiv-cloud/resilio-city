@@ -1,0 +1,72 @@
+{
+  "city_id": "pune",
+  "official_name": "Pune",
+  "entity_name": "Pune Municipal Corporation (PMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Pune Municipal Corporation (PMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Pune (Esri Living Atlas / DataMeet)",
+  "boundary_hash": "ea48df509778cab12425ea2e20b0868035cd416d1d0c9dd3fe9679e0168b6d18",
+  "boundary_area": 563.94,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 93351,
+  "inside_count": 92924,
+  "crossing_count": 423,
+  "outside_count": 4,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:40.187Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Pune (Esri Living Atlas / DataMeet)",
+    "source_id": "Town: Pune (Esri Living Atlas / DataMeet)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 563.94,
+    "bbox": [
+      73.73018616786503,
+      18.38521233743815,
+      74.0190615657926,
+      18.645660075594634
+    ],
+    "sha256": "ea48df509778cab12425ea2e20b0868035cd416d1d0c9dd3fe9679e0168b6d18",
+    "retrieved_at": "2026-09-06T19:52:58Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 93351,
+    "node_count": 98372,
+    "inside_count": 92924,
+    "crossing_count": 423,
+    "outside_count": 4,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 94.4
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/pune.geojson.gz",
+    "simulation_snapshot": "city_snapshots/pune.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:40.199Z"
+  },
+  "fit_bounds": [
+    [
+      73.73018616786503,
+      18.38521233743815
+    ],
+    [
+      74.0190615657926,
+      18.645660075594634
+    ]
+  ],
+  "center_lat": 18.51543620651639,
+  "center_lon": 73.87462386682881,
+  "theme": "#7e57c2",
+  "emoji": "🎓",
+  "subtitle": "Maharashtra Cultural & Tech Capital"
+}

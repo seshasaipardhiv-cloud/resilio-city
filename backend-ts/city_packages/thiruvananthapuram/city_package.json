@@ -1,0 +1,72 @@
+{
+  "city_id": "thiruvananthapuram",
+  "official_name": "Thiruvananthapuram",
+  "entity_name": "Thiruvananthapuram Municipal Corporation",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Thiruvananthapuram Municipal Corporation",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Kerala",
+  "country": "India",
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "LSGI_Code: C01001 (Kerala LSGD)",
+  "boundary_hash": "715cb97065563073a77c2f1905bdd0df62b503e9d2e571afe15f110252062ea1",
+  "boundary_area": 215.97,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 79432,
+  "inside_count": 50028,
+  "crossing_count": 390,
+  "outside_count": 29014,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:52.826Z",
+  "boundary": {
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "LSGI_Code: C01001 (Kerala LSGD)",
+    "source_id": "LSGI_Code: C01001 (Kerala LSGD)",
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 215.97,
+    "bbox": [
+      76.8548155,
+      8.3613521,
+      77.0224428,
+      8.6092182
+    ],
+    "sha256": "715cb97065563073a77c2f1905bdd0df62b503e9d2e571afe15f110252062ea1",
+    "retrieved_at": "2026-09-06T13:48:24.203Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 79432,
+    "node_count": 67675,
+    "inside_count": 50028,
+    "crossing_count": 390,
+    "outside_count": 29014,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/thiruvananthapuram.geojson.gz",
+    "simulation_snapshot": "city_snapshots/thiruvananthapuram.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:52.834Z"
+  },
+  "fit_bounds": [
+    [
+      76.8548155,
+      8.3613521
+    ],
+    [
+      77.0224428,
+      8.6092182
+    ]
+  ],
+  "center_lat": 8.48528515,
+  "center_lon": 76.93862915,
+  "theme": "#26a69a",
+  "emoji": "🌴",
+  "subtitle": "Kerala Capital Coastal Grid"
+}

@@ -16,8 +16,9 @@ import { GeographicIntelligenceEngine } from './engine/geographic_intelligence.j
 import { CascadeSimulationEngine } from './engine/cascade_engine.js';
 import {
   registerUser, loginUser, loginAdmin, verifyToken, getTokenFromHeader,
-  createPetition, getAllPetitions, getPetitionById, acceptPetition, rejectPetition
+  createPetition, getAllPetitions, getPetitionById, getPetitionStatus, acceptPetition, rejectPetition, updatePetitionProvisioning
 } from './engine/auth_petition_engine.js';
+import { CityProvisioningPipeline } from './engine/city_provisioning_pipeline.js';
 import { resolveDynamicMunicipality as _resolveDynamic } from './engine/municipal_boundaries.js';
 import { CitySnapshotService } from './engine/city_snapshot_service.js';
 import { calculateEmergencyDispatchMatrix, getFacilitiesForMunicipality } from './engine/emergency_intelligence.js';
@@ -106,7 +107,16 @@ function damageTypeForHazard(hazard: string, noiseVal: number): string {
 
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
 app.get('/health', (_req: Request, res: Response): void => {
-  res.json({ status: 'ok', server: 'Resilio City TS API v2.0', activeCity: activeCity?.city_id ?? null, ts: Date.now() });
+  res.json({
+    status: 'ok',
+    service: 'resilio-city',
+    version: '4.0.0',
+    commit: process.env.RENDER_GIT_COMMIT || 'local-dev',
+    registry_version: '2026.09-v1',
+    server: 'Resilio City TS API v4.0',
+    activeCity: activeCity?.city_id ?? null,
+    ts: Date.now()
+  });
 });
 
 app.get(['/api/admin/metrics', '/admin/metrics'], (_req: Request, res: Response): void => {
@@ -1630,16 +1640,72 @@ app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<v
   const petitionId = String(req.params['id'] || '');
   const result = await acceptPetition(petitionId, admin_comment);
   if (result.success && result.city_id) {
-    // Trigger background city ingestion
     const petition = getPetitionById(petitionId);
     if (petition) {
-      console.log(`[Admin] Triggering OSM ingestion for newly approved city: ${petition.city_name} (${result.city_id})`);
-      resolveDynamicMunicipality(result.city_id, petition.city_name).then(() => {
-        console.log(`[Admin] Dynamic boundary resolved for ${petition.city_name}`);
-      }).catch((e: any) => console.warn(`[Admin] Background city resolution note: ${e.message}`));
+      console.log(`[Admin] Triggering Universal City Provisioning Pipeline for newly approved city: ${petition.city_name} (${result.city_id})`);
+      CityProvisioningPipeline.provisionCity({
+        city_id: result.city_id,
+        official_name: petition.city_name,
+        state: petition.state,
+        country: petition.country,
+        petition_metadata: {
+          petition_id: petition.id,
+          user_name: petition.user_name,
+          user_email: petition.user_email,
+          reason: petition.reason
+        }
+      }, (update) => {
+        updatePetitionProvisioning(petitionId, {
+          provisioning_phase: update.phase,
+          provisioning_progress: update.progress_pct,
+          log: `[${update.phase}] ${update.message}`,
+          status: update.phase === 'CITY READY' ? 'verified' : (update.phase === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' as any : 'provisioning')
+        });
+      }).then((provResult) => {
+        console.log(`[Admin] Provisioning completed for ${petition.city_name}: ${provResult.status}`);
+        if (provResult.status === 'READY') {
+          updatePetitionProvisioning(petitionId, {
+            status: 'READY',
+            provisioning_status: 'READY',
+            provisioning_progress: 100,
+            report: provResult.boundary_report
+          });
+        } else if (provResult.status === 'REVIEW_REQUIRED') {
+          updatePetitionProvisioning(petitionId, {
+            status: 'REVIEW_REQUIRED',
+            provisioning_status: 'REVIEW_REQUIRED',
+            provisioning_progress: 100,
+            report: provResult.two_source_validation
+          });
+        } else {
+          updatePetitionProvisioning(petitionId, {
+            status: 'failed',
+            provisioning_status: 'FAILED',
+            log: provResult.reason || 'Provisioning failed.'
+          });
+        }
+      }).catch((e: any) => {
+        console.warn(`[Admin] Background provisioning error for ${petition.city_name}: ${e.message}`);
+        updatePetitionProvisioning(petitionId, {
+          status: 'failed',
+          provisioning_status: 'FAILED',
+          log: `Error: ${e.message}`
+        });
+      });
     }
   }
   res.status(result.success ? 200 : 404).json(result);
+});
+
+// GET /petitions/:id/status — get petition status and real-time provisioning progress
+app.get('/petitions/:id/status', (req: Request, res: Response): void => {
+  const petitionId = String(req.params['id'] || '');
+  const petition = getPetitionStatus(petitionId);
+  if (!petition) {
+    res.status(404).json({ success: false, message: 'Petition not found' });
+    return;
+  }
+  res.json({ success: true, petition });
 });
 
 // POST /petitions/:id/reject — admin reject a petition

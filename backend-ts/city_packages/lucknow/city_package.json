@@ -1,0 +1,72 @@
+{
+  "city_id": "lucknow",
+  "official_name": "Lucknow",
+  "entity_name": "Lucknow Municipal Corporation (LMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Lucknow Municipal Corporation (LMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Lucknow (Esri Living Atlas / DataMeet)",
+  "boundary_hash": "95e91c3b9c45c036d9e658e2d74ed11eed3bf8e3bab042a6660cb7f35a898956",
+  "boundary_area": 288.44,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 122692,
+  "inside_count": 88716,
+  "crossing_count": 552,
+  "outside_count": 33424,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:29.445Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Lucknow (Esri Living Atlas / DataMeet)",
+    "source_id": "Town: Lucknow (Esri Living Atlas / DataMeet)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 288.44,
+    "bbox": [
+      80.83410049467928,
+      26.74611562844422,
+      81.05268473115575,
+      26.94596682176371
+    ],
+    "sha256": "95e91c3b9c45c036d9e658e2d74ed11eed3bf8e3bab042a6660cb7f35a898956",
+    "retrieved_at": "2026-09-06T13:47:59.680Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 122692,
+    "node_count": 91866,
+    "inside_count": 88716,
+    "crossing_count": 552,
+    "outside_count": 33424,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.3
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/lucknow.geojson.gz",
+    "simulation_snapshot": "city_snapshots/lucknow.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:29.455Z"
+  },
+  "fit_bounds": [
+    [
+      80.83410049467928,
+      26.74611562844422
+    ],
+    [
+      81.05268473115575,
+      26.94596682176371
+    ]
+  ],
+  "center_lat": 26.846041225103967,
+  "center_lon": 80.9433926129175,
+  "theme": "#ab47bc",
+  "emoji": "🏰",
+  "subtitle": "Uttar Pradesh Capital Heritage Grid"
+}

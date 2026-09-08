@@ -9,8 +9,7 @@ import { validateAndProcessGISGraph, fitBounds, fitMunicipalCamera, fitMunicipal
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
 import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
-
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from '../utils/api';
 
 interface Props {
   cityId: string;
@@ -428,8 +427,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
   }, [navStart, navEnd, routeMode, cityId, showToast, emergencySvcs.length]);
 
-  const [viewState, setViewState] = useState({
-    longitude: 77.2090, latitude: 28.6139, zoom: 12.5, pitch: 52, bearing: -12,
+  const [viewState, setViewState] = useState(() => {
+    const initLon = preloadedData?.center?.[0] || preloadedData?.validated?.centerLon || initialCached?.validated?.centerLon || 0;
+    const initLat = preloadedData?.center?.[1] || preloadedData?.validated?.centerLat || initialCached?.validated?.centerLat || 0;
+    return {
+      longitude: initLon,
+      latitude: initLat,
+      zoom: 12.5,
+      pitch: 52,
+      bearing: -12,
+    };
   });
 
   // ── Animate dotted road dash offset ───────────────────────────────────────
@@ -494,15 +501,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         window.innerWidth,
         window.innerHeight
       );
-      setViewState(v => ({
-        ...v,
-        longitude: bounds.longitude,
-        latitude: bounds.latitude,
-        zoom: bounds.zoom,
-        pitch: bounds.pitch,
-        bearing: bounds.bearing,
-        transitionDuration: 800
-      } as any));
+      if (bounds) {
+        setViewState(v => ({
+          ...v,
+          longitude: bounds.longitude,
+          latitude: bounds.latitude,
+          zoom: bounds.zoom,
+          pitch: bounds.pitch,
+          bearing: bounds.bearing,
+          transitionDuration: 800
+        } as any));
+      } else if (preloadedData.validated?.centerLon && preloadedData.validated?.centerLat) {
+        setViewState(v => ({
+          ...v,
+          longitude: preloadedData.validated.centerLon,
+          latitude: preloadedData.validated.centerLat,
+          zoom: 12.5,
+          transitionDuration: 800
+        } as any));
+      }
 
       if (!threeEngineRef.current) {
         threeEngineRef.current = new ThreeGISRendererEngine(window.innerWidth, window.innerHeight);
@@ -518,7 +535,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         center: [preloadedData.validated.centerLon, preloadedData.validated.centerLat],
         backendStatus: 'ONLINE (Atomic City Transition)',
         geometryStatus: `RESTORED (${preloadedData.validated.skippedCount || 0} anomalies skipped)`,
-        source: preloadedData.roadSource || preloadedData.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass')
+        source: preloadedData.roadSource || preloadedData.source || 'Authoritative Ingestion'
       });
 
       if (preloadedData.analysis) setAnalysis(preloadedData.analysis);
@@ -560,15 +577,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         window.innerWidth,
         window.innerHeight
       );
-      setViewState(v => ({
-        ...v,
-        longitude: bounds.longitude,
-        latitude: bounds.latitude,
-        zoom: bounds.zoom,
-        pitch: bounds.pitch,
-        bearing: bounds.bearing,
-        transitionDuration: 800
-      } as any));
+      if (bounds) {
+        setViewState(v => ({
+          ...v,
+          longitude: bounds.longitude,
+          latitude: bounds.latitude,
+          zoom: bounds.zoom,
+          pitch: bounds.pitch,
+          bearing: bounds.bearing,
+          transitionDuration: 800
+        } as any));
+      } else if (cached.validated?.centerLon && cached.validated?.centerLat) {
+        setViewState(v => ({
+          ...v,
+          longitude: cached.validated.centerLon,
+          latitude: cached.validated.centerLat,
+          zoom: 12.5,
+          transitionDuration: 800
+        } as any));
+      }
 
       if (!threeEngineRef.current) {
         threeEngineRef.current = new ThreeGISRendererEngine(window.innerWidth, window.innerHeight);
@@ -584,7 +611,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         center: [cached.validated.centerLon, cached.validated.centerLat],
         backendStatus: 'ONLINE (Instant Client Cache)',
         geometryStatus: `RESTORED (${cached.validated.skippedCount} anomalies skipped)`,
-        source: cached.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass')
+        source: cached.source || 'Authoritative Ingestion'
       });
 
       if (cached.analysis) {
@@ -633,8 +660,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         message: 'Ingesting verified OpenStreetMap polyline road network...'
       }));
 
-      const geo = await axios.get(`${API}/city`, { timeout: 180000 });
-      console.log(`[STAGE 3: Backend Response] Received data payload. Status: ${geo.status}, Features Count: ${geo.data?.features?.length ?? 0}`);
+      let geo: any;
+      try {
+        geo = await axios.get(`${API}/city/${cityId}/geojson`, { timeout: 180000 });
+      } catch {
+        geo = await axios.get(`${API}/city`, { timeout: 180000 });
+      }
+      console.log(`[STAGE 3: Backend Response] Received data payload for ${cityId}. Status: ${geo.status}, Features Count: ${geo.data?.features?.length ?? 0}`);
 
       setLoadMsg('Parsing geometry...');
       const rawFeatures = geo.data?.features ?? [];
@@ -691,15 +723,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         window.innerWidth,
         window.innerHeight
       );
-      setViewState(v => ({
-        ...v,
-        longitude: bounds.longitude,
-        latitude: bounds.latitude,
-        zoom: bounds.zoom,
-        pitch: bounds.pitch,
-        bearing: bounds.bearing,
-        transitionDuration: 1800
-      } as any));
+      if (bounds) {
+        setViewState(v => ({
+          ...v,
+          longitude: bounds.longitude,
+          latitude: bounds.latitude,
+          zoom: bounds.zoom,
+          pitch: bounds.pitch,
+          bearing: bounds.bearing,
+          transitionDuration: 1800
+        } as any));
+      } else if (validated?.centerLon && validated?.centerLat) {
+        setViewState(v => ({
+          ...v,
+          longitude: validated.centerLon,
+          latitude: validated.centerLat,
+          zoom: 12.5,
+          transitionDuration: 1800
+        } as any));
+      }
 
       // Initialize Three.js Safety & Production Lighting Engine (STEP 9, 11, 14)
       if (!threeEngineRef.current) {
@@ -710,7 +752,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       }
       await threeEngineRef.current.buildRoadGeometryAsync(validated.validRoads, validated.centerLon, validated.centerLat);
 
-      const detectedSource = geo.data?.road_source || geo.data?.source || (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass');
+      const detectedSource = geo.data?.road_source || geo.data?.source || 'Authoritative Ingestion';
       setPipelineStats({
         roadCount: validated.validRoads.length,
         nodeCount: validated.nodeCount,
@@ -2188,7 +2230,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   { label: 'Roads Loaded', value: pipelineStats.roadCount.toLocaleString(), col: '#00ff9d' },
                   { label: 'Junctions', value: pipelineStats.nodeCount.toLocaleString(), col: '#00ff9d' },
                   { label: 'City', value: cityName.split('(')[0].trim(), col: '#fff' },
-                  { label: 'Source', value: pipelineStats.source ? (pipelineStats.source.includes('Overture') ? 'Overture Transportation' : pipelineStats.source.includes('Overpass') ? 'OSM Overpass' : pipelineStats.source) : (cityId === 'techno_hyderabad' ? 'Overture Transportation' : 'OSM Overpass'), col: '#fff' },
+                  { label: 'Source', value: pipelineStats.source ? (pipelineStats.source.includes('Overture') ? 'Overture Transportation' : pipelineStats.source.includes('Overpass') ? 'OSM Overpass' : pipelineStats.source) : 'Authoritative Ingestion', col: '#fff' },
                   { label: 'Lon', value: (viewState as any).longitude?.toFixed(5) ?? '–', col: '#ffd93d' },
                   { label: 'Lat', value: (viewState as any).latitude?.toFixed(5) ?? '–', col: '#ffd93d' },
                   { label: 'Pitch', value: ((viewState as any).pitch?.toFixed(0) ?? '55') + '°', col: '#aaa' },

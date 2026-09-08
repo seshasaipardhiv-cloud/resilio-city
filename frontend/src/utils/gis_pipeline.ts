@@ -159,11 +159,9 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
   let lon = (minLon + maxLon) / 2;
   let lat = (minLat + maxLat) / 2;
 
-  // Never leave camera at (0,0,0)
+  // Warn if center coordinates are invalid
   if (lon === 0 && lat === 0) {
-    lon = 77.2090; // safe fallback
-    lat = 28.6139;
-    console.warn('[STEP 4 WARNING] Computed center was (0,0,0). Forced camera repositioning to safe non-zero coordinate.');
+    console.warn('[Camera Viewport WARNING] Computed center was (0,0,0). Boundary geometry required.');
   }
 
   const lonDiff = Math.max(0.005, Math.abs(maxLon - minLon));
@@ -303,7 +301,7 @@ export function fitMunicipalBoundary(
   cityBoundary: any,
   width = typeof window !== 'undefined' ? window.innerWidth : 1280,
   height = typeof window !== 'undefined' ? window.innerHeight : 720
-): CameraBounds {
+): CameraBounds | null {
   const paths = extractBoundaryPaths(cityBoundary);
   if (paths.length > 0) {
     let minLon = 180, maxLon = -180, minLat = 90, maxLat = -90;
@@ -326,7 +324,8 @@ export function fitMunicipalBoundary(
     return fitBounds(normBbox[0], normBbox[1], normBbox[2], normBbox[3], width, height);
   }
 
-  return fitBounds(78.2387, 17.2916, 78.6224, 17.5608, width, height);
+  // STAGE 9.3: EXPLICIT UNAVAILABLE STATE (Zero arbitrary city coordinate fallback)
+  return null;
 }
 
 /**
@@ -338,18 +337,17 @@ export function fitMunicipalCamera(
   validatedRoads?: any,
   width = typeof window !== 'undefined' ? window.innerWidth : 1280,
   height = typeof window !== 'undefined' ? window.innerHeight : 720
-): CameraBounds {
+): CameraBounds | null {
   if (boundaryMetadata) {
-    return fitMunicipalBoundary(boundaryMetadata, width, height);
+    const b = fitMunicipalBoundary(boundaryMetadata, width, height);
+    if (b) return b;
   }
   const muniBbox = normalizeBbox(fallbackBbox);
   if (muniBbox) {
     return fitBounds(muniBbox[0], muniBbox[1], muniBbox[2], muniBbox[3], width, height);
   }
-  if (validatedRoads?.minLon != null && validatedRoads?.minLat != null && validatedRoads?.maxLon != null && validatedRoads?.maxLat != null) {
-    return fitBounds(validatedRoads.minLon, validatedRoads.minLat, validatedRoads.maxLon, validatedRoads.maxLat, width, height);
-  }
-  return fitBounds(77.2090, 28.6139, 77.2190, 28.6239, width, height);
+  // STAGE 9.3: EXPLICIT UNAVAILABLE STATE (Zero road-network fallback, boundary required)
+  return null;
 }
 
 // ── STEP 9, 11, 14: Three.js Production Geometry Engine ───────────────────────────────

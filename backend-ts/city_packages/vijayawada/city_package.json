@@ -1,0 +1,72 @@
+{
+  "city_id": "vijayawada",
+  "official_name": "Vijayawada",
+  "entity_name": "Vijayawada Municipal Corporation (VMC)",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Vijayawada Municipal Corporation (VMC)",
+  "municipality_type": "Municipal Corporation",
+  "state": "Andhra Pradesh",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278060,
+  "boundary_hash": "bb3e930b76c34fbfefbf185da0ab6ac57508520635a589bbbe04d03a70116911",
+  "boundary_area": 62.16,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 18590,
+  "inside_count": 18270,
+  "crossing_count": 320,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:57.873Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278060",
+    "source_id": 2278060,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 62.16,
+    "bbox": [
+      80.5866909,
+      16.4783125,
+      80.6840229,
+      16.5844573
+    ],
+    "sha256": "bb3e930b76c34fbfefbf185da0ab6ac57508520635a589bbbe04d03a70116911",
+    "retrieved_at": "2026-09-06T13:51:46.848Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 18590,
+    "node_count": 13871,
+    "inside_count": 18270,
+    "crossing_count": 320,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 92.4
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/vijayawada.geojson.gz",
+    "simulation_snapshot": "city_snapshots/vijayawada.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:57.875Z"
+  },
+  "fit_bounds": [
+    [
+      80.5866909,
+      16.4783125
+    ],
+    [
+      80.6840229,
+      16.5844573
+    ]
+  ],
+  "center_lat": 16.5313849,
+  "center_lon": 80.6353569,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Andhra Pradesh Municipal Grid"
+}

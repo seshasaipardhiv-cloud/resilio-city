@@ -1,5 +1,6 @@
 import { REAL_CITIES_TOPOLOGY, RawCityNode } from "./google_maps_topology_data.js";
 import { GeometryBuilderEngine } from "./geometry_builder.js";
+import { CityRegistry } from "./city_registry.js";
 
 /**
  * Google Maps Platform Telematics & Metadata Loader
@@ -130,6 +131,23 @@ export async function loadGoogleMapsCity(cityId: string): Promise<GoogleCityNetw
     console.log(`[Google Maps Platform Telematics Engine] Loaded metadata profile for ${cityId} (${topology.name}). ZERO GEOMETRY MODIFIED.`);
     return buildGoogleCityNetwork(cityId, topology);
   }
-  const defaultTop = REAL_CITIES_TOPOLOGY["techno_hyderabad"] || REAL_CITIES_TOPOLOGY["nova_delhi"]!;
-  return buildGoogleCityNetwork(cityId, defaultTop);
+  const reg = CityRegistry.getCity(cityId);
+  if (reg) {
+    const dynamicTop = {
+      name: reg.display_name,
+      center: { lat: reg.center[1], lng: reg.center[0] },
+      bounds: {
+        north: reg.boundary_bbox[3],
+        south: reg.boundary_bbox[1],
+        east: reg.boundary_bbox[2],
+        west: reg.boundary_bbox[0]
+      },
+      zoom: 12,
+      critical_nodes: [],
+      major_arterials: []
+    };
+    return buildGoogleCityNetwork(cityId, dynamicTop as any);
+  }
+
+  throw new Error(`CITY GEOGRAPHY NOT YET AVAILABLE: '${cityId}' has no verified municipal boundary or topology.`);
 }

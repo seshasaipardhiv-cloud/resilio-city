@@ -1,0 +1,72 @@
+{
+  "city_id": "tiruchirappalli",
+  "official_name": "Tiruchirappalli",
+  "entity_name": "Tiruchirappalli City Municipal Corporation",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Tiruchirappalli City Municipal Corporation",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1553009,
+  "boundary_hash": "72ade70e3b7414ee88caad760e6e7bfd165cd72cdeb51cdb0e94d0cbe67a7f42",
+  "boundary_area": 153.31,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 24929,
+  "inside_count": 24708,
+  "crossing_count": 221,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:53.076Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1553009",
+    "source_id": 1553009,
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 153.31,
+    "bbox": [
+      78.6306621,
+      10.7273005,
+      78.7835251,
+      10.8805108
+    ],
+    "sha256": "72ade70e3b7414ee88caad760e6e7bfd165cd72cdeb51cdb0e94d0cbe67a7f42",
+    "retrieved_at": "2026-09-06T20:28:20Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 24929,
+    "node_count": 20654,
+    "inside_count": 24708,
+    "crossing_count": 221,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.7
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/tiruchirappalli.geojson.gz",
+    "simulation_snapshot": "city_snapshots/tiruchirappalli.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:53.078Z"
+  },
+  "fit_bounds": [
+    [
+      78.6306621,
+      10.7273005
+    ],
+    [
+      78.7835251,
+      10.8805108
+    ]
+  ],
+  "center_lat": 10.80390565,
+  "center_lon": 78.70709360000001,
+  "theme": "#ff7043",
+  "emoji": "🛕",
+  "subtitle": "Tamil Nadu Kaveri Delta Engineering Hub"
+}

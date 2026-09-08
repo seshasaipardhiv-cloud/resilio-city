@@ -1,0 +1,72 @@
+{
+  "city_id": "agra",
+  "official_name": "Agra",
+  "entity_name": "Agra Municipal Corporation (Nagar Nigam Agra)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Agra Municipal Corporation (Nagar Nigam Agra)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Agra (Smart Cities Mission / Esri Living Atlas)",
+  "boundary_hash": "8785f27a62789b0a58f41526a85163dce037a89f67f7d03326f6dfa3030a117d",
+  "boundary_area": 133.24,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 41969,
+  "inside_count": 25681,
+  "crossing_count": 312,
+  "outside_count": 15976,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:36.322Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Agra (Smart Cities Mission / Esri Living Atlas)",
+    "source_id": "Town: Agra (Smart Cities Mission / Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 133.24,
+    "bbox": [
+      77.93905669504063,
+      27.117449578978334,
+      78.11854747565427,
+      27.25931054724707
+    ],
+    "sha256": "8785f27a62789b0a58f41526a85163dce037a89f67f7d03326f6dfa3030a117d",
+    "retrieved_at": "2026-09-07T13:42:34.862Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 41969,
+    "node_count": 32714,
+    "inside_count": 25681,
+    "crossing_count": 312,
+    "outside_count": 15976,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 82.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/agra.geojson.gz",
+    "simulation_snapshot": "city_snapshots/agra.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:36.326Z"
+  },
+  "fit_bounds": [
+    [
+      77.93905669504063,
+      27.117449578978334
+    ],
+    [
+      78.11854747565427,
+      27.25931054724707
+    ]
+  ],
+  "center_lat": 27.188380063112703,
+  "center_lon": 78.02880208534745,
+  "theme": "#ffa726",
+  "emoji": "🕌",
+  "subtitle": "Uttar Pradesh Yamuna Tourism Grid"
+}

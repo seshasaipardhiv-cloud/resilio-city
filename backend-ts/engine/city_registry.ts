@@ -9,10 +9,13 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 import { CityCoverageStatus } from './geospatial_providers.js';
+import { CityPackageService } from './canonical_city_package.js';
 
 export type BoundarySourceType =
   | 'OFFICIAL_GOVERNMENT_SURVEY'
+  | 'VERIFIED_GOOGLE_GEOGRAPHIC'
   | 'DATAMEET_OFFICIAL_WARDS'
+  | 'OTHER_GOVERNMENT_BACKED'
   | 'OSM_ADMIN_RELATION'
   | 'DOCUMENTED_FALLBACK';
 
@@ -245,7 +248,7 @@ export class CityRegistry {
           }
         }
 
-        if (!geom) {
+        if (!geom || status === 'REVIEW_REQUIRED') {
           coverageStatus = 'REVIEW_REQUIRED';
         } else if (hasSnap) {
           if (status === 'PARTIAL' || id === 'coastal_mumbai') {
@@ -300,7 +303,56 @@ export class CityRegistry {
   public static getCity(cityId: string): CityRegistryEntry | null {
     CityRegistry.initializeRegistry();
     const resolved = CityRegistry.normalizeCityId(cityId);
-    return CityRegistry.registry.get(resolved) || CityRegistry.registry.get(cityId) || null;
+    const existing = CityRegistry.registry.get(resolved) || CityRegistry.registry.get(cityId);
+    if (existing) return existing;
+
+    try {
+      const pkg = CityPackageService.loadCityPackage(resolved) || CityPackageService.loadCityPackage(cityId);
+      if (pkg) {
+        const polyDir = CityRegistry.getPolygonCacheDir();
+        let geom: any = null;
+        const polyPath = path.join(polyDir, `${pkg.city_id}.json`);
+        if (fs.existsSync(polyPath)) {
+          try { geom = JSON.parse(fs.readFileSync(polyPath, 'utf-8')); } catch {}
+        }
+
+        const centerLon = pkg.center_lon || (pkg.boundary.bbox[0] + pkg.boundary.bbox[2]) / 2;
+        const centerLat = pkg.center_lat || (pkg.boundary.bbox[1] + pkg.boundary.bbox[3]) / 2;
+
+        const newEntry: CityRegistryEntry = {
+          city_id: pkg.city_id,
+          display_name: pkg.official_name,
+          country: pkg.country || 'India',
+          state: pkg.state || 'India',
+          municipality_name: pkg.municipality_name || pkg.official_name,
+          municipality_type: pkg.municipality_type || 'Municipal Corporation',
+          admin_level: pkg.boundary?.admin_level || 'Municipal Corporation ULB',
+          center: [centerLon, centerLat],
+          boundary_source: (pkg.boundary_source as any) || 'OFFICIAL_GOVERNMENT_SURVEY',
+          boundary_source_id: pkg.boundary_source_id,
+          boundary_version: '2026.09-v1',
+          boundary_geometry: geom,
+          boundary_area: pkg.boundary_area,
+          boundary_bbox: pkg.boundary.bbox,
+          boundary_hash: pkg.boundary_hash,
+          snapshot_id: `${pkg.city_id}-snap`,
+          snapshot_version: pkg.road_snapshot_version || '4.0.0-snapshot',
+          boundary_confidence: 0.95,
+          status: (pkg.validation_status as any) === 'READY' ? 'VERIFIED' : (pkg.validation_status as any) || 'ACCEPTABLE',
+          coverage_status: (pkg.roads.coverage_status as any) === 'COMPLETE' ? 'FULL_MUNICIPAL_COVERAGE' : 'PARTIAL_MUNICIPAL_COVERAGE',
+          validation_notes: `Universal city package loaded for ${pkg.official_name}. Area: ${pkg.boundary_area} km², Roads: ${pkg.road_feature_count}.`,
+          theme: pkg.theme || '#00d4ff',
+          emoji: pkg.emoji || '🏙️',
+          subtitle: pkg.subtitle || `${pkg.state || 'India'} Municipal Grid`
+        };
+        CityRegistry.registry.set(pkg.city_id, newEntry);
+        return newEntry;
+      }
+    } catch {
+      // ignore
+    }
+
+    return null;
   }
 
   public static registerCity(entry: CityRegistryEntry): void {

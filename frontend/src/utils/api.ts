@@ -5,15 +5,20 @@
  */
 
 export const getApiBaseUrl = (): string => {
-  const envUrl = import.meta.env.VITE_API_URL;
+  const envUrl = (import.meta as any).env?.VITE_API_URL;
   if (envUrl && typeof envUrl === 'string' && envUrl.trim() !== '') {
     return envUrl.replace(/\/+$/, '');
   }
 
-  // In production (e.g. Render, static host), NEVER silently point to localhost!
-  if (import.meta.env.PROD) {
-    if (typeof window !== 'undefined' && window.location?.origin) {
-      return window.location.origin.replace(/\/+$/, '');
+  // If running in browser and deployed on Render
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const origin = window.location.origin;
+    if (origin.includes('resilio-city-frontend.onrender.com') || origin.includes('onrender.com')) {
+      return 'https://resilio-city-api.onrender.com';
+    }
+    if ((import.meta as any).env?.PROD) {
+      // In production, do not silently fallback to localhost!
+      return origin.replace(/\/+$/, '');
     }
   }
 

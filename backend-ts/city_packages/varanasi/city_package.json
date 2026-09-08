@@ -1,0 +1,72 @@
+{
+  "city_id": "varanasi",
+  "official_name": "Varanasi",
+  "entity_name": "Varanasi Municipal Corporation (Nagar Nigam Varanasi)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Varanasi Municipal Corporation (Nagar Nigam Varanasi)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Varanasi (Esri Living Atlas)",
+  "boundary_hash": "bb774d86cc1334e78e4810f386aabe0966bb896164bf0d1b20c51bec922bed3f",
+  "boundary_area": 68.48,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 54059,
+  "inside_count": 20675,
+  "crossing_count": 465,
+  "outside_count": 32919,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:57.660Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Varanasi (Esri Living Atlas)",
+    "source_id": "Town: Varanasi (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 68.48,
+    "bbox": [
+      82.92652999143792,
+      25.252230177086815,
+      83.03768500581884,
+      25.391130654524122
+    ],
+    "sha256": "bb774d86cc1334e78e4810f386aabe0966bb896164bf0d1b20c51bec922bed3f",
+    "retrieved_at": "2026-09-06T13:51:40.207Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 54059,
+    "node_count": 44244,
+    "inside_count": 20675,
+    "crossing_count": 465,
+    "outside_count": 32919,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/varanasi.geojson.gz",
+    "simulation_snapshot": "city_snapshots/varanasi.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:57.664Z"
+  },
+  "fit_bounds": [
+    [
+      82.92652999143792,
+      25.252230177086815
+    ],
+    [
+      83.03768500581884,
+      25.391130654524122
+    ]
+  ],
+  "center_lat": 25.321680415805467,
+  "center_lon": 82.98210749862838,
+  "theme": "#ff7043",
+  "emoji": "🕉️",
+  "subtitle": "Uttar Pradesh Ancient Ganga Corridor"
+}

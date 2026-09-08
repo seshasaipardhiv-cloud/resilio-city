@@ -1,0 +1,72 @@
+{
+  "city_id": "ahmedabad",
+  "official_name": "Ahmedabad",
+  "entity_name": "Ahmedabad Municipal Corporation (AMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Ahmedabad Municipal Corporation (AMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Gujarat",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Ahmedabad (Esri Living Atlas / DataMeet)",
+  "boundary_hash": "9d36e94244dab265e235299ffa357f1eeb1f4557560fa03665581f12a6b03919",
+  "boundary_area": 451.72,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 121839,
+  "inside_count": 121294,
+  "crossing_count": 543,
+  "outside_count": 2,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:39.990Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Ahmedabad (Esri Living Atlas / DataMeet)",
+    "source_id": "Town: Ahmedabad (Esri Living Atlas / DataMeet)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 451.72,
+    "bbox": [
+      72.44725292156396,
+      22.914717199068832,
+      72.7013929890256,
+      23.140751309887477
+    ],
+    "sha256": "9d36e94244dab265e235299ffa357f1eeb1f4557560fa03665581f12a6b03919",
+    "retrieved_at": "2026-09-06T19:55:40Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 121839,
+    "node_count": 120509,
+    "inside_count": 121294,
+    "crossing_count": 543,
+    "outside_count": 2,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/ahmedabad.geojson.gz",
+    "simulation_snapshot": "city_snapshots/ahmedabad.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:40.003Z"
+  },
+  "fit_bounds": [
+    [
+      72.44725292156396,
+      22.914717199068832
+    ],
+    [
+      72.7013929890256,
+      23.140751309887477
+    ]
+  ],
+  "center_lat": 23.027734254478155,
+  "center_lon": 72.57432295529478,
+  "theme": "#ef5350",
+  "emoji": "🏛️",
+  "subtitle": "Gujarat Commercial Megacity"
+}

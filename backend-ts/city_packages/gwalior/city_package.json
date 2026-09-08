@@ -1,0 +1,72 @@
+{
+  "city_id": "gwalior",
+  "official_name": "Gwalior",
+  "entity_name": "Gwalior Municipal Corporation (GMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Gwalior Municipal Corporation (GMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Madhya Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Gwalior (Esri Living Atlas)",
+  "boundary_hash": "ede1fd247b250292fa995a713afccbc975a5fd47734c0be14a3de68b274198d9",
+  "boundary_area": 439.66,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 45935,
+  "inside_count": 45697,
+  "crossing_count": 238,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:18.874Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Gwalior (Esri Living Atlas)",
+    "source_id": "Town: Gwalior (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 439.66,
+    "bbox": [
+      78.06215384004506,
+      26.08581564461856,
+      78.33755271926678,
+      26.360886486231806
+    ],
+    "sha256": "ede1fd247b250292fa995a713afccbc975a5fd47734c0be14a3de68b274198d9",
+    "retrieved_at": "2026-09-06T20:19:56Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 45935,
+    "node_count": 42141,
+    "inside_count": 45697,
+    "crossing_count": 238,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 94
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/gwalior.geojson.gz",
+    "simulation_snapshot": "city_snapshots/gwalior.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:18.877Z"
+  },
+  "fit_bounds": [
+    [
+      78.06215384004506,
+      26.08581564461856
+    ],
+    [
+      78.33755271926678,
+      26.360886486231806
+    ]
+  ],
+  "center_lat": 26.223351065425184,
+  "center_lon": 78.19985327965591,
+  "theme": "#ffa726",
+  "emoji": "🏰",
+  "subtitle": "Madhya Pradesh Historic Fortress City"
+}

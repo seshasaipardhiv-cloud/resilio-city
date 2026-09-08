@@ -1,0 +1,72 @@
+{
+  "city_id": "aurangabad",
+  "official_name": "Chhatrapati Sambhajinagar",
+  "entity_name": "Chhatrapati Sambhajinagar Municipal Corporation",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Chhatrapati Sambhajinagar Municipal Corporation",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Chhatrapati Sambhajinagar (Esri Living Atlas)",
+  "boundary_hash": "76a85792b5b6c4ef87ae13350beaa620f1eb6a68c76eff9c1eef03e969c2511c",
+  "boundary_area": 177.4,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 37269,
+  "inside_count": 36986,
+  "crossing_count": 283,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:41.134Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Chhatrapati Sambhajinagar (Esri Living Atlas)",
+    "source_id": "Town: Chhatrapati Sambhajinagar (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 177.4,
+    "bbox": [
+      75.24248691682043,
+      19.799415519032905,
+      75.43925584330321,
+      19.950921083323202
+    ],
+    "sha256": "76a85792b5b6c4ef87ae13350beaa620f1eb6a68c76eff9c1eef03e969c2511c",
+    "retrieved_at": "2026-09-06T20:18:39Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 37269,
+    "node_count": 31877,
+    "inside_count": 36986,
+    "crossing_count": 283,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 91.6
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/aurangabad.geojson.gz",
+    "simulation_snapshot": "city_snapshots/aurangabad.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:41.137Z"
+  },
+  "fit_bounds": [
+    [
+      75.24248691682043,
+      19.799415519032905
+    ],
+    [
+      75.43925584330321,
+      19.950921083323202
+    ]
+  ],
+  "center_lat": 19.875168301178054,
+  "center_lon": 75.34087138006183,
+  "theme": "#ab47bc",
+  "emoji": "🗿",
+  "subtitle": "Maharashtra Heritage & Auto Hub"
+}

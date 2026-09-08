@@ -1,0 +1,72 @@
+{
+  "city_id": "coastal_mumbai",
+  "official_name": "Mumbai",
+  "entity_name": "Brihanmumbai Municipal Corporation (Island City Division)",
+  "entity_type": "Municipal Revenue District",
+  "municipality_name": "Brihanmumbai Municipal Corporation (Island City Division)",
+  "municipality_type": "Municipal Revenue District",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 7964376,
+  "boundary_hash": "09dd7f237df4abd4f43dd7172b7669e78d2d6378e251a4ce4504baa8ea0b558b",
+  "boundary_area": 71.34,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 13877,
+  "inside_count": 13860,
+  "crossing_count": 17,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T17:23:51.634Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "7964376",
+    "source_id": 7964376,
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 71.34,
+    "bbox": [
+      72.7916763,
+      18.8921596,
+      72.9068144,
+      19.052585
+    ],
+    "sha256": "09dd7f237df4abd4f43dd7172b7669e78d2d6378e251a4ce4504baa8ea0b558b",
+    "retrieved_at": "2026-09-07T13:39:36.014Z",
+    "validation_status": "PARTIAL"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 13877,
+    "node_count": 10995,
+    "inside_count": 13860,
+    "crossing_count": 17,
+    "outside_count": 0,
+    "coverage_status": "PARTIAL",
+    "grid_coverage_pct": 62
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/coastal_mumbai.geojson.gz",
+    "simulation_snapshot": "city_snapshots/coastal_mumbai.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:51.635Z"
+  },
+  "fit_bounds": [
+    [
+      72.7916763,
+      18.8921596
+    ],
+    [
+      72.9068144,
+      19.052585
+    ]
+  ],
+  "center_lat": 18.9723723,
+  "center_lon": 72.84924535,
+  "theme": "#f48fb1",
+  "emoji": "🌉",
+  "subtitle": "Maharashtra Coastal Financial Hub"
+}

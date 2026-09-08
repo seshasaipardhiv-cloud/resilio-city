@@ -1,0 +1,72 @@
+{
+  "city_id": "kanpur",
+  "official_name": "Kanpur",
+  "entity_name": "Kanpur Municipal Corporation (Kanpur Nagar Nigam)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Kanpur Municipal Corporation (Kanpur Nagar Nigam)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Kanpur_city_boundaries.geojson",
+  "boundary_hash": "68235a97bd206b30b527511822c03cfc25d6abe02c40513e4f59e1d7afc98aa0",
+  "boundary_area": 258.84,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 76793,
+  "inside_count": 67669,
+  "crossing_count": 359,
+  "outside_count": 8765,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:24.508Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Kanpur_city_boundaries.geojson",
+    "source_id": "Kanpur_city_boundaries.geojson",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 258.84,
+    "bbox": [
+      80.19822878654111,
+      26.334895344148887,
+      80.47342262586268,
+      26.533407584154197
+    ],
+    "sha256": "68235a97bd206b30b527511822c03cfc25d6abe02c40513e4f59e1d7afc98aa0",
+    "retrieved_at": "2026-09-06T09:54:01.883Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 76793,
+    "node_count": 56972,
+    "inside_count": 67669,
+    "crossing_count": 359,
+    "outside_count": 8765,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/kanpur.geojson.gz",
+    "simulation_snapshot": "city_snapshots/kanpur.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:24.514Z"
+  },
+  "fit_bounds": [
+    [
+      80.19822878654111,
+      26.334895344148887
+    ],
+    [
+      80.47342262586268,
+      26.533407584154197
+    ]
+  ],
+  "center_lat": 26.43415146415154,
+  "center_lon": 80.33582570620189,
+  "theme": "#ffa726",
+  "emoji": "🏭",
+  "subtitle": "Uttar Pradesh Industrial Hub"
+}

@@ -7,6 +7,8 @@ import { GraphNode, GraphEdge, CityRoadGraph } from './types.js';
 import { MUNICIPAL_BOUNDARIES, MunicipalExtent } from './municipal_boundaries.js';
 import { MunicipalBoundaryClipper, RoadBoundaryStatus } from './boundary_clipper.js';
 import { CityRegistry } from './city_registry.js';
+import axios from 'axios';
+import { RoadParserEngine } from './road_parser.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,7 +23,9 @@ export type CityCoverageStatus =
 
 export type BoundarySourceType =
   | 'OFFICIAL_GOVERNMENT_SURVEY'
+  | 'VERIFIED_GOOGLE_GEOGRAPHIC'
   | 'DATAMEET_OFFICIAL_WARDS'
+  | 'OTHER_GOVERNMENT_BACKED'
   | 'OSM_ADMIN_RELATION'
   | 'DOCUMENTED_FALLBACK';
 
@@ -36,12 +40,19 @@ export interface BoundaryProviderResult {
   hash: string;
   confidence: number;
   retrieved_at: string;
+  provenance?: {
+    entity_name?: string;
+    entity_type?: string;
+    crs?: string;
+    retrieved_at?: string;
+    source_url?: string;
+  };
 }
 
 export interface MunicipalBoundaryProvider {
   name: string;
   priority: number;
-  getBoundary(cityId: string): Promise<BoundaryProviderResult | null>;
+  getBoundary(cityId: string, context?: { official_name?: string | undefined; state?: string | undefined }): Promise<BoundaryProviderResult | null>;
 }
 
 // ── PHASE 6: ROAD SOURCE ABSTRACTION ────────────────────────────────────────
@@ -95,16 +106,21 @@ export interface CityDatasetContract {
 
 // ── BOUNDARY PROVIDER IMPLEMENTATIONS ───────────────────────────────────────
 
+// ── BOUNDARY PROVIDER IMPLEMENTATIONS ───────────────────────────────────────
+
 /**
- * 1. Official Government GIS Boundary Provider (Telangana TG-RAC, MCGM, etc.)
+ * 1. Official Government / Municipal GIS Boundary Provider (PRIORITY 1)
+ * Generic interface for official municipal, state, and national GIS datasets.
  */
-export class OfficialGovGisBoundaryProvider implements MunicipalBoundaryProvider {
-  public readonly name = 'OfficialGovGisBoundaryProvider';
+export class GovernmentBoundaryProvider implements MunicipalBoundaryProvider {
+  public readonly name: string = 'GovernmentBoundaryProvider';
   public readonly priority = 1;
 
   public async getBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
     const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
     const govFile = path.join(cacheDir, `${cityId}.gov.json`);
+    
+    // 1. Direct government GIS polygon file
     if (fs.existsSync(govFile)) {
       try {
         const raw = fs.readFileSync(govFile, 'utf-8');
@@ -127,30 +143,122 @@ export class OfficialGovGisBoundaryProvider implements MunicipalBoundaryProvider
           };
         }
       } catch (err: any) {
-        console.warn(`[OfficialGovGisBoundaryProvider] Read error: ${err.message}`);
+        console.warn(`[GovernmentBoundaryProvider] Read error: ${err.message}`);
       }
     }
+
+    // 2. Generic metadata inspection for verified government source
+    const metaFile = path.join(cacheDir, `${cityId}.meta.json`);
+    const polyFile = path.join(cacheDir, `${cityId}.json`);
+    if (fs.existsSync(metaFile) && fs.existsSync(polyFile)) {
+      try {
+        const metaRaw = JSON.parse(fs.readFileSync(metaFile, 'utf-8'));
+        const srcStr = String(metaRaw.source || metaRaw.boundary_source || '');
+        if (srcStr === 'OFFICIAL_GOVERNMENT_SURVEY' || srcStr.includes('LSGI_Code') || srcStr.includes('Kerala LSGD') || srcStr.includes('TG-RAC') || srcStr.includes('MCGM')) {
+          const geom = JSON.parse(fs.readFileSync(polyFile, 'utf-8'));
+          if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
+            const feat = turf.feature(geom);
+            const area = Number((turf.area(feat) / 1e6).toFixed(2));
+            const rawBbox = turf.bbox(feat);
+            const hash = crypto.createHash('sha256').update(JSON.stringify(geom)).digest('hex');
+            return {
+              provider: this.name,
+              source_type: 'OFFICIAL_GOVERNMENT_SURVEY',
+              source_id: metaRaw.source_id || `GOV_SURVEY_${cityId.toUpperCase()}`,
+              geometry: geom,
+              area_sq_km: area,
+              bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
+              hash,
+              confidence: 0.99,
+              retrieved_at: metaRaw.retrieval_date || new Date().toISOString()
+            };
+          }
+        }
+      } catch (err: any) {
+        // continue
+      }
+    }
+
     return null;
   }
 }
 
 /**
- * 2. DataMeet Municipal Ward Dataset Provider (Census 2011 / AMRUT ward dissolutions)
+ * 2. Verified Google Maps / Google-Available Geographic Data Provider (PRIORITY 2)
+ * Generic provider returning only verified geographic geometry with provenance.
+ * Never scrapes HTML, never fabricates polygons from screenshots, never guesses coordinates.
  */
-export class DataMeetWardBoundaryProvider implements MunicipalBoundaryProvider {
-  public readonly name = 'DataMeetWardBoundaryProvider';
+export class GoogleBoundaryProvider implements MunicipalBoundaryProvider {
+  public readonly name: string = 'GoogleBoundaryProvider';
   public readonly priority = 2;
 
   public async getBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
-    // Check if city has a verified DataMeet boundary polygon file
-    const datameetCities = ['coimbatore', 'kanpur'];
-    if (!datameetCities.includes(cityId)) return null;
-
     const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
-    const polyPath = path.join(cacheDir, `${cityId}.json`);
-    if (fs.existsSync(polyPath)) {
+    const googleFile = path.join(cacheDir, `${cityId}.google.json`);
+    const googleDirCandidates = [
+      path.join(process.cwd(), 'google_geographic_boundaries', `${cityId}.json`),
+      path.join(process.cwd(), 'backend-ts', 'google_geographic_boundaries', `${cityId}.json`),
+    ];
+
+    let filePath = fs.existsSync(googleFile) ? googleFile : '';
+    if (!filePath) {
+      for (const p of googleDirCandidates) {
+        if (fs.existsSync(p)) { filePath = p; break; }
+      }
+    }
+
+    if (filePath) {
       try {
-        const raw = fs.readFileSync(polyPath, 'utf-8');
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const parsed = JSON.parse(raw);
+        const geom = parsed.geometry || parsed;
+        if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
+          const feat = turf.feature(geom);
+          const area = Number((turf.area(feat) / 1e6).toFixed(2));
+          const rawBbox = turf.bbox(feat);
+          const hash = crypto.createHash('sha256').update(JSON.stringify(geom)).digest('hex');
+          return {
+            provider: this.name,
+            source_type: 'VERIFIED_GOOGLE_GEOGRAPHIC',
+            source_id: parsed.place_id || parsed.source_id || `GOOGLE_GEO_${cityId.toUpperCase()}`,
+            geometry: geom,
+            area_sq_km: area,
+            bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
+            hash,
+            confidence: 0.96,
+            retrieved_at: parsed.retrieved_at || new Date().toISOString(),
+            provenance: {
+              entity_name: parsed.entity_name || cityId,
+              entity_type: parsed.entity_type || 'Municipal Entity',
+              crs: 'EPSG:4326',
+              retrieved_at: parsed.retrieved_at || new Date().toISOString()
+            }
+          };
+        }
+      } catch (err: any) {
+        console.warn(`[GoogleBoundaryProvider] Read error for ${cityId}: ${err.message}`);
+      }
+    }
+
+    // If Google service / dataset does not provide an actual usable boundary for this city, continue to next provider
+    return null;
+  }
+}
+
+/**
+ * 3. Official Government Ward Geometries Provider (PRIORITY 3)
+ * Dissolves or loads verified official municipal ward boundaries (e.g. DataMeet / Smart Cities / AMRUT).
+ */
+export class GovernmentWardBoundaryProvider implements MunicipalBoundaryProvider {
+  public readonly name: string = 'GovernmentWardBoundaryProvider';
+  public readonly priority = 3;
+
+  public async getBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
+    const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
+    const wardsFile = path.join(cacheDir, `${cityId}.wards.json`);
+    if (fs.existsSync(wardsFile)) {
+      try {
+        const raw = fs.readFileSync(wardsFile, 'utf-8');
         const geom = JSON.parse(raw);
         if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
           const feat = turf.feature(geom);
@@ -160,7 +268,7 @@ export class DataMeetWardBoundaryProvider implements MunicipalBoundaryProvider {
           return {
             provider: this.name,
             source_type: 'DATAMEET_OFFICIAL_WARDS',
-            source_id: `DATAMEET_WARDS_${cityId.toUpperCase()}`,
+            source_id: `OFFICIAL_WARDS_${cityId.toUpperCase()}`,
             geometry: geom,
             area_sq_km: area,
             bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
@@ -170,7 +278,79 @@ export class DataMeetWardBoundaryProvider implements MunicipalBoundaryProvider {
           };
         }
       } catch (err: any) {
-        console.warn(`[DataMeetWardBoundaryProvider] Read error: ${err.message}`);
+        console.warn(`[GovernmentWardBoundaryProvider] Read error: ${err.message}`);
+      }
+    }
+
+    // Generic check in metadata for ward dataset provenance
+    const metaFile = path.join(cacheDir, `${cityId}.meta.json`);
+    const polyFile = path.join(cacheDir, `${cityId}.json`);
+    if (fs.existsSync(metaFile) && fs.existsSync(polyFile)) {
+      try {
+        const metaRaw = JSON.parse(fs.readFileSync(metaFile, 'utf-8'));
+        const srcStr = String(metaRaw.source || metaRaw.boundary_source || '');
+        if (srcStr === 'DATAMEET_OFFICIAL_WARDS' || srcStr.includes('DataMeet') || srcStr.includes('Living Atlas') || srcStr.includes('Wards')) {
+          const geom = JSON.parse(fs.readFileSync(polyFile, 'utf-8'));
+          if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
+            const feat = turf.feature(geom);
+            const area = Number((turf.area(feat) / 1e6).toFixed(2));
+            const rawBbox = turf.bbox(feat);
+            const hash = crypto.createHash('sha256').update(JSON.stringify(geom)).digest('hex');
+            return {
+              provider: this.name,
+              source_type: 'DATAMEET_OFFICIAL_WARDS',
+              source_id: metaRaw.source_id || `DATAMEET_WARDS_${cityId.toUpperCase()}`,
+              geometry: geom,
+              area_sq_km: area,
+              bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
+              hash,
+              confidence: 0.98,
+              retrieved_at: metaRaw.retrieval_date || new Date().toISOString()
+            };
+          }
+        }
+      } catch {
+        // continue
+      }
+    }
+
+    return null;
+  }
+}
+
+/**
+ * 4. Other Government-Backed Authoritative Data Provider (PRIORITY 4)
+ */
+export class OtherAuthoritativeBoundaryProvider implements MunicipalBoundaryProvider {
+  public readonly name: string = 'OtherAuthoritativeBoundaryProvider';
+  public readonly priority = 4;
+
+  public async getBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
+    const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
+    const authFile = path.join(cacheDir, `${cityId}.auth.json`);
+    if (fs.existsSync(authFile)) {
+      try {
+        const raw = fs.readFileSync(authFile, 'utf-8');
+        const geom = JSON.parse(raw);
+        if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
+          const feat = turf.feature(geom);
+          const area = Number((turf.area(feat) / 1e6).toFixed(2));
+          const rawBbox = turf.bbox(feat);
+          const hash = crypto.createHash('sha256').update(raw).digest('hex');
+          return {
+            provider: this.name,
+            source_type: 'OTHER_GOVERNMENT_BACKED',
+            source_id: `OTHER_GOV_${cityId.toUpperCase()}`,
+            geometry: geom,
+            area_sq_km: area,
+            bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
+            hash,
+            confidence: 0.95,
+            retrieved_at: new Date().toISOString()
+          };
+        }
+      } catch (err: any) {
+        console.warn(`[OtherAuthoritativeBoundaryProvider] Read error: ${err.message}`);
       }
     }
     return null;
@@ -178,15 +358,28 @@ export class DataMeetWardBoundaryProvider implements MunicipalBoundaryProvider {
 }
 
 /**
- * 3. Verified OSM Administrative Boundary Provider (polygons.openstreetmap.fr with verified relation ID)
+ * 5. Trusted Verified OSM-Derived Administrative Geometry (PRIORITY 5)
+ * Matches urban municipal entity; rejects district/tehsil/taluk territorial scale.
  */
-export class VerifiedOsmRelationBoundaryProvider implements MunicipalBoundaryProvider {
-  public readonly name = 'VerifiedOsmRelationBoundaryProvider';
-  public readonly priority = 3;
+export class OsmAdminBoundaryProvider implements MunicipalBoundaryProvider {
+  public readonly name: string = 'OsmAdminBoundaryProvider';
+  public readonly priority = 5;
 
-  public async getBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
+  public async getBoundary(cityId: string, context?: { official_name?: string | undefined; state?: string | undefined }): Promise<BoundaryProviderResult | null> {
     const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
     const polyPath = path.join(cacheDir, `${cityId}.json`);
+
+    // 1. If not in cache, query authoritative OpenStreetMap administrative geometry
+    if (!fs.existsSync(polyPath)) {
+      const muniName = context?.official_name || cityId;
+      const stateName = context?.state || 'India';
+      try {
+        await MunicipalBoundaryClipper.fetchMunicipalPolygon(cityId, muniName, stateName);
+      } catch (err: any) {
+        console.warn(`[OsmAdminBoundaryProvider] Dynamic fetch error for ${cityId}: ${err.message}`);
+      }
+    }
+
     if (fs.existsSync(polyPath)) {
       try {
         const raw = fs.readFileSync(polyPath, 'utf-8');
@@ -194,13 +387,13 @@ export class VerifiedOsmRelationBoundaryProvider implements MunicipalBoundaryPro
         if (geom && (geom.type === 'Polygon' || geom.type === 'MultiPolygon')) {
           const feat = turf.feature(geom);
           const area = Number((turf.area(feat) / 1e6).toFixed(2));
-          // Section 7 Fallback Safety: Reject district-scale polygons (>650 km² unless verified megacity)
-          if (area > 650 && cityId !== 'nova_delhi' && cityId !== 'cyber_bangalore') {
-            console.warn(`[VerifiedOsmRelationBoundaryProvider] Rejected ${cityId} (${area} km²): exceeds municipal threshold (>650 km²), indicating district scale.`);
+          // Strict Territorial Scale Ceiling: reject district/revenue territories (>650 km² unless megacity)
+          if (area > 650 && cityId !== 'nova_delhi' && cityId !== 'cyber_bangalore' && cityId !== 'delhi') {
+            console.warn(`[OsmAdminBoundaryProvider] Rejected ${cityId} (${area} km²): exceeds municipal threshold (>650 km²), indicating district scale.`);
             return null;
           }
           if (area < 5) {
-            console.warn(`[VerifiedOsmRelationBoundaryProvider] Rejected ${cityId} (${area} km²): micro-scale (<5 km²).`);
+            console.warn(`[OsmAdminBoundaryProvider] Rejected ${cityId} (${area} km²): micro-scale (<5 km²).`);
             return null;
           }
           const rawBbox = turf.bbox(feat);
@@ -216,30 +409,113 @@ export class VerifiedOsmRelationBoundaryProvider implements MunicipalBoundaryPro
             area_sq_km: area,
             bbox: [rawBbox[0]!, rawBbox[1]!, rawBbox[2]!, rawBbox[3]!],
             hash,
-            confidence: 0.95,
+            confidence: 0.94,
             retrieved_at: new Date().toISOString()
           };
         }
       } catch (err: any) {
-        console.warn(`[VerifiedOsmRelationBoundaryProvider] Read error: ${err.message}`);
+        console.warn(`[OsmAdminBoundaryProvider] Read error: ${err.message}`);
       }
     }
     return null;
   }
 }
 
+// ── Backward-Compatibility Provider Aliases ─────────────────────────────────
+export class OfficialGovGisBoundaryProvider extends GovernmentBoundaryProvider {
+  public override readonly name: string = 'OfficialGovGisBoundaryProvider';
+}
+export class DataMeetWardBoundaryProvider extends GovernmentWardBoundaryProvider {
+  public override readonly name: string = 'DataMeetWardBoundaryProvider';
+}
+export class VerifiedOsmRelationBoundaryProvider extends OsmAdminBoundaryProvider {
+  public override readonly name: string = 'VerifiedOsmRelationBoundaryProvider';
+}
+
+// ── TWO-SOURCE BOUNDARY VALIDATION ──────────────────────────────────────────
+export interface TwoSourceValidationReport {
+  is_verified: boolean;
+  primary_source: string;
+  primary_area_sq_km: number;
+  secondary_source?: string;
+  secondary_area_sq_km?: number;
+  area_discrepancy_pct?: number;
+  bbox_overlap: boolean;
+  validation_status: 'VERIFIED' | 'REVIEW_REQUIRED';
+  notes: string;
+}
+
+export class TwoSourceBoundaryValidator {
+  public static validate(
+    primary: BoundaryProviderResult,
+    secondary?: BoundaryProviderResult | null
+  ): TwoSourceValidationReport {
+    if (!secondary || !secondary.geometry) {
+      return {
+        is_verified: true,
+        primary_source: primary.provider,
+        primary_area_sq_km: primary.area_sq_km,
+        bbox_overlap: true,
+        validation_status: 'VERIFIED',
+        notes: `Single authoritative boundary from ${primary.provider} (${primary.area_sq_km} km²).`
+      };
+    }
+
+    const area1 = primary.area_sq_km;
+    const area2 = secondary.area_sq_km;
+    const diffPct = Number((Math.abs(area1 - area2) / Math.max(area1, area2, 1) * 100).toFixed(2));
+
+    // Check bbox overlap
+    const [w1, s1, e1, n1] = primary.bbox;
+    const [w2, s2, e2, n2] = secondary.bbox;
+    const overlaps = !(w1 > e2 || e1 < w2 || s1 > n2 || n1 < s2);
+
+    if (diffPct > 30 || !overlaps) {
+      return {
+        is_verified: false,
+        primary_source: primary.provider,
+        primary_area_sq_km: area1,
+        secondary_source: secondary.provider,
+        secondary_area_sq_km: area2,
+        area_discrepancy_pct: diffPct,
+        bbox_overlap: overlaps,
+        validation_status: 'REVIEW_REQUIRED',
+        notes: `REVIEW_REQUIRED: Two-source boundary conflict. Primary (${primary.provider}: ${area1} km²) disagrees with Secondary (${secondary.provider}: ${area2} km²) by ${diffPct}%. Bbox overlap: ${overlaps}. Geometries must not be averaged.`
+      };
+    }
+
+    return {
+      is_verified: true,
+      primary_source: primary.provider,
+      primary_area_sq_km: area1,
+      secondary_source: secondary.provider,
+      secondary_area_sq_km: area2,
+      area_discrepancy_pct: diffPct,
+      bbox_overlap: true,
+      validation_status: 'VERIFIED',
+      notes: `Two-source validation PASSED. Discrepancy is within acceptable threshold (${diffPct}% <= 30%).`
+    };
+  }
+}
+
 /**
- * Fallback Boundary Provider Manager — resolves boundaries using strict hierarchy
+ * Fallback Boundary Provider Manager — resolves boundaries using strict priority hierarchy:
+ * 1. Official Government GIS
+ * 2. Verified Google Geographic Data
+ * 3. Official Ward Geometries
+ * 4. Other Government-Backed Data
+ * 5. OSM Administrative Relation
  */
 export class FallbackBoundaryProviderManager {
   private static providers: MunicipalBoundaryProvider[] = [
-    new OfficialGovGisBoundaryProvider(),
-    new DataMeetWardBoundaryProvider(),
-    new VerifiedOsmRelationBoundaryProvider()
+    new GovernmentBoundaryProvider(),
+    new GoogleBoundaryProvider(),
+    new GovernmentWardBoundaryProvider(),
+    new OtherAuthoritativeBoundaryProvider(),
+    new OsmAdminBoundaryProvider()
   ].sort((a, b) => a.priority - b.priority);
 
   public static async resolveBoundary(cityId: string): Promise<BoundaryProviderResult | null> {
-    // Section 7 & 14: Never silently accept or return geometry if entity is REVIEW_REQUIRED
     const cityEntry = CityRegistry.getCity(cityId);
     if (cityEntry && cityEntry.status === 'REVIEW_REQUIRED') {
       console.warn(`[FallbackBoundaryProviderManager] City '${cityId}' is classified as REVIEW_REQUIRED. Fallback provider will NOT silently return unproven boundary.`);
@@ -258,7 +534,39 @@ export class FallbackBoundaryProviderManager {
     }
     return null;
   }
+
+  public static async resolveBoundaryWithVerification(
+    cityId: string,
+    context?: { official_name?: string | undefined; state?: string | undefined }
+  ): Promise<{
+    primary: BoundaryProviderResult | null;
+    secondary: BoundaryProviderResult | null;
+    report: TwoSourceValidationReport | null;
+  }> {
+    let primary: BoundaryProviderResult | null = null;
+    let secondary: BoundaryProviderResult | null = null;
+
+    for (const provider of this.providers) {
+      try {
+        const res = await (provider as any).getBoundary(cityId, context);
+        if (res && res.geometry) {
+          if (!primary) {
+            primary = res;
+          } else if (!secondary && res.source_type !== primary.source_type) {
+            secondary = res;
+            break;
+          }
+        }
+      } catch (err: any) {
+        console.warn(`[FallbackBoundaryProviderManager] ${provider.name} error for ${cityId}: ${err.message}`);
+      }
+    }
+
+    const report = primary ? TwoSourceBoundaryValidator.validate(primary, secondary) : null;
+    return { primary, secondary, report };
+  }
 }
+
 
 // ── ROAD PROVIDER IMPLEMENTATIONS ───────────────────────────────────────────
 
@@ -465,6 +773,49 @@ export class OSMOverpassRoadProvider implements MunicipalRoadProvider {
     boundaryBbox: [number, number, number, number],
     boundaryPolygon?: any
   ): Promise<RoadProviderResult | null> {
+    const [minLon, minLat, maxLon, maxLat] = boundaryBbox;
+    const bboxStr = `${minLat},${minLon},${maxLat},${maxLon}`; // south, west, north, east
+    const query = `
+[out:json][timeout:35];
+(
+  way["highway"~"^(motorway|trunk|primary|secondary|tertiary)"](${bboxStr});
+);
+out body;
+>;
+out skel qt;
+`.trim();
+
+    try {
+      console.log(`[OSMOverpassRoadProvider] Querying Overpass API for authentic road corridors in bbox [${boundaryBbox.map(n => n.toFixed(3)).join(', ')}]...`);
+      const res = await axios.get('https://overpass-api.de/api/interpreter', {
+        params: { data: query },
+        headers: {
+          'User-Agent': 'ResilioCity-Engine/4.0',
+          'Accept': '*/*'
+        },
+        timeout: 35000
+      });
+
+      if (res.data && Array.isArray(res.data.elements) && res.data.elements.length > 0) {
+        const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, res.data.elements);
+        if (parsed && parsed.edges && parsed.edges.length > 0) {
+          console.log(`[OSMOverpassRoadProvider] Successfully acquired ${parsed.edges.length} authentic road corridors for '${cityId}'.`);
+          return {
+            provider: this.name,
+            source_version: 'osm_overpass_live_v4',
+            retrieval_date: new Date().toISOString(),
+            bbox: boundaryBbox,
+            feature_count: parsed.edges.length,
+            node_count: Object.keys(parsed.nodes || {}).length,
+            edges: parsed.edges,
+            nodes: parsed.nodes || {},
+            coverage_status: 'FULL_MUNICIPAL_COVERAGE'
+          };
+        }
+      }
+    } catch (err: any) {
+      console.warn(`[OSMOverpassRoadProvider] Overpass query notice for ${cityId}: ${err.message}`);
+    }
     return null;
   }
 }

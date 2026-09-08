@@ -1,0 +1,72 @@
+{
+  "city_id": "bhubaneswar",
+  "official_name": "Bhubaneswar",
+  "entity_name": "Bhubaneswar Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Bhubaneswar Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Odisha",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278470,
+  "boundary_hash": "638a6e81b2f68c76555cc7f69039439444408e4455d5944c2b0fff7946e44886",
+  "boundary_area": 154.71,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 31157,
+  "inside_count": 30706,
+  "crossing_count": 448,
+  "outside_count": 3,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:49.339Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278470",
+    "source_id": 2278470,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 154.71,
+    "bbox": [
+      85.7540845,
+      20.1897532,
+      85.9023571,
+      20.3724291
+    ],
+    "sha256": "638a6e81b2f68c76555cc7f69039439444408e4455d5944c2b0fff7946e44886",
+    "retrieved_at": "2026-09-06T20:31:05Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 31157,
+    "node_count": 28702,
+    "inside_count": 30706,
+    "crossing_count": 448,
+    "outside_count": 3,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.1
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/bhubaneswar.geojson.gz",
+    "simulation_snapshot": "city_snapshots/bhubaneswar.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:49.342Z"
+  },
+  "fit_bounds": [
+    [
+      85.7540845,
+      20.1897532
+    ],
+    [
+      85.9023571,
+      20.3724291
+    ]
+  ],
+  "center_lat": 20.28109115,
+  "center_lon": 85.8282208,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Odisha Municipal Grid"
+}

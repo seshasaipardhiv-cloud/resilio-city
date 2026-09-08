@@ -1,0 +1,72 @@
+{
+  "city_id": "coimbatore",
+  "official_name": "Coimbatore",
+  "entity_name": "Coimbatore City Municipal Corporation",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Coimbatore City Municipal Corporation",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Cbe2011Wards.geojson",
+  "boundary_hash": "997c12a04761840576c2cd1f5159e08e3fec41b263102c110b7ea148221591b0",
+  "boundary_area": 261.17,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 57203,
+  "inside_count": 56757,
+  "crossing_count": 446,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:23:54.879Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Cbe2011Wards.geojson",
+    "source_id": "Cbe2011Wards.geojson",
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 261.17,
+    "bbox": [
+      76.86859070590297,
+      10.914429655293896,
+      77.065781123844,
+      11.103538731193487
+    ],
+    "sha256": "997c12a04761840576c2cd1f5159e08e3fec41b263102c110b7ea148221591b0",
+    "retrieved_at": "2026-09-06T09:46:39.846Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 57203,
+    "node_count": 45588,
+    "inside_count": 56757,
+    "crossing_count": 446,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 96.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/coimbatore.geojson.gz",
+    "simulation_snapshot": "city_snapshots/coimbatore.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:23:54.884Z"
+  },
+  "fit_bounds": [
+    [
+      76.86859070590297,
+      10.914429655293896
+    ],
+    [
+      77.065781123844,
+      11.103538731193487
+    ]
+  ],
+  "center_lat": 11.008984193243691,
+  "center_lon": 76.96718591487348,
+  "theme": "#4fc3f7",
+  "emoji": "🌿",
+  "subtitle": "Tamil Nadu Industrial & Textile Corridor"
+}

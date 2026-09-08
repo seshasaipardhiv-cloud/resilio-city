@@ -1,0 +1,72 @@
+{
+  "city_id": "madurai",
+  "official_name": "Madurai",
+  "entity_name": "Madurai City Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Madurai City Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278092,
+  "boundary_hash": "c3b3f080f1af6583677f2c9655ae63b68fb23a2e456bb1ad7e7e55a3cbf49e44",
+  "boundary_area": 207.39,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 36139,
+  "inside_count": 35857,
+  "crossing_count": 282,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T17:24:30.475Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278092",
+    "source_id": 2278092,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 207.39,
+    "bbox": [
+      78.0155927,
+      9.8245041,
+      78.2030091,
+      9.9933722
+    ],
+    "sha256": "c3b3f080f1af6583677f2c9655ae63b68fb23a2e456bb1ad7e7e55a3cbf49e44",
+    "retrieved_at": "2026-09-06T20:25:55Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 36139,
+    "node_count": 30920,
+    "inside_count": 35857,
+    "crossing_count": 282,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 95.2
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/madurai.geojson.gz",
+    "simulation_snapshot": "city_snapshots/madurai.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T17:24:30.478Z"
+  },
+  "fit_bounds": [
+    [
+      78.0155927,
+      9.8245041
+    ],
+    [
+      78.2030091,
+      9.9933722
+    ]
+  ],
+  "center_lat": 9.908938150000001,
+  "center_lon": 78.1093009,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Tamil Nadu Municipal Grid"
+}
