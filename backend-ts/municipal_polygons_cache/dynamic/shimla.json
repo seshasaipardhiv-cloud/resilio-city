@@ -1,0 +1,17 @@
+{
+  "id": "shimla",
+  "name": "Shimla",
+  "administrative_authority": "Shimla Municipal Administration",
+  "bbox": [
+    30.9240393,
+    76.99079230000001,
+    31.2840393,
+    77.3507923
+  ],
+  "center_lat": 31.1040393,
+  "center_lon": 77.1707923,
+  "area_sq_km": 1367,
+  "major_rivers": [],
+  "average_elevation_meters": 100,
+  "state": "Himachal Pradesh"
+}

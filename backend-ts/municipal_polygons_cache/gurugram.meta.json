@@ -1,0 +1,24 @@
+{
+  "city_id": "gurugram",
+  "city_name": "Gurugram",
+  "municipality_name": "Municipal Corporation of Gurugram (MCG)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "ESRI_INDIA_WARD_BOUNDARIES (Town = Gurugram, 35 wards, 194.80 km²)",
+  "source_2": "OPENCITY_GMDA_ONEMAP (Gurugram Wards Map 2024, 35 wards, 207.54 km²)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Official Smart Cities Mission 35-ward MCG municipal delimitation (194.80 km²), eliminating 1,254 km² revenue district.",
+  "source_id": "Town: Gurugram (Esri Living Atlas / Smart Cities Mission)",
+  "admin_level": "Municipal Corporation (35 Wards)",
+  "ward_count": 35,
+  "area_km2": 194.8,
+  "reference_area_km2": 194.8,
+  "bbox": [
+    76.92887,
+    28.36948,
+    77.12376,
+    28.53198
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "df6f4def5d0d4c7cd7e425e4e3164f1d3805ac769f897f77afaa9e8033c59d0d"
+}

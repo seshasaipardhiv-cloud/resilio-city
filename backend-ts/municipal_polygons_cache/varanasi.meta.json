@@ -1,0 +1,23 @@
+{
+  "city_id": "varanasi",
+  "city_name": "Varanasi",
+  "municipality_name": "Varanasi Municipal Corporation (Nagar Nigam Varanasi)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Varanasi, Uttar Pradesh",
+  "admin_level": "Municipal Corporation (89 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:39Z",
+  "ward_count": 89,
+  "area_km2": 68.18,
+  "reference_area_km2": 110.0,
+  "area_diff_pct": 38.0,
+  "bbox": [
+    82.92653,
+    25.25223,
+    83.037685,
+    25.391131
+  ],
+  "sha256": "bb774d86cc1334e78e4810f386aabe0966bb896164bf0d1b20c51bec922bed3f",
+  "validation_status": "VERIFIED"
+}

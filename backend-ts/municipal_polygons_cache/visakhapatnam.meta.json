@@ -1,0 +1,24 @@
+{
+  "city_id": "visakhapatnam",
+  "city_name": "Visakhapatnam",
+  "municipality_name": "Greater Visakhapatnam Municipal Corporation (GVMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "ESRI_INDIA_WARD_BOUNDARIES (Town = Visakhapatnam, 99 wards, 654.67 km²)",
+  "source_2": "OPENCITY_GVMC (Visakhapatnam Wards Map 2024, 98 wards, 630.98 km²)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Official GVMC 99-ward municipal corporation polygon (654.67 km²), replacing 995 km² metropolitan/planning district polygon.",
+  "source_id": "Town: Visakhapatnam (Esri Living Atlas / Smart Cities Mission)",
+  "admin_level": "Municipal Corporation (99 Wards)",
+  "ward_count": 99,
+  "area_km2": 654.67,
+  "reference_area_km2": 654.67,
+  "bbox": [
+    82.99194,
+    17.54593,
+    83.45666,
+    17.94093
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "15e248f027c251c6b22db2317a3c22a141dac102831f0abdaad5120e3df70111"
+}

@@ -578,11 +578,11 @@ def getCameraFitBounds(city_id: str, fallback_edges: List[Dict[str, Any]] = None
                     if lon < min_lon: min_lon = lon
                     if lon > max_lon: max_lon = lon
                     if lat < min_lat: min_lat = lat
-                    if lat > max_lat: max_lat = lat
         if min_lon < max_lon and min_lat < max_lat:
             return [[min_lon, min_lat], [max_lon, max_lat]]
             
-    return [[77.1800, 28.5700], [77.2600, 28.6500]]
+    # STAGE 9.3: EXPLICIT UNAVAILABLE STATE (ZERO default New Delhi fallback)
+    return None
 
 
 def buildCityNameIndex() -> List[Dict[str, Any]]:

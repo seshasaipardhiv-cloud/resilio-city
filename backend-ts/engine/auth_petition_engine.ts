@@ -37,6 +37,8 @@ export interface User {
   created_at: string;
 }
 
+export type PetitionStatus = 'pending' | 'provisioning' | 'accepted' | 'verified' | 'rejected' | 'failed';
+
 export interface Petition {
   id: string;
   user_name: string;
@@ -46,11 +48,16 @@ export interface Petition {
   state: string;
   country: string;
   reason: string;
-  status: 'pending' | 'accepted' | 'rejected';
+  status: PetitionStatus;
   admin_comment?: string;
   created_at: string;
   resolved_at?: string;
   city_id?: string; // generated after acceptance
+  provisioning_phase?: string;
+  provisioning_status?: 'IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED';
+  provisioning_progress?: number;
+  provisioning_logs?: string[];
+  validation_report?: any;
 }
 
 // ── User Store ────────────────────────────────────────────────────────────────
@@ -257,22 +264,57 @@ export async function acceptPetition(id: string, adminComment?: string): Promise
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '');
   
-  petition.status = 'accepted';
+  // PART 1: Separate accepted from geographically provisioned
+  petition.status = 'provisioning';
+  petition.provisioning_phase = 'CITY REQUEST ACCEPTED';
+  petition.provisioning_status = 'PROVISIONING';
+  petition.provisioning_progress = 10;
+  petition.provisioning_logs = [`[${new Date().toISOString()}] Petition accepted by admin. Launching Universal City Provisioning Pipeline...`];
   if (adminComment !== undefined) petition.admin_comment = adminComment;
   petition.resolved_at = new Date().toISOString();
   petition.city_id = city_id;
   petitions[idx] = petition;
   writePetitions(petitions);
 
-  // Send acceptance email
+  // Send initial acceptance notification email
   await sendEmail(
     petition.user_email,
-    `✅ Your petition for ${petition.city_name} has been accepted - Resilio City`,
+    `⏳ Your petition for ${petition.city_name} is now being provisioned - Resilio City`,
     generatePetitionAcceptedEmail(petition)
   );
 
-  console.log(`[Admin] Petition ACCEPTED for city: ${petition.city_name} → ID: ${city_id}`);
-  return { success: true, message: `Petition accepted. City '${petition.city_name}' will be added.`, city_id };
+  console.log(`[Admin] Petition ACCEPTED for city: ${petition.city_name} → ID: ${city_id}. Status: PROVISIONING.`);
+  return { success: true, message: `Petition accepted. Provisioning pipeline initiated for '${petition.city_name}'.`, city_id };
+}
+
+export function updatePetitionProvisioning(
+  id: string,
+  update: {
+    status?: PetitionStatus;
+    provisioning_phase?: string;
+    provisioning_status?: 'IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED';
+    provisioning_progress?: number;
+    log?: string;
+    report?: any;
+    city_id?: string;
+  }
+): void {
+  const petitions = readPetitions();
+  const idx = petitions.findIndex(p => p.id === id);
+  if (idx === -1) return;
+  const p = petitions[idx]!;
+  if (update.status) p.status = update.status;
+  if (update.provisioning_phase) p.provisioning_phase = update.provisioning_phase;
+  if (update.provisioning_status) p.provisioning_status = update.provisioning_status;
+  if (update.provisioning_progress !== undefined) p.provisioning_progress = update.provisioning_progress;
+  if (update.city_id) p.city_id = update.city_id;
+  if (update.log) {
+    p.provisioning_logs = p.provisioning_logs || [];
+    p.provisioning_logs.push(update.log);
+  }
+  if (update.report) p.validation_report = update.report;
+  petitions[idx] = p;
+  writePetitions(petitions);
 }
 
 export async function rejectPetition(id: string, adminComment?: string): Promise<{ success: boolean; message: string }> {

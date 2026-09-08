@@ -8,5 +8,4 @@ build/
 .env
 .cache/
 osm_municipal_cache/
-municipal_polygons_cache/
 data/

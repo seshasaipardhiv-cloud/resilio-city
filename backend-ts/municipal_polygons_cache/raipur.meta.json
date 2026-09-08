@@ -1,0 +1,23 @@
+{
+  "city_id": "raipur",
+  "city_name": "Raipur",
+  "municipality_name": "Raipur Municipal Corporation (RMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Raipur, Chhattisgarh",
+  "admin_level": "Municipal Corporation (110 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:13Z",
+  "ward_count": 70,
+  "area_km2": 177.56,
+  "reference_area_km2": 167.0,
+  "area_diff_pct": 6.3,
+  "bbox": [
+    81.537472,
+    21.176439,
+    81.735533,
+    21.309679
+  ],
+  "sha256": "a204848eeb2fe41eaa7468d3457e95751327ca6cb59f15f1486148ab73216597",
+  "validation_status": "VERIFIED"
+}

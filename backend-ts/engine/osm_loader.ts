@@ -188,7 +188,7 @@ out skel qt;
       center_lat: muni.center_lat,
       center_lon: muni.center_lon,
       bbox: muni.bbox,
-      fit_bounds: fitBounds,
+      fit_bounds: fitBounds || undefined,
       total_road_segments: edges.length,
       last_updated: new Date().toISOString(),
       nodes,

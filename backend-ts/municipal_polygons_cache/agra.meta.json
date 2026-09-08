@@ -1,0 +1,23 @@
+{
+  "city_id": "agra",
+  "city_name": "Agra",
+  "municipality_name": "Agra Municipal Corporation (Nagar Nigam Agra)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Agra, Uttar Pradesh",
+  "admin_level": "Municipal Corporation (101 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-07T20:23:03.374Z",
+  "ward_count": 101,
+  "area_km2": 133.24,
+  "reference_area_km2": 140,
+  "area_diff_pct": 4.8,
+  "bbox": [
+    77.939057,
+    27.11745,
+    78.118547,
+    27.259311
+  ],
+  "sha256": "8785f27a62789b0a58f41526a85163dce037a89f67f7d03326f6dfa3030a117d",
+  "validation_status": "VERIFIED"
+}

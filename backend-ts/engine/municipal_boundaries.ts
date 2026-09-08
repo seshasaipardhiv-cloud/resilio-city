@@ -589,12 +589,33 @@ export const MUNICIPAL_BOUNDARIES: Record<string, MunicipalExtent> = {
 /**
  * Compute Camera FitBounds array format from Bounding Box
  */
-export function getCameraFitBounds(cityId: string, fallbackEdges: Array<{ polyline?: Array<[number, number]> | undefined; lat1?: number; lon1?: number; lat2?: number; lon2?: number }> = []): [[number, number], [number, number]] {
+export function getCameraFitBounds(cityId: string, fallbackEdges: Array<{ polyline?: Array<[number, number]> | undefined; lat1?: number; lon1?: number; lat2?: number; lon2?: number }> = []): [[number, number], [number, number]] | null {
   const muni = MUNICIPAL_BOUNDARIES[cityId];
   if (muni) {
     const [south, west, north, east] = muni.bbox;
     return [[west, south], [east, north]];
   }
+
+  // Check municipal polygon cache
+  try {
+    const candidates = [
+      path.join(process.cwd(), 'municipal_polygons_cache', `${cityId}.meta.json`),
+      path.join(process.cwd(), 'backend-ts', 'municipal_polygons_cache', `${cityId}.meta.json`),
+      path.join(process.cwd(), '..', 'municipal_polygons_cache', `${cityId}.meta.json`),
+      path.join(__dirname, '..', 'municipal_polygons_cache', `${cityId}.meta.json`),
+      path.join(__dirname, '..', '..', 'municipal_polygons_cache', `${cityId}.meta.json`),
+    ];
+    for (const polyPath of candidates) {
+      if (fs.existsSync(polyPath)) {
+        const meta = JSON.parse(fs.readFileSync(polyPath, 'utf-8'));
+        if (meta.bbox && Array.isArray(meta.bbox) && meta.bbox.length === 4) {
+          const [minLon, minLat, maxLon, maxLat] = meta.bbox;
+          return [[minLon, minLat], [maxLon, maxLat]];
+        }
+      }
+    }
+  } catch { /* ignore */ }
+
   if (fallbackEdges.length > 0) {
     let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
     fallbackEdges.forEach((edge) => {
@@ -609,7 +630,8 @@ export function getCameraFitBounds(cityId: string, fallbackEdges: Array<{ polyli
     });
     if (minLon < maxLon && minLat < maxLat) return [[minLon, minLat], [maxLon, maxLat]];
   }
-  return [[77.1800, 28.5700], [77.2600, 28.6500]];
+  // STAGE 9.3: EXPLICIT UNAVAILABLE STATE (ZERO default New Delhi fallback)
+  return null;
 }
 
 // ── Name → ID Lookup (for search autocomplete) ───────────────────────────────

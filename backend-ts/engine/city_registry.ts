@@ -86,7 +86,9 @@ export class CityRegistry {
     const candidates = [
       path.join(process.cwd(), 'municipal_polygons_cache'),
       path.join(process.cwd(), 'backend-ts', 'municipal_polygons_cache'),
+      path.join(process.cwd(), '..', 'municipal_polygons_cache'),
       path.join(__dirname, '..', 'municipal_polygons_cache'),
+      path.join(__dirname, '..', '..', 'municipal_polygons_cache'),
       path.join(__dirname, '..', '..', 'backend-ts', 'municipal_polygons_cache'),
     ];
     for (const d of candidates) {

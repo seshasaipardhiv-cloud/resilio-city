@@ -1,0 +1,23 @@
+{
+  "city_id": "ahmedabad",
+  "city_name": "Ahmedabad",
+  "municipality_name": "Ahmedabad Municipal Corporation (AMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Ahmedabad, Gujarat",
+  "admin_level": "Municipal Corporation (49 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:25Z",
+  "ward_count": 49,
+  "area_km2": 449.68,
+  "reference_area_km2": 464.0,
+  "area_diff_pct": 3.1,
+  "bbox": [
+    72.447253,
+    22.914717,
+    72.701393,
+    23.140751
+  ],
+  "sha256": "9d36e94244dab265e235299ffa357f1eeb1f4557560fa03665581f12a6b03919",
+  "validation_status": "VERIFIED"
+}

@@ -1,0 +1,23 @@
+{
+  "city_id": "hubballi_dharwad",
+  "city_name": "Hubballi-Dharwad",
+  "municipality_name": "Hubballi-Dharwad Municipal Corporation (HDMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Hubballi Dharwad, Karnataka",
+  "admin_level": "Municipal Corporation (82 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:08Z",
+  "ward_count": 82,
+  "area_km2": 210.51,
+  "reference_area_km2": 213.0,
+  "area_diff_pct": 1.2,
+  "bbox": [
+    74.959577,
+    15.312043,
+    75.185055,
+    15.496861
+  ],
+  "sha256": "d3dafde8e6fb84910d76a043f2d1470016e1b958d8926cb4d53523b4abe3c131",
+  "validation_status": "VERIFIED"
+}
