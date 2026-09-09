@@ -19,6 +19,9 @@ import {
   RoadClassDistribution,
   CentralClusterClassification
 } from './road_policy.js';
+import { RoadNameResolver } from './road_name_resolver.js';
+import { CityRoadSearchIndex } from './road_search_index.js';
+import { BudgetRecommendationEngine } from './budget_recommendation_engine.js';
 import {
   CityPackageService,
   CityPackage,
@@ -490,6 +493,8 @@ export class CityProvisioningPipeline {
     );
     const roadDist = RoadPolicyEngine.computeDistribution(displayEdges);
     const bboxAudit = RoadPolicyEngine.auditBbox(bbox, clusterAudit.roadBbox);
+    const nameAudit = RoadNameResolver.auditRoadNameCoverage(displayEdges);
+    const budgetRec = BudgetRecommendationEngine.evaluateBudgetRecommendation(cityId, '4.0.0-snapshot', displayEdges);
 
     const coverageStatusStr: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'BBOX_MISMATCH' | 'CENTRAL_ONLY' =
       !bboxAudit.valid ? 'BBOX_MISMATCH' : clusterAudit.classification;
@@ -533,6 +538,9 @@ export class CityProvisioningPipeline {
       }
 
       if (coords.length >= 2) {
+        const resolvedName = RoadNameResolver.resolveRoadName((edge as any).tags || edge);
+        const roadName = resolvedName.name;
+
         displayFeatures.push({
           type: 'Feature',
           geometry: {
@@ -541,8 +549,11 @@ export class CityProvisioningPipeline {
           },
           properties: {
             id: edge.id || `edge_${displayFeatures.length + 1}`,
-            name: (edge as any).name || (edge as any).road_name || 'Municipal Corridor',
-            road_name: (edge as any).road_name || (edge as any).name || 'Municipal Corridor',
+            name: roadName,
+            road_name: roadName,
+            road_name_source: resolvedName.source_field || 'none',
+            road_name_language: resolvedName.language,
+            is_named: resolvedName.is_named,
             highway_class: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
             highway: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
             type: (edge as any).type || (edge as any).highway_class || 'road_segment',
@@ -747,7 +758,11 @@ export class CityProvisioningPipeline {
         eligible_feature_count: roadRes.eligible_feature_count ?? roadRes.edges.length,
         excluded_by_class_count: roadRes.excluded_by_class_count ?? 0,
         excluded_by_geometry_count: roadRes.excluded_by_geometry_count ?? 0,
-        road_class_distribution: roadDist
+        road_class_distribution: roadDist,
+        named_road_count: nameAudit.named_roads,
+        unnamed_road_count: nameAudit.unnamed_roads,
+        name_coverage_pct: nameAudit.coverage_percentage,
+        recommended_budget: budgetRec.tiers
       },
       runtime: {
         display_snapshot: `city_display_snapshots/${cityId}.geojson.gz`,
@@ -765,6 +780,8 @@ export class CityProvisioningPipeline {
     try {
       CityPackageService.saveCityPackage(cityPackage);
       log(`Canonical city package successfully persisted to city_packages/${cityId}/city_package.json`);
+      // Warm city road search index
+      CityRoadSearchIndex.getOrBuildIndex(cityId, '4.0.0-snapshot', displayEdges, roadRes.nodes);
     } catch (err: any) {
       log(`Warning: Failed to save canonical city package: ${err.message}`);
     }

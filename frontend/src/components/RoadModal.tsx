@@ -719,9 +719,20 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               <span style={{ background: 'rgba(0, 212, 255, 0.15)', border: '1px solid var(--cyan)', color: 'var(--cyan)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>Live Telemetry</span>
               {hasCritical && <span style={{ background: 'rgba(255, 59, 107, 0.2)', border: '1px solid var(--red)', color: 'var(--red)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>⚠ Damage Detected</span>}
             </div>
-            <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 22, color: '#fff', display: 'flex', alignItems: 'center', gap: 10 }}>
-              {p.road_name ?? p.name ?? 'Highway Alignment'}
-              <span style={{ fontSize: 13, color: 'var(--text-dim)', fontWeight: 500 }}>({p.id?.slice(0, 8) ?? 'Network Section'})</span>
+            <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 22, color: '#fff', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span>{p.road_name ?? p.name ?? 'Unnamed Road'}</span>
+              <span style={{ fontSize: 11, background: 'rgba(255, 170, 0, 0.18)', color: '#ffb830', border: '1px solid rgba(255, 170, 0, 0.4)', padding: '2px 8px', borderRadius: 6, fontWeight: 700, textTransform: 'uppercase' }}>
+                {p.road_class || p.highway || 'Corridor'}
+              </span>
+              <span style={{ fontSize: 11, background: p.boundary_status === 'CROSSING' ? 'rgba(255, 217, 61, 0.15)' : 'rgba(0, 255, 157, 0.15)', color: p.boundary_status === 'CROSSING' ? '#ffd93d' : '#00ff9d', border: `1px solid ${p.boundary_status === 'CROSSING' ? 'rgba(255, 217, 61, 0.4)' : 'rgba(0, 255, 157, 0.4)'}`, padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>
+                {p.boundary_status || 'INSIDE'}
+              </span>
+              {p.road_name_source && (
+                <span style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', fontWeight: 500 }}>
+                  ({p.road_name_source})
+                </span>
+              )}
+              <span style={{ fontSize: 12, color: 'var(--text-dim)', fontWeight: 500 }}>ID: {p.id?.slice(0, 16) ?? 'Corridor'}</span>
             </div>
           </div>
 

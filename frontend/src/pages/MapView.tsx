@@ -132,6 +132,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [searching, setSearching] = useState(false);
+
+  // ── Stage 9.5 Road Search & Budget Recommendation State ────────────────────
+  const [roadSearchQuery, setRoadSearchQuery] = useState('');
+  const [roadSearchResults, setRoadSearchResults] = useState<any[]>([]);
+  const [roadSearching, setRoadSearching] = useState(false);
+  const roadSearchTimeoutRef = useRef<any>(null);
+  const [recommendedBudget, setRecommendedBudget] = useState<any | null>(null);
+  const [budgetLoading, setBudgetLoading] = useState(false);
+  const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
+  const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
   const [baseMapMode, setBaseMapMode] = useState<'dark' | 'satellite' | 'street'>('satellite');
   const [navStart, setNavStart] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
   const [navEnd, setNavEnd] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
@@ -313,6 +323,157 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     showToast(`📍 ${res.name} — ${res.source} · ${(res.confidence * 100).toFixed(0)}% confidence`, 'success');
   };
 
+  // ── Stage 9.5 Road Search Handlers ─────────────────────────────────────────
+  const handleRoadSearchInput = (val: string) => {
+    setRoadSearchQuery(val);
+    if (roadSearchTimeoutRef.current) clearTimeout(roadSearchTimeoutRef.current);
+    if (!val || val.trim().length < 1) {
+      setRoadSearchResults([]);
+      setRoadSearching(false);
+      return;
+    }
+    setRoadSearching(true);
+    roadSearchTimeoutRef.current = setTimeout(async () => {
+      try {
+        const resp = await axios.get(`${API}/city/${cityId}/roads/search`, {
+          params: { q: val.trim(), limit: 15 },
+          timeout: 6000
+        });
+        if (resp.data?.status === 'SUCCESS' && Array.isArray(resp.data.results)) {
+          setRoadSearchResults(resp.data.results);
+        } else {
+          setRoadSearchResults([]);
+        }
+      } catch {
+        setRoadSearchResults([]);
+      } finally {
+        setRoadSearching(false);
+      }
+    }, 200);
+  };
+
+  const handleSelectRoadSearchResult = (item: any) => {
+    const roadId = item.road_id || item.id;
+    const roadName = item.road_name || item.name || 'Unnamed Road';
+    const lat = item.centroid?.[1] ?? item.lat ?? (item.coordinates && item.coordinates[0]?.[1]);
+    const lon = item.centroid?.[0] ?? item.lon ?? (item.coordinates && item.coordinates[0]?.[0]);
+    if (lat && lon) {
+      setViewState((v: any) => ({
+        ...v,
+        latitude: lat,
+        longitude: lon,
+        zoom: item.road_class === 'motorway' || item.road_class === 'trunk' ? 15 : 16.5,
+        pitch: 55,
+        bearing: -8,
+        transitionDuration: 1400,
+      }));
+    }
+
+    setRoadSearchResults([]);
+    setRoadSearchQuery(roadName);
+
+    const feats = geoData?.features ?? [];
+    let matched = feats.find((f: any) =>
+      f.id === roadId ||
+      f.properties?.id === roadId ||
+      f.properties?.osm_id === item.osm_id ||
+      f.properties?.id === item.osm_id
+    );
+
+    if (!matched) {
+      matched = {
+        type: 'Feature',
+        id: roadId,
+        geometry: {
+          type: 'LineString',
+          coordinates: item.coordinates || (lat && lon ? [[lon, lat], [lon + 0.001, lat + 0.001]] : [])
+        },
+        properties: {
+          id: roadId,
+          osm_id: item.osm_id || roadId,
+          name: roadName,
+          road_name: roadName,
+          road_class: item.road_class,
+          highway: item.road_class,
+          rci: item.rci ?? 75,
+          criticality: item.criticality ?? 0.5,
+          failure_probability: item.failure_probability ?? (item.risk_level === 'CRITICAL' ? 0.8 : item.risk_level === 'HIGH' ? 0.6 : item.risk_level === 'MEDIUM' ? 0.35 : 0.1),
+          risk_level: item.risk_level,
+          boundary_status: item.boundary_status || 'INSIDE',
+          road_name_source: item.source_field || 'OpenStreetMap',
+          road_name_language: item.language || 'en',
+          lat,
+          lon,
+          length_km: item.length_km
+        }
+      };
+    } else {
+      matched = {
+        ...matched,
+        properties: {
+          ...matched.properties,
+          name: roadName,
+          road_name: roadName,
+          road_class: item.road_class || matched.properties?.road_class || matched.properties?.highway,
+          rci: item.rci ?? matched.properties?.rci ?? 75,
+          criticality: item.criticality ?? matched.properties?.criticality ?? 0.5,
+          risk_level: item.risk_level || matched.properties?.risk_level,
+          boundary_status: item.boundary_status || matched.properties?.boundary_status || 'INSIDE',
+          road_name_source: item.source_field || matched.properties?.road_name_source || 'OpenStreetMap',
+          road_name_language: item.language || matched.properties?.road_name_language || 'en',
+        }
+      };
+    }
+
+    setSelectedRoad(matched);
+    showToast(`🛣️ Inspected: ${roadName} (${item.road_class || 'Corridor'})`, 'info');
+  };
+
+  // ── Stage 9.5 Budget Recommendation Handlers ──────────────────────────────
+  const fetchBudgetRecommendation = useCallback(async (cId: string, currentHazard: string) => {
+    if (!cId) return;
+    try {
+      setBudgetLoading(true);
+      const res = await axios.get(`${API}/city/${cId}/budget/recommendation`, {
+        params: { hazard: currentHazard },
+        timeout: 8000
+      });
+      if (res.data?.status === 'SUCCESS' && res.data?.recommendations) {
+        setRecommendedBudget(res.data.recommendations);
+      }
+    } catch (e) {
+      console.warn('Failed to fetch budget recommendation', e);
+    } finally {
+      setBudgetLoading(false);
+    }
+  }, []);
+
+  const handleBudgetSliderChange = (valInr: number) => {
+    setBudget(valInr);
+    setBudgetInputCr((valInr / 1e7).toFixed(1));
+  };
+
+  const handleBudgetInputChange = (valCrStr: string) => {
+    setBudgetInputCr(valCrStr);
+    const num = parseFloat(valCrStr);
+    if (!isNaN(num)) {
+      const clamped = Math.max(0, Math.min(100, num));
+      setBudget(Math.round(clamped * 1e7));
+    }
+  };
+
+  const handleUseRecommendedBudget = (tierKey: string) => {
+    if (!recommendedBudget) return;
+    const tier = recommendedBudget[tierKey] || recommendedBudget.BALANCED_RESILIENCE;
+    if (tier && typeof tier.target_budget_inr === 'number') {
+      const inr = tier.target_budget_inr;
+      setBudget(inr);
+      const inCr = (inr / 1e7).toFixed(1);
+      setBudgetInputCr(inCr);
+      showToast(`✓ Applied ${tier.tier_name}: ₹${inCr} Cr (Ready for optimization)`, 'success');
+    }
+  };
+
   const handleSelectResilientRoute = (route: any) => {
     setResilientCorridor(route);
     setSelectedRoad(null);
@@ -476,7 +637,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setCriticalRoadIdsSet(new Set());
     setSearchQuery('');
     setSearchResults([]);
+    setRoadSearchQuery('');
+    setRoadSearchResults([]);
+    setRoadSearching(false);
   }, []);
+
+  // ── Auto-evaluate Budget Recommendation on City/Hazard Change ─────────────
+  useEffect(() => {
+    fetchBudgetRecommendation(cityId, hazard);
+  }, [cityId, hazard, fetchBudgetRecommendation]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1758,6 +1927,124 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           );
         })()}
 
+        {/* ── 🛣️ STAGE 9.5 DEDICATED ROAD SEARCH BAR ── */}
+        <div style={{ position: 'relative', flex: 1, maxWidth: 360, margin: '0 8px' }}>
+          <div style={{
+            display: 'flex', alignItems: 'center',
+            background: roadSearching ? 'rgba(255,170,0,0.12)' : 'rgba(255,170,0,0.05)',
+            border: `1px solid ${roadSearching ? 'rgba(255,170,0,0.7)' : 'rgba(255,170,0,0.35)'}`,
+            borderRadius: 12, padding: '4px 12px',
+            boxShadow: roadSearching ? '0 0 16px rgba(255,170,0,0.25)' : '0 0 8px rgba(255,170,0,0.08)',
+            transition: 'all 0.25s',
+          }}>
+            <span style={{ fontSize: 13, marginRight: 8, flexShrink: 0 }}>🛣️</span>
+            <span style={{ fontSize: 9.5, fontWeight: 800, color: '#ffb830', letterSpacing: 0.8, background: 'rgba(255,170,0,0.15)', padding: '2px 5px', borderRadius: 4, marginRight: 8, flexShrink: 0 }}>
+              ROAD SEARCH
+            </span>
+            <input
+              type="text"
+              placeholder="Search roads by name..."
+              value={roadSearchQuery}
+              onChange={(e) => handleRoadSearchInput(e.target.value)}
+              style={{
+                background: 'transparent', border: 'none', outline: 'none',
+                color: '#fff', fontSize: 12, width: '100%', fontFamily: 'Space Grotesk',
+                letterSpacing: 0.2,
+              }}
+            />
+            {roadSearching && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <div style={{ width: 13, height: 13, border: '2px solid rgba(255,170,0,0.4)', borderTop: '2px solid #ffb830', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
+              </div>
+            )}
+            {roadSearchQuery && !roadSearching && (
+              <button
+                onClick={() => { setRoadSearchQuery(''); setRoadSearchResults([]); }}
+                style={{ background: 'none', border: 'none', color: 'rgba(255,200,100,0.6)', cursor: 'pointer', fontSize: 13, padding: 0, lineHeight: 1 }}
+              >✕</button>
+            )}
+          </div>
+          {roadSearchResults.length > 0 && (
+            <div className="custom-scroll" style={{
+              position: 'absolute', top: '40px', left: 0, right: 0,
+              background: 'rgba(5,12,22,0.98)',
+              border: '1px solid rgba(255,170,0,0.45)',
+              borderRadius: 12,
+              maxHeight: 340, overflowY: 'auto', zIndex: 1100,
+              boxShadow: '0 16px 48px rgba(0,0,0,0.95), 0 0 25px rgba(255,170,0,0.15)',
+            }}>
+              <div style={{ padding: '6px 12px', borderBottom: '1px solid rgba(255,170,0,0.18)', fontSize: 10, color: '#ffb830', fontWeight: 800, letterSpacing: 1.2, textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between' }}>
+                <span>{roadSearchResults.length} municipal corridor{roadSearchResults.length > 1 ? 's' : ''} found</span>
+                <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 9 }}>Click to fly & inspect</span>
+              </div>
+              {roadSearchResults.map((res: any, idx: number) => {
+                const rci = res.rci ?? 75;
+                const rciCol = rci >= 75 ? '#00ff9d' : rci >= 50 ? '#ffd93d' : '#ff3b6b';
+                const risk = res.risk_level || (rci < 50 ? 'HIGH' : rci < 75 ? 'MEDIUM' : 'LOW');
+                const riskCol = risk === 'CRITICAL' ? '#ff3b6b' : risk === 'HIGH' ? '#ff7b35' : risk === 'MEDIUM' ? '#ffd93d' : '#00ff9d';
+                const rName = res.road_name || res.name || 'Unnamed Road';
+                const rId = res.road_id || res.id || '';
+                return (
+                  <div
+                    key={rId || idx}
+                    onClick={() => handleSelectRoadSearchResult(res)}
+                    style={{
+                      padding: '8px 12px',
+                      borderBottom: idx < roadSearchResults.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                      cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 4,
+                      transition: 'background 0.15s',
+                    }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(255,170,0,0.12)')}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, overflow: 'hidden' }}>
+                        <span style={{ fontSize: 12 }}>🛣️</span>
+                        <span style={{ fontWeight: 700, fontSize: 12.5, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 210 }}>
+                          {rName}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
+                        <span style={{
+                          fontSize: 9, fontWeight: 700, letterSpacing: 0.5,
+                          background: 'rgba(255,170,0,0.18)', color: '#ffb830',
+                          padding: '2px 6px', borderRadius: 4, textTransform: 'uppercase'
+                        }}>
+                          {res.road_class || 'Corridor'}
+                        </span>
+                        <span style={{
+                          fontSize: 9, fontWeight: 700,
+                          background: res.boundary_status === 'CROSSING' ? 'rgba(255,217,61,0.15)' : 'rgba(0,255,157,0.15)',
+                          color: res.boundary_status === 'CROSSING' ? '#ffd93d' : '#00ff9d',
+                          padding: '2px 6px', borderRadius: 4
+                        }}>
+                          {res.boundary_status || 'INSIDE'}
+                        </span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, paddingLeft: 18 }}>
+                      <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                        <span style={{ color: rciCol, fontWeight: 700 }}>RCI {rci.toFixed(1)}</span>
+                        <span style={{ color: 'rgba(255,255,255,0.2)' }}>•</span>
+                        <span style={{ color: riskCol, fontWeight: 700 }}>{risk} RISK</span>
+                        {res.length_km && (
+                          <>
+                            <span style={{ color: 'rgba(255,255,255,0.2)' }}>•</span>
+                            <span style={{ color: 'rgba(160,200,230,0.6)' }}>{(res.length_km).toFixed(2)} km</span>
+                          </>
+                        )}
+                      </div>
+                      <span style={{ color: 'rgba(140,170,200,0.4)', fontSize: 9, fontFamily: 'monospace' }}>
+                        {rId.slice(0, 14)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
         {/* ── GOATED SEARCH BAR ── */}
         <div style={{ position: 'relative', flex: 1, maxWidth: 400, margin: '0 12px' }}>
           <div style={{
@@ -2008,27 +2295,166 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </button>
           </div>
 
-          {/* 💰 Budget Optimizer */}
+          {/* 💰 Budget Optimizer (STAGE 9.5: ₹0 to ₹100 Cr + Data-Driven Recommendations) */}
           <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span>💰</span> Budget Optimizer
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>💰</span> Budget Optimizer
+              </div>
+              <span style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,255,157,0.12)', color: '#00ff9d', border: '1px solid rgba(0,255,157,0.3)', fontWeight: 700 }}>
+                ₹0 – ₹100 Cr
+              </span>
             </div>
+
+            {/* Repair Budget Synchronized Slider + Numeric Input */}
             <div style={{ marginBottom: 12 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                <label style={{ fontSize: 11, color: 'rgba(160,200,230,0.6)', fontWeight: 600 }}>Repair Budget</label>
-                <span style={{ fontSize: 13, fontWeight: 800, color: '#00ff9d', fontFamily: 'Space Grotesk' }}>₹{(budget/1e7).toFixed(1)} Cr</span>
+                <label style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', fontWeight: 600 }}>Repair Budget</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(0,255,157,0.08)', border: '1px solid rgba(0,255,157,0.3)', borderRadius: 6, padding: '2px 6px' }}>
+                  <span style={{ fontSize: 11, color: '#00ff9d', fontWeight: 700 }}>₹</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.5"
+                    value={budgetInputCr}
+                    onChange={e => handleBudgetInputChange(e.target.value)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      outline: 'none',
+                      color: '#00ff9d',
+                      fontSize: 13,
+                      fontWeight: 800,
+                      width: '48px',
+                      fontFamily: 'Space Grotesk',
+                      textAlign: 'right'
+                    }}
+                  />
+                  <span style={{ fontSize: 11, color: '#00ff9d', fontWeight: 700 }}>Cr</span>
+                </div>
               </div>
+
+              {/* Slider 0 to 1,000,000,000 INR */}
               <div style={{ position: 'relative', height: 24, display: 'flex', alignItems: 'center', marginBottom: 4 }}>
                 <div style={{ position: 'absolute', width: '100%', height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 6, pointerEvents: 'none' }}>
-                  <div style={{ width: `${Math.min(100, Math.max(0, ((budget - 10000000) / 90000000) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
+                  <div style={{ width: `${Math.min(100, Math.max(0, (budget / 1000000000) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
                 </div>
                 <input
-                  type="range" min="10000000" max="100000000" step="5000000" value={budget}
-                  onChange={e => setBudget(Number(e.target.value))}
+                  type="range" min="0" max="1000000000" step="5000000" value={budget}
+                  onChange={e => handleBudgetSliderChange(Number(e.target.value))}
                   style={{ width: '100%', margin: 0, opacity: 0, cursor: 'pointer', position: 'relative', zIndex: 5, height: 24 }}
                 />
               </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.4)', marginTop: 2 }}>
+                <span>₹0 Cr (Baseline)</span>
+                <span>₹50 Cr</span>
+                <span>₹100 Cr (Max)</span>
+              </div>
+
+              {/* Zero Budget Banner */}
+              {budget === 0 && (
+                <div style={{ marginTop: 6, padding: '6px 8px', background: 'rgba(255,217,61,0.1)', border: '1px solid rgba(255,217,61,0.3)', borderRadius: 6, fontSize: 10, color: '#ffd93d', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>ℹ️</span>
+                  <span>Zero budget — baseline resilience unchanged</span>
+                </div>
+              )}
             </div>
+
+            {/* ── RECOMMENDED RESILIENCE BUDGET (STAGE 9.5) ── */}
+            {recommendedBudget && (
+              <div style={{ marginBottom: 14, background: 'rgba(0, 212, 255, 0.04)', border: '1px solid rgba(0, 212, 255, 0.22)', borderRadius: 10, padding: '10px 12px' }}>
+                <div style={{ fontSize: 10, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>⭐ RECOMMENDED RESILIENCE BUDGET</span>
+                  {budgetLoading && <span style={{ fontSize: 9, color: 'rgba(0,212,255,0.7)' }}>Evaluating...</span>}
+                </div>
+
+                {/* 3 Tier Selector Buttons */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4, marginBottom: 8 }}>
+                  {[
+                    { key: 'MINIMUM_RISK_REDUCTION', label: 'Minimum', sub: 'Lifelines' },
+                    { key: 'BALANCED_RESILIENCE', label: 'Balanced', sub: 'Optimal', badge: '★' },
+                    { key: 'MAXIMUM_PRACTICAL_RESILIENCE', label: 'Maximum', sub: 'Full Scope' }
+                  ].map(t => {
+                    const isSel = selectedBudgetTier === t.key;
+                    const tierData = recommendedBudget[t.key];
+                    const amountCr = tierData ? (tierData.target_budget_inr / 1e7).toFixed(1) : '-';
+                    return (
+                      <button
+                        key={t.key}
+                        onClick={() => setSelectedBudgetTier(t.key as any)}
+                        style={{
+                          background: isSel ? 'rgba(0, 255, 157, 0.18)' : 'rgba(255, 255, 255, 0.03)',
+                          border: `1px solid ${isSel ? '#00ff9d' : 'rgba(255, 255, 255, 0.08)'}`,
+                          borderRadius: 6, padding: '5px 4px', cursor: 'pointer', textAlign: 'center',
+                          color: isSel ? '#00ff9d' : 'rgba(160,200,230,0.7)',
+                          transition: 'all 0.15s'
+                        }}
+                      >
+                        <div style={{ fontSize: 9.5, fontWeight: 800 }}>{t.label} {t.badge && <span style={{ color: '#ffd93d' }}>{t.badge}</span>}</div>
+                        <div style={{ fontSize: 10, fontWeight: 800, color: isSel ? '#fff' : 'rgba(255,255,255,0.7)', marginTop: 1 }}>₹{amountCr}Cr</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active Tier Quantified Breakdown */}
+                {(() => {
+                  const activeTier = recommendedBudget[selectedBudgetTier] || recommendedBudget.BALANCED_RESILIENCE;
+                  if (!activeTier) return null;
+                  const targetCr = (activeTier.target_budget_inr / 1e7).toFixed(1);
+                  const costPerRciLakhs = (activeTier.cost_per_rci_point_inr / 1e5).toFixed(1);
+                  return (
+                    <div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8, fontSize: 10 }}>
+                        <div style={{ background: 'rgba(0,0,0,0.3)', padding: '5px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.6)', display: 'block', fontSize: 9 }}>Expected RCI Gain</span>
+                          <span style={{ color: '#00ff9d', fontWeight: 800, fontSize: 12 }}>+{activeTier.expected_rci_gain} pts</span>
+                        </div>
+                        <div style={{ background: 'rgba(0,0,0,0.3)', padding: '5px 8px', borderRadius: 6, border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.6)', display: 'block', fontSize: 9 }}>Mitigated Roads</span>
+                          <span style={{ color: '#00d4ff', fontWeight: 800, fontSize: 12 }}>{activeTier.high_risk_roads_mitigated} Corridors</span>
+                        </div>
+                      </div>
+
+                      <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.75)', marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Cost Efficiency:</span>
+                        <b style={{ color: '#ffd93d' }}>₹{costPerRciLakhs} Lakhs / RCI pt</b>
+                      </div>
+
+                      <div style={{ fontSize: 9.5, color: 'rgba(180,210,240,0.7)', lineHeight: 1.35, marginBottom: 8, fontStyle: 'italic', background: 'rgba(0,0,0,0.2)', padding: '5px 7px', borderRadius: 5 }}>
+                        "{activeTier.rationale}"
+                      </div>
+
+                      <button
+                        onClick={() => handleUseRecommendedBudget(selectedBudgetTier)}
+                        style={{
+                          width: '100%', padding: '7px 0',
+                          background: 'rgba(0, 212, 255, 0.15)',
+                          border: '1px solid #00d4ff',
+                          color: '#00d4ff',
+                          borderRadius: 8,
+                          fontFamily: 'Space Grotesk',
+                          fontWeight: 800,
+                          fontSize: 11,
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          boxShadow: '0 2px 8px rgba(0,212,255,0.2)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: 5
+                        }}
+                      >
+                        <span>✓</span> Use Recommended Budget (₹{targetCr} Cr)
+                      </button>
+                    </div>
+                  );
+                })()}
+              </div>
+            )}
+
             <button
               onClick={handleOptimize}
               disabled={optimizing || !geoData || loading}
@@ -2501,9 +2927,19 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               
               <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0, 255, 157, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Budget Spent:</span>
-                  <b style={{ color: '#00ff9d' }}>₹{((repairReport.cost_spent || 0) / 1e7).toFixed(2)} Cr</b>
+                  <span>Budget Allocated:</span>
+                  <b style={{ color: '#fff' }}>₹{((repairReport.budget_allocated_inr ?? budget) / 1e7).toFixed(2)} Cr</b>
                 </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Budget Utilized:</span>
+                  <b style={{ color: '#00ff9d' }}>₹{((repairReport.total_spent_inr ?? repairReport.cost_spent ?? repairReport.total_cost ?? 0) / 1e7).toFixed(2)} Cr</b>
+                </div>
+                {repairReport.budget_allocated_inr !== undefined && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                    <span>Surplus Capital:</span>
+                    <b style={{ color: '#ffd93d' }}>₹{((repairReport.surplus_inr ?? Math.max(0, (repairReport.budget_allocated_inr ?? budget) - (repairReport.total_spent_inr ?? repairReport.cost_spent ?? 0))) / 1e7).toFixed(2)} Cr</b>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
                   <span>Roads Restored:</span>
                   <b style={{ color: '#fff' }}>{repairReport.repaired_roads_count || 0} Corridors</b>
@@ -2512,6 +2948,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <span>Network Resilience:</span>
                   <span>{repairReport.old_resilience_score || '45.0'} ➔ <b style={{ color: '#00ff9d', fontSize: 12 }}>{repairReport.new_resilience_score}/100</b></span>
                 </div>
+                {repairReport.summary && (
+                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)', fontSize: 9.5, color: 'rgba(160,200,230,0.8)', fontStyle: 'italic' }}>
+                    {repairReport.summary}
+                  </div>
+                )}
               </div>
 
               <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.85)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>

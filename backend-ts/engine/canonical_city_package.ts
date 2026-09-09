@@ -67,6 +67,10 @@ export interface CanonicalRoadsRecord {
   excluded_by_geometry_count?: number | undefined;
   road_class_distribution?: RoadClassDistribution | undefined;
   coverage_classification?: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'CENTRAL_ONLY' | undefined;
+  named_road_count?: number | undefined;
+  unnamed_road_count?: number | undefined;
+  name_coverage_pct?: number | undefined;
+  recommended_budget?: any | undefined;
 }
 
 export interface CanonicalRuntimeRecord {

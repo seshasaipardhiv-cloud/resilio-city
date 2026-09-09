@@ -2,6 +2,7 @@ import { GraphEdge, GraphNode, NodeType, EdgeType } from './types.js';
 import { GeometryBuilderEngine, RawOsmNode, RawOsmWay } from './geometry_builder.js';
 import { SpatialIndexEngine } from './spatial_index.js';
 import { RoadPolicyEngine, ELIGIBLE_HIGHWAY_CLASSES, RoadClassDistribution } from './road_policy.js';
+import { RoadNameResolver } from './road_name_resolver.js';
 
 /**
  * Production OSM Road & Topology Parser
@@ -24,38 +25,18 @@ export interface ParsedMunicipalNetworkResult {
 export class RoadParserEngine {
   public static readonly VALID_HIGHWAY_CLASSES = ELIGIBLE_HIGHWAY_CLASSES;
 
-  /** Resolve road name exactly as Google Maps does: English name > local name > route ref > descriptive */
-  private static resolveRoadName(tags: Record<string, string>, highwayClass: string, wayId: string): string {
-    // Priority 1: English name (matches Google Maps display exactly)
-    if (tags['name:en']) return tags['name:en'];
-    // Priority 2: Official local name
-    if (tags.name) return tags.name;
-    // Priority 3: Official name designation
-    if (tags.official_name) return tags.official_name;
-    // Priority 4: Route number reference (NH-44, SH-2, etc.)
-    if (tags.ref) {
-      const ref = tags.ref.replace(/;/g, '/').trim();
-      if (tags.name) return `${tags.name} (${ref})`;
-      return ref;
-    }
-    // Priority 5: Alt name or local colloquial name
-    if (tags.alt_name) return tags.alt_name;
-    if (tags['name:hi']) return tags['name:hi']; // Hindi name
-    if (tags['name:te']) return tags['name:te']; // Telugu
-    if (tags['name:ta']) return tags['name:ta']; // Tamil
-    if (tags['name:kn']) return tags['name:kn']; // Kannada
-    if (tags['name:ml']) return tags['name:ml']; // Malayalam
-    // Last resort: human-readable class description, NEVER raw OSM IDs
-    const classMap: Record<string, string> = {
-      motorway: 'National Highway', trunk: 'State Highway',
-      primary: 'Major Road', secondary: 'District Road',
-      tertiary: 'Local Road', residential: 'Residential Street',
-      living_street: 'Shared Street', service: 'Service Lane',
-      unclassified: 'Unnamed Road', road: 'Road', pedestrian: 'Pedestrian Path',
-      footway: 'Footpath', path: 'Path', cycleway: 'Cycleway',
-      track: 'Track', steps: 'Steps'
+  /** Resolve road name using universal RoadNameResolver with zero fabrication */
+  public static resolveRoadName(tags: Record<string, string>): {
+    name: string;
+    source: string;
+    language?: string | undefined;
+  } {
+    const res = RoadNameResolver.resolveRoadName(tags);
+    return {
+      name: res.name,
+      source: res.source_field || 'none',
+      language: res.language
     };
-    return classMap[highwayClass] || 'Unnamed Road';
   }
 
   /**
@@ -259,7 +240,8 @@ export class RoadParserEngine {
 
               const lanes = way.tags.lanes ? parseInt(way.tags.lanes, 10) || defaultLanes : defaultLanes;
               const speedLimit = way.tags.maxspeed ? parseInt(way.tags.maxspeed, 10) || defaultSpeed : defaultSpeed;
-              const roadName = RoadParserEngine.resolveRoadName(way.tags, highwayClass, way.id);
+              const resolvedName = RoadParserEngine.resolveRoadName(way.tags);
+              const roadName = resolvedName.name;
 
               edgeSequence += 1;
               const edgeId = `osm_edge_${way.id}_${edgeSequence}`;
@@ -270,6 +252,9 @@ export class RoadParserEngine {
                 target: targetId,
                 type: edgeType,
                 road_name: roadName,
+                name: roadName,
+                road_name_source: resolvedName.source,
+                road_name_language: resolvedName.language,
                 highway_class: highwayClass,
                 polyline: [...currentPolyline], // Complete preserved GPS coordinate sequence
                 length_meters: Math.max(10, lengthMeters),

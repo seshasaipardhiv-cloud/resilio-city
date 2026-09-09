@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T05:35:30.391Z",
+  "provisioning_timestamp": "2026-09-09T17:25:37.298Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       19.2
     ],
     "sha256": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
-    "retrieved_at": "2026-09-09T05:35:30.391Z",
+    "retrieved_at": "2026-09-09T17:25:37.298Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -67,13 +67,72 @@
       "track": 0,
       "links": 0,
       "other_eligible": 0
+    },
+    "named_road_count": 0,
+    "unnamed_road_count": 1,
+    "name_coverage_pct": 0,
+    "recommended_budget": {
+      "minimum": {
+        "tier": "MINIMUM_RISK_REDUCTION",
+        "title": "Minimum Risk Reduction",
+        "tier_name": "Minimum Risk Reduction",
+        "recommended_budget_inr": 500000,
+        "recommended_budget_cr": 0.05,
+        "target_budget_inr": 500000,
+        "target_budget_cr": 0.05,
+        "roads_improved": 1,
+        "high_risk_roads_mitigated": 1,
+        "estimated_resilience_gain": 0,
+        "expected_rci_gain": 0,
+        "cost_per_rci_point_inr": 5000000,
+        "estimated_high_risk_reduction_pct": 100,
+        "new_resilience_score": 99,
+        "explanation": "Allocates ₹0.05 Cr across 1 most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities.",
+        "rationale": "Allocates ₹0.05 Cr across 1 most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities."
+      },
+      "balanced": {
+        "tier": "BALANCED_RESILIENCE",
+        "title": "Balanced Resilience (Recommended)",
+        "tier_name": "Balanced Resilience (Recommended)",
+        "recommended_budget_inr": 1000000,
+        "recommended_budget_cr": 0.1,
+        "target_budget_inr": 1000000,
+        "target_budget_cr": 0.1,
+        "roads_improved": 1,
+        "high_risk_roads_mitigated": 1,
+        "estimated_resilience_gain": 0,
+        "expected_rci_gain": 0,
+        "cost_per_rci_point_inr": 10000000,
+        "estimated_high_risk_reduction_pct": 100,
+        "new_resilience_score": 99,
+        "explanation": "Optimal cost-benefit inflection point: Allocates ₹0.10 Cr across 1 high-value corridors, delivering +0 resilience improvement and eliminating 100% of high-risk bottlenecks.",
+        "rationale": "Optimal cost-benefit inflection point: Allocates ₹0.10 Cr across 1 high-value corridors, delivering +0 resilience improvement and eliminating 100% of high-risk bottlenecks."
+      },
+      "maximum": {
+        "tier": "MAXIMUM_PRACTICAL_RESILIENCE",
+        "title": "Maximum Practical Resilience",
+        "tier_name": "Maximum Practical Resilience",
+        "recommended_budget_inr": 1000000,
+        "recommended_budget_cr": 0.1,
+        "target_budget_inr": 1000000,
+        "target_budget_cr": 0.1,
+        "roads_improved": 1,
+        "high_risk_roads_mitigated": 1,
+        "estimated_resilience_gain": 0,
+        "expected_rci_gain": 0,
+        "cost_per_rci_point_inr": 10000000,
+        "estimated_high_risk_reduction_pct": 100,
+        "new_resilience_score": 99,
+        "explanation": "Comprehensive municipal upgrade: Allocates ₹0.10 Cr across 1 corridors, covering major arterials, emergency spines, and local municipal residential roads.",
+        "rationale": "Comprehensive municipal upgrade: Allocates ₹0.10 Cr across 1 corridors, covering major arterials, emergency spines, and local municipal residential roads."
+      }
     }
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/hypothetical_indrapuri.geojson.gz",
     "simulation_snapshot": "city_snapshots/hypothetical_indrapuri.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T05:35:30.391Z"
+    "provisioned_at": "2026-09-09T17:25:37.298Z"
   },
   "fit_bounds": [
     [

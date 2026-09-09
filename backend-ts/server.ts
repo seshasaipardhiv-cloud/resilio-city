@@ -32,6 +32,9 @@ import { FutureCityPipeline } from './engine/future_city_pipeline.js';
 import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './engine/display_snapshot_service.js';
 import compression from 'compression';
 import { CityPackageService } from './engine/canonical_city_package.js';
+import { RoadNameResolver } from './engine/road_name_resolver.js';
+import { CityRoadSearchIndex } from './engine/road_search_index.js';
+import { BudgetRecommendationEngine } from './engine/budget_recommendation_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -1207,11 +1210,11 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
-  // 2. Budget Validation (Part N)
+  // 2. Budget Validation (Part N & Stage 9.5)
   const rawBudget = req.body?.budget !== undefined ? req.body.budget : 1000000;
   const budget = Number(rawBudget);
-  if (isNaN(budget) || budget < 0) {
-    res.status(400).json({ detail: `Invalid budget value: '${rawBudget}'. Budget must be a non-negative number.` });
+  if (isNaN(budget) || budget < 0 || budget > 1000000000) {
+    res.status(400).json({ detail: `Invalid budget value: '${rawBudget}'. Budget must be between ₹0 and ₹100 Crore (0 to 1,000,000,000 INR).` });
     return;
   }
 
@@ -1345,9 +1348,10 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     let pctImprove = Math.round(((r.rci - oldRci) / Math.max(1, oldRci)) * 100 * 10) / 10;
     if (pctImprove <= 0) pctImprove = 1.0;
 
+    const resolvedName = RoadNameResolver.resolveRoadName((r as any).tags || r);
     repairReport.push({
       id: r.id,
-      name: r.road_name || r.name || `Corridor (${r.id})`,
+      name: resolvedName.name,
       old_rci: oldRci,
       new_rci: r.rci,
       pct_improved: pctImprove,
@@ -1402,7 +1406,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     old_resilience_score: oldResilience,
     new_resilience_score: newResilience,
     resilience_improvement: resilienceImprovement,
-    investments: toRepair.map(r => ({ id: r.id, name: r.road_name || (r as any).name || `Corridor (${r.id})` })),
+    investments: toRepair.map(r => ({ id: r.id, name: RoadNameResolver.resolveRoadName((r as any).tags || r).name })),
     edge_updates: edgeUpdates,
     summary: budget === 0 || toRepair.length === 0
       ? `No corridors repaired (budget: ₹${(budget/1e7).toFixed(2)} Cr). Network resilience baseline remains ${oldResilience}/100.`
@@ -1413,6 +1417,86 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
 app.post('/city/optimize', handleOptimize);
 app.post('/api/city/optimize', handleOptimize);
 app.post('/api/cities/:cityId/optimize', handleOptimize);
+
+// ── 12B. Dedicated City Road Search Engine (Stage 9.5) ──────────────────────
+app.get(['/city/:cityId/roads/search', '/api/cities/:cityId/roads/search'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const query = String(req.query.q || req.query.query || '').trim();
+
+  if (!cityId) {
+    res.status(400).json({ error: 'Missing city_id' });
+    return;
+  }
+
+  const cityEntry = CityRegistry.getCity(cityId);
+  if (!cityEntry) {
+    res.status(404).json({ error: `City '${cityId}' not found in registry.` });
+    return;
+  }
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot) {
+    snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  }
+
+  if (!snapshot || !snapshot.edges) {
+    res.status(404).json({ error: `No road network available for city '${cityId}'.` });
+    return;
+  }
+
+  const index = CityRoadSearchIndex.getOrBuildIndex(
+    cityId,
+    snapshot.version || '4.0.0-snapshot',
+    snapshot.edges,
+    snapshot.nodes
+  );
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 25, 50));
+  const results = index.search(query, limit);
+
+  res.json({
+    city_id: cityId,
+    city_name: snapshot.city_name,
+    snapshot_version: snapshot.version || '4.0.0-snapshot',
+    query,
+    total_matches: results.length,
+    results
+  });
+});
+
+// ── 12C. Data-Driven Resilience Budget Recommendation (Stage 9.5) ───────────
+app.get(['/city/:cityId/budget/recommendation', '/api/cities/:cityId/budget/recommendation'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) {
+    res.status(400).json({ error: 'Missing city_id' });
+    return;
+  }
+
+  const cityEntry = CityRegistry.getCity(cityId);
+  if (!cityEntry) {
+    res.status(404).json({ error: `City '${cityId}' not found in registry.` });
+    return;
+  }
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot) {
+    snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  }
+
+  if (!snapshot || !snapshot.edges) {
+    res.status(404).json({ error: `No road network available for city '${cityId}'.` });
+    return;
+  }
+
+  const hazard = String(req.query.hazard || 'flood').toLowerCase();
+  const rec = BudgetRecommendationEngine.evaluateBudgetRecommendation(
+    cityId,
+    snapshot.version || '4.0.0-snapshot',
+    snapshot.edges,
+    hazard
+  );
+
+  res.json(rec);
+});
 
 
 // ── 13. Production Geocoding & Feature Search Engine (uses activeCity cache — instant) ─

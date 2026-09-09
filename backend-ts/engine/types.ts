@@ -66,6 +66,10 @@ export interface GraphEdge {
   satellite_observations?: SatelliteObservation | undefined;
   traffic_status?: TrafficObservation | undefined;
   last_updated?: string | undefined;
+  name?: string | undefined;
+  road_name_source?: string | undefined;
+  road_name_language?: string | undefined;
+  boundary_status?: 'INSIDE' | 'CROSSING' | 'CROSSING_BOUNDARY' | 'OUTSIDE' | string | undefined;
 }
 
 export interface EnvironmentalTelemetry {
