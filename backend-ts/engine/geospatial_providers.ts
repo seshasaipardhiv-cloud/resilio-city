@@ -369,8 +369,21 @@ export class OsmAdminBoundaryProvider implements MunicipalBoundaryProvider {
     const cacheDir = MunicipalBoundaryClipper.getPolygonCacheDir();
     const polyPath = path.join(cacheDir, `${cityId}.json`);
 
-    // 1. If not in cache, query authoritative OpenStreetMap administrative geometry
-    if (!fs.existsSync(polyPath)) {
+    let isValidCache = false;
+    if (fs.existsSync(polyPath)) {
+      try {
+        const testGeom = JSON.parse(fs.readFileSync(polyPath, 'utf-8'));
+        if (testGeom && (testGeom.type === 'Polygon' || testGeom.type === 'MultiPolygon')) {
+          const a = turf.area(turf.feature(testGeom)) / 1e6;
+          if (a >= 5 && a <= 650) {
+            isValidCache = true;
+          }
+        }
+      } catch {}
+    }
+
+    // 1. If not in cache or cached polygon is district scale, query authoritative OpenStreetMap administrative geometry
+    if (!isValidCache) {
       const muniName = context?.official_name || cityId;
       const stateName = context?.state || 'India';
       try {
@@ -699,16 +712,28 @@ export class OSMCacheRoadProvider implements MunicipalRoadProvider {
 
       const roadBbox: [number, number, number, number] = [minLon, minLat, maxLon, maxLat];
 
+      const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, osm.elements);
+      let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
+      if (boundaryPolygon) {
+        const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
+          boundaryPolygon,
+          boundaryBbox,
+          parsed.edges,
+          parsed.nodes
+        );
+        coverageStatus = gridRes.coverageRatioPct < 40 ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE';
+      }
+
       return {
         provider: this.name,
-        source_version: 'osm_cache_raw',
+        source_version: 'osm_cache_bulk',
         retrieval_date: new Date().toISOString(),
         bbox: roadBbox,
-        feature_count: osm.elements.filter((e: any) => e.type === 'way').length,
-        node_count: nodeCount,
-        edges: [],
-        nodes: {},
-        coverage_status: 'PARTIAL_MUNICIPAL_COVERAGE'
+        feature_count: parsed.edges.length,
+        node_count: Object.keys(parsed.nodes).length,
+        edges: parsed.edges,
+        nodes: parsed.nodes,
+        coverage_status: coverageStatus
       };
     } catch {
       return null;

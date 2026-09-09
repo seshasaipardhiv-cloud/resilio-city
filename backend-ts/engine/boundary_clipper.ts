@@ -178,7 +178,13 @@ export class MunicipalBoundaryClipper {
         try {
           const cached = JSON.parse(fs.readFileSync(localPath, 'utf-8'));
           if (cached && (cached.type === 'Polygon' || cached.type === 'MultiPolygon')) {
-            return cached;
+            const polyFeat = turf.feature(cached);
+            const areaKm2 = turf.area(polyFeat) / 1e6;
+            if (areaKm2 >= 5 && areaKm2 <= 1600) {
+              return cached;
+            } else {
+              console.warn(`[Boundary Clipper] Cached polygon at ${localPath} has non-municipal extent (${areaKm2.toFixed(1)} km²). Bypassing cache to query authoritative urban boundary.`);
+            }
           }
         } catch (err: any) {
           console.warn(`[Boundary Clipper] Cache read error for ${localPath}: ${err.message}`);
@@ -188,30 +194,23 @@ export class MunicipalBoundaryClipper {
 
     // 2. Build prioritized search queries for Indian municipalities and urban regions
     const cleanName = muniName.replace(/\s*\([^)]*\)/g, '').trim();
-    const candidateQueries: string[] = [];
-    
-    if (cityId === 'kolkata') {
-      candidateQueries.push('Kolkata, West Bengal, India', 'Kolkata Municipal Corporation, India');
-    } else if (cityId === 'coastal_mumbai') {
-      candidateQueries.push('Mumbai City District, Maharashtra, India', 'Brihanmumbai Municipal Corporation, India', 'Mumbai, Maharashtra, India');
-    } else if (cityId === 'nova_delhi') {
-      candidateQueries.push('Delhi, India', 'National Capital Territory of Delhi, India');
-    } else if (cityId === 'techno_hyderabad') {
-      candidateQueries.push('Hyderabad, Telangana, India', 'Greater Hyderabad Municipal Corporation, India');
-    } else if (cityId === 'cyber_bangalore') {
-      candidateQueries.push('Bengaluru, Karnataka, India', 'Bruhat Bengaluru Mahanagara Palike, India');
-    } else {
-      candidateQueries.push(
-        `${cleanName} Municipal Corporation, ${stateName}, India`,
-        `${cleanName} Municipal Corporation, India`,
-        `${cleanName} Municipality, ${stateName}, India`,
-        `${cleanName} Urban, ${stateName}, India`,
-        `${cleanName} Urban Local Body, India`,
-        `${cleanName} Nagar Nigam, India`,
-        `${cleanName} Municipal Council, India`,
-        `${cleanName}, ${stateName}, India`
-      );
-    }
+    const validState = stateName && stateName !== 'undefined' && stateName !== 'null' && stateName !== 'India' && stateName !== 'UnknownState' ? stateName.trim() : '';
+
+    const candidateQueries: string[] = [
+      ...(validState ? [
+        `${cleanName} Municipal Corporation, ${validState}, India`,
+        `${cleanName} Urban, ${validState}, India`,
+        `${cleanName} Municipality, ${validState}, India`,
+        `${cleanName}, ${validState}, India`
+      ] : []),
+      `${cleanName} Municipal Corporation, India`,
+      `${cleanName} Urban, India`,
+      `${cleanName} Municipality, India`,
+      `${cleanName} Urban Local Body, India`,
+      `${cleanName} Nagar Nigam, India`,
+      `${cleanName} Municipal Council, India`,
+      `${cleanName}, India`
+    ];
 
     // 3. Query OpenStreetMap Nominatim for exact Polygon/MultiPolygon geometry
     for (const q of candidateQueries) {
@@ -240,17 +239,17 @@ export class MunicipalBoundaryClipper {
             const extratags = props.extratags || {};
             const adminLevel = Number(extratags.admin_level || props.admin_level || 0);
 
-            // Strict admin_level guard: admin_level 5 in India is ALWAYS a District (Revenue District)
-            if (adminLevel > 0 && adminLevel <= 5 && cityId !== 'nova_delhi' && cityId !== 'delhi') return false;
-            if (['district', 'revenue_district', 'state_district', 'tehsil', 'taluk', 'subdistrict', 'county'].includes(typeStr)) return false;
-            if (displayName.includes('district') && !displayName.includes('municipal') && !displayName.includes('island city')) return false;
-            if (String(props.official_name || '').toLowerCase().includes('district')) return false;
-            if (String(props.name || '').toLowerCase().includes('district')) return false;
+            // Strict admin_level guard: admin_level 1-4 is country/state in India
+            if (adminLevel > 0 && adminLevel <= 4) return false;
+            // adminLevel 5 is Revenue District, except for National Capital Territory / Union Territories / City Districts
+            if (adminLevel === 5 && !displayName.includes('capital') && !displayName.includes('city') && !displayName.includes('island')) return false;
+            if (['revenue_district', 'state_district', 'tehsil', 'taluk', 'subdistrict', 'county'].includes(typeStr)) return false;
+            if (displayName.includes('district') && !displayName.includes('municipal') && !displayName.includes('island city') && !displayName.includes('city district')) return false;
+            if (String(props.official_name || '').toLowerCase().includes('district') && !String(props.official_name || '').toLowerCase().includes('city')) return false;
 
             try {
               const area = turf.area(turf.feature(f.geometry)) / 1e6;
-              const maxAllowed = (cityId === 'nova_delhi' || cityId === 'delhi') ? 1500 : (cityId === 'cyber_bangalore' || cityId === 'techno_hyderabad') ? 750 : 500;
-              if (area > maxAllowed) return false;
+              if (area > 1600) return false; // Reject entire states or huge rural districts
               if (area < 5) return false;
             } catch { return false; }
             return true;

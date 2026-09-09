@@ -254,10 +254,19 @@ export class CityProvisioningPipeline {
       const cachePath = path.join(polyDir, `${cityId}.json`);
       if (fs.existsSync(cachePath)) {
         try {
-          rawGeometry = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
-          boundarySource = 'OFFICIAL_GOVERNMENT_SURVEY';
-          boundarySourceId = `DISK_CACHE_${cityId}`;
-          log(`Loaded boundary polygon from local cache: ${cachePath}`);
+          const candidateGeom = JSON.parse(fs.readFileSync(cachePath, 'utf-8'));
+          if (candidateGeom && (candidateGeom.type === 'Polygon' || candidateGeom.type === 'MultiPolygon')) {
+            const polyFeat = turf.feature(candidateGeom);
+            const areaKm2 = turf.area(polyFeat) / 1e6;
+            if (areaKm2 >= 5 && areaKm2 <= 1600) {
+              rawGeometry = candidateGeom;
+              boundarySource = 'OFFICIAL_GOVERNMENT_SURVEY';
+              boundarySourceId = `DISK_CACHE_${cityId}`;
+              log(`Loaded boundary polygon from local cache: ${cachePath} (${areaKm2.toFixed(1)} km²)`);
+            } else {
+              log(`Cached boundary at ${cachePath} has non-municipal extent (${areaKm2.toFixed(1)} km²). Bypassing cache to query authoritative urban boundary.`);
+            }
+          }
         } catch (e: any) {
           log(`Cache read failed: ${e.message}`);
         }
@@ -278,9 +287,9 @@ export class CityProvisioningPipeline {
     }
 
     if (!rawGeometry) {
-      const err = `ACQUISITION FAILED: No authoritative municipal boundary polygon could be resolved for '${officialName}'.`;
+      const err = `ACQUISITION FAILED: No authoritative municipal boundary polygon could be resolved for '${officialName}'. Human geographic review required.`;
       emit('PROVISIONING FAILED', 3, 35, err);
-      return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
+      return { success: false, city_id: cityId, status: 'REVIEW_REQUIRED', phase: 'PROVISIONING FAILED', reason: err, logs };
     }
 
     // ── STAGE 4: VALIDATING BOUNDARY ────────────────────────────────────────
@@ -292,9 +301,9 @@ export class CityProvisioningPipeline {
     }
 
     if (!geom || (geom.type !== 'Polygon' && geom.type !== 'MultiPolygon')) {
-      const err = `BOUNDARY VALIDATION FAILED: Invalid geometry type '${geom?.type}'. Expected Polygon or MultiPolygon.`;
+      const err = `BOUNDARY VALIDATION FAILED: Invalid geometry type '${geom?.type}'. Expected Polygon or MultiPolygon. Human geographic review required.`;
       emit('PROVISIONING FAILED', 4, 50, err);
-      return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
+      return { success: false, city_id: cityId, status: 'REVIEW_REQUIRED', phase: 'PROVISIONING FAILED', reason: err, logs };
     }
 
     // Calculate geometric metrics
@@ -321,26 +330,26 @@ export class CityProvisioningPipeline {
     const coordinateValid = !isNaN(minLon) && !isNaN(minLat) && !isNaN(maxLon) && !isNaN(maxLat) && minLon < maxLon && minLat < maxLat;
 
     if (!coordinateValid || !countryValid) {
-      const err = `BOUNDARY VALIDATION REJECTED: Coordinates [${minLon}, ${minLat}, ${maxLon}, ${maxLat}] outside national geographic bounds or invalid.`;
-      emit('PROVISIONING FAILED', 4, 50, err);
-      return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
+      const err = `BOUNDARY VALIDATION REJECTED: Coordinates [${minLon}, ${minLat}, ${maxLon}, ${maxLat}] outside national geographic bounds or invalid. Flagged for review.`;
+      emit('REVIEW_REQUIRED', 4, 50, err);
+      return { success: false, city_id: cityId, status: 'REVIEW_REQUIRED', phase: 'REVIEW_REQUIRED', reason: err, logs };
     }
 
     // Strict District/Metro Scale Ceiling: reject if > 750 km² unless verified megalopolis
     const EXPECTED_MUNICIPAL_CEILING_KM2 = 750;
     const KNOWN_MEGALOPOLIS_IDS = ['nova_delhi', 'techno_hyderabad', 'cyber_bangalore', 'coastal_mumbai'];
     if (calcAreaSqKm > EXPECTED_MUNICIPAL_CEILING_KM2 && !KNOWN_MEGALOPOLIS_IDS.includes(cityId)) {
-      const err = `BOUNDARY VALIDATION REJECTED: Calculated extent (${calcAreaSqKm} km²) exceeds municipal threshold (${EXPECTED_MUNICIPAL_CEILING_KM2} km²). Likely a district/revenue territory.`;
-      emit('PROVISIONING FAILED', 4, 50, err);
-      return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
+      const err = `BOUNDARY VALIDATION FAILED: Calculated extent (${calcAreaSqKm} km²) exceeds municipal threshold (${EXPECTED_MUNICIPAL_CEILING_KM2} km²). Likely a district/revenue territory. Human review required.`;
+      emit('REVIEW_REQUIRED', 4, 50, err);
+      return { success: false, city_id: cityId, status: 'REVIEW_REQUIRED', phase: 'REVIEW_REQUIRED', reason: err, logs };
     }
 
     // Validate expected area sanity if provided
     const expectedArea = req.expected_area_sq_km || 0;
     if (expectedArea > 0 && calcAreaSqKm > expectedArea * 4) {
-      const err = `BOUNDARY VALIDATION REJECTED: Extent (${calcAreaSqKm} km²) is >4x expected municipal area (${expectedArea} km²).`;
-      emit('PROVISIONING FAILED', 4, 50, err);
-      return { success: false, city_id: cityId, status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
+      const err = `BOUNDARY VALIDATION FAILED: Extent (${calcAreaSqKm} km²) is >4x expected municipal area (${expectedArea} km²). Flagged for review.`;
+      emit('REVIEW_REQUIRED', 4, 50, err);
+      return { success: false, city_id: cityId, status: 'REVIEW_REQUIRED', phase: 'REVIEW_REQUIRED', reason: err, logs };
     }
 
     // Two-Source Validation Check: If boundary area disagreement > 30%, flag REVIEW_REQUIRED

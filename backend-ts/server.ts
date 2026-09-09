@@ -31,6 +31,7 @@ import { CityRegistry } from './engine/city_registry.js';
 import { FutureCityPipeline } from './engine/future_city_pipeline.js';
 import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './engine/display_snapshot_service.js';
 import compression from 'compression';
+import { CityPackageService } from './engine/canonical_city_package.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -227,6 +228,31 @@ app.get('/cities/cache-status', (_req: Request, res: Response): void => {
   res.json(status);
 });
 
+function resetRoadsToHealthyBaseline(city: any): void {
+  if (!city || !city.edges) return;
+  city.edges.forEach((edge: any, idx: number) => {
+    const cleanRciNoise = hash01(`${city.city_id}_clean_rci_${edge.id || idx}`);
+    const cleanFailNoise = hash01(`${city.city_id}_clean_fail_${edge.id || idx}`);
+
+    // Realistic municipal hierarchy condition distribution
+    const hw = (edge.highway_class || edge.highway_type || edge.type || '').toLowerCase();
+    let baseRci = 74;
+    if (hw.includes('motorway') || hw.includes('trunk') || edge.is_bridge) baseRci = 90;
+    else if (hw.includes('primary')) baseRci = 84;
+    else if (hw.includes('secondary')) baseRci = 77;
+    else if (hw.includes('tertiary')) baseRci = 71;
+    else if (hw.includes('residential') || hw.includes('living')) baseRci = 65;
+    else if (hw.includes('service') || hw.includes('unpaved') || hw.includes('track')) baseRci = 46;
+
+    const spread = (cleanRciNoise - 0.42) * 28;
+    const rci = Math.min(99, Math.max(18, Math.round((baseRci + spread) * 10) / 10));
+    edge.rci = rci;
+    edge.failure_probability = Math.round((0.02 + (1 - rci / 100) * 0.07 + cleanFailNoise * 0.02) * 100) / 100;
+    edge.damage_type = 'none';
+    edge.damage_state = 'none';
+  });
+}
+
 // ── 3b. Future City Registration Pipeline (Stage 9.1) ────────────────────────
 app.post(['/api/cities/register', '/cities/register'], async (req: Request, res: Response): Promise<void> => {
   try {
@@ -242,37 +268,7 @@ app.post(['/api/cities/register', '/cities/register'], async (req: Request, res:
 });
 
 // ── 4. Load City (Via City Data Fusion Engine) ───────────────────────────────
-function resetRoadsToHealthyBaseline(city: any): void {
-  if (!city || !city.edges) return;
-  const isHyd = city.city_id === 'techno_hyderabad';
-  city.edges.forEach((edge: any, idx: number) => {
-    const cleanRciNoise = hash01(`${city.city_id}_clean_rci_${edge.id || idx}`);
-    const cleanFailNoise = hash01(`${city.city_id}_clean_fail_${edge.id || idx}`);
 
-    if (isHyd) {
-      // Guaranteed pristine reference baseline for Hyderabad: RCI between 85 and 98
-      edge.rci = Math.round((85 + cleanRciNoise * 13) * 10) / 10;
-      edge.failure_probability = Math.round((0.02 + cleanFailNoise * 0.04) * 100) / 100;
-    } else {
-      // Realistic municipal hierarchy condition distribution
-      const hw = (edge.highway_class || edge.highway_type || edge.type || '').toLowerCase();
-      let baseRci = 74;
-      if (hw.includes('motorway') || hw.includes('trunk') || edge.is_bridge) baseRci = 90;
-      else if (hw.includes('primary')) baseRci = 84;
-      else if (hw.includes('secondary')) baseRci = 77;
-      else if (hw.includes('tertiary')) baseRci = 71;
-      else if (hw.includes('residential') || hw.includes('living')) baseRci = 65;
-      else if (hw.includes('service') || hw.includes('unpaved') || hw.includes('track')) baseRci = 46;
-
-      const spread = (cleanRciNoise - 0.42) * 28;
-      const rci = Math.min(99, Math.max(18, Math.round((baseRci + spread) * 10) / 10));
-      edge.rci = rci;
-      edge.failure_probability = Math.round((0.02 + (1 - rci / 100) * 0.07 + cleanFailNoise * 0.02) * 100) / 100;
-    }
-    edge.damage_type = 'none';
-    edge.damage_state = 'none';
-  });
-}
 
 function ensureActiveCitySimulationGraph(): boolean {
   if (!activeCity) return false;
@@ -369,12 +365,12 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     resolved_city_id: cityId,
     city_name: metadata.city_name,
     snapshot_version: metadata.snapshot_version || '4.0.0-snapshot',
-    center_lat: metadata.center_lat || muniConfig?.center_lat || 17.432,
-    center_lon: metadata.center_lon || muniConfig?.center_lon || 78.411,
+    center_lat: metadata.center_lat || muniConfig?.center_lat || (metadata.bbox ? (metadata.bbox[1] + metadata.bbox[3]) / 2 : 0),
+    center_lon: metadata.center_lon || muniConfig?.center_lon || (metadata.bbox ? (metadata.bbox[0] + metadata.bbox[2]) / 2 : 0),
     bbox: metadata.bbox || muniConfig?.bbox,
     source: metadata.road_source || 'City Snapshot Service (Persistent Snapshot Storage)',
-    road_source: metadata.road_source || (cityId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION'),
-    coverage_status: metadata.coverage_status || (cityId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE'),
+    road_source: metadata.road_source || 'OSM_BULK_ROAD_INGESTION',
+    coverage_status: metadata.coverage_status || muniConfig?.coverage_status || 'FULL_MUNICIPAL_COVERAGE',
     status: 'READY',
     cache_status: 'ready',
     satellite_telemetry: metadata.satellite_telemetry,
@@ -397,6 +393,16 @@ app.get(['/api/cities/:id/status', '/api/city/:id/status', '/city/:id/status', '
 });
 app.get(['/api/cities/:id/load', '/api/city/:id/load', '/cities/:id/load', '/city/:id/load'], handleLoadCity);
 app.post(['/api/cities/:id/load', '/api/city/:id/load', '/cities/:id/load', '/city/:id/load'], handleLoadCity);
+
+app.get(['/api/cities/:id/package', '/api/city/:id/package', '/cities/:id/package', '/city/:id/package'], (req: Request, res: Response): void => {
+  const cityId = String(req.params['id'] || '').toLowerCase();
+  const pkg = CityPackageService.getCityPackage(cityId);
+  if (pkg) {
+    res.json({ success: true, package: pkg });
+  } else {
+    res.status(404).json({ success: false, error: `City package for '${cityId}' not found.` });
+  }
+});
 
 // ── 5. Get City GeoJSON — Full polyline preserved with optimized properties & 5-dec coordinate precision ────
 app.get('/city', (req: Request, res: Response): void => {
@@ -1655,11 +1661,22 @@ app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<v
           reason: petition.reason
         }
       }, (update) => {
+        let bStatus: string | undefined;
+        let rStatus: string | undefined;
+        if (update.phase.includes('BOUNDARY')) {
+          bStatus = update.phase.includes('VALIDAT') ? 'VALIDATING' : 'ACQUIRING';
+        }
+        if (update.phase.includes('ROAD')) {
+          rStatus = update.phase.includes('CONTAINMENT') || update.phase.includes('VALIDAT') ? 'VALIDATING' : 'ACQUIRING';
+        }
         updatePetitionProvisioning(petitionId, {
           provisioning_phase: update.phase,
           provisioning_progress: update.progress_pct,
           log: `[${update.phase}] ${update.message}`,
-          status: update.phase === 'CITY READY' ? 'verified' : (update.phase === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' as any : 'provisioning')
+          status: update.phase === 'CITY READY' ? 'READY' : (update.phase === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : 'PROVISIONING'),
+          provisioning_status: update.phase === 'CITY READY' ? 'READY' : (update.phase === 'REVIEW_REQUIRED' ? 'REVIEW_REQUIRED' : 'PROVISIONING'),
+          ...(bStatus ? { boundary_status: bStatus } : {}),
+          ...(rStatus ? { road_network_status: rStatus } : {}),
         });
       }).then((provResult) => {
         console.log(`[Admin] Provisioning completed for ${petition.city_name}: ${provResult.status}`);
@@ -1667,20 +1684,40 @@ app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<v
           updatePetitionProvisioning(petitionId, {
             status: 'READY',
             provisioning_status: 'READY',
+            provisioning_phase: 'CITY READY',
             provisioning_progress: 100,
+            boundary_status: 'VALIDATED',
+            boundary_source: provResult.provenance?.source || 'OFFICIAL_GOVERNMENT_SURVEY',
+            boundary_hash: provResult.boundary_report?.boundary_hash,
+            road_network_status: 'VALIDATED',
+            road_count: (provResult.road_report?.inside_count ?? 0) + (provResult.road_report?.crossing_count ?? 0),
+            inside_count: provResult.road_report?.inside_count,
+            crossing_count: provResult.road_report?.crossing_count,
+            outside_count: provResult.road_report?.outside_count,
+            municipality_name: provResult.provenance?.municipality_name || petition.city_name,
+            city_readiness: 'READY',
             report: provResult.boundary_report
           });
         } else if (provResult.status === 'REVIEW_REQUIRED') {
           updatePetitionProvisioning(petitionId, {
             status: 'REVIEW_REQUIRED',
             provisioning_status: 'REVIEW_REQUIRED',
+            provisioning_phase: 'REVIEW_REQUIRED',
             provisioning_progress: 100,
-            report: provResult.two_source_validation
+            boundary_status: 'REVIEW_REQUIRED',
+            road_network_status: 'FAILED',
+            city_readiness: 'REVIEW_REQUIRED',
+            municipality_name: provResult.provenance?.municipality_name || petition.city_name,
+            report: provResult.two_source_validation || provResult.reason
           });
         } else {
           updatePetitionProvisioning(petitionId, {
             status: 'failed',
             provisioning_status: 'FAILED',
+            provisioning_phase: 'PROVISIONING FAILED',
+            boundary_status: 'FAILED',
+            road_network_status: 'FAILED',
+            city_readiness: 'FAILED',
             log: provResult.reason || 'Provisioning failed.'
           });
         }
@@ -1689,12 +1726,14 @@ app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<v
         updatePetitionProvisioning(petitionId, {
           status: 'failed',
           provisioning_status: 'FAILED',
+          provisioning_phase: 'ERROR',
+          city_readiness: 'FAILED',
           log: `Error: ${e.message}`
         });
       });
     }
   }
-  res.status(result.success ? 200 : 404).json(result);
+  res.status(result.success ? 200 : 400).json(result);
 });
 
 // GET /petitions/:id/status — get petition status and real-time provisioning progress

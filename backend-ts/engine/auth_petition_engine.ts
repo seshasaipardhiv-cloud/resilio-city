@@ -74,6 +74,16 @@ export interface Petition {
   provisioning_progress?: number | undefined;
   provisioning_logs?: string[] | undefined;
   validation_report?: any | undefined;
+  boundary_status?: string | undefined;
+  boundary_source?: string | undefined;
+  boundary_hash?: string | undefined;
+  road_network_status?: string | undefined;
+  road_count?: number | undefined;
+  inside_count?: number | undefined;
+  crossing_count?: number | undefined;
+  outside_count?: number | undefined;
+  city_readiness?: string | undefined;
+  municipality_name?: string | undefined;
 }
 
 export type CityPetition = Petition;
@@ -280,6 +290,12 @@ export async function acceptPetition(id: string, adminComment?: string): Promise
   if (idx === -1) return { success: false, message: 'Petition not found' };
   
   const petition = petitions[idx]!;
+
+  // Prevent double acceptance
+  if (petition.status === 'PROVISIONING' || petition.status === 'READY' || petition.status === 'accepted' || petition.status === 'ACCEPTED') {
+    return { success: false, message: 'Petition has already been accepted or is currently being provisioned.' };
+  }
+
   // Generate a safe city_id from city_name
   const city_id = petition.city_name
     .toLowerCase()
@@ -291,6 +307,9 @@ export async function acceptPetition(id: string, adminComment?: string): Promise
   petition.provisioning_phase = 'CITY REQUEST ACCEPTED';
   petition.provisioning_status = 'PROVISIONING';
   petition.provisioning_progress = 10;
+  petition.boundary_status = 'ACQUIRING';
+  petition.road_network_status = 'PENDING';
+  petition.city_readiness = 'PROVISIONING';
   petition.provisioning_logs = [`[${new Date().toISOString()}] Petition accepted by admin. Launching Universal City Provisioning Pipeline...`];
   if (adminComment !== undefined) petition.admin_comment = adminComment;
   petition.resolved_at = new Date().toISOString();
@@ -312,13 +331,23 @@ export async function acceptPetition(id: string, adminComment?: string): Promise
 export function updatePetitionProvisioning(
   id: string,
   update: {
-    status?: PetitionStatus;
-    provisioning_phase?: string;
-    provisioning_status?: 'IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED';
-    provisioning_progress?: number;
-    log?: string;
-    report?: any;
-    city_id?: string;
+    status?: PetitionStatus | undefined;
+    provisioning_phase?: string | undefined;
+    provisioning_status?: ('IDLE' | 'PROVISIONING' | 'READY' | 'FAILED' | 'REVIEW_REQUIRED') | undefined;
+    provisioning_progress?: number | undefined;
+    log?: string | undefined;
+    report?: any | undefined;
+    city_id?: string | undefined;
+    boundary_status?: string | undefined;
+    boundary_source?: string | undefined;
+    boundary_hash?: string | undefined;
+    road_network_status?: string | undefined;
+    road_count?: number | undefined;
+    inside_count?: number | undefined;
+    crossing_count?: number | undefined;
+    outside_count?: number | undefined;
+    city_readiness?: string | undefined;
+    municipality_name?: string | undefined;
   }
 ): void {
   const petitions = readPetitions();
@@ -330,6 +359,16 @@ export function updatePetitionProvisioning(
   if (update.provisioning_status) p.provisioning_status = update.provisioning_status;
   if (update.provisioning_progress !== undefined) p.provisioning_progress = update.provisioning_progress;
   if (update.city_id) p.city_id = update.city_id;
+  if (update.boundary_status) p.boundary_status = update.boundary_status;
+  if (update.boundary_source) p.boundary_source = update.boundary_source;
+  if (update.boundary_hash) p.boundary_hash = update.boundary_hash;
+  if (update.road_network_status) p.road_network_status = update.road_network_status;
+  if (update.road_count !== undefined) p.road_count = update.road_count;
+  if (update.inside_count !== undefined) p.inside_count = update.inside_count;
+  if (update.crossing_count !== undefined) p.crossing_count = update.crossing_count;
+  if (update.outside_count !== undefined) p.outside_count = update.outside_count;
+  if (update.city_readiness) p.city_readiness = update.city_readiness;
+  if (update.municipality_name) p.municipality_name = update.municipality_name;
   if (update.log) {
     p.provisioning_logs = p.provisioning_logs || [];
     p.provisioning_logs.push(update.log);
