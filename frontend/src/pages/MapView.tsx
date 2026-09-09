@@ -23,7 +23,9 @@ const HAZARD_EMOJIS: Record<string, string> = {
   Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Heatwave: '🔥', Industrial: '🏭'
 };
 
-function rciColor(rci: number, failProb: number): [number,number,number,number] {
+function rciColor(rci: number, failProb: number, isClosed?: boolean, isBlocked?: boolean): [number,number,number,number] {
+  // Impassable or Debris-Blocked corridor — severe crimson hazard
+  if (isClosed || isBlocked) return [220, 20, 60, 255];
   // Critical — red
   if (failProb >= 0.65 || rci <= 30) return [255, 40, 80, 255];
   // High risk — orange-red
@@ -106,6 +108,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   });
   const [hazard, setHazard]           = useState('Flood');
   const [intensity, setIntensity]     = useState(0.5);
+  const [simMode, setSimMode]         = useState<'deterministic' | 'monte_carlo'>('deterministic');
+  const [simSeed, setSimSeed]         = useState<number>(42);
   const [budget, setBudget]           = useState(50000000);
   const [simHistory, setSimHistory]   = useState<any[]>([]);
   const [toast, setToast]             = useState<{msg: string; type: 'info'|'success'|'warning'|'error'}>({msg:'', type:'info'});
@@ -847,8 +851,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         totalRoads: rawFeatures.length,
         message: `Validating node topology & intersection connectivity (${rawFeatures.length.toLocaleString()} segments)...`
       }));
-      setLoadMsg('Building graph...');
-      const validated = await validateAndProcessGISGraph(rawFeatures, cityId);
+      const validated = await validateAndProcessGISGraph(rawFeatures, cityId, (processed, total) => {
+        setLoadMsg(`Validating corridors: ${processed.toLocaleString()} / ${total.toLocaleString()}...`);
+      });
 
       if (!validated.isValid || validated.validRoads.length === 0) {
         console.error('[STAGE 5 Error] Geometry validation failed or returned 0 valid roads.');
@@ -1078,7 +1083,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       // Stage 3: Enqueue asynchronous simulation job
       let simResponseData: any = null;
       try {
-        const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, { hazard, intensity }, { timeout: 10000 });
+        const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, { hazard, intensity, mode: simMode, seed: simSeed }, { timeout: 10000 });
         const jobId = enqueueRes.data?.job_id;
 
         if (jobId) {
@@ -1135,7 +1140,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
       // Fallback to direct /city/disaster if async response wasn't captured
       if (!simResponseData) {
-        const r = await axios.post(`${API}/city/disaster`, { hazard, intensity });
+        const r = await axios.post(`${API}/city/disaster`, { hazard, intensity, mode: simMode, seed: simSeed });
         simResponseData = r.data;
       }
       const r = { data: simResponseData };
@@ -1162,7 +1167,27 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           if (upd) {
             return {
               ...f,
-              properties: { ...f.properties, failure_probability: upd.failure_probability, damage_type: upd.damage_type, rci: upd.rci }
+              properties: {
+                ...f.properties,
+                failure_probability: upd.failure_probability,
+                damage_type: upd.damage_type,
+                damage_state: upd.damage_state,
+                rci: upd.rci,
+                current_speed_kmh: upd.current_speed_kmh,
+                pga_g: upd.pga_g,
+                epicentral_distance_km: upd.epicentral_distance_km,
+                age_provenance: upd.age_provenance,
+                structural_state: upd.structural_state,
+                navigability: upd.navigability,
+                hazard_specific_metrics: upd.hazard_specific_metrics,
+                is_closed: upd.is_closed,
+                closure_probability: upd.closure_probability,
+                capacity_multiplier: upd.capacity_multiplier,
+                speed_multiplier: upd.speed_multiplier,
+                debris_extent_m: upd.debris_extent_m,
+                blockage_probability: upd.blockage_probability,
+                is_blocked_by_debris: upd.is_blocked_by_debris
+              }
             };
           }
           return f;
@@ -1500,7 +1525,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
     const rci = f.properties?.rci ?? 85;
     const fp  = f.properties?.failure_probability ?? 0;
-    return rciColor(rci, fp);
+    const isClosed = Boolean(f.properties?.is_closed);
+    const isBlocked = Boolean(f.properties?.is_blocked_by_debris);
+    return rciColor(rci, fp, isClosed, isBlocked);
   }, [edges, debugContainmentColors, boundaryMetadata, geoProfile]);
 
   const rciHist = useMemo(() => [0, 20, 40, 60, 80].map(b => ({
@@ -2278,6 +2305,68 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             </div>
 
+            {/* Stage 1 Earthquake Model Controls & Provenance */}
+            {hazard === 'Earthquake' && (
+              <div style={{ marginBottom: 14, background: 'rgba(255,59,107,0.06)', border: '1px solid rgba(255,59,107,0.25)', borderRadius: 10, padding: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: '#ff3b6b', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    🏚️ Seismic Core Engine
+                  </span>
+                  <span style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', background: 'rgba(0,0,0,0.3)', padding: '1px 5px', borderRadius: 4 }}>
+                    v2.1 Scientific
+                  </span>
+                </div>
+                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
+                  Boore-Atkinson (2008) GMPE + 2026 Building Debris & Roadway Blockage Model
+                </div>
+
+                {/* Mode Selector */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('deterministic')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'deterministic' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'deterministic' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'deterministic' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Deterministic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('monte_carlo')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'monte_carlo' ? 'rgba(255,59,107,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'monte_carlo' ? '#ff3b6b' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'monte_carlo' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Monte Carlo
+                  </button>
+                </div>
+
+                {simMode === 'monte_carlo' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
+                    <span style={{ color: 'rgba(160,200,230,0.7)' }}>PRNG Seed:</span>
+                    <input
+                      type="number"
+                      value={simSeed}
+                      onChange={e => setSimSeed(parseInt(e.target.value) || 42)}
+                      style={{
+                        width: 60, background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)',
+                        color: '#ff3b6b', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               onClick={handleSimulate}
               disabled={simRunning || !geoData || loading}
@@ -2501,6 +2590,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               { col: '#ffd200', label: 'Moderate / Medium (RCI 51–70)' },
               { col: '#ff641e', label: 'Poor (RCI 31–50)' },
               { col: '#ff2850', label: 'Critical Failure Risk (≤30)' },
+              { col: '#dc143c', label: '⛔ Impassable / Blocked Corridor' },
               { col: '#00d4ff', label: '── City Border (OSM/Govt)' },
               { col: '#00e5ff', label: '● Selected Road' },
             ].map(l => (

@@ -847,6 +847,36 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               ))}
             </div>
 
+            {/* Stage 1 Disaster Simulation Impact (Seismic / Debris / Operational Status) */}
+            {(p.pga_g !== undefined || p.is_closed !== undefined || p.hazard_specific_metrics?.pga_g !== undefined) && (
+              <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255, 59, 107, 0.06)', border: '1px solid rgba(255, 59, 107, 0.35)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#ff3b6b', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>🏚️ Disaster Physics & Debris Impact</span>
+                  <span style={{
+                    fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
+                    background: p.is_closed ? 'rgba(255,59,107,0.25)' : 'rgba(0,255,157,0.15)',
+                    color: p.is_closed ? '#ff3b6b' : '#00ff9d',
+                    border: `1px solid ${p.is_closed ? '#ff3b6b' : '#00ff9d'}`
+                  }}>
+                    {p.is_closed ? '⛔ CORRIDOR CLOSED' : '✓ CORRIDOR PASSABLE'}
+                  </span>
+                </div>
+                {[
+                  { l: 'Peak Ground Acceleration', v: (p.pga_g ?? p.hazard_specific_metrics?.pga_g) !== undefined ? `${Number(p.pga_g ?? p.hazard_specific_metrics?.pga_g).toFixed(3)} g (BA08 GMPE)` : 'N/A' },
+                  { l: 'Closure Probability', v: p.closure_probability !== undefined ? `${(Number(p.closure_probability) * 100).toFixed(1)}%` : (p.is_closed ? '100%' : '0%'), c: p.is_closed ? '#ff3b6b' : '#00ff9d' },
+                  { l: 'Operational Capacity', v: p.capacity_multiplier !== undefined ? `${(Number(p.capacity_multiplier) * 100).toFixed(0)}% (${p.current_speed_kmh ?? 0} km/h)` : '100%', c: Number(p.capacity_multiplier || 1) < 0.5 ? '#ff7b35' : '#00ff9d' },
+                  { l: 'Building Debris Runout', v: (p.debris_extent_m ?? p.hazard_specific_metrics?.debris_extent_m) !== undefined ? `${Number(p.debris_extent_m ?? p.hazard_specific_metrics?.debris_extent_m).toFixed(1)} m (2026 Model)` : '0.0 m' },
+                  { l: 'Debris Blockage Risk', v: (p.blockage_probability ?? p.hazard_specific_metrics?.blockage_probability) !== undefined ? `${(Number(p.blockage_probability ?? p.hazard_specific_metrics?.blockage_probability) * 100).toFixed(1)}%` : '0%', c: p.is_blocked_by_debris ? '#ff3b6b' : 'var(--text-dim)' },
+                  { l: 'Debris Blockage State', v: p.is_blocked_by_debris ? 'OBSTRUCTED BY COLLAPSED RUBBLE' : 'CLEAR CARRIAGEWAY', c: p.is_blocked_by_debris ? '#ff3b6b' : '#00ff9d' },
+                ].map(row => (
+                  <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed rgba(255, 59, 107, 0.15)', fontSize: 11 }}>
+                    <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: row.c || '#fff', textAlign: 'right' }}>{String(row.v)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
             {/* Comprehensive Road & Structural Analytics */}
             <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 }}>📈 Road & Structural Analytics</div>

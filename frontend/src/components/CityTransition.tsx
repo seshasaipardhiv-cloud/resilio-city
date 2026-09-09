@@ -189,9 +189,11 @@ export default function CityTransition({ cityId, cityName, onReady, onCancel }: 
 
       // ── PHASE 04: Infrastructure Graph ────────────────────────────────────
       updatePhase(4, 'RUNNING', 'Validating topology, intersections, and emergency lifelines...');
-      setCurrentMessage(`Building connected topology graph and emergency hubs...`);
-
-      const validated = await validateAndProcessGISGraph(rawFeatures, cityId);
+      const validated = await validateAndProcessGISGraph(rawFeatures, cityId, (processed, total) => {
+        if (generationTokenRef.current === currentToken) {
+          setCurrentMessage(`Validating topology: ${processed.toLocaleString()} / ${total.toLocaleString()} corridors...`);
+        }
+      });
 
       if (!validated.isValid || validated.validRoads.length === 0) {
         throw new Error('Graph topological validation failed: zero navigable corridors.');

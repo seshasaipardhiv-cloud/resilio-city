@@ -7,6 +7,7 @@ import { GeographicIntelligenceEngine, GeographicProfile } from './geographic_in
 import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
 import { CitySnapshotService, PreparedCitySnapshot } from './city_snapshot_service.js';
+import { SimulationWorkerPool, BatchProcessingResult as PoolBatchResult, SimulatedEdgeUpdate } from './simulation_worker_pool.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 8));
@@ -50,26 +51,7 @@ export interface SimulationJob {
   error?: string;
 }
 
-export interface BatchProcessingResult {
-  batchIndex: number;
-  simulatedEdges: GraphEdge[];
-  updates: Array<{
-    id: string;
-    failure_probability: number;
-    damage_type: string;
-    damage_state: 'none' | 'flooded' | 'subsided' | 'collapsed' | 'obstructed';
-    rci: number;
-    current_speed_kmh?: number;
-    is_affected: boolean;
-  }>;
-  affectedRoadIds: string[];
-  batchStats: {
-    bridgesDamaged: number;
-    arterialsFlooded: number;
-    collapsesDetected: number;
-    totalRciDrop: number;
-  };
-}
+export type BatchProcessingResult = PoolBatchResult;
 
 export class SimulationJobManager {
   private static jobs: Map<string, SimulationJob> = new Map();
@@ -137,167 +119,34 @@ export class SimulationJobManager {
 
   /**
    * Evaluates hazard physics for a single 10-road batch.
+   * Delegates to SimulationWorkerPool.processBatchPhaseA for unified scientific evaluation.
    * Clones each edge so baseline snapshot remains strictly immutable.
    */
-  public static processBatchPhaseA(
+  public static async processBatchPhaseA(
     batchIndex: number,
     batchEdges: GraphEdge[],
     nodes: Record<string, GraphNode>,
     hazardKey: string,
     normIntensity: number,
     envTelemetry: EnvironmentalTelemetry,
-    targetSet: Set<string> | null
-  ): BatchProcessingResult {
-    const pgaGroundMotion = Math.round((normIntensity * 0.65 + 0.05) * 100) / 100;
-    const affectedRoadIds: string[] = [];
-    const simulatedEdges: GraphEdge[] = [];
-    const updates: BatchProcessingResult['updates'] = [];
-
-    const stats = {
-      bridgesDamaged: 0,
-      arterialsFlooded: 0,
-      collapsesDetected: 0,
-      totalRciDrop: 0
-    };
-
-    for (const edge of batchEdges) {
-      const edgeId = edge.id;
-      const roadName = edge.road_name || (edge as any).name || '';
-
-      if (targetSet && !targetSet.has(edgeId) && !targetSet.has(roadName)) {
-        simulatedEdges.push({ ...edge });
-        updates.push({
-          id: edgeId,
-          failure_probability: edge.failure_probability || 0.04,
-          damage_type: 'none',
-          damage_state: 'none',
-          rci: edge.rci || 85,
-          current_speed_kmh: edge.speed_limit_kmh,
-          is_affected: false
-        });
-        continue;
-      }
-
-      const u = nodes[edge.source];
-      const v = nodes[edge.target];
-      const latU = u?.lat ?? (edge.polyline?.[0]?.[1] ?? 0);
-      const lonU = u?.lon ?? (edge.polyline?.[0]?.[0] ?? 0);
-      const elevationU = u?.elevation_m !== undefined ? u.elevation_m : 210;
-      const elevationV = v?.elevation_m !== undefined ? v.elevation_m : 210;
-      const meanElevation = (elevationU + elevationV) / 2.0;
-
-      const riverCheck = DisasterPhysicsEngine.calculateRiverProximityMeters(latU, lonU);
-      const isBridge = Boolean(edge.is_bridge || edge.type === 'bridge_deck' || edge.type === 'flyover');
-
-      let hazardTriggered = false;
-      let damageState: 'none' | 'flooded' | 'subsided' | 'collapsed' | 'obstructed' = 'none';
-      let damageType = 'none';
-      let currentSpeed = edge.speed_limit_kmh || 50;
-
-      // 1. Hydrological Hazards (Flood, Rain, Water)
-      if (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) {
-        const riverBonus = riverCheck.minDistanceMeters < 3500 ? (1.0 - (riverCheck.minDistanceMeters / 3500)) * 0.35 : 0.0;
-        const terrainDepressionIndex = Math.max(0.0, Math.min(1.0, (300 - meanElevation) / 180));
-        const vulnerabilityScore = normIntensity * 0.70 + riverBonus * 0.20 + terrainDepressionIndex * 0.15 - (edge.lanes >= 4 ? 0.08 : 0.0);
-
-        if (vulnerabilityScore >= 0.42 + (1.0 - normIntensity) * 0.35 && !isBridge) {
-          hazardTriggered = true;
-          damageState = 'flooded';
-          damageType = 'water_intrusion';
-          stats.arterialsFlooded++;
-          currentSpeed = Math.max(5, Math.round((edge.speed_limit_kmh || 50) * 0.2));
-        }
-      }
-      // 2. Seismic Hazards (Earthquake, Ground Motion)
-      else if (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) {
-        const roadAgeYears = Math.max(1, 2026 - (edge.construction_year || 2012));
-        const fatigueDegradation = Math.min(0.25, roadAgeYears * 0.01);
-        const bridgeAmplification = isBridge ? 0.25 : 0.0;
-        const vulnerabilityScore = normIntensity * 0.70 + fatigueDegradation * 0.20 + bridgeAmplification + (pgaGroundMotion * 0.1);
-
-        if (vulnerabilityScore >= 0.40 + (1.0 - normIntensity) * 0.35) {
-          hazardTriggered = true;
-          damageState = isBridge ? 'collapsed' : 'subsided';
-          damageType = isBridge ? 'structural_collapse' : 'cracking';
-          if (isBridge) stats.bridgesDamaged++;
-          if (damageState === 'collapsed') stats.collapsesDetected++;
-          currentSpeed = 5;
-        }
-      }
-      // 3. Cyclone / High Winds
-      else if (hazardKey.includes('cyclone') || hazardKey.includes('wind') || hazardKey.includes('storm')) {
-        const windVulnerability = normIntensity * 0.8 + (isBridge ? 0.2 : 0.0);
-        if (windVulnerability >= 0.50 + (1.0 - normIntensity) * 0.3) {
-          hazardTriggered = true;
-          damageState = isBridge ? 'collapsed' : 'obstructed';
-          damageType = 'wind_shear';
-          if (isBridge) stats.bridgesDamaged++;
-          currentSpeed = 10;
-        }
-      }
-      // 4. Landslide
-      else if (hazardKey.includes('landslide')) {
-        const slopePct = Math.abs(elevationU - elevationV) / Math.max(15, edge.length_meters || 100) * 100;
-        const vulnerabilityScore = normIntensity * 0.75 + (slopePct / 30.0) * 0.25;
-        if (vulnerabilityScore >= 0.45 + (1.0 - normIntensity) * 0.35) {
-          hazardTriggered = true;
-          damageState = 'obstructed';
-          damageType = 'debris_flow';
-          currentSpeed = 5;
-        }
-      }
-      // 5. Heatwave / Wildfire
-      else {
-        const vulnerabilityScore = normIntensity * 0.75;
-        if (vulnerabilityScore >= 0.48 + (1.0 - normIntensity) * 0.3) {
-          hazardTriggered = true;
-          damageState = 'obstructed';
-          damageType = 'thermal_rutting';
-          currentSpeed = 15;
-        }
-      }
-
-      let newRci = edge.rci || 85;
-      let newFailProb = edge.failure_probability || 0.04;
-
-      if (hazardTriggered) {
-        affectedRoadIds.push(edge.id);
-        const rciDrop = Math.round(newRci * (0.35 + 0.4 * normIntensity));
-        newRci = Math.max(5, newRci - rciDrop);
-        newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
-        stats.totalRciDrop += rciDrop;
-      } else {
-        newFailProb = Math.min(0.08, newFailProb);
-        newRci = Math.max(82, newRci);
-      }
-
-      const simulatedEdge: GraphEdge = {
-        ...edge,
-        rci: newRci,
-        failure_probability: newFailProb,
-        damage_state: damageState,
-        current_speed_kmh: currentSpeed,
-      };
-      simulatedEdges.push(simulatedEdge);
-
-      updates.push({
-        id: edge.id,
-        failure_probability: newFailProb,
-        damage_type: damageType,
-        damage_state: damageState,
-        rci: newRci,
-        current_speed_kmh: currentSpeed,
-        is_affected: hazardTriggered
-      });
+    targetSet: Set<string> | null,
+    context?: {
+      epicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string };
+      seismicZone?: 'II' | 'III' | 'IV' | 'V';
+      simulationMode?: 'deterministic' | 'monte_carlo';
+      seed?: number;
     }
-
-    return {
+  ): Promise<PoolBatchResult> {
+    return SimulationWorkerPool.processBatchPhaseA(
       batchIndex,
-      simulatedEdges,
-      updates,
-      affectedRoadIds,
-      batchStats: stats
-    };
+      batchEdges,
+      nodes,
+      hazardKey,
+      normIntensity,
+      envTelemetry,
+      targetSet,
+      context
+    );
   }
 
   /**
@@ -484,14 +333,27 @@ export class SimulationJobManager {
         while (attempts <= MAX_BATCH_RETRIES && !success) {
           try {
             const batchEdges = batches[batchIdx]!;
-            const res = SimulationJobManager.processBatchPhaseA(
+            const muni = (MUNICIPAL_BOUNDARIES as any)[job.city_id] || (CITY_OSM_CONFIG as any)[job.city_id];
+            const scenarioEpicenter = {
+              lat: muni?.center_lat || (snapshot.nodes && Object.values(snapshot.nodes)[0]?.lat) || 17.3850,
+              lon: muni?.center_lon || (snapshot.nodes && Object.values(snapshot.nodes)[0]?.lon) || 78.4867,
+              depth_km: 10.0,
+              source_assumption: muni ? `${muni.name} Municipal Centroid Scenario Hypothesis` : 'Scenario Centroid Hypothesis'
+            };
+            const res = await SimulationJobManager.processBatchPhaseA(
               batchIdx,
               batchEdges,
               snapshot.nodes as unknown as Record<string, GraphNode>,
               hazardKey,
               normIntensity,
               envTelemetry,
-              targetSet
+              targetSet,
+              {
+                epicenter: scenarioEpicenter,
+                seismicZone: 'III',
+                simulationMode: job.simulation_seed ? 'monte_carlo' : 'deterministic',
+                seed: job.simulation_seed
+              }
             );
             batchResults[batchIdx] = res;
             childTask.status = 'COMPLETED';
@@ -543,13 +405,19 @@ export class SimulationJobManager {
     const phaseBStart = Date.now();
 
     const simulatedEdges: GraphEdge[] = [];
-    const edgeUpdates: Array<{ id: string; failure_probability: number; damage_type: string; rci: number; damage_state: string }> = [];
+    const edgeUpdates: any[] = [];
     const allAffectedRoadIds: string[] = [];
 
     let totalBridgesDamaged = 0;
     let totalArterialsFlooded = 0;
     let totalCollapsesDetected = 0;
+    let totalDebrisBlockagesDetected = 0;
+    let totalRoadsClosed = 0;
+    let totalRoadsDegraded = 0;
+    let totalRoadsIntact = 0;
     let sumRciDrop = 0;
+    let totalAffectedLengthMeters = 0;
+    let totalClosedLengthMeters = 0;
 
     for (let i = 0; i < totalBatches; i++) {
       const res = batchResults[i];
@@ -561,14 +429,34 @@ export class SimulationJobManager {
           failure_probability: upd.failure_probability,
           damage_type: upd.damage_type,
           rci: upd.rci,
-          damage_state: upd.damage_state
+          damage_state: upd.damage_state,
+          is_affected: upd.is_affected,
+          pga_g: upd.pga_g,
+          epicentral_distance_km: upd.epicentral_distance_km,
+          age_provenance: upd.age_provenance,
+          structural_state: upd.structural_state,
+          navigability: upd.navigability,
+          hazard_specific_metrics: upd.hazard_specific_metrics,
+          is_closed: upd.is_closed,
+          closure_probability: upd.closure_probability,
+          capacity_multiplier: upd.capacity_multiplier,
+          speed_multiplier: upd.speed_multiplier,
+          debris_extent_m: upd.debris_extent_m,
+          blockage_probability: upd.blockage_probability,
+          is_blocked_by_debris: upd.is_blocked_by_debris
         });
       }
       allAffectedRoadIds.push(...res.affectedRoadIds);
       totalBridgesDamaged += res.batchStats.bridgesDamaged;
       totalArterialsFlooded += res.batchStats.arterialsFlooded;
       totalCollapsesDetected += res.batchStats.collapsesDetected;
+      totalDebrisBlockagesDetected += (res.batchStats as any).debrisBlockagesDetected || 0;
+      totalRoadsClosed += (res.batchStats as any).roadsClosed || 0;
+      totalRoadsDegraded += (res.batchStats as any).roadsDegraded || 0;
+      totalRoadsIntact += (res.batchStats as any).roadsIntact || 0;
       sumRciDrop += res.batchStats.totalRciDrop;
+      totalAffectedLengthMeters += (res.batchStats as any).affectedLengthMeters || 0;
+      totalClosedLengthMeters += (res.batchStats as any).closedLengthMeters || 0;
     }
 
     const affectedEdgesCount = allAffectedRoadIds.length;
@@ -630,6 +518,27 @@ export class SimulationJobManager {
       ts: Date.now()
     };
 
+    const totalLengthM = snapshot.edges.reduce((acc, e) => acc + (e.length_meters || 100), 0);
+    const affectedLengthKm = Number((totalAffectedLengthMeters / 1000).toFixed(2));
+    const closedLengthKm = Number((totalClosedLengthMeters / 1000).toFixed(2));
+    const totalLengthKm = Number((totalLengthM / 1000).toFixed(2));
+
+    const networkMetrics = {
+      total_roads_assessed: totalEdges,
+      affected_roads_count: affectedEdgesCount,
+      closed_roads_count: totalRoadsClosed,
+      partially_affected_roads_count: Math.max(0, affectedEdgesCount - totalRoadsClosed),
+      intact_roads_count: totalRoadsIntact,
+      total_length_km: totalLengthKm,
+      affected_length_km: affectedLengthKm,
+      closed_length_km: closedLengthKm,
+      reachability_pct: reach,
+      giant_component_pct: gcc,
+      disconnected_components_count: connectivity.componentCount,
+      travel_time_increase_pct: Math.min(500, Math.round(pctLost * 2.5)),
+      resilience_score: resScore
+    };
+
     const phaseDTime = Date.now() - phaseDStart;
     const totalPipelineTime = Date.now() - pipelineStartTime;
 
@@ -657,8 +566,15 @@ export class SimulationJobManager {
         bridges_damaged: totalBridgesDamaged,
         arterials_flooded: totalArterialsFlooded,
         collapses_detected: totalCollapsesDetected,
-        average_network_rci_drop: avgRciDrop
+        debris_blockages_detected: totalDebrisBlockagesDetected,
+        roads_closed: totalRoadsClosed,
+        roads_degraded: totalRoadsDegraded,
+        roads_intact: totalRoadsIntact,
+        average_network_rci_drop: avgRciDrop,
+        total_affected_length_km: affectedLengthKm,
+        total_closed_length_km: closedLengthKm
       },
+      network_metrics: networkMetrics,
       geo_intelligence: geoIntelligence,
       cascade_analysis: cascadeAnalysis,
       edge_updates: edgeUpdates,

@@ -13,7 +13,14 @@ export const getApiBaseUrl = (): string => {
   // If running in browser and deployed on Render
   if (typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin;
-    if (origin.includes('resilio-city-frontend.onrender.com') || origin.includes('onrender.com')) {
+    // If the frontend is hosted alongside backend or on resilio-city.onrender.com
+    if (origin.includes('resilio-city.onrender.com')) {
+      return origin.replace(/\/+$/, '');
+    }
+    if (origin.includes('resilio-city-frontend.onrender.com')) {
+      return 'https://resilio-city-api.onrender.com';
+    }
+    if (origin.includes('onrender.com')) {
       return 'https://resilio-city-api.onrender.com';
     }
     if ((import.meta as any).env?.PROD) {

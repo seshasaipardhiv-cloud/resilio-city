@@ -70,6 +70,13 @@ export interface GraphEdge {
   road_name_source?: string | undefined;
   road_name_language?: string | undefined;
   boundary_status?: 'INSIDE' | 'CROSSING' | 'CROSSING_BOUNDARY' | 'OUTSIDE' | string | undefined;
+  is_closed?: boolean | undefined;
+  closure_probability?: number | undefined;
+  capacity_multiplier?: number | undefined;
+  speed_multiplier?: number | undefined;
+  debris_extent_m?: number | undefined;
+  blockage_probability?: number | undefined;
+  is_blocked_by_debris?: boolean | undefined;
 }
 
 export interface EnvironmentalTelemetry {

@@ -1,5 +1,62 @@
 import { GraphNode, GraphEdge, RoutingMode, RouteResponse } from './types.js';
 
+export class MinHeap<T> {
+  private data: Array<{ item: T; priority: number }> = [];
+
+  push(item: T, priority: number): void {
+    this.data.push({ item, priority });
+    this.bubbleUp(this.data.length - 1);
+  }
+
+  pop(): { item: T; priority: number } | null {
+    if (this.data.length === 0) return null;
+    const min = this.data[0]!;
+    const last = this.data.pop()!;
+    if (this.data.length > 0) {
+      this.data[0] = last;
+      this.bubbleDown(0);
+    }
+    return min;
+  }
+
+  get size(): number {
+    return this.data.length;
+  }
+
+  private bubbleUp(idx: number): void {
+    while (idx > 0) {
+      const parentIdx = (idx - 1) >> 1;
+      if (this.data[idx]!.priority >= this.data[parentIdx]!.priority) break;
+      const tmp = this.data[idx]!;
+      this.data[idx] = this.data[parentIdx]!;
+      this.data[parentIdx] = tmp;
+      idx = parentIdx;
+    }
+  }
+
+  private bubbleDown(idx: number): void {
+    const length = this.data.length;
+    while (true) {
+      const left = (idx << 1) + 1;
+      const right = left + 1;
+      let smallest = idx;
+
+      if (left < length && this.data[left]!.priority < this.data[smallest]!.priority) {
+        smallest = left;
+      }
+      if (right < length && this.data[right]!.priority < this.data[smallest]!.priority) {
+        smallest = right;
+      }
+      if (smallest === idx) break;
+
+      const tmp = this.data[idx]!;
+      this.data[idx] = this.data[smallest]!;
+      this.data[smallest] = tmp;
+      idx = smallest;
+    }
+  }
+}
+
 /**
  * Graph Algorithms & Analytics Suite
  * Replaces simplistic heuristics with production-grade graph structural equations:
@@ -19,7 +76,8 @@ export class GraphAnalyticsEngine {
 
     // Construct adjacency list from intact edges
     edges.forEach((e) => {
-      if (e.damage_state !== 'collapsed' && e.damage_state !== 'flooded') {
+      const isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
+      if (e.damage_state !== 'collapsed' && e.damage_state !== 'flooded' && !isClosed) {
         adj.get(e.source)?.push(e.target);
         adj.get(e.target)?.push(e.source);
       }
@@ -88,45 +146,39 @@ export class GraphAnalyticsEngine {
     Object.keys(nodes).forEach((n) => adj.set(n, []));
 
     edges.forEach((e) => {
-      if (e.damage_state !== 'collapsed') {
-        adj.get(e.source)?.push({ target: e.target, time: e.travel_time_seconds, edgeId: e.id });
-        adj.get(e.target)?.push({ target: e.source, time: e.travel_time_seconds, edgeId: e.id });
+      const isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
+      if (e.damage_state !== 'collapsed' && !isClosed) {
+        const speedKmh = Math.max(5, e.current_speed_kmh || (e.speed_limit_kmh ? e.speed_limit_kmh * ((e as any).speed_multiplier || 1.0) : 50));
+        const travelTimeSeconds = e.length_meters ? (e.length_meters / (speedKmh * 1000 / 3600)) : (e.travel_time_seconds || 30);
+        adj.get(e.source)?.push({ target: e.target, time: travelTimeSeconds, edgeId: e.id });
+        adj.get(e.target)?.push({ target: e.source, time: travelTimeSeconds, edgeId: e.id });
       }
     });
 
     const dist: Map<string, number> = new Map();
     const prev: Map<string, string | null> = new Map();
-    const unvisited: Set<string> = new Set(Object.keys(nodes));
+    const heap = new MinHeap<string>();
 
-    Object.keys(nodes).forEach((n) => {
-      dist.set(n, Infinity);
-      prev.set(n, null);
-    });
     dist.set(sourceId, 0);
+    prev.set(sourceId, null);
+    heap.push(sourceId, 0);
 
-    while (unvisited.size > 0) {
-      let curr: string | null = null;
-      let minVal = Infinity;
-      for (const node of unvisited) {
-        const d = dist.get(node)!;
-        if (d < minVal) {
-          minVal = d;
-          curr = node;
-        }
-      }
+    while (heap.size > 0) {
+      const top = heap.pop();
+      if (!top) break;
+      const curr = top.item;
+      const currTime = top.priority;
 
-      if (!curr || minVal === Infinity || curr === targetId) {
-        break;
-      }
-      unvisited.delete(curr);
+      if (currTime > (dist.get(curr) ?? Infinity)) continue;
+      if (curr === targetId) break;
 
       const neighbors = adj.get(curr) || [];
       for (const nb of neighbors) {
-        if (!unvisited.has(nb.target)) continue;
-        const alt = dist.get(curr)! + nb.time;
-        if (alt < dist.get(nb.target)!) {
+        const alt = currTime + nb.time;
+        if (alt < (dist.get(nb.target) ?? Infinity)) {
           dist.set(nb.target, alt);
           prev.set(nb.target, curr);
+          heap.push(nb.target, alt);
         }
       }
     }
@@ -223,38 +275,31 @@ export class GraphAnalyticsEngine {
       }
     });
 
-    // Dijkstra execution
+    // Dijkstra execution with O(E log V) MinHeap priority queue
     const dist: Map<string, number> = new Map();
     const prev: Map<string, { node: string; edge: GraphEdge } | null> = new Map();
-    const unvisited: Set<string> = new Set(Object.keys(nodes));
+    const heap = new MinHeap<string>();
 
-    Object.keys(nodes).forEach((n) => {
-      dist.set(n, Infinity);
-      prev.set(n, null);
-    });
     dist.set(sourceId, 0);
+    prev.set(sourceId, null);
+    heap.push(sourceId, 0);
 
-    while (unvisited.size > 0) {
-      let curr: string | null = null;
-      let minVal = Infinity;
-      for (const node of unvisited) {
-        const d = dist.get(node)!;
-        if (d < minVal) {
-          minVal = d;
-          curr = node;
-        }
-      }
+    while (heap.size > 0) {
+      const top = heap.pop();
+      if (!top) break;
+      const curr = top.item;
+      const currCost = top.priority;
 
-      if (!curr || minVal === Infinity || curr === targetId) break;
-      unvisited.delete(curr);
+      if (currCost > (dist.get(curr) ?? Infinity)) continue;
+      if (curr === targetId) break;
 
       const neighbors = adj.get(curr) || [];
       for (const nb of neighbors) {
-        if (!unvisited.has(nb.target)) continue;
-        const alt = dist.get(curr)! + nb.cost;
-        if (alt < dist.get(nb.target)!) {
+        const alt = currCost + nb.cost;
+        if (alt < (dist.get(nb.target) ?? Infinity)) {
           dist.set(nb.target, alt);
           prev.set(nb.target, { node: curr, edge: nb.edge });
+          heap.push(nb.target, alt);
         }
       }
     }

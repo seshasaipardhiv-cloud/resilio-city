@@ -21,7 +21,11 @@ export interface ValidatedGraph {
 }
 
 // ── STEP 2, 3, 4, 5: Validate Backend Response, Graph, and Every Road ───────────────────
-export async function validateAndProcessGISGraph(features: any[], cityId: string): Promise<ValidatedGraph> {
+export async function validateAndProcessGISGraph(
+  features: any[],
+  cityId: string,
+  onProgress?: (processed: number, total: number, validCount: number) => void
+): Promise<ValidatedGraph> {
   console.log(`[STAGE 4: JSON Parsing] Parsing GeoJSON structures for city: ${cityId}...`);
   if (!features || !Array.isArray(features) || features.length === 0) {
     const err = 'Backend validation error: edges/features array is empty or undefined.';
@@ -36,29 +40,30 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
   console.log('[STAGE 5: Road Graph] Graph structure assembled. Validating topology & coordinates...');
 
   const validRoads: any[] = [];
-  const nodeSet = new Set<string>();
+  const nodeSet = new Set<number>();
   let skippedCount = 0;
   let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  const totalFeatures = features.length;
+  const CHUNK_SIZE = 15000;
 
-  // Instantaneous single-pass processing (<15ms for 35,000 roads)
-  features.forEach((f: any, idx: number) => {
+  // Chunked cooperative processing with event-loop yielding for large networks
+  for (let idx = 0; idx < totalFeatures; idx++) {
+    const f = features[idx];
     const coords = f?.geometry?.coordinates;
     const roadId = f?.properties?.id ?? f?.properties?.osm_id ?? `road_${idx}`;
 
     // 1. Check existing coords
     if (!coords || !Array.isArray(coords) || coords.length < 2) {
-      console.warn(`[STEP 5 Road Validation] Skipped Road ${roadId}: Missing or incomplete coordinates array.`);
       skippedCount++;
-      return;
+      continue;
     }
 
     const [src, tgt] = [coords[0], coords[coords.length - 1]];
     // 2. Check No NaN, no undefined, no Infinity
     if (!Array.isArray(src) || !Array.isArray(tgt) || src.length < 2 || tgt.length < 2 ||
         !isValidCoord(src[0]) || !isValidCoord(src[1]) || !isValidCoord(tgt[0]) || !isValidCoord(tgt[1])) {
-      console.warn(`[STEP 5 Road Validation] Skipped Road ${roadId}: Invalid coordinate detected (NaN, undefined, or Infinity). Coords:`, src, tgt);
       skippedCount++;
-      return;
+      continue;
     }
 
     let [lon1, lat1] = src;
@@ -74,20 +79,19 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
 
     // 3. Check duplicate coordinates (zero length geometry)
     if (lon1 === lon2 && lat1 === lat2 && coords.length === 2) {
-      console.warn(`[STEP 5 Road Validation] Skipped Road ${roadId}: Duplicate coordinates (zero length geometry).`);
       skippedCount++;
-      return;
+      continue;
     }
 
     // 4. Strict municipal containment: exclude roads tagged OUTSIDE municipal boundary
     if (f?.properties?.boundary_status === 'OUTSIDE') {
-      return;
+      continue;
     }
 
     // Record valid feature
     validRoads.push(f);
-    nodeSet.add(`${lon1.toFixed(6)},${lat1.toFixed(6)}`);
-    nodeSet.add(`${lon2.toFixed(6)},${lat2.toFixed(6)}`);
+    nodeSet.add(Math.round(lon1 * 100000) * 10000000 + Math.round(lat1 * 100000));
+    nodeSet.add(Math.round(lon2 * 100000) * 10000000 + Math.round(lat2 * 100000));
 
     // Scan all vertices along the polyline to compute exact convex envelope
     for (const pt of coords) {
@@ -100,7 +104,19 @@ export async function validateAndProcessGISGraph(features: any[], cityId: string
         if (pLon < minLon) minLon = pLon; if (pLon > maxLon) maxLon = pLon;
       }
     }
-  });
+
+    // Yield execution to the browser thread to prevent UI freezing on massive datasets
+    if (totalFeatures > 20000 && (idx + 1) % CHUNK_SIZE === 0) {
+      if (onProgress) {
+        onProgress(idx + 1, totalFeatures, validRoads.length);
+      }
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
+  }
+
+  if (onProgress && totalFeatures > 20000) {
+    onProgress(totalFeatures, totalFeatures, validRoads.length);
+  }
 
   if (validRoads.length === 0 || nodeSet.size === 0) {
     const err = 'No valid roads remaining after geometry validation.';

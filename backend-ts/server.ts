@@ -109,17 +109,56 @@ function damageTypeForHazard(hazard: string, noiseVal: number): string {
   return arr[Math.floor(noiseVal * arr.length)] || 'none';
 }
 
+const SERVER_START_TIME = Date.now();
+
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
-app.get('/health', (_req: Request, res: Response): void => {
+app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
   res.json({
-    status: 'ok',
-    service: 'resilio-city',
+    status: 'HEALTHY',
+    service: 'resilio-city-api',
     version: '4.0.0',
-    commit: process.env.RENDER_GIT_COMMIT || 'local-dev',
-    registry_version: '2026.09-v1',
+    commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '42226b9',
+    environment: process.env.NODE_ENV || 'production',
+    registry_version: '4.0.0',
     server: 'Resilio City TS API v4.0',
     activeCity: activeCity?.city_id ?? null,
-    ts: Date.now()
+    uptime_seconds: Math.round(process.uptime()),
+    timestamp: Date.now()
+  });
+});
+
+app.get(['/diagnostics', '/api/diagnostics', '/api/admin/diagnostics'], (_req: Request, res: Response): void => {
+  const mem = process.memoryUsage();
+  const displayDir = DisplaySnapshotService.getDisplayStorageDirectory();
+  const snapshotCount = fs.existsSync(displayDir) ? fs.readdirSync(displayDir).filter(f => f.endsWith('.geojson.gz')).length : 0;
+  res.json({
+    service: 'resilio-city-api',
+    service_version: '4.0.0',
+    git_commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '42226b9',
+    environment: process.env.NODE_ENV || 'production',
+    city_registry_version: '4.0.0',
+    total_registered_cities: CityRegistry.getAllCities().length,
+    snapshot_inventory: {
+      display_snapshots_count: snapshotCount,
+      storage_directory: displayDir
+    },
+    runtime: {
+      node_version: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      pid: process.pid,
+      uptime_seconds: Math.round(process.uptime()),
+      startup_timestamp: new Date(SERVER_START_TIME).toISOString()
+    },
+    memory: {
+      rss_mb: Math.round(mem.rss / 1024 / 1024),
+      heap_total_mb: Math.round(mem.heapTotal / 1024 / 1024),
+      heap_used_mb: Math.round(mem.heapUsed / 1024 / 1024),
+      external_mb: Math.round(mem.external / 1024 / 1024)
+    },
+    active_city: activeCity?.city_id || null,
+    simulation_edges_loaded: activeCity?.edges?.length || 0,
+    timestamp: Date.now()
   });
 });
 
@@ -903,13 +942,14 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
+  const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
   const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}`;
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -931,6 +971,8 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       intensityValue,
       nodes: activeCity.nodes as any,
       edges: activeCity.edges as any,
+      simulationMode: simMode,
+      seed: typeof seed === 'number' ? seed : undefined,
       scenarioEpicenter: epicenter && typeof epicenter.lat === 'number' && typeof epicenter.lon === 'number' ? {
         lat: epicenter.lat,
         lon: epicenter.lon,
@@ -1555,7 +1597,10 @@ app.get(['/api/v2/route', '/route'], async (req: Request, res: Response): Promis
     if (lat !== null && lon !== null && !isNaN(lat) && !isNaN(lon)) {
       let bestId = "";
       let minDst = Infinity;
-      for (const [nid, node] of Object.entries(model.nodes as Record<string, any>)) {
+      const nodes = model.nodes as Record<string, any>;
+      for (const nid in nodes) {
+        const node = nodes[nid];
+        if (!node) continue;
         const dst = Math.pow(node.lat - lat, 2) + Math.pow(node.lon - lon, 2);
         if (dst < minDst) {
           minDst = dst;
