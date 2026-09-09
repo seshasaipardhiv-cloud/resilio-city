@@ -944,7 +944,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed, rainfall_mm } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
   const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
@@ -952,7 +952,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
   const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}`;
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}_${rainfall_mm || 0}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -985,7 +985,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
         source_assumption: epicenter.source_assumption || 'USER_SPECIFIED_SCENARIO_EPICENTER'
       } : undefined,
       telemetry: {
-        rainfall_mm: activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0),
+        rainfall_mm: rainfall_mm !== undefined ? Number(rainfall_mm) : (activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0)),
         temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,
         pressure_hpa: 1009.5,
         wind_speed_kmh: 18.0,
@@ -1027,6 +1027,14 @@ app.post('/city/:id/disaster', handleDisasterSim);
 app.post('/cities/:id/disaster', handleDisasterSim);
 app.get('/city/:id/simulate', handleDisasterSim);
 app.get('/cities/:id/simulate', handleDisasterSim);
+app.post(['/api/cities/:id/simulate/flood', '/cities/:id/simulate/flood'], (req: Request, res: Response) => {
+  req.body = { ...req.body, hazard: 'Flood' };
+  return handleDisasterSim(req, res);
+});
+app.post(['/api/cities/:id/simulate/earthquake', '/cities/:id/simulate/earthquake'], (req: Request, res: Response) => {
+  req.body = { ...req.body, hazard: 'Earthquake' };
+  return handleDisasterSim(req, res);
+});
 
 // ── 11b. Stage 3 Asynchronous Simulation Job Queue Endpoints ─────────────────
 // POST /api/cities/:cityId/simulations (or /api/cities/simulations) -> enqueue & return { job_id, status: 'QUEUED' }
@@ -1548,6 +1556,17 @@ app.get(['/city/:cityId/budget/recommendation', '/api/cities/:cityId/budget/reco
     snapshot.edges,
     hazard
   );
+
+  const targetRiskParam = req.query.target_risk ? parseFloat(String(req.query.target_risk)) : null;
+  if (targetRiskParam !== null && !isNaN(targetRiskParam)) {
+    const candidatePool = (snapshot.edges || []).filter((e: any) => e.boundary_status !== 'OUTSIDE');
+    const allEvaluated = BudgetRecommendationEngine.evaluateAllCorridors(candidatePool, hazard);
+    allEvaluated.sort((a, b) => {
+      if (b.priority_score !== a.priority_score) return b.priority_score - a.priority_score;
+      return b.benefit_per_rupee - a.benefit_per_rupee;
+    });
+    (rec as any).custom_target_solution = BudgetRecommendationEngine.solveTargetRisk(allEvaluated, candidatePool, targetRiskParam);
+  }
 
   res.json(rec);
 });

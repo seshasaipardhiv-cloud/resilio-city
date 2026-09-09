@@ -187,6 +187,7 @@ export class SimulationWorkerPool {
       seismicZone?: ('II' | 'III' | 'IV' | 'V') | undefined;
       simulationMode?: ('deterministic' | 'monte_carlo') | undefined;
       seed?: number | undefined;
+      rainfall_mm?: number | undefined;
     } | undefined
   ): Promise<BatchProcessingResult> {
     const pgaGroundMotion = Math.round((normIntensity * 0.65 + 0.05) * 100) / 100;
@@ -263,19 +264,21 @@ export class SimulationWorkerPool {
       let blockageProbVal = 0.0;
       let isBlockedVal = false;
 
-      // 1. Hydrological Hazards (Flood, Cyclone Storm Rain, Water Inundation) — TWI Proxy Model
+      // 1. Hydrological Hazards (Flood, Cyclone Storm Rain, Water Inundation) — TWI Proxy & 2026 Inundation Model
       if (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) {
         const floodEval = FloodModel.evaluateRoadSegment({
           edge,
           uNode: u,
           vNode: v,
           normIntensity,
-          rainfallMm: telemetry.rainfall_mm,
-          riverDistanceMeters: riverCheck.minDistanceMeters
+          rainfallMm: context?.rainfall_mm || telemetry.rainfall_mm,
+          riverDistanceMeters: riverCheck.minDistanceMeters,
+          simulationMode: context?.simulationMode,
+          seed: context?.seed
         });
         hazardTriggered = floodEval.is_affected;
         damageState = floodEval.damage_state;
-        structuralState = floodEval.structural_state;
+        structuralState = floodEval.structural_state === 'OBSTRUCTED' ? 'COLLAPSED' : floodEval.structural_state === 'DEGRADED' ? 'DEGRADED' : 'INTACT';
         navigability = floodEval.navigability;
         damageType = floodEval.damage_type;
         currentSpeed = floodEval.current_speed_kmh;
@@ -283,12 +286,26 @@ export class SimulationWorkerPool {
         newRci = Math.max(5, (edge.rci || 85) - floodEval.rci_drop);
         hazardSpecificMetrics = floodEval.hazard_specific_metrics;
 
-        if (damageState === 'flooded') {
+        isClosedVal = Boolean(floodEval.is_closed);
+        closureProbVal = floodEval.closure_probability || 0.0;
+        capacityMultVal = floodEval.capacity_multiplier !== undefined ? floodEval.capacity_multiplier : (isClosedVal ? 0.0 : 1.0);
+        speedMultVal = floodEval.speed_multiplier !== undefined ? floodEval.speed_multiplier : (isClosedVal ? 0.0 : 1.0);
+
+        if (edge.is_bridge && damageState !== 'none') {
+          stats.bridgesDamaged++;
+        }
+        if (damageState === 'flooded' || isClosedVal) {
           stats.arterialsFlooded++;
+        }
+        if (isClosedVal) {
+          stats.roadsClosed++;
+          stats.closedLengthMeters += (edge.length_meters || 100);
+        } else if (hazardTriggered) {
           stats.roadsDegraded++;
         } else {
           stats.roadsIntact++;
         }
+
         if (hazardTriggered) {
           affectedRoadIds.push(edge.id);
           stats.totalRciDrop += floodEval.rci_drop;
@@ -756,7 +773,8 @@ export class SimulationWorkerPool {
               epicenter: scenarioEpicenter,
               seismicZone,
               simulationMode: params.simulationMode,
-              seed: params.seed
+              seed: params.seed,
+              rainfall_mm: envTelemetry.rainfall_mm
             }
           );
 

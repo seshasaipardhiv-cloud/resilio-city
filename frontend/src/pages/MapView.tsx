@@ -143,6 +143,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [roadSearching, setRoadSearching] = useState(false);
   const roadSearchTimeoutRef = useRef<any>(null);
   const [recommendedBudget, setRecommendedBudget] = useState<any | null>(null);
+  const [budgetReportData, setBudgetReportData] = useState<any | null>(null);
+  const [targetRiskFilter, setTargetRiskFilter] = useState<number>(20);
+  const [floodRainfallMm, setFloodRainfallMm] = useState<number>(175);
+  const [floodDurationHrs, setFloodDurationHrs] = useState<number>(6);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
@@ -442,8 +446,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         params: { hazard: currentHazard },
         timeout: 8000
       });
-      if (res.data?.status === 'SUCCESS' && res.data?.recommendations) {
-        setRecommendedBudget(res.data.recommendations);
+      if (res.data?.status === 'SUCCESS') {
+        setBudgetReportData(res.data);
+        if (res.data?.recommendations) {
+          setRecommendedBudget(res.data.recommendations);
+        }
       }
     } catch (e) {
       console.warn('Failed to fetch budget recommendation', e);
@@ -461,7 +468,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setBudgetInputCr(valCrStr);
     const num = parseFloat(valCrStr);
     if (!isNaN(num)) {
-      const clamped = Math.max(0, Math.min(100, num));
+      const clamped = Math.max(0, Math.min(10000, num));
       setBudget(Math.round(clamped * 1e7));
     }
   };
@@ -2367,6 +2374,101 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             )}
 
+            {/* Stage 2 Flood Model Controls & Provenance */}
+            {hazard === 'Flood' && (
+              <div style={{ marginBottom: 14, background: 'rgba(0,212,255,0.06)', border: '1px solid rgba(0,212,255,0.25)', borderRadius: 10, padding: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    🌊 Hydrodynamic Flood Engine
+                  </span>
+                  <span style={{ fontSize: 9, color: 'rgba(0,212,255,0.85)', background: 'rgba(0,0,0,0.35)', padding: '1px 5px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)' }}>
+                    FlowsDT 2026 Aligned
+                  </span>
+                </div>
+                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
+                  Pregnolato (2017) Speed Degradation + Shand (2011) d·v Vehicle Hazard + Temporal Recession
+                </div>
+
+                {/* Rainfall and Duration inputs */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Rainfall (mm)</label>
+                    <input
+                      type="number"
+                      min="10"
+                      max="600"
+                      step="5"
+                      value={floodRainfallMm}
+                      onChange={e => setFloodRainfallMm(Math.max(10, parseInt(e.target.value) || 150))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,212,255,0.3)',
+                        color: '#00d4ff', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Duration (hrs)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="48"
+                      value={floodDurationHrs}
+                      onChange={e => setFloodDurationHrs(Math.max(1, parseInt(e.target.value) || 6))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,212,255,0.3)',
+                        color: '#00d4ff', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Mode Selector */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('deterministic')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'deterministic' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'deterministic' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'deterministic' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Deterministic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('monte_carlo')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'monte_carlo' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'monte_carlo' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'monte_carlo' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Monte Carlo
+                  </button>
+                </div>
+
+                {simMode === 'monte_carlo' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
+                    <span style={{ color: 'rgba(160,200,230,0.7)' }}>PRNG Seed:</span>
+                    <input
+                      type="number"
+                      value={simSeed}
+                      onChange={e => setSimSeed(parseInt(e.target.value) || 42)}
+                      style={{
+                        width: 60, background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)',
+                        color: '#00d4ff', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               onClick={handleSimulate}
               disabled={simRunning || !geoData || loading}
@@ -2384,14 +2486,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </button>
           </div>
 
-          {/* 💰 Budget Optimizer (STAGE 9.5: ₹0 to ₹100 Cr + Data-Driven Recommendations) */}
+          {/* 💰 Budget Optimizer (STAGE 2: ₹0 to ₹10,000 Cr + Data-Driven Recommendations + Target Risk Solver) */}
           <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span>💰</span> Budget Optimizer
               </div>
               <span style={{ fontSize: 9.5, padding: '2px 6px', borderRadius: 4, background: 'rgba(0,255,157,0.12)', color: '#00ff9d', border: '1px solid rgba(0,255,157,0.3)', fontWeight: 700 }}>
-                ₹0 – ₹100 Cr
+                ₹0 – ₹10,000 Cr
               </span>
             </div>
 
@@ -2404,7 +2506,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <input
                     type="number"
                     min="0"
-                    max="100"
+                    max="10000"
                     step="0.5"
                     value={budgetInputCr}
                     onChange={e => handleBudgetInputChange(e.target.value)}
@@ -2415,7 +2517,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       color: '#00ff9d',
                       fontSize: 13,
                       fontWeight: 800,
-                      width: '48px',
+                      width: '64px',
                       fontFamily: 'Space Grotesk',
                       textAlign: 'right'
                     }}
@@ -2424,22 +2526,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
               </div>
 
-              {/* Slider 0 to 1,000,000,000 INR */}
+              {/* Slider 0 to 100,000,000,000 INR (₹10,000 Cr) */}
               <div style={{ position: 'relative', height: 24, display: 'flex', alignItems: 'center', marginBottom: 4 }}>
                 <div style={{ position: 'absolute', width: '100%', height: 8, background: 'rgba(255,255,255,0.08)', borderRadius: 6, pointerEvents: 'none' }}>
-                  <div style={{ width: `${Math.min(100, Math.max(0, (budget / 1000000000) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
+                  <div style={{ width: `${Math.min(100, Math.max(0, (budget / 100000000000) * 100))}%`, height: '100%', background: 'linear-gradient(90deg, #00ff9d, #00d4ff)', borderRadius: 6, boxShadow: '0 0 8px #00ff9d' }} />
                 </div>
                 <input
-                  type="range" min="0" max="1000000000" step="5000000" value={budget}
+                  type="range" min="0" max="100000000000" step="10000000" value={budget}
                   onChange={e => handleBudgetSliderChange(Number(e.target.value))}
                   style={{ width: '100%', margin: 0, opacity: 0, cursor: 'pointer', position: 'relative', zIndex: 5, height: 24 }}
                 />
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.4)', marginTop: 2 }}>
-                <span>₹0 Cr (Baseline)</span>
-                <span>₹50 Cr</span>
-                <span>₹100 Cr (Max)</span>
+                <span>₹0 Cr</span>
+                <span>₹100 Cr</span>
+                <span>₹1,000 Cr</span>
+                <span>₹10,000 Cr</span>
               </div>
 
               {/* Zero Budget Banner */}
@@ -2451,11 +2554,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               )}
             </div>
 
-            {/* ── RECOMMENDED RESILIENCE BUDGET (STAGE 9.5) ── */}
+            {/* ── RECOMMENDED RESILIENCE BUDGET (STAGE 2) ── */}
             {recommendedBudget && (
               <div style={{ marginBottom: 14, background: 'rgba(0, 212, 255, 0.04)', border: '1px solid rgba(0, 212, 255, 0.22)', borderRadius: 10, padding: '10px 12px' }}>
                 <div style={{ fontSize: 10, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span>⭐ RECOMMENDED RESILIENCE BUDGET</span>
+                  <span>⭐ RECOMMENDED RESILIENCE TIERS</span>
                   {budgetLoading && <span style={{ fontSize: 9, color: 'rgba(0,212,255,0.7)' }}>Evaluating...</span>}
                 </div>
 
@@ -2541,6 +2644,124 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     </div>
                   );
                 })()}
+
+                {/* 🎯 Target Residual Risk Solver (Mode B) */}
+                {budgetReportData?.target_risk_solutions && (
+                  <div style={{ marginTop: 12, borderTop: '1px solid rgba(0,212,255,0.15)', paddingTop: 10 }}>
+                    <div style={{ fontSize: 10, fontWeight: 800, color: '#ffb830', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
+                      <span>🎯 Target Residual Risk Solver</span>
+                      <span style={{ fontSize: 9, color: 'rgba(255,184,48,0.7)' }}>Mode B</span>
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 3, marginBottom: 8 }}>
+                      {[50, 40, 30, 20, 10, 5].map(tgt => {
+                        const isTgtSel = targetRiskFilter === tgt;
+                        return (
+                          <button
+                            key={tgt}
+                            type="button"
+                            onClick={() => setTargetRiskFilter(tgt)}
+                            style={{
+                              padding: '4px 0', borderRadius: 5, fontSize: 9.5, fontWeight: 800,
+                              background: isTgtSel ? 'rgba(255,184,48,0.25)' : 'rgba(255,255,255,0.03)',
+                              border: `1px solid ${isTgtSel ? '#ffb830' : 'rgba(255,255,255,0.08)'}`,
+                              color: isTgtSel ? '#ffb830' : 'rgba(160,200,230,0.7)',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            ≤{tgt}%
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {(() => {
+                      const sol = budgetReportData.target_risk_solutions[`target_${targetRiskFilter}`];
+                      if (!sol) return null;
+                      return (
+                        <div style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,184,48,0.2)', borderRadius: 7, padding: '7px 8px', fontSize: 10 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Required Budget:</span>
+                            <span style={{ color: '#00ff9d', fontWeight: 800 }}>₹{sol.recommended_budget_cr} Cr</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Corridors Mitigated:</span>
+                            <span style={{ color: '#00d4ff', fontWeight: 700 }}>{sol.corridors_repaired_count} roads</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Predicted Residual Risk:</span>
+                            <span style={{ color: sol.is_achievable ? '#00ff9d' : '#ffd93d', fontWeight: 700 }}>
+                              {sol.predicted_residual_risk_pct}% {sol.is_achievable ? '✓' : '(limit)'}
+                            </span>
+                          </div>
+                          {sol.warning && (
+                            <div style={{ fontSize: 9, color: '#ffd93d', marginBottom: 6, lineHeight: 1.3 }}>
+                              ⚠️ {sol.warning}
+                            </div>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setBudget(sol.recommended_budget_inr);
+                              setBudgetInputCr(String(sol.recommended_budget_cr));
+                              showToast(`🎯 Applied Target Risk ≤${targetRiskFilter}% Budget: ₹${sol.recommended_budget_cr} Cr`, 'info');
+                            }}
+                            style={{
+                              width: '100%', padding: '5px 0',
+                              background: 'rgba(255,184,48,0.15)',
+                              border: '1px solid #ffb830',
+                              color: '#ffb830',
+                              borderRadius: 6,
+                              fontWeight: 800,
+                              fontSize: 10,
+                              cursor: 'pointer'
+                            }}
+                          >
+                            Apply Target Budget (₹{sol.recommended_budget_cr} Cr)
+                          </button>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+
+                {/* 💡 Diminishing Returns Knee Statement */}
+                {budgetReportData?.diminishing_returns_knee && (
+                  <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(160,200,230,0.7)', lineHeight: 1.3, background: 'rgba(0,0,0,0.25)', padding: '5px 7px', borderRadius: 5, borderLeft: '2px solid #00d4ff' }}>
+                    💡 <b>Diminishing Returns:</b> {budgetReportData.diminishing_returns_knee.statement}
+                  </div>
+                )}
+
+                {/* 🛠️ Complete Disaster Recovery Budget */}
+                {budgetReportData?.complete_recovery_budget && (
+                  <div style={{ marginTop: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 7, padding: '7px 8px', fontSize: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>
+                      <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', textTransform: 'uppercase' }}>Full Disaster Recovery</div>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
+                        ₹{budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr} Cr
+                        <span style={{ fontSize: 9, fontWeight: 500, color: 'rgba(160,200,230,0.5)', marginLeft: 4 }}>
+                          ({budgetReportData.complete_recovery_budget.eligible_damaged_corridors} corridors)
+                        </span>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const recInr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_inr;
+                        const recCr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr;
+                        setBudget(recInr);
+                        setBudgetInputCr(String(recCr));
+                        showToast(`🛠️ Applied Complete Disaster Recovery: ₹${recCr} Cr`, 'info');
+                      }}
+                      style={{
+                        padding: '4px 8px', background: 'rgba(0,255,157,0.12)', border: '1px solid #00ff9d',
+                        color: '#00ff9d', borderRadius: 5, fontSize: 9.5, fontWeight: 800, cursor: 'pointer'
+                      }}
+                    >
+                      Apply Full
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

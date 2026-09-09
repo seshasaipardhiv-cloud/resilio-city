@@ -23,8 +23,10 @@ export interface IndexedRoadItem {
   centroid: [number, number];       // [lon, lat]
   bbox: [number, number, number, number]; // [minLon, minLat, maxLon, maxLat]
   is_named: boolean;
-  lanes?: number;
-  speed_limit_kmh?: number;
+  name_source?: string | undefined;
+  name_confidence?: number | undefined;
+  lanes?: number | undefined;
+  speed_limit_kmh?: number | undefined;
   city_id: string;
 }
 
@@ -41,6 +43,8 @@ export interface RoadSearchResult {
   city_id: string;
   match_type: 'EXACT' | 'PREFIX' | 'WORD' | 'SUBSTRING' | 'FUZZY';
   score: number;
+  name_source?: string | undefined;
+  name_confidence?: number | undefined;
 }
 
 export class CityRoadSearchIndex {
@@ -116,7 +120,7 @@ export class CityRoadSearchIndex {
   /**
    * Build index from graph edges
    */
-  public buildFromEdges(edges: any[], nodes: Record<string, any>): void {
+  public buildFromEdges(edges: any[], nodes: Record<string, any> = {}): void {
     this.items.length = 0;
     this.normalizedMap.clear();
 
@@ -193,6 +197,8 @@ export class CityRoadSearchIndex {
         centroid,
         bbox,
         is_named: resolved.is_named,
+        name_source: resolved.name_source,
+        name_confidence: resolved.name_confidence,
         lanes: edge.lanes,
         speed_limit_kmh: edge.speed_limit_kmh,
         city_id: this.cityId
@@ -294,7 +300,9 @@ export class CityRoadSearchIndex {
           bbox: item.bbox,
           city_id: item.city_id,
           match_type: matchType,
-          score
+          score,
+          name_source: item.name_source,
+          name_confidence: item.name_confidence
         });
       }
     }

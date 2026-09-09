@@ -2,21 +2,33 @@
  * Universal Road Name Resolver Engine
  * 
  * Responsibilities:
- * 1. Extract authoritative road name from source metadata (OSM, Overture, Gov surveys)
- * 2. Handle multilingual / localized name fields with strict prioritization
- * 3. Normalize Unicode (NFKC), strip redundant whitespace, preserve official spellings
- * 4. Strict Zero-Fabrication Invariant: Never invent names from coordinates, IDs,
+ * 1. Extract authoritative road name from source metadata (Google, Gov, OSM, Overture)
+ * 2. Strict Section 44 Priority Hierarchy:
+ *    1. Authorized Google Maps source where permitted
+ *    2. Official government road dataset name
+ *    3. OSM `name` / `name:en`
+ *    4. OSM localized names (Hindi, Telugu, Tamil, Marathi, etc.)
+ *    5. Overture road name
+ *    6. Verified route reference (`ref`, e.g. NH-44, SH-1)
+ * 3. Strict Zero-Fabrication Invariant: Never invent names from coordinates, IDs,
  *    landmarks, or city names. Fall back cleanly to "Unnamed Road"
+ * 4. Record comprehensive provenance:
+ *    source_name, resolved_name, name_source, name_source_id, name_language, name_confidence
  * 5. Compute whole-network road name coverage audit statistics
  */
 
 export interface ResolvedRoadName {
   name: string;                     // e.g. "Outer Ring Road" or "Unnamed Road"
+  source_name?: string | undefined; // Raw name from source
+  resolved_name: string;            // Cleaned authoritative display name
   normalized_name: string;          // Lowercase, trimmed, NFKC normalized for indexing
-  raw_name?: string | undefined;    // Original raw source value
   is_named: boolean;                // True if authoritative name was present
-  source_field?: string | undefined;// e.g. 'name', 'name:en', 'names.primary', 'official_name'
-  language?: string | undefined;    // e.g. 'en', 'hi', 'te', 'ta'
+  name_source: 'GOOGLE' | 'GOVERNMENT' | 'OSM' | 'OVERTURE' | 'ROUTE_REF' | 'NONE';
+  name_source_id?: string | undefined;
+  name_language?: string | undefined; // e.g. 'en', 'hi', 'te', 'ta'
+  language?: string | undefined;      // Backward compatible alias
+  name_confidence: number;          // 0.0 to 1.0
+  source_field?: string | undefined;// e.g. 'google_name', 'official_name', 'name'
 }
 
 export interface RoadNameCoverageAudit {
@@ -32,34 +44,59 @@ export class RoadNameResolver {
   public static readonly ROAD_NAME_UNAVAILABLE = 'Road Name Unavailable';
 
   /**
-   * Prioritized list of name attributes in OSM / Overture / Government schemas
+   * Section 44 Priority Hierarchy:
+   * 1. Google (authorized) -> 2. Government -> 3. OSM name -> 4. OSM localized -> 5. Overture -> 6. Ref
    */
-  private static readonly NAME_FIELD_HIERARCHY: Array<{ field: string; lang?: string }> = [
-    { field: 'name:en', lang: 'en' },
-    { field: 'official_name', lang: 'official' },
-    { field: 'int_name', lang: 'en' },
-    { field: 'name' },
-    { field: 'road_name' },
-    { field: 'names.primary' },
-    { field: 'names.common' },
-    { field: 'ref', lang: 'official' },
-    { field: 'name:hi', lang: 'hi' },
-    { field: 'name:te', lang: 'te' },
-    { field: 'name:ta', lang: 'ta' },
-    { field: 'name:mr', lang: 'mr' },
-    { field: 'name:kn', lang: 'kn' },
-    { field: 'name:gu', lang: 'gu' },
-    { field: 'name:bn', lang: 'bn' },
-    { field: 'name:ml', lang: 'ml' },
-    { field: 'alt_name' },
-    { field: 'loc_name' }
+  private static readonly NAME_FIELD_HIERARCHY: Array<{
+    field: string;
+    source: 'GOOGLE' | 'GOVERNMENT' | 'OSM' | 'OVERTURE' | 'ROUTE_REF';
+    lang?: string;
+    confidence: number;
+  }> = [
+    // 1. Authorized Google source where configured/permitted
+    { field: 'google_name', source: 'GOOGLE', lang: 'en', confidence: 0.98 },
+    { field: 'google_place_name', source: 'GOOGLE', lang: 'en', confidence: 0.98 },
+    { field: 'google_road_name', source: 'GOOGLE', lang: 'en', confidence: 0.98 },
+
+    // 2. Official government road dataset name
+    { field: 'official_name', source: 'GOVERNMENT', lang: 'official', confidence: 0.95 },
+    { field: 'gov_road_name', source: 'GOVERNMENT', lang: 'official', confidence: 0.95 },
+    { field: 'pwd_name', source: 'GOVERNMENT', lang: 'official', confidence: 0.95 },
+
+    // 3. OSM English / Primary name
+    { field: 'name:en', source: 'OSM', lang: 'en', confidence: 0.92 },
+    { field: 'int_name', source: 'OSM', lang: 'en', confidence: 0.90 },
+    { field: 'name', source: 'OSM', confidence: 0.90 },
+    { field: 'road_name', source: 'OSM', confidence: 0.90 },
+
+    // 4. OSM localized names (Indian official languages)
+    { field: 'name:hi', source: 'OSM', lang: 'hi', confidence: 0.88 },
+    { field: 'name:te', source: 'OSM', lang: 'te', confidence: 0.88 },
+    { field: 'name:ta', source: 'OSM', lang: 'ta', confidence: 0.88 },
+    { field: 'name:kn', source: 'OSM', lang: 'kn', confidence: 0.88 },
+    { field: 'name:mr', source: 'OSM', lang: 'mr', confidence: 0.88 },
+    { field: 'name:gu', source: 'OSM', lang: 'gu', confidence: 0.88 },
+    { field: 'name:bn', source: 'OSM', lang: 'bn', confidence: 0.88 },
+    { field: 'name:ml', source: 'OSM', lang: 'ml', confidence: 0.88 },
+    { field: 'name:pa', source: 'OSM', lang: 'pa', confidence: 0.88 },
+    { field: 'name:or', source: 'OSM', lang: 'or', confidence: 0.88 },
+
+    // 5. Overture road names
+    { field: 'names.primary', source: 'OVERTURE', confidence: 0.85 },
+    { field: 'names.common', source: 'OVERTURE', confidence: 0.85 },
+    { field: 'names.official', source: 'OVERTURE', confidence: 0.85 },
+
+    // 6. Verified route reference (e.g. NH-44, SH-1, ORR)
+    { field: 'ref', source: 'ROUTE_REF', lang: 'official', confidence: 0.80 },
+    { field: 'alt_name', source: 'OSM', confidence: 0.75 },
+    { field: 'loc_name', source: 'OSM', confidence: 0.70 }
   ];
 
   /**
    * Generic name cleaner:
    * Strips generic machine placeholders like "Corridor (edge_123)" or "Municipal Corridor"
    */
-  private static isSyntheticOrPlaceholder(name: string): boolean {
+  public static isSyntheticOrPlaceholder(name: string): boolean {
     if (!name) return true;
     const trimmed = name.trim();
     if (trimmed.length === 0) return true;
@@ -69,7 +106,7 @@ export class RoadNameResolver {
     if (lower === 'unnamed' || lower === 'unnamed road' || lower === 'road name unavailable') return true;
     if (lower === 'municipal corridor' || lower === 'corridor' || lower.startsWith('corridor (')) return true;
     if (lower.startsWith('edge_') || lower.startsWith('way_') || lower.startsWith('road_')) return true;
-    if (/^[0-9]+$/.test(lower)) return true; // Just a raw ID number
+    if (/^[0-9]+$/.test(lower)) return true; // Just a raw numeric ID
 
     return false;
   }
@@ -84,11 +121,17 @@ export class RoadNameResolver {
     if (!tagsOrProperties || typeof tagsOrProperties !== 'object') {
       return {
         name: fallbackText,
+        source_name: undefined,
+        resolved_name: fallbackText,
         normalized_name: RoadNameResolver.normalizeName(fallbackText),
         is_named: false,
+        name_source: 'NONE',
+        name_confidence: 0.0,
         source_field: 'fallback'
       };
     }
+
+    const sourceId = tagsOrProperties.google_place_id || tagsOrProperties.osm_id || tagsOrProperties.id;
 
     // 1. Traverse prioritized field hierarchy
     for (const entry of RoadNameResolver.NAME_FIELD_HIERARCHY) {
@@ -96,38 +139,56 @@ export class RoadNameResolver {
       if (typeof val === 'string' && val.trim().length > 0) {
         if (!RoadNameResolver.isSyntheticOrPlaceholder(val)) {
           const cleanedName = RoadNameResolver.cleanDisplayName(val);
+          const lang = entry.lang || (entry.field.includes(':') ? entry.field.split(':')[1] : undefined);
           return {
             name: cleanedName,
+            source_name: val,
+            resolved_name: cleanedName,
             normalized_name: RoadNameResolver.normalizeName(cleanedName),
-            raw_name: val,
             is_named: true,
-            source_field: entry.field,
-            language: entry.lang || (entry.field.includes(':') ? entry.field.split(':')[1] : undefined)
+            name_source: entry.source,
+            name_source_id: sourceId ? String(sourceId) : undefined,
+            name_language: lang,
+            language: lang,
+            name_confidence: entry.confidence,
+            source_field: entry.field
           };
         }
       }
     }
 
-    // 2. Check if direct 'name' or 'road_name' exists on object itself
+    // 2. Check direct 'name' or 'road_name' properties
     const directName = tagsOrProperties.name || tagsOrProperties.road_name;
     if (typeof directName === 'string' && directName.trim().length > 0) {
       if (!RoadNameResolver.isSyntheticOrPlaceholder(directName)) {
         const cleanedName = RoadNameResolver.cleanDisplayName(directName);
+        const directLang = tagsOrProperties.road_name_language || 'en';
         return {
           name: cleanedName,
+          source_name: directName,
+          resolved_name: cleanedName,
           normalized_name: RoadNameResolver.normalizeName(cleanedName),
-          raw_name: directName,
           is_named: true,
+          name_source: tagsOrProperties.road_name_source === 'GOOGLE' ? 'GOOGLE' : 'OSM',
+          name_source_id: sourceId ? String(sourceId) : undefined,
+          name_language: directLang,
+          language: directLang,
+          name_confidence: 0.88,
           source_field: tagsOrProperties.road_name ? 'road_name' : 'name'
         };
       }
     }
 
-    // 3. Fallback to Unnamed Road (Strict zero fabrication)
+    // 3. Fallback to Unnamed Road (Strict zero fabrication: never invent names from coords or class)
     return {
       name: fallbackText,
+      source_name: undefined,
+      resolved_name: fallbackText,
       normalized_name: RoadNameResolver.normalizeName(fallbackText),
       is_named: false,
+      name_source: 'NONE',
+      name_source_id: sourceId ? String(sourceId) : undefined,
+      name_confidence: 0.0,
       source_field: 'fallback'
     };
   }

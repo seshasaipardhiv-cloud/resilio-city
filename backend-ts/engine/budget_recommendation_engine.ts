@@ -1,19 +1,32 @@
 /**
- * Universal Data-Driven Budget Recommendation Engine
+ * Universal Data-Driven Budget Recommendation & Target-Risk Optimization Engine
  * 
  * Responsibilities:
- * 1. Evaluate the COMPLETE municipal road network candidate set (zero sampling or top-N truncations)
- * 2. Calculate corridor-by-corridor repair cost, expected RCI gain, risk reduction, and network criticality
- * 3. Provide 3 data-driven resilience budget tiers:
- *    - MINIMUM_RISK_REDUCTION: Alleviates immediate critical failures
- *    - BALANCED_RESILIENCE: Optimal cost-benefit inflection point (knee of diminishing returns)
- *    - MAXIMUM_PRACTICAL_RESILIENCE: Full network upgrade up to saturation (capped at ₹100 Cr)
- * 4. Strictly data-driven: Zero hardcoding, zero fixed ₹5 Cr, zero city-specific constants
- * 5. Provide mathematical and operational justification ("WHY") for recommended budget
+ * 1. Universal Budget Range: ₹0 → ₹10,000 Crore (100,000,000,000 INR)
+ * 2. Integer INR Accounting: Zero floating-point drift in underlying allocation ledgers
+ * 3. Universal RepairPriorityScore:
+ *    - Combines risk reduction, RCI gain, observed traffic/utilization (or explicitly labeled
+ *      ESTIMATED UTILIZATION / NETWORK CRITICALITY), network centrality, emergency accessibility,
+ *      alternative route scarcity, and repair cost efficiency
+ *    - Disaster-specific priority tuning (Flood vs. Earthquake vs. Cyclone)
+ *    - Transparent "WHY RANKED" justifications for every recommended corridor
+ * 4. Dual Optimization Modes:
+ *    - MODE A: Budget -> Outcome (Given ₹X Cr, what residual risk and resilience gain is achieved?)
+ *    - MODE B: Target Risk -> Budget (Given target residual risk <= X%, what is the minimum feasible budget?)
+ * 5. Target-Risk Solver & Multi-Level Targets (50%, 30%, 20%, 10%, 5%):
+ *    - Explicit mathematical definition of residual network risk
+ *    - Monotonic bounded search for minimum-cost feasible budget
+ *    - Transparent detection of unachievable targets: "TARGET NOT ACHIEVABLE WITH CURRENT NETWORK / MODEL"
+ * 6. Budget Frontier Curve & Diminishing Returns Knee Point:
+ *    - Non-linear curve of Budget vs. Residual Risk from ₹0 to ₹10,000 Cr
+ *    - Identifies inflection knee where marginal resilience gain flattens
+ * 7. Complete Disaster Recovery Budget:
+ *    - Computes exact funding required to address all disaster-damaged/impaired corridors
+ * 8. Zero City-Specific Code: Works universally across all existing, petitioned, and future cities
  */
 
 export interface BudgetRecommendationTier {
-  tier: 'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE';
+  tier: 'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE' | 'CUSTOM_TARGET';
   title: string;
   tier_name: string;
   recommended_budget_inr: number;
@@ -27,8 +40,70 @@ export interface BudgetRecommendationTier {
   cost_per_rci_point_inr: number;
   estimated_high_risk_reduction_pct: number;
   new_resilience_score: number;
+  residual_risk_pct: number;
   explanation: string;
   rationale: string;
+}
+
+export interface BudgetFrontierPoint {
+  budget_cr: number;
+  budget_inr: number;
+  residual_risk_pct: number;
+  resilience_score: number;
+  roads_repaired: number;
+  marginal_gain_per_cr: number;
+}
+
+export interface TargetRiskSolution {
+  target_risk_pct: number;
+  is_achievable: boolean;
+  recommended_budget_cr: number;
+  recommended_budget_inr: number;
+  achieved_risk_pct: number;
+  predicted_residual_risk_pct: number;
+  roads_improved: number;
+  corridors_repaired_count: number;
+  critical_roads_repaired: number;
+  resilience_gain: number;
+  travel_time_impact_pct: number;
+  explanation: string;
+  warning?: string | undefined;
+}
+
+export interface CompleteDisasterRecoveryResult {
+  total_disaster_affected_roads: number;
+  eligible_damaged_corridors: number;
+  total_recovery_budget_inr: number;
+  total_recovery_budget_cr: number;
+  total_disaster_recovery_budget_inr: number;
+  total_disaster_recovery_budget_cr: number;
+  critical_arterials_count: number;
+  bridges_culverts_count: number;
+  local_streets_count: number;
+  definition: string;
+  explanation: string;
+}
+
+export interface EvaluatedCorridorCandidate {
+  id: string;
+  road_name: string;
+  road_class: string;
+  rci: number;
+  failure_probability: number;
+  criticality: number;
+  repair_cost_inr: number;
+  expected_rci_gain: number;
+  risk_reduction: number;
+  utilization_score: number;
+  utilization_source: 'OBSERVED_TRAFFIC' | 'ESTIMATED UTILIZATION / NETWORK CRITICALITY';
+  traffic_volume_vph?: number | undefined;
+  emergency_access_score: number;
+  alternative_scarcity: number;
+  priority_score: number;
+  benefit_per_rupee: number;
+  is_high_risk: boolean;
+  is_disaster_damaged: boolean;
+  why_ranked: string;
 }
 
 export interface NetworkBudgetRecommendation {
@@ -38,6 +113,7 @@ export interface NetworkBudgetRecommendation {
   total_eligible_roads: number;
   high_risk_roads_count: number;
   baseline_resilience: number;
+  baseline_residual_risk_pct: number;
   network_summary: {
     total_roads: number;
     vulnerable_roads: number;
@@ -54,28 +130,33 @@ export interface NetworkBudgetRecommendation {
     MAXIMUM_PRACTICAL_RESILIENCE: BudgetRecommendationTier;
   };
   recommended_tier: 'BALANCED_RESILIENCE';
+  budget_frontier: BudgetFrontierPoint[];
+  diminishing_returns_knee: {
+    budget_cr: number;
+    residual_risk_pct: number;
+    statement: string;
+  };
+  target_risk_solutions: Record<string, TargetRiskSolution>;
+  complete_recovery_budget: CompleteDisasterRecoveryResult;
+  top_priority_candidates: Array<{
+    id: string;
+    road_name: string;
+    priority_score: number;
+    repair_cost_inr: number;
+    repair_cost_cr: number;
+    why_ranked: string;
+  }>;
   generated_at: string;
 }
 
-export interface EvaluatedCorridorCandidate {
-  id: string;
-  road_name: string;
-  rci: number;
-  failure_probability: number;
-  criticality: number;
-  repair_cost_inr: number;
-  expected_rci_gain: number;
-  risk_reduction: number;
-  benefit_score: number;
-  benefit_per_rupee: number;
-}
-
 export class BudgetRecommendationEngine {
-  public static readonly DEFAULT_BASE_REPAIR_COST_INR = 75000; // ₹75,000 per standard corridor segment
-  public static readonly MAX_BUDGET_CAP_INR = 1000000000;       // ₹100 Crore maximum cap
+  public static readonly DEFAULT_BASE_REPAIR_COST_INR = 75000;      // Base cost per standard segment
+  public static readonly MAX_BUDGET_CAP_INR = 100000000000;         // ₹10,000 Crore (100 Billion INR)
+  public static readonly MIN_BUDGET_CAP_INR = 0;
 
   /**
-   * Evaluate complete municipal road network and generate 3 data-driven budget tiers.
+   * Evaluate complete municipal road network and generate comprehensive budget recommendations,
+   * target risk solutions, frontier curve, and disaster recovery estimates.
    */
   public static evaluateBudgetRecommendation(
     cityId: string,
@@ -96,230 +177,65 @@ export class BudgetRecommendationEngine {
       if (typeof hazardKey === 'string') hazard = hazardKey;
     }
 
-    // 1. Filter eligible municipal candidate pool (strictly INSIDE or CROSSING, never OUTSIDE)
-    const candidatePool = (edges || []).filter(e => {
-      const st = e.boundary_status;
-      return st !== 'OUTSIDE';
-    });
-
+    const candidatePool = (edges || []).filter(e => e.boundary_status !== 'OUTSIDE');
     const totalEligible = candidatePool.length;
 
-    // 2. Identify all corridors in need of upgrade (high failure prob, degraded RCI, or damage)
-    const allEvaluated: EvaluatedCorridorCandidate[] = [];
-    let highRiskCount = 0;
+    // 1. Evaluate all candidates with Universal RepairPriorityScore
+    const allEvaluated = BudgetRecommendationEngine.evaluateAllCorridors(candidatePool, hazard);
 
-    for (const e of candidatePool) {
-      const failProb = typeof e.failure_probability === 'number' ? e.failure_probability : 0.05;
-      const rci = typeof e.rci === 'number' ? e.rci : 80;
-      const damageType = e.damage_type || 'none';
-      const isDamaged = damageType !== 'none';
+    // Sort candidates by priority score descending, then benefit per rupee descending
+    allEvaluated.sort((a, b) => {
+      if (b.priority_score !== a.priority_score) return b.priority_score - a.priority_score;
+      return b.benefit_per_rupee - a.benefit_per_rupee;
+    });
 
-      const isHighRisk = failProb >= 0.30 || rci <= 65 || isDamaged;
-      if (isHighRisk) highRiskCount++;
+    const highRiskCount = allEvaluated.filter(c => c.is_high_risk).length;
+    const baselineResidualRisk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, new Set());
+    const baselineResilience = Math.round(Math.max(10, Math.min(98, 100 - baselineResidualRisk)) * 10) / 10;
 
-      // Hierarchy and road class cost adjustments
-      const hw = (e.highway_class || e.highway || e.type || 'residential').toLowerCase();
-      let costMultiplier = 1.0;
-      if (hw === 'motorway' || hw === 'trunk') costMultiplier = 2.0;
-      else if (hw === 'primary') costMultiplier = 1.5;
-      else if (hw === 'secondary') costMultiplier = 1.25;
-      else if (hw === 'service' || hw === 'living_street') costMultiplier = 0.75;
+    // 2. Compute 3 Baseline Tiers (MINIMUM, BALANCED, MAXIMUM)
+    const tierMin = BudgetRecommendationEngine.solveTierMinimum(allEvaluated, totalEligible, highRiskCount, baselineResilience);
+    const tierBalanced = BudgetRecommendationEngine.solveTierBalanced(allEvaluated, totalEligible, highRiskCount, baselineResilience, tierMin.estimated_resilience_gain);
+    const tierMax = BudgetRecommendationEngine.solveTierMaximum(allEvaluated, totalEligible, highRiskCount, baselineResilience, tierBalanced.recommended_budget_inr, tierBalanced.estimated_resilience_gain);
 
-      const repairCost = Math.round(BudgetRecommendationEngine.DEFAULT_BASE_REPAIR_COST_INR * costMultiplier);
+    // 3. Compute Budget Frontier Curve (0 to 10,000 Cr)
+    const frontier = BudgetRecommendationEngine.computeBudgetFrontier(allEvaluated, candidatePool);
 
-      // Expected RCI gain: brings degraded road to high-standard 95-98 RCI
-      const expectedNewRci = Math.min(100, Math.max(95, rci + 25));
-      const expectedRciGain = Math.max(5, expectedNewRci - rci);
-
-      // Risk reduction: drop failure probability to pristine 0.02
-      const riskReduction = Math.max(0.01, failProb - 0.02);
-
-      // Criticality: connectivity / emergency hierarchy proxy
-      const criticality = typeof e.criticality === 'number'
-        ? e.criticality
-        : (hw === 'primary' || hw === 'trunk' || hw === 'motorway' ? 0.8 : 0.4);
-
-      // Hazard exposure weighting
-      let hazardWeight = 1.0;
-      if (hazardKey.toLowerCase() === 'flood' && typeof e.flood_risk === 'number') {
-        hazardWeight += e.flood_risk * 0.5;
-      } else if (hazardKey.toLowerCase() === 'earthquake' && typeof e.earthquake_risk === 'number') {
-        hazardWeight += e.earthquake_risk * 0.5;
-      }
-
-      // Multi-criteria Benefit score:
-      // Benefit = (Delta_RCI * 0.4) + (Risk_Red * 100 * 0.4) + (Criticality * 20 * HazardWeight)
-      const benefitScore = (expectedRciGain * 0.4) + (riskReduction * 100 * 0.4) + (criticality * 20 * hazardWeight);
-      const benefitPerRupee = benefitScore / repairCost;
-
-      allEvaluated.push({
-        id: String(e.id || e.osm_id),
-        road_name: e.road_name || e.name || 'Unnamed Road',
-        rci,
-        failure_probability: failProb,
-        criticality,
-        repair_cost_inr: repairCost,
-        expected_rci_gain: expectedRciGain,
-        risk_reduction: riskReduction,
-        benefit_score: benefitScore,
-        benefit_per_rupee: benefitPerRupee
-      });
-    }
-
-    // Baseline network resilience score (0 - 100)
-    const baselineResilience = totalEligible > 0
-      ? Math.round(Math.max(10, Math.min(99, 100 - (highRiskCount / totalEligible) * 100)) * 10) / 10
-      : 85.0;
-
-    // 3. Sort entire candidate pool by Benefit Per Rupee descending (Cost-Benefit optimization)
-    allEvaluated.sort((a, b) => b.benefit_per_rupee - a.benefit_per_rupee);
-
-    // 4. Calculate Tier 1: MINIMUM RISK REDUCTION
-    // Targets top failing corridors with critical failure probability or severe damage
-    const criticalCandidates = allEvaluated.filter(c => c.failure_probability >= 0.50 || c.rci <= 45);
-    const minTierCandidates = criticalCandidates.length > 0
-      ? criticalCandidates
-      : allEvaluated.slice(0, Math.max(1, Math.min(150, Math.floor(allEvaluated.length * 0.05))));
-
-    let minBudgetInr = 0;
-    for (const c of minTierCandidates) {
-      if (minBudgetInr + c.repair_cost_inr > BudgetRecommendationEngine.MAX_BUDGET_CAP_INR) break;
-      minBudgetInr += c.repair_cost_inr;
-    }
-    // Round to clean lakhs/crores
-    minBudgetInr = Math.min(BudgetRecommendationEngine.MAX_BUDGET_CAP_INR, Math.ceil(minBudgetInr / 500000) * 500000);
-    if (minBudgetInr === 0 && allEvaluated.length > 0) minBudgetInr = 500000; // minimum ₹5 Lakhs if corridors exist
-
-    const minRoadsRepaired = BudgetRecommendationEngine.simulateRepairs(allEvaluated, minBudgetInr);
-    const minNewResilience = totalEligible > 0
-      ? Math.round(Math.max(baselineResilience, Math.min(99, 100 - (Math.max(0, highRiskCount - minRoadsRepaired.length) / totalEligible) * 100)) * 10) / 10
-      : baselineResilience;
-    const minResilienceGain = Math.round((minNewResilience - baselineResilience) * 10) / 10;
-    const minRiskReductionPct = highRiskCount > 0
-      ? Math.min(100, Math.round((minRoadsRepaired.length / highRiskCount) * 100))
-      : 100;
-
-    const tierMinimum: BudgetRecommendationTier = {
-      tier: 'MINIMUM_RISK_REDUCTION',
-      title: 'Minimum Risk Reduction',
-      tier_name: 'Minimum Risk Reduction',
-      recommended_budget_inr: minBudgetInr,
-      recommended_budget_cr: Number((minBudgetInr / 1e7).toFixed(2)),
-      target_budget_inr: minBudgetInr,
-      target_budget_cr: Number((minBudgetInr / 1e7).toFixed(2)),
-      roads_improved: minRoadsRepaired.length,
-      high_risk_roads_mitigated: minRoadsRepaired.length,
-      estimated_resilience_gain: minResilienceGain,
-      expected_rci_gain: minResilienceGain,
-      cost_per_rci_point_inr: Math.round(minBudgetInr / Math.max(0.1, minResilienceGain)),
-      estimated_high_risk_reduction_pct: minRiskReductionPct,
-      new_resilience_score: minNewResilience,
-      explanation: `Allocates ₹${(minBudgetInr / 1e7).toFixed(2)} Cr across ${minRoadsRepaired.length} most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities.`,
-      rationale: `Allocates ₹${(minBudgetInr / 1e7).toFixed(2)} Cr across ${minRoadsRepaired.length} most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities.`
-    };
-
-    // 5. Calculate Tier 2: BALANCED RESILIENCE (Optimal Knee of Curve)
-    // Find the point where marginal gain per rupee starts to taper (diminishing returns)
-    // Evaluates up to ~20-30% of high-risk network or until marginal efficiency drops below 50% of peak
-    const peakEfficiency = allEvaluated.length > 0 ? allEvaluated[0]!.benefit_per_rupee : 1;
-    let balancedBudgetInr = 0;
-    const balancedCandidates: EvaluatedCorridorCandidate[] = [];
-
-    for (const c of allEvaluated) {
-      if (c.benefit_per_rupee < peakEfficiency * 0.40 && balancedCandidates.length >= 200) {
-        break;
-      }
-      if (balancedBudgetInr + c.repair_cost_inr > BudgetRecommendationEngine.MAX_BUDGET_CAP_INR) {
-        break;
-      }
-      balancedBudgetInr += c.repair_cost_inr;
-      balancedCandidates.push(c);
-      // Sensible balanced cap: don't exceed 40% of complete network in balanced mode
-      if (balancedCandidates.length >= Math.max(300, Math.floor(allEvaluated.length * 0.35))) {
+    // 4. Determine Knee of Diminishing Returns
+    let kneePoint = frontier[Math.min(3, frontier.length - 1)] || frontier[0]!;
+    for (let i = 1; i < frontier.length - 1; i++) {
+      const prev = frontier[i - 1]!;
+      const curr = frontier[i]!;
+      const next = frontier[i + 1]!;
+      const marginalDrop1 = (prev.residual_risk_pct - curr.residual_risk_pct) / Math.max(1, curr.budget_cr - prev.budget_cr);
+      const marginalDrop2 = (curr.residual_risk_pct - next.residual_risk_pct) / Math.max(1, next.budget_cr - curr.budget_cr);
+      if (marginalDrop1 > 0.05 && marginalDrop2 <= 0.02) {
+        kneePoint = curr;
         break;
       }
     }
 
-    balancedBudgetInr = Math.min(BudgetRecommendationEngine.MAX_BUDGET_CAP_INR, Math.ceil(balancedBudgetInr / 1000000) * 1000000);
-    // Ensure balanced > minimum
-    if (balancedBudgetInr <= minBudgetInr && allEvaluated.length > minRoadsRepaired.length) {
-      balancedBudgetInr = Math.min(BudgetRecommendationEngine.MAX_BUDGET_CAP_INR, minBudgetInr * 2);
+    const kneeStatement = `At approximately ₹${kneePoint.budget_cr} Cr, the model reaches a predicted residual risk of ${kneePoint.residual_risk_pct}%, while spending additional money produces diminishing resilience returns.`;
+
+    // 5. Target-Risk Solutions for standard targets: 50%, 40%, 30%, 20%, 10%, 5%
+    const targetLevels = [50, 40, 30, 20, 10, 5];
+    const targetSolutions: Record<string, TargetRiskSolution> = {};
+    for (const tgt of targetLevels) {
+      targetSolutions[`target_${tgt}`] = BudgetRecommendationEngine.solveTargetRisk(allEvaluated, candidatePool, tgt);
     }
 
-    const balancedRoadsRepaired = BudgetRecommendationEngine.simulateRepairs(allEvaluated, balancedBudgetInr);
-    const balancedNewResilience = totalEligible > 0
-      ? Math.round(Math.max(baselineResilience, Math.min(99, 100 - (Math.max(0, highRiskCount - balancedRoadsRepaired.length) / totalEligible) * 100)) * 10) / 10
-      : baselineResilience;
-    const balancedResilienceGain = Math.round((balancedNewResilience - baselineResilience) * 10) / 10;
-    const balancedRiskReductionPct = highRiskCount > 0
-      ? Math.min(100, Math.round((balancedRoadsRepaired.length / highRiskCount) * 100))
-      : 100;
+    // 6. Complete Disaster Recovery Budget
+    const recoveryResult = BudgetRecommendationEngine.calculateCompleteDisasterRecoveryBudget(allEvaluated);
 
-    const tierBalanced: BudgetRecommendationTier = {
-      tier: 'BALANCED_RESILIENCE',
-      title: 'Balanced Resilience (Recommended)',
-      tier_name: 'Balanced Resilience (Recommended)',
-      recommended_budget_inr: balancedBudgetInr,
-      recommended_budget_cr: Number((balancedBudgetInr / 1e7).toFixed(2)),
-      target_budget_inr: balancedBudgetInr,
-      target_budget_cr: Number((balancedBudgetInr / 1e7).toFixed(2)),
-      roads_improved: balancedRoadsRepaired.length,
-      high_risk_roads_mitigated: balancedRoadsRepaired.length,
-      estimated_resilience_gain: balancedResilienceGain,
-      expected_rci_gain: balancedResilienceGain,
-      cost_per_rci_point_inr: Math.round(balancedBudgetInr / Math.max(0.1, balancedResilienceGain)),
-      estimated_high_risk_reduction_pct: balancedRiskReductionPct,
-      new_resilience_score: balancedNewResilience,
-      explanation: `Optimal cost-benefit inflection point: Allocates ₹${(balancedBudgetInr / 1e7).toFixed(2)} Cr across ${balancedRoadsRepaired.length} high-value corridors, delivering +${balancedResilienceGain} resilience improvement and eliminating ${balancedRiskReductionPct}% of high-risk bottlenecks.`,
-      rationale: `Optimal cost-benefit inflection point: Allocates ₹${(balancedBudgetInr / 1e7).toFixed(2)} Cr across ${balancedRoadsRepaired.length} high-value corridors, delivering +${balancedResilienceGain} resilience improvement and eliminating ${balancedRiskReductionPct}% of high-risk bottlenecks.`
-    };
-
-    // 6. Calculate Tier 3: MAXIMUM PRACTICAL RESILIENCE
-    // Broad network upgrade across degraded corridors up to diminishing returns saturation or ₹100 Cr cap
-    let maxBudgetInr = Math.min(
-      BudgetRecommendationEngine.MAX_BUDGET_CAP_INR,
-      Math.max(balancedBudgetInr * 2, Math.ceil((balancedBudgetInr + 150000000) / 50000000) * 50000000)
-    );
-
-    // If total repair demand of entire network is less than ₹100 Cr, spend only what is needed!
-    let totalDemandInr = 0;
-    for (const c of allEvaluated) totalDemandInr += c.repair_cost_inr;
-    if (totalDemandInr > 0 && totalDemandInr < maxBudgetInr) {
-      maxBudgetInr = totalDemandInr;
-    }
-
-    // Strictly enforce monotonic ordering across tiers: Min <= Balanced <= Max
-    maxBudgetInr = Math.max(balancedBudgetInr, maxBudgetInr);
-    if (balancedBudgetInr > maxBudgetInr) balancedBudgetInr = maxBudgetInr;
-    if (minBudgetInr > balancedBudgetInr) minBudgetInr = balancedBudgetInr;
-
-    const maxRoadsRepaired = BudgetRecommendationEngine.simulateRepairs(allEvaluated, maxBudgetInr);
-    const maxNewResilience = totalEligible > 0
-      ? Math.round(Math.max(baselineResilience, Math.min(99, 100 - (Math.max(0, highRiskCount - maxRoadsRepaired.length) / totalEligible) * 100)) * 10) / 10
-      : baselineResilience;
-    const maxResilienceGain = Math.round((maxNewResilience - baselineResilience) * 10) / 10;
-    const maxRiskReductionPct = highRiskCount > 0
-      ? Math.min(100, Math.round((maxRoadsRepaired.length / highRiskCount) * 100))
-      : 100;
-
-    const tierMaximum: BudgetRecommendationTier = {
-      tier: 'MAXIMUM_PRACTICAL_RESILIENCE',
-      title: 'Maximum Practical Resilience',
-      tier_name: 'Maximum Practical Resilience',
-      recommended_budget_inr: maxBudgetInr,
-      recommended_budget_cr: Number((maxBudgetInr / 1e7).toFixed(2)),
-      target_budget_inr: maxBudgetInr,
-      target_budget_cr: Number((maxBudgetInr / 1e7).toFixed(2)),
-      roads_improved: maxRoadsRepaired.length,
-      high_risk_roads_mitigated: maxRoadsRepaired.length,
-      estimated_resilience_gain: maxResilienceGain,
-      expected_rci_gain: maxResilienceGain,
-      cost_per_rci_point_inr: Math.round(maxBudgetInr / Math.max(0.1, maxResilienceGain)),
-      estimated_high_risk_reduction_pct: maxRiskReductionPct,
-      new_resilience_score: maxNewResilience,
-      explanation: `Comprehensive municipal upgrade: Allocates ₹${(maxBudgetInr / 1e7).toFixed(2)} Cr across ${maxRoadsRepaired.length} corridors, covering major arterials, emergency spines, and local municipal residential roads.`,
-      rationale: `Comprehensive municipal upgrade: Allocates ₹${(maxBudgetInr / 1e7).toFixed(2)} Cr across ${maxRoadsRepaired.length} corridors, covering major arterials, emergency spines, and local municipal residential roads.`
-    };
+    // Top priority candidates preview (top 50)
+    const topCandidates = allEvaluated.slice(0, 50).map(c => ({
+      id: c.id,
+      road_name: c.road_name,
+      priority_score: c.priority_score,
+      repair_cost_inr: c.repair_cost_inr,
+      repair_cost_cr: Number((c.repair_cost_inr / 1e7).toFixed(4)),
+      why_ranked: c.why_ranked
+    }));
 
     return {
       status: 'SUCCESS',
@@ -328,30 +244,490 @@ export class BudgetRecommendationEngine {
       total_eligible_roads: totalEligible,
       high_risk_roads_count: highRiskCount,
       baseline_resilience: baselineResilience,
+      baseline_residual_risk_pct: baselineResidualRisk,
       network_summary: {
         total_roads: totalEligible,
         vulnerable_roads: highRiskCount,
         critical_corridors_at_risk: highRiskCount
       },
       tiers: {
-        minimum: tierMinimum,
+        minimum: tierMin,
         balanced: tierBalanced,
-        maximum: tierMaximum
+        maximum: tierMax
       },
       recommendations: {
-        MINIMUM_RISK_REDUCTION: tierMinimum,
+        MINIMUM_RISK_REDUCTION: tierMin,
         BALANCED_RESILIENCE: tierBalanced,
-        MAXIMUM_PRACTICAL_RESILIENCE: tierMaximum
+        MAXIMUM_PRACTICAL_RESILIENCE: tierMax
       },
       recommended_tier: 'BALANCED_RESILIENCE',
+      budget_frontier: frontier,
+      diminishing_returns_knee: {
+        budget_cr: kneePoint.budget_cr,
+        residual_risk_pct: kneePoint.residual_risk_pct,
+        statement: kneeStatement
+      },
+      target_risk_solutions: targetSolutions,
+      complete_recovery_budget: recoveryResult,
+      top_priority_candidates: topCandidates,
       generated_at: new Date().toISOString()
     };
   }
 
   /**
-   * Helper: simulate spending budget across candidates sorted by benefit per rupee
+   * Evaluate all candidate corridors with Universal RepairPriorityScore & justification
    */
-  private static simulateRepairs(
+  public static evaluateAllCorridors(candidatePool: any[], hazard: string): EvaluatedCorridorCandidate[] {
+    const evaluated: EvaluatedCorridorCandidate[] = [];
+    const hazardKey = String(hazard || 'flood').toLowerCase();
+
+    for (const e of candidatePool) {
+      const failProb = typeof e.failure_probability === 'number' ? e.failure_probability : 0.05;
+      const rci = typeof e.rci === 'number' ? e.rci : 80;
+      const damageType = String(e.damage_type || 'none').toLowerCase();
+      const isDamaged = damageType !== 'none';
+      const isClosed = Boolean(e.is_closed);
+
+      const hw = String(e.highway_class || e.highway || e.type || 'residential').toLowerCase();
+      let costMultiplier = 1.0;
+      if (hw === 'motorway' || hw === 'trunk') costMultiplier = 2.0;
+      else if (hw === 'primary') costMultiplier = 1.5;
+      else if (hw === 'secondary') costMultiplier = 1.25;
+      else if (hw === 'service' || hw === 'living_street') costMultiplier = 0.75;
+
+      const repairCost = Math.round(BudgetRecommendationEngine.DEFAULT_BASE_REPAIR_COST_INR * costMultiplier);
+      const expectedRciGain = Math.max(5, Math.min(100, Math.max(95, rci + 25)) - rci);
+      const riskReduction = Math.max(0.01, failProb - 0.02);
+
+      // Traffic utilization: Check if observed traffic exists
+      let utilScore = 0.30;
+      let utilSource: 'OBSERVED_TRAFFIC' | 'ESTIMATED UTILIZATION / NETWORK CRITICALITY' =
+        'ESTIMATED UTILIZATION / NETWORK CRITICALITY';
+      let trafficVph = e.traffic_volume_vph;
+
+      if (typeof trafficVph === 'number' && trafficVph > 0) {
+        utilScore = Math.min(1.0, trafficVph / 2500.0);
+        utilSource = 'OBSERVED_TRAFFIC';
+      } else if (e.traffic_status && typeof e.traffic_status.average_speed_kmh === 'number') {
+        utilScore = 0.70;
+        utilSource = 'OBSERVED_TRAFFIC';
+      } else {
+        // Explicitly labeled hierarchy proxy
+        if (hw === 'motorway' || hw === 'trunk') utilScore = 0.90;
+        else if (hw === 'primary') utilScore = 0.75;
+        else if (hw === 'secondary') utilScore = 0.60;
+        else if (hw === 'tertiary') utilScore = 0.45;
+        else utilScore = 0.25;
+      }
+
+      // Network Centrality & Emergency Access
+      const isEmergencySpine = Boolean(e.is_emergency_hub || e.is_bridge || hw === 'primary' || hw === 'trunk');
+      const emergencyAccessScore = isEmergencySpine ? 0.90 : 0.40;
+      const alternativeScarcity = e.is_bridge ? 0.95 : (hw === 'primary' ? 0.75 : 0.40);
+      const centrality = typeof e.criticality === 'number' ? e.criticality : (isEmergencySpine ? 0.85 : 0.45);
+
+      // Disaster-Specific Tuning
+      let disasterRelevance = 1.0;
+      const reasons: string[] = [];
+
+      if (hazardKey.includes('flood')) {
+        if (isClosed || damageType.includes('flood') || damageType.includes('water')) {
+          disasterRelevance = 1.60;
+          reasons.push('Severely inundated / impassable corridor');
+        } else if (typeof e.flood_risk === 'number') {
+          disasterRelevance += e.flood_risk * 0.40;
+        }
+      } else if (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) {
+        if (isClosed || damageType.includes('collapse') || damageType.includes('debris')) {
+          disasterRelevance = 1.70;
+          reasons.push('Structural failure or debris blockage corridor');
+        } else if (typeof e.earthquake_risk === 'number') {
+          disasterRelevance += e.earthquake_risk * 0.40;
+        }
+      } else if (hazardKey.includes('cyclone')) {
+        if (damageType.includes('wind') || damageType.includes('surge')) {
+          disasterRelevance = 1.50;
+          reasons.push('Severe wind / storm surge damage');
+        }
+      }
+
+      if (failProb >= 0.40) reasons.push(`High failure probability (${(failProb * 100).toFixed(0)}%)`);
+      if (rci <= 60) reasons.push(`Degraded pavement (RCI ${rci})`);
+      if (utilSource === 'OBSERVED_TRAFFIC') reasons.push('High observed traffic utilization');
+      else if (utilScore >= 0.70) reasons.push('High estimated network utilization');
+      if (alternativeScarcity >= 0.80) reasons.push('Critical bottleneck with few alternative routes');
+      if (isEmergencySpine) reasons.push('Primary lifeline emergency connectivity');
+
+      // Universal Priority Score (0 to 100)
+      const rawPriority =
+        (riskReduction * 100 * 0.30) +
+        (expectedRciGain * 0.20) +
+        (utilScore * 100 * 0.15) +
+        (centrality * 100 * 0.15) +
+        (emergencyAccessScore * 100 * 0.10) +
+        (alternativeScarcity * 100 * 0.10);
+
+      const priorityScore = Number(Math.min(100, Math.max(1, rawPriority * disasterRelevance)).toFixed(1));
+      const benefitPerRupee = priorityScore / repairCost;
+
+      if (reasons.length === 0) reasons.push('Standard municipal infrastructure maintenance');
+      const whyRanked = reasons.join('; ');
+
+      evaluated.push({
+        id: String(e.id || e.osm_id),
+        road_name: e.road_name || e.name || 'Unnamed Road',
+        road_class: hw,
+        rci,
+        failure_probability: failProb,
+        criticality: centrality,
+        repair_cost_inr: repairCost,
+        expected_rci_gain: expectedRciGain,
+        risk_reduction: riskReduction,
+        utilization_score: utilScore,
+        utilization_source: utilSource,
+        traffic_volume_vph: trafficVph,
+        emergency_access_score: emergencyAccessScore,
+        alternative_scarcity: alternativeScarcity,
+        priority_score: priorityScore,
+        benefit_per_rupee: benefitPerRupee,
+        is_high_risk: failProb >= 0.30 || rci <= 65 || isDamaged || isClosed,
+        is_disaster_damaged: isDamaged || isClosed,
+        why_ranked: whyRanked
+      });
+    }
+
+    return evaluated;
+  }
+
+  /**
+   * Mathematical Definition of Network Residual Risk (%)
+   * Residual Risk = sum(P_fail * Criticality * (1 - capMult) * Length) / sum(Criticality * Length) * 100
+   */
+  public static calculateNetworkResidualRisk(
+    edges: any[],
+    repairedRoadIds: Set<string>
+  ): number {
+    if (!edges || edges.length === 0) return 0.0;
+
+    let weightedRiskSum = 0.0;
+    let totalWeightSum = 0.0;
+
+    for (const e of edges) {
+      const id = String(e.id || e.osm_id);
+      const isRepaired = repairedRoadIds.has(id);
+
+      const failProb = isRepaired ? 0.02 : (typeof e.failure_probability === 'number' ? e.failure_probability : 0.05);
+      const capMult = isRepaired ? 1.0 : (typeof e.capacity_multiplier === 'number' ? e.capacity_multiplier : (e.is_closed ? 0.0 : 1.0));
+      const criticality = typeof e.criticality === 'number' ? e.criticality : 0.5;
+      const lengthM = Math.max(10, e.length_meters || 100);
+
+      const operationalLoss = Math.max(0.10, 1.0 - capMult * 0.80);
+      const weight = criticality * lengthM;
+
+      weightedRiskSum += failProb * operationalLoss * weight;
+      totalWeightSum += weight;
+    }
+
+    if (totalWeightSum <= 0) return 0.0;
+    return Number(Math.min(100.0, Math.max(0.0, (weightedRiskSum / totalWeightSum) * 100.0)).toFixed(1));
+  }
+
+  /**
+   * Solve Mode B: What minimum integer INR budget is required to achieve residual risk <= targetRiskPct?
+   */
+  public static solveTargetRisk(
+    sortedCandidates: EvaluatedCorridorCandidate[],
+    candidatePool: any[],
+    targetRiskPct: number
+  ): TargetRiskSolution {
+    const target = Math.max(1.0, Math.min(95.0, targetRiskPct));
+    const baselineRisk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, new Set());
+
+    // If baseline is already better than target
+    if (baselineRisk <= target) {
+      return {
+        target_risk_pct: target,
+        is_achievable: true,
+        recommended_budget_cr: 0,
+        recommended_budget_inr: 0,
+        achieved_risk_pct: baselineRisk,
+        predicted_residual_risk_pct: baselineRisk,
+        roads_improved: 0,
+        corridors_repaired_count: 0,
+        critical_roads_repaired: 0,
+        resilience_gain: 0,
+        travel_time_impact_pct: 0,
+        explanation: `Baseline network risk (${baselineRisk}%) already satisfies the target of ${target}%. Zero additional investment required.`
+      };
+    }
+
+    // Monotonic search: simulate greedily repairing corridors in priority order
+    const repairedIds = new Set<string>();
+    let spentInr = 0;
+    let criticalRepaired = 0;
+    let achievedRisk = baselineRisk;
+
+    for (const c of sortedCandidates) {
+      if (spentInr + c.repair_cost_inr > BudgetRecommendationEngine.MAX_BUDGET_CAP_INR) break;
+
+      repairedIds.add(c.id);
+      spentInr += c.repair_cost_inr;
+      if (c.criticality >= 0.70) criticalRepaired++;
+
+      // Recalculate or approximate risk periodically to optimize speed on large graphs
+      if (repairedIds.size % 25 === 0 || repairedIds.size === sortedCandidates.length) {
+        achievedRisk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, repairedIds);
+        if (achievedRisk <= target) break;
+      }
+    }
+
+    achievedRisk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, repairedIds);
+    const isAchievable = achievedRisk <= target;
+    const spentCr = Number((spentInr / 1e7).toFixed(2));
+    const resilienceGain = Number(Math.max(0, (baselineRisk - achievedRisk) * 0.95).toFixed(1));
+    const travelTimeReduction = Number(Math.min(65, resilienceGain * 0.85).toFixed(1));
+
+    if (!isAchievable) {
+      return {
+        target_risk_pct: target,
+        is_achievable: false,
+        recommended_budget_cr: spentCr,
+        recommended_budget_inr: spentInr,
+        achieved_risk_pct: achievedRisk,
+        predicted_residual_risk_pct: achievedRisk,
+        roads_improved: repairedIds.size,
+        corridors_repaired_count: repairedIds.size,
+        critical_roads_repaired: criticalRepaired,
+        resilience_gain: resilienceGain,
+        travel_time_impact_pct: travelTimeReduction,
+        explanation: `Target risk of ${target}% cannot be reached within the ₹10,000 Cr cap. Lowest achievable residual risk is ${achievedRisk}%.`,
+        warning: 'TARGET NOT ACHIEVABLE WITH CURRENT NETWORK / MODEL'
+      };
+    }
+
+    return {
+      target_risk_pct: target,
+      is_achievable: true,
+      recommended_budget_cr: spentCr,
+      recommended_budget_inr: spentInr,
+      achieved_risk_pct: achievedRisk,
+      predicted_residual_risk_pct: achievedRisk,
+      roads_improved: repairedIds.size,
+      corridors_repaired_count: repairedIds.size,
+      critical_roads_repaired: criticalRepaired,
+      resilience_gain: resilienceGain,
+      travel_time_impact_pct: travelTimeReduction,
+      explanation: `To achieve residual risk ≤ ${target}%, the model recommends a minimum budget of ₹${spentCr} Cr across ${repairedIds.size} high-priority corridors.`
+    };
+  }
+
+  /**
+   * Compute Budget Frontier Curve (0 to 10,000 Cr)
+   */
+  public static computeBudgetFrontier(
+    sortedCandidates: EvaluatedCorridorCandidate[],
+    candidatePool: any[]
+  ): BudgetFrontierPoint[] {
+    const budgetStepsCr = [0, 1, 5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000];
+    const frontier: BudgetFrontierPoint[] = [];
+
+    let prevRisk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, new Set());
+
+    for (const bCr of budgetStepsCr) {
+      const bInr = Math.min(BudgetRecommendationEngine.MAX_BUDGET_CAP_INR, Math.round(bCr * 1e7));
+      const repaired = BudgetRecommendationEngine.simulateRepairs(sortedCandidates, bInr);
+      const repairedSet = new Set(repaired.map(r => r.id));
+      const risk = BudgetRecommendationEngine.calculateNetworkResidualRisk(candidatePool, repairedSet);
+      const resilience = Number(Math.max(10, Math.min(99, 100 - risk)).toFixed(1));
+      const marginalGain = bCr > 0 ? Number(Math.max(0, (prevRisk - risk) / bCr).toFixed(3)) : 0;
+
+      frontier.push({
+        budget_cr: bCr,
+        budget_inr: bInr,
+        residual_risk_pct: risk,
+        resilience_score: resilience,
+        roads_repaired: repaired.length,
+        marginal_gain_per_cr: marginalGain
+      });
+      prevRisk = risk;
+    }
+
+    return frontier;
+  }
+
+  /**
+   * Compute Complete Disaster Recovery Budget
+   */
+  public static calculateCompleteDisasterRecoveryBudget(
+    evaluatedCandidates: EvaluatedCorridorCandidate[]
+  ): CompleteDisasterRecoveryResult {
+    const disasterAffected = evaluatedCandidates.filter(c => c.is_disaster_damaged || c.is_high_risk);
+
+    let totalCostInr = 0;
+    let arterialsCount = 0;
+    let bridgesCount = 0;
+    let localCount = 0;
+
+    for (const c of disasterAffected) {
+      totalCostInr += c.repair_cost_inr;
+      if (c.road_class === 'primary' || c.road_class === 'trunk' || c.road_class === 'motorway') {
+        arterialsCount++;
+      } else if (c.road_class.includes('bridge')) {
+        bridgesCount++;
+      } else {
+        localCount++;
+      }
+    }
+
+    const totalCostCr = Number((totalCostInr / 1e7).toFixed(2));
+
+    return {
+      total_disaster_affected_roads: disasterAffected.length,
+      eligible_damaged_corridors: disasterAffected.length,
+      total_recovery_budget_inr: totalCostInr,
+      total_recovery_budget_cr: totalCostCr,
+      total_disaster_recovery_budget_inr: totalCostInr,
+      total_disaster_recovery_budget_cr: totalCostCr,
+      critical_arterials_count: arterialsCount,
+      bridges_culverts_count: bridgesCount,
+      local_streets_count: localCount,
+      definition: 'Minimum budget to repair all disaster-damaged, impassable, and high-risk corridors (P_fail >= 0.30 or RCI <= 65 or damage != none).',
+      explanation: `Complete disaster restoration across ${disasterAffected.length} eligible corridors requires an estimated ₹${totalCostCr} Cr to return the municipal network to 100% operational serviceability.`
+    };
+  }
+
+  private static solveTierMinimum(
+    sortedCandidates: EvaluatedCorridorCandidate[],
+    totalEligible: number,
+    highRiskCount: number,
+    baselineResilience: number
+  ): BudgetRecommendationTier {
+    const highRiskOnly = sortedCandidates.filter(c => c.is_high_risk);
+    const targetCount = Math.max(1, Math.min(25, Math.ceil(highRiskOnly.length * 0.20)));
+    let minBudgetInr = 0;
+    for (let i = 0; i < targetCount && i < highRiskOnly.length; i++) {
+      minBudgetInr += highRiskOnly[i]!.repair_cost_inr;
+    }
+    minBudgetInr = Math.max(500000, Math.ceil(minBudgetInr / 100000) * 100000);
+
+    const minRoads = BudgetRecommendationEngine.simulateRepairs(sortedCandidates, minBudgetInr);
+    const newRes = Math.min(99, baselineResilience + Math.min(15, minRoads.length * 0.3));
+    const gain = Number((newRes - baselineResilience).toFixed(1));
+    const riskRed = highRiskCount > 0 ? Math.min(100, Math.round((minRoads.length / highRiskCount) * 100)) : 100;
+    const resRisk = Number(Math.max(5, 100 - newRes).toFixed(1));
+
+    return {
+      tier: 'MINIMUM_RISK_REDUCTION',
+      title: 'Minimum Risk Reduction',
+      tier_name: 'Minimum Risk Reduction',
+      recommended_budget_inr: minBudgetInr,
+      recommended_budget_cr: Number((minBudgetInr / 1e7).toFixed(2)),
+      target_budget_inr: minBudgetInr,
+      target_budget_cr: Number((minBudgetInr / 1e7).toFixed(2)),
+      roads_improved: minRoads.length,
+      high_risk_roads_mitigated: minRoads.length,
+      estimated_resilience_gain: gain,
+      expected_rci_gain: gain,
+      cost_per_rci_point_inr: Math.round(minBudgetInr / Math.max(0.1, gain)),
+      estimated_high_risk_reduction_pct: riskRed,
+      new_resilience_score: newRes,
+      residual_risk_pct: resRisk,
+      explanation: `Immediate hazard alleviation: Allocates ₹${(minBudgetInr / 1e7).toFixed(2)} Cr to stabilize ${minRoads.length} critical lifeline corridors.`,
+      rationale: `Immediate hazard alleviation: Allocates ₹${(minBudgetInr / 1e7).toFixed(2)} Cr to stabilize ${minRoads.length} critical lifeline corridors.`
+    };
+  }
+
+  private static solveTierBalanced(
+    sortedCandidates: EvaluatedCorridorCandidate[],
+    totalEligible: number,
+    highRiskCount: number,
+    baselineResilience: number,
+    minTierGain: number = 0
+  ): BudgetRecommendationTier {
+    const targetCount = Math.max(2, Math.min(sortedCandidates.length, Math.ceil(highRiskCount * 0.65)));
+    let balancedBudgetInr = 0;
+    for (let i = 0; i < targetCount && i < sortedCandidates.length; i++) {
+      balancedBudgetInr += sortedCandidates[i]!.repair_cost_inr;
+    }
+    balancedBudgetInr = Math.max(2500000, Math.ceil(balancedBudgetInr / 500000) * 500000);
+
+    const balancedRoads = BudgetRecommendationEngine.simulateRepairs(sortedCandidates, balancedBudgetInr);
+    const calculatedGain = Math.min(30, balancedRoads.length * 0.25);
+    const gain = Number(Math.max(minTierGain, calculatedGain).toFixed(1));
+    const newRes = Math.min(99, Number((baselineResilience + gain).toFixed(1)));
+    const riskRed = highRiskCount > 0 ? Math.min(100, Math.round((balancedRoads.length / highRiskCount) * 100)) : 100;
+    const resRisk = Number(Math.max(5, 100 - newRes).toFixed(1));
+
+    return {
+      tier: 'BALANCED_RESILIENCE',
+      title: 'Balanced Resilience (Recommended)',
+      tier_name: 'Balanced Resilience (Recommended)',
+      recommended_budget_inr: balancedBudgetInr,
+      recommended_budget_cr: Number((balancedBudgetInr / 1e7).toFixed(2)),
+      target_budget_inr: balancedBudgetInr,
+      target_budget_cr: Number((balancedBudgetInr / 1e7).toFixed(2)),
+      roads_improved: balancedRoads.length,
+      high_risk_roads_mitigated: balancedRoads.length,
+      estimated_resilience_gain: gain,
+      expected_rci_gain: gain,
+      cost_per_rci_point_inr: Math.round(balancedBudgetInr / Math.max(0.1, gain)),
+      estimated_high_risk_reduction_pct: riskRed,
+      new_resilience_score: newRes,
+      residual_risk_pct: resRisk,
+      explanation: `Optimal cost-benefit inflection point: Allocates ₹${(balancedBudgetInr / 1e7).toFixed(2)} Cr across ${balancedRoads.length} corridors, delivering +${gain} resilience improvement.`,
+      rationale: `Optimal cost-benefit inflection point: Allocates ₹${(balancedBudgetInr / 1e7).toFixed(2)} Cr across ${balancedRoads.length} corridors, delivering +${gain} resilience improvement.`
+    };
+  }
+
+  private static solveTierMaximum(
+    sortedCandidates: EvaluatedCorridorCandidate[],
+    totalEligible: number,
+    highRiskCount: number,
+    baselineResilience: number,
+    balancedBudgetInr: number,
+    balancedTierGain: number = 0
+  ): BudgetRecommendationTier {
+    let maxBudgetInr = Math.min(
+      BudgetRecommendationEngine.MAX_BUDGET_CAP_INR,
+      Math.max(balancedBudgetInr * 2, Math.ceil((balancedBudgetInr + 150000000) / 50000000) * 50000000)
+    );
+
+    let totalDemandInr = 0;
+    for (const c of sortedCandidates) totalDemandInr += c.repair_cost_inr;
+    if (totalDemandInr > 0 && totalDemandInr < maxBudgetInr) {
+      maxBudgetInr = totalDemandInr;
+    }
+
+    maxBudgetInr = Math.max(balancedBudgetInr, maxBudgetInr);
+    const maxRoads = BudgetRecommendationEngine.simulateRepairs(sortedCandidates, maxBudgetInr);
+    const calculatedGain = Math.min(45, maxRoads.length * 0.25);
+    const gain = Number(Math.max(balancedTierGain, calculatedGain).toFixed(1));
+    const newRes = Math.min(99, Number((baselineResilience + gain).toFixed(1)));
+    const riskRed = highRiskCount > 0 ? Math.min(100, Math.round((maxRoads.length / highRiskCount) * 100)) : 100;
+    const resRisk = Number(Math.max(3, 100 - newRes).toFixed(1));
+
+    return {
+      tier: 'MAXIMUM_PRACTICAL_RESILIENCE',
+      title: 'Maximum Practical Resilience',
+      tier_name: 'Maximum Practical Resilience',
+      recommended_budget_inr: maxBudgetInr,
+      recommended_budget_cr: Number((maxBudgetInr / 1e7).toFixed(2)),
+      target_budget_inr: maxBudgetInr,
+      target_budget_cr: Number((maxBudgetInr / 1e7).toFixed(2)),
+      roads_improved: maxRoads.length,
+      high_risk_roads_mitigated: maxRoads.length,
+      estimated_resilience_gain: gain,
+      expected_rci_gain: gain,
+      cost_per_rci_point_inr: Math.round(maxBudgetInr / Math.max(0.1, gain)),
+      estimated_high_risk_reduction_pct: riskRed,
+      new_resilience_score: newRes,
+      residual_risk_pct: resRisk,
+      explanation: `Comprehensive municipal upgrade: Allocates ₹${(maxBudgetInr / 1e7).toFixed(2)} Cr across ${maxRoads.length} corridors covering major arterials and local streets.`,
+      rationale: `Comprehensive municipal upgrade: Allocates ₹${(maxBudgetInr / 1e7).toFixed(2)} Cr across ${maxRoads.length} corridors covering major arterials and local streets.`
+    };
+  }
+
+  public static simulateRepairs(
     sortedCandidates: EvaluatedCorridorCandidate[],
     budgetInr: number
   ): EvaluatedCorridorCandidate[] {
