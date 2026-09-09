@@ -1,50 +1,22 @@
 {
   "city_id": "bhopal",
-  "resolved_city_id": "bhopal",
-  "city_name": "Bhopal",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 83128,
-  "raw_size_bytes": 59451411,
-  "compressed_size_bytes": 5170617,
-  "raw_sha256": "187bf36a0d62446991c78194a6c39f506e3859247c4fc3af82ebf5ad73e98cc8",
-  "compressed_sha256": "42f4770df3ed9610c7c0f4c6fadd2b11c34cc766e2a270e726e9146ba7194cee",
-  "center_lat": 23.225117,
-  "center_lon": 77.398154,
-  "bbox": [
-    23.110947,
-    77.260475,
-    23.339287,
-    77.535832
-  ],
-  "fit_bounds": [
-    [
-      77.260475,
-      23.110947
-    ],
-    [
-      77.535832,
-      23.339287
-    ]
-  ],
-  "total_roads": 83128,
-  "total_nodes": 70365,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 83128,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "096875c917e8a042de74a3fca88a7a841bd87728307a8c375a61e9bcefb8ac6c",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 4156,
-    "critical_corridors_count": 1663
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 168,
+    "primary": 1616,
+    "secondary": 1801,
+    "tertiary": 4157,
+    "unclassified": 1997,
+    "residential": 64438,
+    "service": 4428,
+    "living_street": 70,
+    "track": 434,
+    "links": 0,
+    "other_eligible": 4019
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 5170617,
-  "simulation_file_size_bytes": 99130851,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:25.247Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:51.017Z"
 }

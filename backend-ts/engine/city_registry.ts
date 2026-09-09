@@ -251,7 +251,7 @@ export class CityRegistry {
         if (!geom || status === 'REVIEW_REQUIRED') {
           coverageStatus = 'REVIEW_REQUIRED';
         } else if (hasSnap) {
-          if (status === 'PARTIAL' || id === 'coastal_mumbai') {
+          if (status === 'PARTIAL') {
             coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
           } else {
             coverageStatus = 'FULL_MUNICIPAL_COVERAGE';

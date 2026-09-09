@@ -1,50 +1,22 @@
 {
   "city_id": "gurugram",
-  "resolved_city_id": "gurugram",
-  "city_name": "Gurugram",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 101960,
-  "raw_size_bytes": 77026804,
-  "compressed_size_bytes": 7423381,
-  "raw_sha256": "9caa17c2f0f47cf514f8c5dd4d45505261cb4d7c36fda6dbf2d68dfe6c27b2f7",
-  "compressed_sha256": "0e1b7a7dfb4d123bc21ab3c51c8ec07f316b6a0cbb6429c1b63867c333b2becf",
-  "center_lat": 28.450731,
-  "center_lon": 77.026317,
-  "bbox": [
-    28.3694800714358,
-    76.9288712180981,
-    28.531981584399013,
-    77.12376234134524
-  ],
-  "fit_bounds": [
-    [
-      76.9288712180981,
-      28.3694800714358
-    ],
-    [
-      77.12376234134524,
-      28.531981584399013
-    ]
-  ],
-  "total_roads": 101960,
-  "total_nodes": 99342,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
-  "boundary_hash": "df6f4def5d0d4c7cd7e425e4e3164f1d3805ac769f897f77afaa9e8033c59d0d",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 5098,
-    "critical_corridors_count": 2039
+  "total_features": 101960,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "8ae56b3a47849182da4af59554df99b753c0625d3631320b04f17e06c25d5513",
+  "road_class_distribution": {
+    "motorway": 237,
+    "trunk": 864,
+    "primary": 605,
+    "secondary": 3053,
+    "tertiary": 6382,
+    "unclassified": 2483,
+    "residential": 63788,
+    "service": 10832,
+    "living_street": 496,
+    "track": 1258,
+    "links": 0,
+    "other_eligible": 11962
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 7423381,
-  "simulation_file_size_bytes": 133998560,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:31.960Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:05.503Z"
 }

@@ -18,7 +18,7 @@
   "crossing_count": 475,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:10.122Z",
+  "provisioning_timestamp": "2026-09-08T18:16:23.961Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Dehradun (Esri Living Atlas / Smart Cities Mission)",
@@ -46,13 +46,32 @@
     "crossing_count": 475,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 94
+    "grid_coverage_pct": 96.4,
+    "source_feature_count": 19585,
+    "eligible_feature_count": 19585,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 180,
+      "primary": 290,
+      "secondary": 697,
+      "tertiary": 1163,
+      "unclassified": 381,
+      "residential": 15447,
+      "service": 1032,
+      "living_street": 76,
+      "track": 43,
+      "links": 54,
+      "other_eligible": 222
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 84,
+    "grid_cells_covered": 81
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/dehradun.geojson.gz",
     "simulation_snapshot": "city_snapshots/dehradun.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:10.124Z"
+    "provisioned_at": "2026-09-08T18:16:23.962Z"
   },
   "fit_bounds": [
     [

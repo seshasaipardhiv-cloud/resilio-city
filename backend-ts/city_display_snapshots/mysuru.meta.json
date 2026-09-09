@@ -1,50 +1,22 @@
 {
   "city_id": "mysuru",
-  "resolved_city_id": "mysuru",
-  "city_name": "Mysuru",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 33093,
-  "raw_size_bytes": 23478894,
-  "compressed_size_bytes": 1999325,
-  "raw_sha256": "5f7185fdf778054d55860fe0d0117a23324b18afbd8c3406a62a4a9c5544457e",
-  "compressed_sha256": "f831383dcda83d7049ee9e29d332e344a8756c46894704f65cc428c75fe8a3d7",
-  "center_lat": 12.304123,
-  "center_lon": 76.65203,
-  "bbox": [
-    12.253217,
-    76.598409,
-    12.35503,
-    76.70565
-  ],
-  "fit_bounds": [
-    [
-      76.598409,
-      12.253217
-    ],
-    [
-      76.70565,
-      12.35503
-    ]
-  ],
-  "total_roads": 33093,
-  "total_nodes": 24852,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 33093,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "e0a3e9c01ad674444ff5f7af6ae0ef8fcff97e589c5a66ae6694daa1d71b2f53",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1655,
-    "critical_corridors_count": 662
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 150,
+    "primary": 655,
+    "secondary": 1093,
+    "tertiary": 2365,
+    "unclassified": 44,
+    "residential": 25535,
+    "service": 953,
+    "living_street": 100,
+    "track": 34,
+    "links": 0,
+    "other_eligible": 2164
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 1999325,
-  "simulation_file_size_bytes": 38102641,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:41.400Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:12.351Z"
 }

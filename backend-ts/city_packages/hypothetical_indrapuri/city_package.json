@@ -1,0 +1,90 @@
+{
+  "city_id": "hypothetical_indrapuri",
+  "official_name": "Indrapuri",
+  "entity_name": "Indrapuri",
+  "entity_type": "Municipal Council",
+  "municipality_name": "Indrapuri",
+  "municipality_type": "Municipal Council",
+  "state": "Future State",
+  "country": "India",
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "DIRECT_INPUT",
+  "boundary_hash": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
+  "boundary_area": 116.8,
+  "road_source": "Authoritative Ingestion Network",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 1,
+  "inside_count": 1,
+  "crossing_count": 0,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-09T05:35:30.391Z",
+  "boundary": {
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "DIRECT_INPUT",
+    "source_id": "DIRECT_INPUT",
+    "admin_level": "Municipal Corporation ULB",
+    "geometry_type": "Polygon",
+    "area_km2": 116.8,
+    "bbox": [
+      72.8,
+      19.1,
+      72.9,
+      19.2
+    ],
+    "sha256": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
+    "retrieved_at": "2026-09-09T05:35:30.391Z",
+    "validation_status": "PARTIAL"
+  },
+  "roads": {
+    "source_type": "Authoritative Ingestion Network",
+    "source": "Authoritative Ingestion Network",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 1,
+    "node_count": 2,
+    "inside_count": 1,
+    "crossing_count": 0,
+    "outside_count": 0,
+    "coverage_status": "CENTRAL_ONLY",
+    "coverage_classification": "CENTRAL_ONLY",
+    "grid_cells_total": 110,
+    "grid_cells_covered": 2,
+    "grid_coverage_pct": 1.8,
+    "source_feature_count": 1,
+    "eligible_feature_count": 1,
+    "excluded_by_class_count": 0,
+    "excluded_by_geometry_count": 0,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 0,
+      "primary": 1,
+      "secondary": 0,
+      "tertiary": 0,
+      "unclassified": 0,
+      "residential": 0,
+      "service": 0,
+      "living_street": 0,
+      "track": 0,
+      "links": 0,
+      "other_eligible": 0
+    }
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/hypothetical_indrapuri.geojson.gz",
+    "simulation_snapshot": "city_snapshots/hypothetical_indrapuri.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-09T05:35:30.391Z"
+  },
+  "fit_bounds": [
+    [
+      72.8,
+      19.1
+    ],
+    [
+      72.9,
+      19.2
+    ]
+  ],
+  "center_lat": 19.15,
+  "center_lon": 72.85
+}

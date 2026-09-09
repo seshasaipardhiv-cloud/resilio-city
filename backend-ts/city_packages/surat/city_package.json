@@ -18,7 +18,7 @@
   "crossing_count": 360,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:44.829Z",
+  "provisioning_timestamp": "2026-09-08T18:16:59.839Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Surat (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 88231,
     "node_count": 77390,
-    "inside_count": 87869,
-    "crossing_count": 360,
-    "outside_count": 2,
+    "inside_count": 87826,
+    "crossing_count": 405,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 90.4
+    "grid_coverage_pct": 95,
+    "source_feature_count": 88231,
+    "eligible_feature_count": 88231,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 720,
+      "primary": 1596,
+      "secondary": 3354,
+      "tertiary": 10378,
+      "unclassified": 2665,
+      "residential": 59351,
+      "service": 4850,
+      "living_street": 164,
+      "track": 413,
+      "links": 0,
+      "other_eligible": 4740
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 416,
+    "grid_cells_covered": 395
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/surat.geojson.gz",
     "simulation_snapshot": "city_snapshots/surat.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:44.838Z"
+    "provisioned_at": "2026-09-08T18:16:59.848Z"
   },
   "fit_bounds": [
     [

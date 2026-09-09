@@ -18,7 +18,7 @@
   "crossing_count": 282,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:30.475Z",
+  "provisioning_timestamp": "2026-09-08T18:16:44.908Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278092",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 36139,
     "node_count": 30920,
-    "inside_count": 35857,
-    "crossing_count": 282,
+    "inside_count": 35855,
+    "crossing_count": 284,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 95.2
+    "grid_coverage_pct": 97.1,
+    "source_feature_count": 36139,
+    "eligible_feature_count": 36139,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 273,
+      "primary": 1700,
+      "secondary": 1216,
+      "tertiary": 1472,
+      "unclassified": 2675,
+      "residential": 23966,
+      "service": 622,
+      "living_street": 231,
+      "track": 78,
+      "links": 0,
+      "other_eligible": 3906
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 208,
+    "grid_cells_covered": 202
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/madurai.geojson.gz",
     "simulation_snapshot": "city_snapshots/madurai.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:30.478Z"
+    "provisioned_at": "2026-09-08T18:16:44.911Z"
   },
   "fit_bounds": [
     [

@@ -18,7 +18,7 @@
   "crossing_count": 244,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:49.595Z",
+  "provisioning_timestamp": "2026-09-08T18:16:02.777Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1184741",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 23435,
     "node_count": 20880,
-    "inside_count": 23189,
-    "crossing_count": 244,
-    "outside_count": 2,
+    "inside_count": 23180,
+    "crossing_count": 255,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 99.2
+    "grid_coverage_pct": 100,
+    "source_feature_count": 23435,
+    "eligible_feature_count": 23435,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 313,
+      "primary": 17,
+      "secondary": 1735,
+      "tertiary": 2368,
+      "unclassified": 203,
+      "residential": 14092,
+      "service": 2075,
+      "living_street": 150,
+      "track": 42,
+      "links": 0,
+      "other_eligible": 2440
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 119,
+    "grid_cells_covered": 119
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/chandigarh.geojson.gz",
     "simulation_snapshot": "city_snapshots/chandigarh.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:49.596Z"
+    "provisioned_at": "2026-09-08T18:16:02.779Z"
   },
   "fit_bounds": [
     [

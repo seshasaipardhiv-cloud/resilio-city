@@ -18,7 +18,7 @@
   "crossing_count": 283,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:41.134Z",
+  "provisioning_timestamp": "2026-09-08T18:15:52.205Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Chhatrapati Sambhajinagar (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 37269,
     "node_count": 31877,
-    "inside_count": 36986,
-    "crossing_count": 283,
+    "inside_count": 36974,
+    "crossing_count": 295,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 91.6
+    "grid_coverage_pct": 96.1,
+    "source_feature_count": 37269,
+    "eligible_feature_count": 37269,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 495,
+      "primary": 331,
+      "secondary": 436,
+      "tertiary": 2413,
+      "unclassified": 1064,
+      "residential": 27430,
+      "service": 1258,
+      "living_street": 37,
+      "track": 117,
+      "links": 0,
+      "other_eligible": 3688
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 178,
+    "grid_cells_covered": 171
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/aurangabad.geojson.gz",
     "simulation_snapshot": "city_snapshots/aurangabad.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:41.137Z"
+    "provisioned_at": "2026-09-08T18:15:52.208Z"
   },
   "fit_bounds": [
     [

@@ -21,7 +21,8 @@ export class SatelliteIntelligenceEngine {
       const resp = await axios.get(url, { timeout: 7000 });
       const current = resp.data?.current || {};
 
-      const isCoastal = cityId === 'coastal_mumbai' || cityId === 'techno_hyderabad';
+      // Coastal determination based strictly on geographic coordinates (coastal waters / peninsular bounds)
+      const isCoastal = (lon < 73.2 && lat < 22) || (lon > 80.0 && lat < 16) || (lat < 10);
       const rainfall = current.precipitation !== undefined ? Number(current.precipitation) : (isCoastal ? 4.5 : 0.0);
       const wind = current.wind_speed_10m !== undefined ? Number(current.wind_speed_10m) : 14.0;
       
@@ -39,8 +40,8 @@ export class SatelliteIntelligenceEngine {
         wind_speed_kmh: wind,
         humidity_percent: current.relative_humidity_2m !== undefined ? Number(current.relative_humidity_2m) : (isCoastal ? 78 : 52),
         soil_moisture_index: isCoastal ? 0.48 : 0.28, // Copernicus Sentinel-1 radar soil saturation index
-        ground_subsidence_mm_yr: cityId === 'nova_delhi' ? -3.8 : -1.8, // InSAR interferometric subsidence rate
-        ndvi_index: cityId === 'cyber_bangalore' ? 0.54 : 0.38, // NASA Landsat 8/9 Vegetation index
+        ground_subsidence_mm_yr: -2.1, // InSAR interferometric baseline
+        ndvi_index: 0.42, // NASA Landsat 8/9 Vegetation baseline
         flood_extent_sq_m: 0.0,
         visibility_m: current.visibility !== undefined ? Number(current.visibility) : 10000,
         cloud_cover_percent: current.cloud_cover !== undefined ? Number(current.cloud_cover) : 25,
@@ -59,15 +60,16 @@ export class SatelliteIntelligenceEngine {
         return { ...failover, timestamp: new Date().toISOString(), is_live_weather: false, weather_alerts: ["ℹ️ No Live Data (Offline Historical Failover)"], source_verification: "COPERNICUS_OFFLINE_FAILOVER_CACHE" };
       }
 
+      const isCoastal = (lon < 73.2 && lat < 22) || (lon > 80.0 && lat < 16) || (lat < 10);
       const backupTelemetry: EnvironmentalTelemetry = {
-        rainfall_mm: cityId === 'coastal_mumbai' ? 14.2 : 0.0,
-        temperature_celsius: cityId === 'nova_delhi' ? 34.2 : 28.5,
+        rainfall_mm: isCoastal ? 10.0 : 0.0,
+        temperature_celsius: 28.5,
         pressure_hpa: 1009.8,
         wind_speed_kmh: 18.5,
-        humidity_percent: cityId === 'coastal_mumbai' ? 78 : 55,
-        soil_moisture_index: cityId === 'coastal_mumbai' ? 0.65 : 0.25,
-        ground_subsidence_mm_yr: cityId === 'nova_delhi' ? -3.4 : -1.5,
-        ndvi_index: cityId === 'cyber_bangalore' ? 0.58 : 0.38,
+        humidity_percent: isCoastal ? 75 : 55,
+        soil_moisture_index: isCoastal ? 0.55 : 0.25,
+        ground_subsidence_mm_yr: -2.0,
+        ndvi_index: 0.42,
         flood_extent_sq_m: 0.0,
         visibility_m: 10000,
         cloud_cover_percent: 30,
@@ -87,9 +89,9 @@ export class SatelliteIntelligenceEngine {
   public static attachObservationsToEdges(
     edges: GraphEdge[],
     telemetry: EnvironmentalTelemetry,
-    cityId: string
+    _cityId: string
   ): void {
-    const isCoastal = cityId === 'coastal_mumbai' || cityId === 'techno_hyderabad';
+    const isCoastal = telemetry.humidity_percent > 70 && telemetry.soil_moisture_index > 0.4;
 
     edges.forEach((edge) => {
       // Differentiate surface temperature and soil moisture retention based on road material and structural bridge type

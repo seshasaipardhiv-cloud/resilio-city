@@ -1,0 +1,26 @@
+{
+  "city_id": "shimla",
+  "city_name": "Shimla",
+  "source": "OSM_ADMIN_RELATION",
+  "source_id": "OSM_REL",
+  "sha256": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "boundary_hash": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "area_sq_km": 30.28,
+  "bbox": [
+    77.1172964,
+    31.0641835,
+    77.229917,
+    31.1603379
+  ],
+  "vertex_count": 558,
+  "ring_count": 2,
+  "two_source_validation": {
+    "is_verified": true,
+    "primary_source": "OsmAdminBoundaryProvider",
+    "primary_area_sq_km": 30.28,
+    "bbox_overlap": true,
+    "validation_status": "VERIFIED",
+    "notes": "Single authoritative boundary from OsmAdminBoundaryProvider (30.28 km²)."
+  },
+  "retrieval_date": "2026-09-08T18:45:00.624Z"
+}

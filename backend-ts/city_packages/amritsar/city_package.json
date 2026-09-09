@@ -18,7 +18,7 @@
   "crossing_count": 290,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:40.517Z",
+  "provisioning_timestamp": "2026-09-08T18:15:51.579Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Amritsar (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 39755,
     "node_count": 34775,
-    "inside_count": 39465,
-    "crossing_count": 290,
+    "inside_count": 39460,
+    "crossing_count": 295,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 98.6,
+    "source_feature_count": 39755,
+    "eligible_feature_count": 39755,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 499,
+      "primary": 548,
+      "secondary": 636,
+      "tertiary": 1685,
+      "unclassified": 942,
+      "residential": 29379,
+      "service": 964,
+      "living_street": 91,
+      "track": 92,
+      "links": 0,
+      "other_eligible": 4919
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 141,
+    "grid_cells_covered": 139
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/amritsar.geojson.gz",
     "simulation_snapshot": "city_snapshots/amritsar.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:40.520Z"
+    "provisioned_at": "2026-09-08T18:15:51.582Z"
   },
   "fit_bounds": [
     [

@@ -18,7 +18,7 @@
   "crossing_count": 597,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:22.541Z",
+  "provisioning_timestamp": "2026-09-08T18:16:36.827Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278450",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 36535,
     "node_count": 30624,
-    "inside_count": 35938,
-    "crossing_count": 597,
+    "inside_count": 35924,
+    "crossing_count": 611,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 36535,
+    "eligible_feature_count": 36535,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 398,
+      "primary": 504,
+      "secondary": 807,
+      "tertiary": 2518,
+      "unclassified": 1066,
+      "residential": 26682,
+      "service": 1556,
+      "living_street": 47,
+      "track": 2,
+      "links": 0,
+      "other_eligible": 2955
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 119,
+    "grid_cells_covered": 119
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/jodhpur.geojson.gz",
     "simulation_snapshot": "city_snapshots/jodhpur.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:22.544Z"
+    "provisioned_at": "2026-09-08T18:16:36.830Z"
   },
   "fit_bounds": [
     [

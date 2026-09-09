@@ -1,50 +1,22 @@
 {
   "city_id": "mangaluru",
-  "resolved_city_id": "mangaluru",
-  "city_name": "Mangaluru",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 13799,
-  "raw_size_bytes": 10505996,
-  "compressed_size_bytes": 1036497,
-  "raw_sha256": "6b215308428944e4e015de7361d984580fa00535fb30fb205c7b7573ce7a23db",
-  "compressed_sha256": "69a1a8f45f805f055dfa6f21f21b5554b39c3d30dbee0e09e87ed1181e1cc5dd",
-  "center_lat": 12.9105,
-  "center_lon": 74.852,
-  "bbox": [
-    12.835,
-    74.8,
-    12.986,
-    74.904
-  ],
-  "fit_bounds": [
-    [
-      74.8,
-      12.835
-    ],
-    [
-      74.904,
-      12.986
-    ]
-  ],
-  "total_roads": 13799,
-  "total_nodes": 13439,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
-  "boundary_hash": "742a753d281a754366acc1cc46adce1080f49ec083dc7946e58637cc7de99986",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 690,
-    "critical_corridors_count": 276
+  "total_features": 13799,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "b0b05c9c028491be0d2eeb832591ad4e7f60dee5054c3baf94c6df676b7c73d6",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 324,
+    "primary": 474,
+    "secondary": 495,
+    "tertiary": 1172,
+    "unclassified": 1248,
+    "residential": 7024,
+    "service": 582,
+    "living_street": 72,
+    "track": 25,
+    "links": 0,
+    "other_eligible": 2383
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 1036497,
-  "simulation_file_size_bytes": 18301641,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:40.963Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:13.023Z"
 }

@@ -18,7 +18,7 @@
   "crossing_count": 552,
   "outside_count": 33424,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:29.445Z",
+  "provisioning_timestamp": "2026-09-08T18:16:43.870Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Lucknow (Esri Living Atlas / DataMeet)",
@@ -40,19 +40,38 @@
     "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 122692,
+    "feature_count": 89268,
     "node_count": 91866,
     "inside_count": 88716,
     "crossing_count": 552,
     "outside_count": 33424,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 99.3
+    "grid_coverage_pct": 100,
+    "source_feature_count": 122692,
+    "eligible_feature_count": 122692,
+    "road_class_distribution": {
+      "motorway": 223,
+      "trunk": 1142,
+      "primary": 1407,
+      "secondary": 1386,
+      "tertiary": 11010,
+      "unclassified": 2061,
+      "residential": 82537,
+      "service": 19239,
+      "living_street": 742,
+      "track": 168,
+      "links": 528,
+      "other_eligible": 2249
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 290,
+    "grid_cells_covered": 290
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/lucknow.geojson.gz",
     "simulation_snapshot": "city_snapshots/lucknow.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:29.455Z"
+    "provisioned_at": "2026-09-08T18:16:43.882Z"
   },
   "fit_bounds": [
     [

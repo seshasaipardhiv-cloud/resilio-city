@@ -18,7 +18,7 @@
   "crossing_count": 390,
   "outside_count": 29014,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:52.826Z",
+  "provisioning_timestamp": "2026-09-08T18:17:07.948Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "LSGI_Code: C01001 (Kerala LSGD)",
@@ -40,19 +40,38 @@
     "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 79432,
+    "feature_count": 50418,
     "node_count": 67675,
     "inside_count": 50028,
     "crossing_count": 390,
     "outside_count": 29014,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 79432,
+    "eligible_feature_count": 79432,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 328,
+      "primary": 2259,
+      "secondary": 5533,
+      "tertiary": 5769,
+      "unclassified": 5737,
+      "residential": 51929,
+      "service": 5102,
+      "living_street": 574,
+      "track": 142,
+      "links": 151,
+      "other_eligible": 1908
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 191,
+    "grid_cells_covered": 191
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/thiruvananthapuram.geojson.gz",
     "simulation_snapshot": "city_snapshots/thiruvananthapuram.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:52.834Z"
+    "provisioned_at": "2026-09-08T18:17:07.956Z"
   },
   "fit_bounds": [
     [

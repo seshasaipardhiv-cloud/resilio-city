@@ -219,7 +219,7 @@ export class DisplaySnapshotService {
           city_id: cityId,
           resolved_city_id: resolvedId,
           city_name: cityNameMatch ? cityNameMatch[1]! : (muniConfig?.name || cityId),
-          snapshot_version: versionMatch ? versionMatch[1]! : (resolvedId === 'techno_hyderabad' ? '4.1.0-overture-ghmc-full' : '4.0.0-snapshot'),
+          snapshot_version: versionMatch ? versionMatch[1]! : '4.0.0-snapshot',
           status: 'READY',
           source: roadSourceMatch ? roadSourceMatch[1]! : 'OSM_BULK_ROAD_INGESTION',
           feature_count: totalRoads,
@@ -232,8 +232,8 @@ export class DisplaySnapshotService {
           bbox: muniConfig?.bbox || [centerLat - 0.1, centerLon - 0.1, centerLat + 0.1, centerLon + 0.1],
           total_roads: totalRoads,
           total_nodes: totalNodes,
-          road_source: roadSourceMatch ? roadSourceMatch[1]! : (resolvedId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION'),
-          coverage_status: covStatusMatch ? covStatusMatch[1]! : (resolvedId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE'),
+          road_source: roadSourceMatch ? roadSourceMatch[1]! : 'OSM_BULK_ROAD_INGESTION',
+          coverage_status: covStatusMatch ? covStatusMatch[1]! : (muniConfig?.coverage_status || 'FULL_MUNICIPAL_COVERAGE'),
           boundary_source: 'MUNICIPAL_BOUNDARIES',
           baseline_metrics: {
             health_score: 85,
@@ -338,9 +338,9 @@ export class DisplaySnapshotService {
       });
     }
 
-    const snapshotVersion = snap.version || (resolvedId === 'techno_hyderabad' ? '4.1.0-overture-ghmc-full' : '4.0.0-snapshot');
-    const roadSource = snap.road_source || (resolvedId === 'techno_hyderabad' ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)' : 'OSM_BULK_ROAD_INGESTION');
-    const coverageStatus = snap.coverage_status || (resolvedId === 'coastal_mumbai' ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE');
+    const snapshotVersion = snap.version || '4.0.0-snapshot';
+    const roadSource = snap.road_source || 'OSM_BULK_ROAD_INGESTION';
+    const coverageStatus = snap.coverage_status || 'FULL_MUNICIPAL_COVERAGE';
 
     const displayGeoJSON = {
       type: 'FeatureCollection',

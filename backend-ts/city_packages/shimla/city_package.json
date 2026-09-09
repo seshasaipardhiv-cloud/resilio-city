@@ -1,72 +1,71 @@
 {
   "city_id": "shimla",
   "official_name": "Shimla",
-  "entity_name": "Shimla Municipal Corporation",
+  "entity_name": "Shimla",
   "entity_type": "Municipal Corporation",
-  "municipality_name": "Shimla Municipal Corporation",
+  "municipality_name": "Shimla",
   "municipality_type": "Municipal Corporation",
-  "state": "India",
+  "state": "Himachal Pradesh",
   "country": "India",
-  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
-  "boundary_source_id": "DISK_CACHE_shimla",
-  "boundary_hash": "b7e665b9f375e178942280fbae1b38c7acf6c974efa24c0ad54ce7e1fbf692c6",
-  "boundary_area": 5130.11,
-  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": "OSM_REL",
+  "boundary_hash": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "boundary_area": 30.28,
+  "road_source": "PreparedSnapshotRoadProvider",
   "road_snapshot_version": "4.0.0-snapshot",
-  "road_feature_count": 5038,
-  "inside_count": 4972,
-  "crossing_count": 66,
-  "outside_count": 0,
-  "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-08T17:24:42.294Z",
+  "road_feature_count": 930,
+  "inside_count": 822,
+  "crossing_count": 108,
+  "outside_count": 4108,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:45:01.581Z",
   "boundary": {
-    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
-    "source": "DISK_CACHE_shimla",
-    "source_id": "DISK_CACHE_shimla",
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "OSM_REL",
+    "source_id": "OSM_REL",
     "admin_level": "Municipal Corporation ULB",
-    "geometry_type": "Polygon",
-    "area_km2": 5130.11,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 30.28,
     "bbox": [
-      76.9888719,
-      30.7640334,
-      78.3171097,
-      31.7140399
+      77.1172964,
+      31.0641835,
+      77.229917,
+      31.1603379
     ],
-    "sha256": "b7e665b9f375e178942280fbae1b38c7acf6c974efa24c0ad54ce7e1fbf692c6",
-    "retrieved_at": "2026-09-08T12:43:05.309Z",
-    "validation_status": "PARTIAL"
+    "sha256": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+    "retrieved_at": "2026-09-08T18:45:01.581Z",
+    "validation_status": "READY"
   },
   "roads": {
-    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
-    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source_type": "PreparedSnapshotRoadProvider",
+    "source": "PreparedSnapshotRoadProvider",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 5038,
-    "node_count": 4819,
-    "inside_count": 4972,
-    "crossing_count": 66,
-    "outside_count": 0,
-    "coverage_status": "TRUNCATED",
-    "grid_coverage_pct": 12.3
+    "feature_count": 930,
+    "node_count": 718,
+    "inside_count": 822,
+    "crossing_count": 108,
+    "outside_count": 4108,
+    "coverage_status": "COMPLETE",
+    "grid_cells_total": 30,
+    "grid_cells_covered": 27,
+    "grid_coverage_pct": 90
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/shimla.geojson.gz",
     "simulation_snapshot": "city_snapshots/shimla.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:42.295Z"
+    "provisioned_at": "2026-09-08T18:45:01.581Z"
   },
   "fit_bounds": [
     [
-      76.9888719,
-      30.7640334
+      77.1172964,
+      31.0641835
     ],
     [
-      78.3171097,
-      31.7140399
+      77.229917,
+      31.1603379
     ]
   ],
-  "center_lat": 31.23903665,
-  "center_lon": 77.6529908,
-  "theme": "#00d4ff",
-  "emoji": "🏙️",
-  "subtitle": "India Municipal Grid"
+  "center_lat": 31.1122607,
+  "center_lon": 77.1736067
 }

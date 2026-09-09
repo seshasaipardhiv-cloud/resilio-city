@@ -18,7 +18,7 @@
   "crossing_count": 2293,
   "outside_count": 24,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:49.931Z",
+  "provisioning_timestamp": "2026-09-08T18:17:05.120Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1990818",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-ghmc-full",
     "feature_count": 234985,
     "node_count": 198405,
-    "inside_count": 232668,
-    "crossing_count": 2293,
-    "outside_count": 24,
+    "inside_count": 232610,
+    "crossing_count": 2375,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 99.8
+    "grid_coverage_pct": 96,
+    "source_feature_count": 234985,
+    "eligible_feature_count": 234985,
+    "road_class_distribution": {
+      "motorway": 62,
+      "trunk": 2287,
+      "primary": 3858,
+      "secondary": 5783,
+      "tertiary": 13147,
+      "unclassified": 820,
+      "residential": 180918,
+      "service": 12572,
+      "living_street": 3403,
+      "track": 811,
+      "links": 0,
+      "other_eligible": 11324
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 329,
+    "grid_cells_covered": 316
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/techno_hyderabad.geojson.gz",
     "simulation_snapshot": "city_snapshots/techno_hyderabad.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:49.960Z"
+    "provisioned_at": "2026-09-08T18:17:05.148Z"
   },
   "fit_bounds": [
     [

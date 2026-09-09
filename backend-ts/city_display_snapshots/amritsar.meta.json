@@ -1,50 +1,22 @@
 {
   "city_id": "amritsar",
-  "resolved_city_id": "amritsar",
-  "city_name": "Amritsar",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 39755,
-  "raw_size_bytes": 28707620,
-  "compressed_size_bytes": 2515669,
-  "raw_sha256": "5e7fe43b9a14f744b73d3b5c526f9c37b65c4a269d3a900097bf4d0513554f46",
-  "compressed_sha256": "9fa39fe63585621d8229f2c7574f850ab59ef9f1343ca70c2595e86b08159999",
-  "center_lat": 31.636142,
-  "center_lon": 74.867739,
-  "bbox": [
-    31.579824,
-    74.772395,
-    31.692461,
-    74.963083
-  ],
-  "fit_bounds": [
-    [
-      74.772395,
-      31.579824
-    ],
-    [
-      74.963083,
-      31.692461
-    ]
-  ],
-  "total_roads": 39755,
-  "total_nodes": 34775,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 39755,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "b8f46f77d8f4012cb7aeaa3f93e3034093abff423723529a2901c01a7f8ab59f",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1988,
-    "critical_corridors_count": 795
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 499,
+    "primary": 548,
+    "secondary": 636,
+    "tertiary": 1685,
+    "unclassified": 942,
+    "residential": 29379,
+    "service": 964,
+    "living_street": 91,
+    "track": 92,
+    "links": 0,
+    "other_eligible": 4919
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 2515669,
-  "simulation_file_size_bytes": 48037413,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:23.494Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:09.848Z"
 }

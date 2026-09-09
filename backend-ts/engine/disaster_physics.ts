@@ -118,8 +118,8 @@ export class DisasterPhysicsEngine {
     edges.forEach((edge) => {
       const u = nodes[edge.source];
       const v = nodes[edge.target];
-      const latU = u?.lat || 28.6139;
-      const lonU = u?.lon || 77.2090;
+      const latU = u?.lat ?? (edge.polyline?.[0]?.[1] ?? 0);
+      const lonU = u?.lon ?? (edge.polyline?.[0]?.[0] ?? 0);
       const elevationU = u?.elevation_m !== undefined ? u.elevation_m : 210;
       const elevationV = v?.elevation_m !== undefined ? v.elevation_m : 210;
       const meanElevation = (elevationU + elevationV) / 2.0;

@@ -18,7 +18,7 @@
   "crossing_count": 493,
   "outside_count": 51030,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:16.188Z",
+  "provisioning_timestamp": "2026-09-08T18:16:30.092Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Gurugram (Esri Living Atlas / Smart Cities Mission)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 101960,
     "node_count": 99342,
-    "inside_count": 50437,
-    "crossing_count": 493,
-    "outside_count": 51030,
+    "inside_count": 101540,
+    "crossing_count": 420,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 101960,
+    "eligible_feature_count": 101960,
+    "road_class_distribution": {
+      "motorway": 237,
+      "trunk": 864,
+      "primary": 605,
+      "secondary": 3053,
+      "tertiary": 6382,
+      "unclassified": 2483,
+      "residential": 63788,
+      "service": 10832,
+      "living_street": 496,
+      "track": 1258,
+      "links": 0,
+      "other_eligible": 11962
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 51,
+    "grid_cells_covered": 51
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/gurugram.geojson.gz",
     "simulation_snapshot": "city_snapshots/gurugram.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:16.200Z"
+    "provisioned_at": "2026-09-08T18:16:30.104Z"
   },
   "fit_bounds": [
     [

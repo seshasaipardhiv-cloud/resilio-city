@@ -18,7 +18,7 @@
   "crossing_count": 176,
   "outside_count": 65739,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:55.348Z",
+  "provisioning_timestamp": "2026-09-08T18:17:10.535Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Tirupati (Esri Living Atlas / Smart Cities Mission)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 74239,
     "node_count": 71314,
-    "inside_count": 8324,
-    "crossing_count": 176,
-    "outside_count": 65739,
+    "inside_count": 73884,
+    "crossing_count": 355,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 74239,
+    "eligible_feature_count": 74239,
+    "road_class_distribution": {
+      "motorway": 6,
+      "trunk": 1261,
+      "primary": 2065,
+      "secondary": 4095,
+      "tertiary": 4721,
+      "unclassified": 4937,
+      "residential": 31792,
+      "service": 2864,
+      "living_street": 294,
+      "track": 905,
+      "links": 0,
+      "other_eligible": 21299
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 1,
+    "grid_cells_covered": 1
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/tirupati.geojson.gz",
     "simulation_snapshot": "city_snapshots/tirupati.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:55.356Z"
+    "provisioned_at": "2026-09-08T18:17:10.542Z"
   },
   "fit_bounds": [
     [

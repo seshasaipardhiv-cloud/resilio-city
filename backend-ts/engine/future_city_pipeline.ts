@@ -305,9 +305,7 @@ export class FutureCityPipeline {
       );
 
       let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
-      if (cityId === 'coastal_mumbai') {
-        coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-      } else if (gridRes.coverageRatioPct < 75) {
+      if (gridRes.coverageRatioPct < 75) {
         coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
       }
 

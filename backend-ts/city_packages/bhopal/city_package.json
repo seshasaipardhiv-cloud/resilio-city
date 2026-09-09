@@ -18,7 +18,7 @@
   "crossing_count": 418,
   "outside_count": 5,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:48.971Z",
+  "provisioning_timestamp": "2026-09-08T18:16:02.125Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Bhopal (Esri Living Atlas / DataMeet)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 83128,
     "node_count": 70365,
-    "inside_count": 82705,
-    "crossing_count": 418,
-    "outside_count": 5,
+    "inside_count": 82634,
+    "crossing_count": 494,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 92.5
+    "grid_coverage_pct": 94.9,
+    "source_feature_count": 83128,
+    "eligible_feature_count": 83128,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 168,
+      "primary": 1616,
+      "secondary": 1801,
+      "tertiary": 4157,
+      "unclassified": 1997,
+      "residential": 64438,
+      "service": 4428,
+      "living_street": 70,
+      "track": 434,
+      "links": 0,
+      "other_eligible": 4019
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 411,
+    "grid_cells_covered": 390
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/bhopal.geojson.gz",
     "simulation_snapshot": "city_snapshots/bhopal.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:48.979Z"
+    "provisioned_at": "2026-09-08T18:16:02.132Z"
   },
   "fit_bounds": [
     [

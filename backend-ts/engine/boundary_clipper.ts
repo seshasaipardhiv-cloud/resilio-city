@@ -366,7 +366,27 @@ export class MunicipalBoundaryClipper {
     let source: BoundarySource = 'NOMINATIM_POLYGON';
     let confidence = 0.85;
 
-    if (cityId === 'coimbatore' || cityId === 'kanpur' || cityId === 'agra') {
+    const cacheDir = this.getPolygonCacheDir();
+    const metaPath = path.join(cacheDir, `${cityId}.meta.json`);
+    const pkgPath = path.resolve(__dirname, '..', 'city_packages', cityId, 'city_package.json');
+    let pkgMeta: any = null;
+    if (fs.existsSync(pkgPath)) {
+      try {
+        pkgMeta = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'))?.boundary;
+      } catch {}
+    }
+
+    let isWard = false;
+    if (pkgMeta?.source_type?.includes('WARD') || pkgMeta?.source?.includes('WARD')) {
+      isWard = true;
+    } else if (fs.existsSync(metaPath)) {
+      try {
+        const m = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+        if (m.source?.includes('WARD') || m.source?.includes('OFFICIAL') || m.source_type?.includes('WARD')) isWard = true;
+      } catch {}
+    }
+
+    if (isWard) {
       source = 'DATAMEET_OFFICIAL_WARDS';
       confidence = 0.98;
     } else if (geometry) {

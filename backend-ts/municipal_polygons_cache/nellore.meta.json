@@ -1,0 +1,18 @@
+{
+  "city_id": "nellore",
+  "city_name": "Nellore",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DISK_CACHE_nellore",
+  "sha256": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+  "boundary_hash": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+  "area_sq_km": 355.91,
+  "bbox": [
+    79.7700977,
+    14.3263158,
+    80.0652909,
+    14.5400218
+  ],
+  "vertex_count": 512,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-08T18:14:55.638Z"
+}

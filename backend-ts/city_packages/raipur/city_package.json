@@ -18,7 +18,7 @@
   "crossing_count": 166,
   "outside_count": 7988,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:41.166Z",
+  "provisioning_timestamp": "2026-09-08T18:16:56.173Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Raipur (Esri Living Atlas)",
@@ -40,19 +40,38 @@
     "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 36945,
+    "feature_count": 28957,
     "node_count": 27835,
     "inside_count": 28791,
     "crossing_count": 166,
     "outside_count": 7988,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 84.5
+    "grid_coverage_pct": 99.3,
+    "source_feature_count": 36945,
+    "eligible_feature_count": 36945,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 541,
+      "primary": 794,
+      "secondary": 438,
+      "tertiary": 2307,
+      "unclassified": 1749,
+      "residential": 28621,
+      "service": 1238,
+      "living_street": 558,
+      "track": 108,
+      "links": 147,
+      "other_eligible": 444
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 151,
+    "grid_cells_covered": 150
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/raipur.geojson.gz",
     "simulation_snapshot": "city_snapshots/raipur.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:41.169Z"
+    "provisioned_at": "2026-09-08T18:16:56.176Z"
   },
   "fit_bounds": [
     [

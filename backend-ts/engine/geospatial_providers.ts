@@ -9,6 +9,7 @@ import { MunicipalBoundaryClipper, RoadBoundaryStatus } from './boundary_clipper
 import { CityRegistry } from './city_registry.js';
 import axios from 'axios';
 import { RoadParserEngine } from './road_parser.js';
+import { RoadClassDistribution, CentralClusterClassification, RoadPolicyEngine } from './road_policy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -40,6 +41,7 @@ export interface BoundaryProviderResult {
   hash: string;
   confidence: number;
   retrieved_at: string;
+  crs?: 'EPSG:4326';
   provenance?: {
     entity_name?: string;
     entity_type?: string;
@@ -66,6 +68,12 @@ export interface RoadProviderResult {
   edges: GraphEdge[];
   nodes: Record<string, GraphNode>;
   coverage_status: CityCoverageStatus;
+  source_feature_count?: number | undefined;
+  eligible_feature_count?: number | undefined;
+  excluded_by_class_count?: number | undefined;
+  excluded_by_geometry_count?: number | undefined;
+  road_class_distribution?: RoadClassDistribution | undefined;
+  central_cluster_classification?: CentralClusterClassification | undefined;
 }
 
 export interface MunicipalRoadProvider {
@@ -632,23 +640,23 @@ export class PreparedSnapshotRoadProvider implements MunicipalRoadProvider {
 
       const roadBbox: [number, number, number, number] = [minLon, minLat, maxLon, maxLat];
 
-      // Determine coverage status based on spatial span vs boundary bbox
+      // Determine coverage status based on spatial cluster audit
       let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
+      let clusterClassification: CentralClusterClassification = 'COMPLETE';
       if (boundaryPolygon) {
-        const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
+        const clusterAudit = RoadPolicyEngine.auditCoverageAndCluster(
           boundaryPolygon,
           boundaryBbox,
           edges,
           nodes
         );
-        if (gridRes.coverageRatioPct < 40) {
-          coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-        } else if (gridRes.coverageRatioPct < 75) {
-          coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-        } else {
-          coverageStatus = 'FULL_MUNICIPAL_COVERAGE';
-        }
+        clusterClassification = clusterAudit.classification;
+        coverageStatus = clusterAudit.classification === 'COMPLETE'
+          ? 'FULL_MUNICIPAL_COVERAGE'
+          : 'PARTIAL_MUNICIPAL_COVERAGE';
       }
+
+      const dist = RoadPolicyEngine.computeDistribution(edges);
 
       return {
         provider: this.name,
@@ -659,7 +667,13 @@ export class PreparedSnapshotRoadProvider implements MunicipalRoadProvider {
         node_count: Object.keys(nodes).length,
         edges,
         nodes,
-        coverage_status: coverageStatus
+        coverage_status: coverageStatus,
+        source_feature_count: edges.length,
+        eligible_feature_count: edges.length,
+        excluded_by_class_count: 0,
+        excluded_by_geometry_count: 0,
+        road_class_distribution: dist,
+        central_cluster_classification: clusterClassification
       };
     } catch (err: any) {
       console.warn(`[PreparedSnapshotRoadProvider] Failed to load snapshot for ${cityId}: ${err.message}`);
@@ -699,10 +713,8 @@ export class OSMCacheRoadProvider implements MunicipalRoadProvider {
       if (!osm.elements || osm.elements.length === 0) return null;
 
       let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
-      let nodeCount = 0;
       for (const el of osm.elements) {
         if (el.type === 'node') {
-          nodeCount++;
           if (el.lon < minLon) minLon = el.lon;
           if (el.lon > maxLon) maxLon = el.lon;
           if (el.lat < minLat) minLat = el.lat;
@@ -711,17 +723,21 @@ export class OSMCacheRoadProvider implements MunicipalRoadProvider {
       }
 
       const roadBbox: [number, number, number, number] = [minLon, minLat, maxLon, maxLat];
-
       const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, osm.elements);
+
       let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
+      let clusterClassification: CentralClusterClassification = 'COMPLETE';
       if (boundaryPolygon) {
-        const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
+        const clusterAudit = RoadPolicyEngine.auditCoverageAndCluster(
           boundaryPolygon,
           boundaryBbox,
           parsed.edges,
           parsed.nodes
         );
-        coverageStatus = gridRes.coverageRatioPct < 40 ? 'PARTIAL_MUNICIPAL_COVERAGE' : 'FULL_MUNICIPAL_COVERAGE';
+        clusterClassification = clusterAudit.classification;
+        coverageStatus = clusterAudit.classification === 'COMPLETE'
+          ? 'FULL_MUNICIPAL_COVERAGE'
+          : 'PARTIAL_MUNICIPAL_COVERAGE';
       }
 
       return {
@@ -733,7 +749,13 @@ export class OSMCacheRoadProvider implements MunicipalRoadProvider {
         node_count: Object.keys(parsed.nodes).length,
         edges: parsed.edges,
         nodes: parsed.nodes,
-        coverage_status: coverageStatus
+        coverage_status: coverageStatus,
+        source_feature_count: parsed.source_feature_count,
+        eligible_feature_count: parsed.eligible_feature_count,
+        excluded_by_class_count: parsed.excluded_by_class_count,
+        excluded_by_geometry_count: parsed.excluded_by_geometry_count,
+        road_class_distribution: parsed.road_class_distribution,
+        central_cluster_classification: clusterClassification
       };
     } catch {
       return null;
@@ -743,6 +765,9 @@ export class OSMCacheRoadProvider implements MunicipalRoadProvider {
 
 /**
  * 3. Local/Regional OSM PBF Extract Provider (TERTIARY FALLBACK)
+ * Ingests all eligible highway tags from bulk PBF extracts:
+ * motorway, trunk, primary, secondary, tertiary, unclassified, residential,
+ * service, living_street, road, link ways, and drivable tracks.
  */
 export class OSMPbfRoadProvider implements MunicipalRoadProvider {
   public readonly name = 'OSMPbfRoadProvider';
@@ -768,6 +793,11 @@ export class OSMPbfRoadProvider implements MunicipalRoadProvider {
 
 /**
  * 4. Overture Transportation Segments Provider (TERTIARY FALLBACK)
+ * Ingests complete Overture Transportation dataset representing municipal road networks.
+ * Eligible Overture classes:
+ * - motorway, primary, secondary, tertiary
+ * - residential, living_street, service, unclassified
+ * Excluded classes: footway, pedestrian, cycleway, bridleway, steps, path.
  */
 export class OvertureTransportationRoadProvider implements MunicipalRoadProvider {
   public readonly name = 'OvertureTransportationProvider';
@@ -788,6 +818,10 @@ export class OvertureTransportationRoadProvider implements MunicipalRoadProvider
 
 /**
  * 5. Live OSM Overpass Query Road Provider (LAST RESORT)
+ * Universal Complete Municipal Road Ingestion:
+ * Ingests ALL mapped eligible public road corridors across the entire municipal extent:
+ * motorway, trunk, primary, secondary, tertiary, unclassified, residential, service, living_street, road, links, track.
+ * ZERO CITY-SPECIFIC RESTRICTIONS. ZERO SILENT MAIN-ROAD FILTERING.
  */
 export class OSMOverpassRoadProvider implements MunicipalRoadProvider {
   public readonly name = 'OSMOverpassRoadProvider';
@@ -801,9 +835,9 @@ export class OSMOverpassRoadProvider implements MunicipalRoadProvider {
     const [minLon, minLat, maxLon, maxLat] = boundaryBbox;
     const bboxStr = `${minLat},${minLon},${maxLat},${maxLon}`; // south, west, north, east
     const query = `
-[out:json][timeout:35];
+[out:json][timeout:60];
 (
-  way["highway"~"^(motorway|trunk|primary|secondary|tertiary)"](${bboxStr});
+  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)"](${bboxStr});
 );
 out body;
 >;
@@ -811,20 +845,36 @@ out skel qt;
 `.trim();
 
     try {
-      console.log(`[OSMOverpassRoadProvider] Querying Overpass API for authentic road corridors in bbox [${boundaryBbox.map(n => n.toFixed(3)).join(', ')}]...`);
+      console.log(`[OSMOverpassRoadProvider] Querying Overpass API for complete authentic road network in municipal bbox [${boundaryBbox.map(n => n.toFixed(3)).join(', ')}]...`);
       const res = await axios.get('https://overpass-api.de/api/interpreter', {
         params: { data: query },
         headers: {
           'User-Agent': 'ResilioCity-Engine/4.0',
           'Accept': '*/*'
         },
-        timeout: 35000
+        timeout: 60000
       });
 
       if (res.data && Array.isArray(res.data.elements) && res.data.elements.length > 0) {
         const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, res.data.elements);
         if (parsed && parsed.edges && parsed.edges.length > 0) {
-          console.log(`[OSMOverpassRoadProvider] Successfully acquired ${parsed.edges.length} authentic road corridors for '${cityId}'.`);
+          console.log(`[OSMOverpassRoadProvider] Successfully acquired ${parsed.edges.length} authentic municipal road corridors for '${cityId}' (Source ways: ${parsed.source_feature_count}, Eligible: ${parsed.eligible_feature_count}).`);
+
+          let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
+          let clusterClassification: CentralClusterClassification = 'COMPLETE';
+          if (boundaryPolygon) {
+            const clusterAudit = RoadPolicyEngine.auditCoverageAndCluster(
+              boundaryPolygon,
+              boundaryBbox,
+              parsed.edges,
+              parsed.nodes
+            );
+            clusterClassification = clusterAudit.classification;
+            coverageStatus = clusterAudit.classification === 'COMPLETE'
+              ? 'FULL_MUNICIPAL_COVERAGE'
+              : 'PARTIAL_MUNICIPAL_COVERAGE';
+          }
+
           return {
             provider: this.name,
             source_version: 'osm_overpass_live_v4',
@@ -834,7 +884,13 @@ out skel qt;
             node_count: Object.keys(parsed.nodes || {}).length,
             edges: parsed.edges,
             nodes: parsed.nodes || {},
-            coverage_status: 'FULL_MUNICIPAL_COVERAGE'
+            coverage_status: coverageStatus,
+            source_feature_count: parsed.source_feature_count,
+            eligible_feature_count: parsed.eligible_feature_count,
+            excluded_by_class_count: parsed.excluded_by_class_count,
+            excluded_by_geometry_count: parsed.excluded_by_geometry_count,
+            road_class_distribution: parsed.road_class_distribution,
+            central_cluster_classification: clusterClassification
           };
         }
       }

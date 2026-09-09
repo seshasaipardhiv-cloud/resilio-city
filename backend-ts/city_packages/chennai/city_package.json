@@ -18,7 +18,7 @@
   "crossing_count": 371,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:51.213Z",
+  "provisioning_timestamp": "2026-09-08T18:16:04.496Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1984232",
@@ -46,13 +46,32 @@
     "crossing_count": 371,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 89.6
+    "grid_coverage_pct": 98.4,
+    "source_feature_count": 118627,
+    "eligible_feature_count": 118627,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 432,
+      "primary": 5645,
+      "secondary": 5950,
+      "tertiary": 9486,
+      "unclassified": 429,
+      "residential": 75613,
+      "service": 13548,
+      "living_street": 3847,
+      "track": 249,
+      "links": 662,
+      "other_eligible": 2766
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 182,
+    "grid_cells_covered": 179
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/chennai.geojson.gz",
     "simulation_snapshot": "city_snapshots/chennai.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:51.224Z"
+    "provisioned_at": "2026-09-08T18:16:04.508Z"
   },
   "fit_bounds": [
     [

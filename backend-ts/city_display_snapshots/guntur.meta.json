@@ -1,0 +1,40 @@
+{
+  "city_id": "guntur",
+  "city_name": "Guntur",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-09T05:51:42.259Z",
+  "feature_count": 28980,
+  "total_roads": 28980,
+  "boundary_area_sq_km": 168.61,
+  "boundary_hash": "7200de125b746c34163694fbe9c112fab48900b84c37421e3fc3d59f16a1f2a7",
+  "sha256": "7200de125b746c34163694fbe9c112fab48900b84c37421e3fc3d59f16a1f2a7",
+  "bbox": [
+    80.3236471,
+    16.2193691,
+    80.498071,
+    16.367801
+  ],
+  "fit_bounds": [
+    [
+      80.3236471,
+      16.2193691
+    ],
+    [
+      80.498071,
+      16.367801
+    ]
+  ],
+  "center_lat": 16.29358505,
+  "center_lon": 80.41085905,
+  "raw_size_bytes": 12872138,
+  "compressed_size_bytes": 729857,
+  "raw_sha256": "8120c271e23bfb11483e4cd663a500fcf6fd8ef49b060be68d8609dc64e3d283",
+  "compressed_sha256": "e636831ccbe6957577cb9ce1a2270a255b2a7cf0cbe26c02c3c29ca109032305",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 1449,
+    "critical_corridors_count": 0
+  }
+}

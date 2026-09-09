@@ -18,7 +18,7 @@
   "crossing_count": 221,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:53.076Z",
+  "provisioning_timestamp": "2026-09-08T18:17:08.210Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1553009",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 24929,
     "node_count": 20654,
-    "inside_count": 24708,
-    "crossing_count": 221,
+    "inside_count": 24701,
+    "crossing_count": 228,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 98.7
+    "grid_coverage_pct": 100,
+    "source_feature_count": 24929,
+    "eligible_feature_count": 24929,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 625,
+      "primary": 379,
+      "secondary": 1053,
+      "tertiary": 1418,
+      "unclassified": 1330,
+      "residential": 17798,
+      "service": 818,
+      "living_street": 8,
+      "track": 39,
+      "links": 0,
+      "other_eligible": 1461
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 155,
+    "grid_cells_covered": 155
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/tiruchirappalli.geojson.gz",
     "simulation_snapshot": "city_snapshots/tiruchirappalli.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:53.078Z"
+    "provisioned_at": "2026-09-08T18:17:08.211Z"
   },
   "fit_bounds": [
     [

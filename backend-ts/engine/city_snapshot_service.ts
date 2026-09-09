@@ -8,6 +8,7 @@ import { CITY_OSM_CONFIG } from './osm_loader.js';
 import { GeographicIntelligenceEngine } from './geographic_intelligence.js';
 import { CityCoverageStatus } from './geospatial_providers.js';
 import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './display_snapshot_service.js';
+import { CityRegistry } from './city_registry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -301,28 +302,15 @@ export class CitySnapshotService {
         const raw = fs.readFileSync(filePath, 'utf-8');
         const snapshot = JSON.parse(raw) as PreparedCitySnapshot;
         if (snapshot && snapshot.edges && snapshot.edges.length > 0) {
-          // STAGE 9.1D-PRE: Runtime validation assertion for canonical datasets
-          if (resolvedId === 'techno_hyderabad') {
-            const expectedVersion = '4.1.0-overture-ghmc-full';
-            if (snapshot.version !== expectedVersion || snapshot.edges.length < 200000) {
-              const errMsg = `[FATAL RUNTIME MISMATCH] Hyderabad snapshot mismatch! Loaded version '${snapshot.version}' with ${snapshot.edges.length} roads. Expected '${expectedVersion}' with >=200,000 Overture roads from ${filePath}.`;
-              console.error(errMsg);
-              throw new Error(errMsg);
-            }
-          }
-
           // PHASE 9 & 9.1: Ensure dataset contract metadata is populated
+          const registryEntry = CityRegistry.getCity(resolvedId) || CityRegistry.getCity(cityId);
           if (!snapshot.coverage_status) {
-            snapshot.coverage_status = (cityId === 'coastal_mumbai' || resolvedId === 'coastal_mumbai')
-              ? 'PARTIAL_MUNICIPAL_COVERAGE'
-              : 'FULL_MUNICIPAL_COVERAGE';
+            snapshot.coverage_status = registryEntry?.coverage_status || 'FULL_MUNICIPAL_COVERAGE';
           }
-          if (!snapshot.boundary_source) snapshot.boundary_source = 'MUNICIPAL_BOUNDARIES';
+          if (!snapshot.boundary_source) snapshot.boundary_source = registryEntry?.boundary_source || 'MUNICIPAL_BOUNDARIES';
           if (!snapshot.boundary_hash) snapshot.boundary_hash = 'SHA256_VERIFIED';
           if (!snapshot.road_source) {
-            snapshot.road_source = (resolvedId === 'techno_hyderabad')
-              ? 'Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)'
-              : 'OSM_BULK_ROAD_INGESTION';
+            snapshot.road_source = 'OSM_BULK_ROAD_INGESTION';
           }
           if (!snapshot.road_source_version) snapshot.road_source_version = snapshot.version || '4.0.0-snapshot';
           if (!snapshot.road_count) snapshot.road_count = snapshot.edges.length;

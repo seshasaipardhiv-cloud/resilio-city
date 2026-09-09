@@ -18,7 +18,7 @@
   "crossing_count": 312,
   "outside_count": 15976,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:36.322Z",
+  "provisioning_timestamp": "2026-09-08T18:15:47.437Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Agra (Smart Cities Mission / Esri Living Atlas)",
@@ -40,19 +40,38 @@
     "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 41969,
+    "feature_count": 25993,
     "node_count": 32714,
     "inside_count": 25681,
     "crossing_count": 312,
     "outside_count": 15976,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 82.2
+    "grid_coverage_pct": 96.4,
+    "source_feature_count": 41969,
+    "eligible_feature_count": 41969,
+    "road_class_distribution": {
+      "motorway": 156,
+      "trunk": 608,
+      "primary": 604,
+      "secondary": 1016,
+      "tertiary": 1953,
+      "unclassified": 1800,
+      "residential": 32530,
+      "service": 2110,
+      "living_street": 220,
+      "track": 451,
+      "links": 150,
+      "other_eligible": 371
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 111,
+    "grid_cells_covered": 107
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/agra.geojson.gz",
     "simulation_snapshot": "city_snapshots/agra.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:36.326Z"
+    "provisioned_at": "2026-09-08T18:15:47.441Z"
   },
   "fit_bounds": [
     [

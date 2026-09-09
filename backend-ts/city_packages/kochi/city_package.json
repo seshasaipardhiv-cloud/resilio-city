@@ -18,7 +18,7 @@
   "crossing_count": 95,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:24.944Z",
+  "provisioning_timestamp": "2026-09-08T18:16:39.347Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278098",
@@ -46,13 +46,32 @@
     "crossing_count": 95,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 91.2
+    "grid_coverage_pct": 90.2,
+    "source_feature_count": 23024,
+    "eligible_feature_count": 23024,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 216,
+      "primary": 850,
+      "secondary": 1280,
+      "tertiary": 2067,
+      "unclassified": 1811,
+      "residential": 12159,
+      "service": 2402,
+      "living_street": 1320,
+      "track": 12,
+      "links": 199,
+      "other_eligible": 708
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 102,
+    "grid_cells_covered": 92
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/kochi.geojson.gz",
     "simulation_snapshot": "city_snapshots/kochi.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:24.945Z"
+    "provisioned_at": "2026-09-08T18:16:39.348Z"
   },
   "fit_bounds": [
     [

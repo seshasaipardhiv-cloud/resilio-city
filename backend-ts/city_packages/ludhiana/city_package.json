@@ -18,7 +18,7 @@
   "crossing_count": 746,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:30.135Z",
+  "provisioning_timestamp": "2026-09-08T18:16:44.572Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Ludhiana (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 54062,
     "node_count": 45161,
-    "inside_count": 53314,
-    "crossing_count": 746,
-    "outside_count": 2,
+    "inside_count": 53301,
+    "crossing_count": 761,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 54062,
+    "eligible_feature_count": 54062,
+    "road_class_distribution": {
+      "motorway": 3,
+      "trunk": 143,
+      "primary": 670,
+      "secondary": 373,
+      "tertiary": 3776,
+      "unclassified": 1181,
+      "residential": 40537,
+      "service": 1775,
+      "living_street": 76,
+      "track": 23,
+      "links": 0,
+      "other_eligible": 5505
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 144,
+    "grid_cells_covered": 144
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/ludhiana.geojson.gz",
     "simulation_snapshot": "city_snapshots/ludhiana.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:30.140Z"
+    "provisioned_at": "2026-09-08T18:16:44.576Z"
   },
   "fit_bounds": [
     [

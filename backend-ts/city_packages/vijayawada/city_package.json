@@ -18,7 +18,7 @@
   "crossing_count": 320,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:57.873Z",
+  "provisioning_timestamp": "2026-09-08T18:17:13.151Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278060",
@@ -46,13 +46,32 @@
     "crossing_count": 320,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 92.4
+    "grid_coverage_pct": 90.6,
+    "source_feature_count": 18590,
+    "eligible_feature_count": 18590,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 187,
+      "primary": 569,
+      "secondary": 491,
+      "tertiary": 2623,
+      "unclassified": 20,
+      "residential": 13715,
+      "service": 547,
+      "living_street": 27,
+      "track": 122,
+      "links": 59,
+      "other_eligible": 230
+    },
+    "coverage_classification": "TRUNCATED",
+    "grid_cells_total": 64,
+    "grid_cells_covered": 58
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/vijayawada.geojson.gz",
     "simulation_snapshot": "city_snapshots/vijayawada.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:57.875Z"
+    "provisioned_at": "2026-09-08T18:17:13.152Z"
   },
   "fit_bounds": [
     [

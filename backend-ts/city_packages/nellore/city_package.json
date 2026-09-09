@@ -1,0 +1,75 @@
+{
+  "city_id": "nellore",
+  "official_name": "Nellore",
+  "entity_name": "Nellore",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Nellore",
+  "municipality_type": "Municipal Corporation",
+  "state": "Andhra Pradesh",
+  "country": "India",
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "DISK_CACHE_nellore",
+  "boundary_hash": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+  "boundary_area": 355.91,
+  "road_source": "PreparedSnapshotRoadProvider",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 694,
+  "inside_count": 694,
+  "crossing_count": 0,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T18:16:48.530Z",
+  "boundary": {
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "DISK_CACHE_nellore",
+    "source_id": "DISK_CACHE_nellore",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 355.91,
+    "bbox": [
+      79.7700977,
+      14.3263158,
+      80.0652909,
+      14.5400218
+    ],
+    "sha256": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+    "retrieved_at": "2026-09-08T18:14:55.663Z",
+    "validation_status": "PARTIAL",
+    "independent_verification_source": "OsmAdminBoundaryProvider",
+    "verification_area_km2": 355.91,
+    "area_discrepancy_pct": 0
+  },
+  "roads": {
+    "source_type": "PreparedSnapshotRoadProvider",
+    "source": "PreparedSnapshotRoadProvider",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 694,
+    "node_count": 545,
+    "inside_count": 694,
+    "crossing_count": 0,
+    "outside_count": 0,
+    "coverage_status": "TRUNCATED",
+    "grid_coverage_pct": 25.8
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/nellore.geojson.gz",
+    "simulation_snapshot": "city_snapshots/nellore.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:48.530Z"
+  },
+  "fit_bounds": [
+    [
+      79.7700977,
+      14.3263158
+    ],
+    [
+      80.0652909,
+      14.5400218
+    ]
+  ],
+  "center_lat": 14.4331688,
+  "center_lon": 79.9176943,
+  "theme": "#00d4ff",
+  "emoji": "🏙️",
+  "subtitle": "Andhra Pradesh Municipal Grid"
+}

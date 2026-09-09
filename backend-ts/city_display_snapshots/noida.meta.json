@@ -1,50 +1,22 @@
 {
   "city_id": "noida",
-  "resolved_city_id": "noida",
-  "city_name": "Noida",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 37557,
-  "raw_size_bytes": 27417432,
-  "compressed_size_bytes": 2518697,
-  "raw_sha256": "b8706ed163fe0a3313d32c4237fe13b0f908d04f009ffb23e227c0e201e63e47",
-  "compressed_sha256": "c62f21febf4177b7b4b280080dfd1bb1a9bb1ca0a22adaa95b18ce3363365df6",
-  "center_lat": 28.518069,
-  "center_lon": 77.399702,
-  "bbox": [
-    28.400667,
-    77.292886,
-    28.63547,
-    77.506517
-  ],
-  "fit_bounds": [
-    [
-      77.292886,
-      28.400667
-    ],
-    [
-      77.506517,
-      28.63547
-    ]
-  ],
-  "total_roads": 37557,
-  "total_nodes": 33451,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 37557,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "5f4b0206c84d8796049396965636417ec9da38d38c20a2b6e81e1c18c0ec1ef5",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1878,
-    "critical_corridors_count": 751
+  "road_class_distribution": {
+    "motorway": 100,
+    "trunk": 77,
+    "primary": 181,
+    "secondary": 1132,
+    "tertiary": 4296,
+    "unclassified": 281,
+    "residential": 23768,
+    "service": 3014,
+    "living_street": 219,
+    "track": 136,
+    "links": 0,
+    "other_eligible": 4353
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 2518697,
-  "simulation_file_size_bytes": 46390987,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:43.506Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:06.018Z"
 }

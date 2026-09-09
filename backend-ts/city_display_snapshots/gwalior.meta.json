@@ -1,50 +1,22 @@
 {
   "city_id": "gwalior",
-  "resolved_city_id": "gwalior",
-  "city_name": "Gwalior",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 45935,
-  "raw_size_bytes": 34116575,
-  "compressed_size_bytes": 3189763,
-  "raw_sha256": "6e1b68ea805469c865c41a96172c709e9614daf0dcfd8f04acdde79ebb38e586",
-  "compressed_sha256": "153ba57a0737850b4467507b6e7a34ff198485343bbc922bf45c14fe6146556f",
-  "center_lat": 26.223351,
-  "center_lon": 78.199853,
-  "bbox": [
-    26.085816,
-    78.062154,
-    26.360886,
-    78.337553
-  ],
-  "fit_bounds": [
-    [
-      78.062154,
-      26.085816
-    ],
-    [
-      78.337553,
-      26.360886
-    ]
-  ],
-  "total_roads": 45935,
-  "total_nodes": 42141,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 45935,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "ede1fd247b250292fa995a713afccbc975a5fd47734c0be14a3de68b274198d9",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 2297,
-    "critical_corridors_count": 919
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 354,
+    "primary": 823,
+    "secondary": 1303,
+    "tertiary": 2897,
+    "unclassified": 702,
+    "residential": 32282,
+    "service": 3209,
+    "living_street": 44,
+    "track": 447,
+    "links": 0,
+    "other_eligible": 3874
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 3189763,
-  "simulation_file_size_bytes": 58652433,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:32.842Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:16.637Z"
 }

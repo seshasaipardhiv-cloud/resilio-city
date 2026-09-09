@@ -18,7 +18,7 @@
   "crossing_count": 225,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-08T17:24:41.834Z",
+  "provisioning_timestamp": "2026-09-08T18:16:56.873Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "10322213",
@@ -46,13 +46,32 @@
     "crossing_count": 225,
     "outside_count": 0,
     "coverage_status": "TRUNCATED",
-    "grid_coverage_pct": 32.2
+    "grid_coverage_pct": 85.6,
+    "source_feature_count": 12388,
+    "eligible_feature_count": 12388,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 91,
+      "primary": 482,
+      "secondary": 498,
+      "tertiary": 912,
+      "unclassified": 517,
+      "residential": 9691,
+      "service": 34,
+      "living_street": 36,
+      "track": 0,
+      "links": 69,
+      "other_eligible": 58
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 104,
+    "grid_cells_covered": 89
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/salem.geojson.gz",
     "simulation_snapshot": "city_snapshots/salem.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:41.835Z"
+    "provisioned_at": "2026-09-08T18:16:56.875Z"
   },
   "fit_bounds": [
     [

@@ -18,7 +18,7 @@
   "crossing_count": 752,
   "outside_count": 1,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:12.301Z",
+  "provisioning_timestamp": "2026-09-08T18:16:26.094Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Ghaziabad (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 50404,
     "node_count": 44352,
-    "inside_count": 49651,
-    "crossing_count": 752,
-    "outside_count": 1,
+    "inside_count": 49613,
+    "crossing_count": 791,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 98.9
+    "grid_coverage_pct": 99.5,
+    "source_feature_count": 50404,
+    "eligible_feature_count": 50404,
+    "road_class_distribution": {
+      "motorway": 57,
+      "trunk": 806,
+      "primary": 65,
+      "secondary": 733,
+      "tertiary": 3869,
+      "unclassified": 119,
+      "residential": 35117,
+      "service": 2627,
+      "living_street": 581,
+      "track": 132,
+      "links": 0,
+      "other_eligible": 6298
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 188,
+    "grid_cells_covered": 187
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/ghaziabad.geojson.gz",
     "simulation_snapshot": "city_snapshots/ghaziabad.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:12.306Z"
+    "provisioned_at": "2026-09-08T18:16:26.099Z"
   },
   "fit_bounds": [
     [

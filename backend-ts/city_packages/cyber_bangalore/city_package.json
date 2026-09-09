@@ -18,7 +18,7 @@
   "crossing_count": 1116,
   "outside_count": 7,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:09.632Z",
+  "provisioning_timestamp": "2026-09-08T18:16:23.509Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1984536",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 267745,
     "node_count": 241386,
-    "inside_count": 266622,
-    "crossing_count": 1116,
-    "outside_count": 7,
+    "inside_count": 266584,
+    "crossing_count": 1161,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 99.9
+    "grid_coverage_pct": 99,
+    "source_feature_count": 267745,
+    "eligible_feature_count": 267745,
+    "road_class_distribution": {
+      "motorway": 177,
+      "trunk": 1426,
+      "primary": 4641,
+      "secondary": 10145,
+      "tertiary": 23138,
+      "unclassified": 1029,
+      "residential": 180952,
+      "service": 23085,
+      "living_street": 2840,
+      "track": 813,
+      "links": 0,
+      "other_eligible": 19499
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 526,
+    "grid_cells_covered": 521
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/cyber_bangalore.geojson.gz",
     "simulation_snapshot": "city_snapshots/cyber_bangalore.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:09.674Z"
+    "provisioned_at": "2026-09-08T18:16:23.542Z"
   },
   "fit_bounds": [
     [

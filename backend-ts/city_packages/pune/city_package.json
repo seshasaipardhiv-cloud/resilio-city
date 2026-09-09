@@ -18,7 +18,7 @@
   "crossing_count": 423,
   "outside_count": 4,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:40.187Z",
+  "provisioning_timestamp": "2026-09-08T18:16:55.160Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Pune (Esri Living Atlas / DataMeet)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 93351,
     "node_count": 98372,
-    "inside_count": 92924,
-    "crossing_count": 423,
-    "outside_count": 4,
+    "inside_count": 92888,
+    "crossing_count": 463,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 94.4
+    "grid_coverage_pct": 98.7,
+    "source_feature_count": 93351,
+    "eligible_feature_count": 93351,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 1612,
+      "primary": 2610,
+      "secondary": 2558,
+      "tertiary": 6602,
+      "unclassified": 229,
+      "residential": 52599,
+      "service": 17756,
+      "living_street": 1178,
+      "track": 583,
+      "links": 0,
+      "other_eligible": 7624
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 543,
+    "grid_cells_covered": 536
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/pune.geojson.gz",
     "simulation_snapshot": "city_snapshots/pune.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:40.199Z"
+    "provisioned_at": "2026-09-08T18:16:55.172Z"
   },
   "fit_bounds": [
     [

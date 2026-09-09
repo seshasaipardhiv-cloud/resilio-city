@@ -18,7 +18,7 @@
   "crossing_count": 618,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:22.280Z",
+  "provisioning_timestamp": "2026-09-08T18:16:36.503Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Jalandhar (Esri Living Atlas)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 37568,
     "node_count": 31065,
-    "inside_count": 36948,
-    "crossing_count": 618,
-    "outside_count": 2,
+    "inside_count": 36904,
+    "crossing_count": 664,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 98,
+    "source_feature_count": 37568,
+    "eligible_feature_count": 37568,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 448,
+      "primary": 260,
+      "secondary": 310,
+      "tertiary": 2836,
+      "unclassified": 624,
+      "residential": 26544,
+      "service": 1134,
+      "living_street": 2941,
+      "track": 42,
+      "links": 0,
+      "other_eligible": 2429
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 102,
+    "grid_cells_covered": 100
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/jalandhar.geojson.gz",
     "simulation_snapshot": "city_snapshots/jalandhar.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:22.283Z"
+    "provisioned_at": "2026-09-08T18:16:36.506Z"
   },
   "fit_bounds": [
     [

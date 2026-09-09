@@ -18,7 +18,7 @@
   "crossing_count": 465,
   "outside_count": 32919,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:57.660Z",
+  "provisioning_timestamp": "2026-09-08T18:17:12.977Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Varanasi (Esri Living Atlas)",
@@ -40,19 +40,38 @@
     "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 54059,
+    "feature_count": 21140,
     "node_count": 44244,
     "inside_count": 20675,
     "crossing_count": 465,
     "outside_count": 32919,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 54059,
+    "eligible_feature_count": 54059,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 1047,
+      "primary": 1157,
+      "secondary": 180,
+      "tertiary": 2656,
+      "unclassified": 3955,
+      "residential": 40492,
+      "service": 3228,
+      "living_street": 48,
+      "track": 387,
+      "links": 108,
+      "other_eligible": 801
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 70,
+    "grid_cells_covered": 70
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/varanasi.geojson.gz",
     "simulation_snapshot": "city_snapshots/varanasi.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:57.664Z"
+    "provisioned_at": "2026-09-08T18:17:12.981Z"
   },
   "fit_bounds": [
     [

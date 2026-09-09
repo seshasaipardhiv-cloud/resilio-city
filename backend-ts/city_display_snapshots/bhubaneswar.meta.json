@@ -1,50 +1,22 @@
 {
   "city_id": "bhubaneswar",
-  "resolved_city_id": "bhubaneswar",
-  "city_name": "Bhubaneswar",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 31157,
-  "raw_size_bytes": 22954584,
-  "compressed_size_bytes": 2109332,
-  "raw_sha256": "f91b2bc7d980c05049d1561a4d19037e02a054cea396d13498c9b14b99bf1ea9",
-  "compressed_sha256": "133b648a728bad1e83303e2d228e46d6f69358b27560344f1b28160510f4e3ad",
-  "center_lat": 20.281091,
-  "center_lon": 85.828221,
-  "bbox": [
-    20.189753,
-    85.754085,
-    20.372429,
-    85.902357
-  ],
-  "fit_bounds": [
-    [
-      85.754085,
-      20.189753
-    ],
-    [
-      85.902357,
-      20.372429
-    ]
-  ],
-  "total_roads": 31157,
-  "total_nodes": 28702,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 31157,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "638a6e81b2f68c76555cc7f69039439444408e4455d5944c2b0fff7946e44886",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1558,
-    "critical_corridors_count": 623
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 190,
+    "primary": 701,
+    "secondary": 477,
+    "tertiary": 2705,
+    "unclassified": 108,
+    "residential": 21668,
+    "service": 2140,
+    "living_street": 13,
+    "track": 38,
+    "links": 0,
+    "other_eligible": 3117
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 2109332,
-  "simulation_file_size_bytes": 38947802,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:25.738Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:11.358Z"
 }

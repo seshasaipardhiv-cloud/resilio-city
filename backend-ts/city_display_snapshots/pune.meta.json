@@ -1,50 +1,22 @@
 {
   "city_id": "pune",
-  "resolved_city_id": "pune",
-  "city_name": "Pune",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 93351,
-  "raw_size_bytes": 68922762,
-  "compressed_size_bytes": 6566289,
-  "raw_sha256": "0beca0a7adcca5822b72f3c35c5b5c24696cbf9d0e7ed871ad7458eb8801940b",
-  "compressed_sha256": "a04460c6fa0f47128ad8ec1fa1086f1701e2631a102a953934fe92ef3845b237",
-  "center_lat": 18.515436,
-  "center_lon": 73.874624,
-  "bbox": [
-    18.385212,
-    73.730186,
-    18.64566,
-    74.019062
-  ],
-  "fit_bounds": [
-    [
-      73.730186,
-      18.385212
-    ],
-    [
-      74.019062,
-      18.64566
-    ]
-  ],
-  "total_roads": 93351,
-  "total_nodes": 98372,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 93351,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "ea48df509778cab12425ea2e20b0868035cd416d1d0c9dd3fe9679e0168b6d18",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 4668,
-    "critical_corridors_count": 1867
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 1612,
+    "primary": 2610,
+    "secondary": 2558,
+    "tertiary": 6602,
+    "unclassified": 229,
+    "residential": 52599,
+    "service": 17756,
+    "living_street": 1178,
+    "track": 583,
+    "links": 0,
+    "other_eligible": 7624
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 6566289,
-  "simulation_file_size_bytes": 120509405,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:46.696Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:41.168Z"
 }

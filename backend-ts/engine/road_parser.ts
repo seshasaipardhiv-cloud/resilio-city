@@ -1,6 +1,7 @@
 import { GraphEdge, GraphNode, NodeType, EdgeType } from './types.js';
 import { GeometryBuilderEngine, RawOsmNode, RawOsmWay } from './geometry_builder.js';
 import { SpatialIndexEngine } from './spatial_index.js';
+import { RoadPolicyEngine, ELIGIBLE_HIGHWAY_CLASSES, RoadClassDistribution } from './road_policy.js';
 
 /**
  * Production OSM Road & Topology Parser
@@ -10,14 +11,18 @@ import { SpatialIndexEngine } from './spatial_index.js';
  * ZERO SYNTHETIC GENERATION. ZERO TOY GRAPHS.
  */
 
+export interface ParsedMunicipalNetworkResult {
+  nodes: Record<string, GraphNode>;
+  edges: GraphEdge[];
+  source_feature_count: number;
+  eligible_feature_count: number;
+  excluded_by_class_count: number;
+  excluded_by_geometry_count: number;
+  road_class_distribution: RoadClassDistribution;
+}
+
 export class RoadParserEngine {
-  private static readonly VALID_HIGHWAY_CLASSES = new Set([
-    'motorway', 'trunk', 'primary', 'secondary', 'tertiary',
-    'residential', 'living_street', 'service', 'motorway_link',
-    'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link',
-    'unclassified', 'road', 'pedestrian', 'footway', 'path',
-    'cycleway', 'track', 'steps', 'bridleway', 'corridor'
-  ]);
+  public static readonly VALID_HIGHWAY_CLASSES = ELIGIBLE_HIGHWAY_CLASSES;
 
   /** Resolve road name exactly as Google Maps does: English name > local name > route ref > descriptive */
   private static resolveRoadName(tags: Record<string, string>, highwayClass: string, wayId: string): string {
@@ -59,10 +64,15 @@ export class RoadParserEngine {
   public static parseMunicipalNetwork(
     cityId: string,
     elements: any[]
-  ): { nodes: Record<string, GraphNode>; edges: GraphEdge[] } {
+  ): ParsedMunicipalNetworkResult {
     const rawNodes: Record<string, RawOsmNode> = {};
     const rawWays: RawOsmWay[] = [];
     const nodeUsageCount: Record<string, number> = {};
+
+    let sourceFeatureCount = 0;
+    let eligibleFeatureCount = 0;
+    let excludedByClassCount = 0;
+    let excludedByGeometryCount = 0;
 
     // 1. Ingest elements into catalog
     elements.forEach((el: any) => {
@@ -74,24 +84,33 @@ export class RoadParserEngine {
           lon: el.lon,
           tags: el.tags || {}
         };
-      } else if (el.type === 'way' && el.nodes && Array.isArray(el.nodes) && el.tags && el.tags.highway) {
-        const highwayClass = el.tags.highway.toLowerCase();
-        if (RoadParserEngine.VALID_HIGHWAY_CLASSES.has(highwayClass)) {
-          const nodeIds = el.nodes.map((n: any) => n.toString());
-          rawWays.push({
-            id: el.id.toString(),
-            nodes: nodeIds,
-            tags: el.tags
-          });
-          nodeIds.forEach((nid: string, idx: number) => {
-            if (!nodeUsageCount[nid]) nodeUsageCount[nid] = 0;
-            nodeUsageCount[nid]! += 1;
-            // Always mark endpoints as structural junctions
-            if (idx === 0 || idx === nodeIds.length - 1) {
-              nodeUsageCount[nid]! += 1;
-            }
-          });
+      } else if (el.type === 'way' && el.nodes && Array.isArray(el.nodes)) {
+        sourceFeatureCount++;
+        const check = RoadPolicyEngine.isEligibleWay(el.tags || {});
+        if (!check.eligible) {
+          excludedByClassCount++;
+          return;
         }
+        if (el.nodes.length < 2) {
+          excludedByGeometryCount++;
+          return;
+        }
+        eligibleFeatureCount++;
+        const highwayClass = check.highwayClass || el.tags.highway.toLowerCase();
+        const nodeIds = el.nodes.map((n: any) => n.toString());
+        rawWays.push({
+          id: el.id.toString(),
+          nodes: nodeIds,
+          tags: { ...el.tags, highway: highwayClass }
+        });
+        nodeIds.forEach((nid: string, idx: number) => {
+          if (!nodeUsageCount[nid]) nodeUsageCount[nid] = 0;
+          nodeUsageCount[nid]! += 1;
+          // Always mark endpoints as structural junctions
+          if (idx === 0 || idx === nodeIds.length - 1) {
+            nodeUsageCount[nid]! += 1;
+          }
+        });
       }
     });
 
@@ -283,7 +302,17 @@ export class RoadParserEngine {
       }
     });
 
-    console.log(`[Road Parser Engine] Parsed ${Object.keys(nodes).length} real structural nodes and ${edges.length} complete road segments for ${cityId}. ZERO SYNTHETIC ROADS.`);
-    return { nodes, edges };
+    const roadClassDistribution = RoadPolicyEngine.computeDistribution(edges);
+
+    console.log(`[Road Parser Engine] Parsed ${Object.keys(nodes).length} real structural nodes and ${edges.length} complete road segments for ${cityId} (Source: ${sourceFeatureCount}, Eligible: ${eligibleFeatureCount}, Excluded Class: ${excludedByClassCount}, Excluded Geom: ${excludedByGeometryCount}). ZERO SYNTHETIC ROADS.`);
+    return {
+      nodes,
+      edges,
+      source_feature_count: sourceFeatureCount,
+      eligible_feature_count: eligibleFeatureCount,
+      excluded_by_class_count: excludedByClassCount,
+      excluded_by_geometry_count: excludedByGeometryCount,
+      road_class_distribution: roadClassDistribution
+    };
   }
 }

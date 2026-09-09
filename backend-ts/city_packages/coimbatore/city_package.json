@@ -18,7 +18,7 @@
   "crossing_count": 446,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:54.879Z",
+  "provisioning_timestamp": "2026-09-08T18:16:08.414Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Cbe2011Wards.geojson",
@@ -46,13 +46,32 @@
     "crossing_count": 446,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 96.2
+    "grid_coverage_pct": 99.6,
+    "source_feature_count": 57203,
+    "eligible_feature_count": 57203,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 846,
+      "primary": 1488,
+      "secondary": 1930,
+      "tertiary": 3233,
+      "unclassified": 2812,
+      "residential": 43583,
+      "service": 2520,
+      "living_street": 59,
+      "track": 130,
+      "links": 152,
+      "other_eligible": 450
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 248,
+    "grid_cells_covered": 247
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/coimbatore.geojson.gz",
     "simulation_snapshot": "city_snapshots/coimbatore.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:54.884Z"
+    "provisioned_at": "2026-09-08T18:16:08.419Z"
   },
   "fit_bounds": [
     [

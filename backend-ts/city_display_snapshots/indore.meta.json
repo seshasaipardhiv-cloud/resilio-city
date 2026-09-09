@@ -1,50 +1,22 @@
 {
   "city_id": "indore",
-  "resolved_city_id": "indore",
-  "city_name": "Indore",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 68724,
-  "raw_size_bytes": 49209723,
-  "compressed_size_bytes": 4300290,
-  "raw_sha256": "12925be66786029f0eb5c7081393da90468de8c6298b5d2b0b2374d68b7b812a",
-  "compressed_sha256": "5ce89734e6e1fddd27a0f0e264cde307ab06c7f98cbe4c4017ad0e34f2a968d2",
-  "center_lat": 22.723353,
-  "center_lon": 75.881783,
-  "bbox": [
-    22.62578,
-    75.772267,
-    22.820925,
-    75.9913
-  ],
-  "fit_bounds": [
-    [
-      75.772267,
-      22.62578
-    ],
-    [
-      75.9913,
-      22.820925
-    ]
-  ],
-  "total_roads": 68724,
-  "total_nodes": 56271,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 68724,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "3a303db10bbe45e28446fc507141c33c43ffbd3a0948517643d227bfaa4097e8",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 3436,
-    "critical_corridors_count": 1374
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 399,
+    "primary": 682,
+    "secondary": 2751,
+    "tertiary": 4001,
+    "unclassified": 569,
+    "residential": 53486,
+    "service": 2344,
+    "living_street": 129,
+    "track": 250,
+    "links": 0,
+    "other_eligible": 4113
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 4300290,
-  "simulation_file_size_bytes": 81481957,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:34.293Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:49.949Z"
 }

@@ -18,7 +18,7 @@
   "crossing_count": 376,
   "outside_count": 3,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:21.774Z",
+  "provisioning_timestamp": "2026-09-08T18:16:35.949Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278076",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 16874,
     "node_count": 14965,
-    "inside_count": 16495,
-    "crossing_count": 376,
-    "outside_count": 3,
+    "inside_count": 16491,
+    "crossing_count": 383,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 16874,
+    "eligible_feature_count": 16874,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 230,
+      "primary": 513,
+      "secondary": 83,
+      "tertiary": 1432,
+      "unclassified": 299,
+      "residential": 11431,
+      "service": 398,
+      "living_street": 8,
+      "track": 4,
+      "links": 0,
+      "other_eligible": 2476
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 60,
+    "grid_cells_covered": 60
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/jabalpur.geojson.gz",
     "simulation_snapshot": "city_snapshots/jabalpur.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:21.775Z"
+    "provisioned_at": "2026-09-08T18:16:35.950Z"
   },
   "fit_bounds": [
     [

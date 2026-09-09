@@ -1,29 +1,29 @@
 {
   "city_id": "kakinada",
-  "official_name": "Kakinada",
-  "entity_name": "Kakinada Municipal Corporation (KMC)",
-  "entity_type": "Municipal Corporation (Urban Local Body)",
-  "municipality_name": "Kakinada Municipal Corporation (KMC)",
-  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "official_name": "kakinada",
+  "entity_name": "kakinada",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "kakinada",
+  "municipality_type": "Municipal Corporation",
   "state": "Andhra Pradesh",
   "country": "India",
-  "boundary_source": "OSM_ADMIN_RELATION",
-  "boundary_source_id": 10139090,
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "DISK_CACHE_kakinada",
   "boundary_hash": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
   "boundary_area": 36.64,
-  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_source": "PreparedSnapshotRoadProvider",
   "road_snapshot_version": "4.0.0-snapshot",
-  "road_feature_count": 42391,
+  "road_feature_count": 7515,
   "inside_count": 7362,
   "crossing_count": 153,
   "outside_count": 34876,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:23.046Z",
+  "provisioning_timestamp": "2026-09-08T18:42:06.647Z",
   "boundary": {
-    "source_type": "OSM_ADMIN_RELATION",
-    "source": "10139090",
-    "source_id": 10139090,
-    "admin_level": 7,
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "DISK_CACHE_kakinada",
+    "source_id": "DISK_CACHE_kakinada",
+    "admin_level": "Municipal Corporation ULB",
     "geometry_type": "Polygon",
     "area_km2": 36.64,
     "bbox": [
@@ -33,26 +33,45 @@
       16.9889126
     ],
     "sha256": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
-    "retrieved_at": "2026-09-08T06:11:18.539Z",
+    "retrieved_at": "2026-09-08T18:42:06.647Z",
     "validation_status": "READY"
   },
   "roads": {
-    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
-    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source_type": "PreparedSnapshotRoadProvider",
+    "source": "PreparedSnapshotRoadProvider",
     "snapshot_version": "4.0.0-snapshot",
-    "feature_count": 42391,
-    "node_count": 32475,
+    "feature_count": 7362,
+    "node_count": 5168,
     "inside_count": 7362,
-    "crossing_count": 153,
-    "outside_count": 34876,
+    "crossing_count": 0,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_cells_total": 37,
+    "grid_cells_covered": 36,
+    "grid_coverage_pct": 97.3,
+    "source_feature_count": 7362,
+    "eligible_feature_count": 7362,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 162,
+      "primary": 145,
+      "secondary": 144,
+      "tertiary": 809,
+      "unclassified": 38,
+      "residential": 5880,
+      "service": 125,
+      "living_street": 28,
+      "track": 7,
+      "links": 7,
+      "other_eligible": 17
+    },
+    "coverage_classification": "COMPLETE"
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/kakinada.geojson.gz",
     "simulation_snapshot": "city_snapshots/kakinada.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:23.049Z"
+    "provisioned_at": "2026-09-08T18:42:06.647Z"
   },
   "fit_bounds": [
     [
@@ -65,8 +84,5 @@
     ]
   ],
   "center_lat": 16.95165905,
-  "center_lon": 82.23189345,
-  "theme": "#29b6f6",
-  "emoji": "⚓",
-  "subtitle": "Andhra Pradesh Coastal Smart Port"
+  "center_lon": 82.23189345
 }

@@ -1,0 +1,18 @@
+{
+  "city_id": "tirunelveli",
+  "city_name": "Tirunelveli",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DISK_CACHE_tirunelveli",
+  "sha256": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+  "boundary_hash": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+  "area_sq_km": 269.56,
+  "bbox": [
+    77.5527476,
+    8.6786926,
+    77.7705451,
+    8.8614722
+  ],
+  "vertex_count": 212,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-08T17:53:56.505Z"
+}

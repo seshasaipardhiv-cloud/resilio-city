@@ -1,50 +1,22 @@
 {
   "city_id": "prayagraj",
-  "resolved_city_id": "prayagraj",
-  "city_name": "Prayagraj",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 25936,
-  "raw_size_bytes": 18793475,
-  "compressed_size_bytes": 1685310,
-  "raw_sha256": "cfe34e79013beb095b9f421c518e0664a0e8e3c8ead22e82e5126d063d719001",
-  "compressed_sha256": "8e9836d312dd5a595cdf52bdfd2ecf8d97b0d271719c404425b3318fdf75b4cd",
-  "center_lat": 25.452939,
-  "center_lon": 81.811084,
-  "bbox": [
-    25.377465,
-    81.72284,
-    25.528413,
-    81.899327
-  ],
-  "fit_bounds": [
-    [
-      81.72284,
-      25.377465
-    ],
-    [
-      81.899327,
-      25.528413
-    ]
-  ],
-  "total_roads": 25936,
-  "total_nodes": 23914,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 25936,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "518c11d192f056633762ffad50c125094fc363694dd69667809eeb8a077b4d51",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1297,
-    "critical_corridors_count": 519
+  "road_class_distribution": {
+    "motorway": 4,
+    "trunk": 387,
+    "primary": 354,
+    "secondary": 1154,
+    "tertiary": 1725,
+    "unclassified": 423,
+    "residential": 16488,
+    "service": 517,
+    "living_street": 36,
+    "track": 9,
+    "links": 0,
+    "other_eligible": 4839
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 1685310,
-  "simulation_file_size_bytes": 31744756,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:45.126Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:16.954Z"
 }

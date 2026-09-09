@@ -18,7 +18,7 @@
   "crossing_count": 496,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:35.755Z",
+  "provisioning_timestamp": "2026-09-08T18:16:50.488Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278064",
@@ -46,13 +46,32 @@
     "crossing_count": 496,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 97.7
+    "grid_coverage_pct": 100,
+    "source_feature_count": 37346,
+    "eligible_feature_count": 37346,
+    "road_class_distribution": {
+      "motorway": 37,
+      "trunk": 927,
+      "primary": 931,
+      "secondary": 1152,
+      "tertiary": 2367,
+      "unclassified": 380,
+      "residential": 26915,
+      "service": 3012,
+      "living_street": 273,
+      "track": 86,
+      "links": 241,
+      "other_eligible": 1025
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 131,
+    "grid_cells_covered": 131
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/patna.geojson.gz",
     "simulation_snapshot": "city_snapshots/patna.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:35.758Z"
+    "provisioned_at": "2026-09-08T18:16:50.491Z"
   },
   "fit_bounds": [
     [

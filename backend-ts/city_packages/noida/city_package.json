@@ -18,7 +18,7 @@
   "crossing_count": 189,
   "outside_count": 1,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:34.342Z",
+  "provisioning_timestamp": "2026-09-08T18:16:48.976Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278442",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 37557,
     "node_count": 33451,
-    "inside_count": 37367,
-    "crossing_count": 189,
-    "outside_count": 1,
+    "inside_count": 37364,
+    "crossing_count": 193,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 98.1
+    "grid_coverage_pct": 95.2,
+    "source_feature_count": 37557,
+    "eligible_feature_count": 37557,
+    "road_class_distribution": {
+      "motorway": 100,
+      "trunk": 77,
+      "primary": 181,
+      "secondary": 1132,
+      "tertiary": 4296,
+      "unclassified": 281,
+      "residential": 23768,
+      "service": 3014,
+      "living_street": 219,
+      "track": 136,
+      "links": 0,
+      "other_eligible": 4353
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 210,
+    "grid_cells_covered": 200
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/noida.geojson.gz",
     "simulation_snapshot": "city_snapshots/noida.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:34.345Z"
+    "provisioned_at": "2026-09-08T18:16:48.980Z"
   },
   "fit_bounds": [
     [

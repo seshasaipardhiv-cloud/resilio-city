@@ -18,7 +18,7 @@
   "crossing_count": 177,
   "outside_count": 9525,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-08T17:25:02.493Z",
+  "provisioning_timestamp": "2026-09-08T18:17:17.870Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Visakhapatnam (Esri Living Atlas / Smart Cities Mission)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 69757,
     "node_count": 63989,
-    "inside_count": 60055,
-    "crossing_count": 177,
-    "outside_count": 9525,
+    "inside_count": 69447,
+    "crossing_count": 310,
+    "outside_count": 0,
     "coverage_status": "PARTIAL",
-    "grid_coverage_pct": 68.5
+    "grid_coverage_pct": 94.4,
+    "source_feature_count": 69757,
+    "eligible_feature_count": 69757,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 84,
+      "primary": 2183,
+      "secondary": 1868,
+      "tertiary": 5705,
+      "unclassified": 4155,
+      "residential": 41304,
+      "service": 4865,
+      "living_street": 286,
+      "track": 306,
+      "links": 0,
+      "other_eligible": 9001
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 161,
+    "grid_cells_covered": 152
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/visakhapatnam.geojson.gz",
     "simulation_snapshot": "city_snapshots/visakhapatnam.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:25:02.500Z"
+    "provisioned_at": "2026-09-08T18:17:17.877Z"
   },
   "fit_bounds": [
     [

@@ -1,50 +1,22 @@
 {
   "city_id": "madurai",
-  "resolved_city_id": "madurai",
-  "city_name": "Madurai",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 36139,
-  "raw_size_bytes": 25983313,
-  "compressed_size_bytes": 2349429,
-  "raw_sha256": "c23b2cde953aa9460e2286e219b25e8aebcdfa585e0430c5e509d2cf549eb423",
-  "compressed_sha256": "6b89ab32b2d717bd80b1cf76bb3b0a97b3e9cda880298cc61c398e4b7f54165d",
-  "center_lat": 9.908938,
-  "center_lon": 78.109301,
-  "bbox": [
-    9.824504,
-    78.015593,
-    9.993372,
-    78.203009
-  ],
-  "fit_bounds": [
-    [
-      78.015593,
-      9.824504
-    ],
-    [
-      78.203009,
-      9.993372
-    ]
-  ],
-  "total_roads": 36139,
-  "total_nodes": 30920,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 36139,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "c3b3f080f1af6583677f2c9655ae63b68fb23a2e456bb1ad7e7e55a3cbf49e44",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1807,
-    "critical_corridors_count": 723
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 273,
+    "primary": 1700,
+    "secondary": 1216,
+    "tertiary": 1472,
+    "unclassified": 2675,
+    "residential": 23966,
+    "service": 622,
+    "living_street": 231,
+    "track": 78,
+    "links": 0,
+    "other_eligible": 3906
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 2349429,
-  "simulation_file_size_bytes": 43150750,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:40.720Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:02.606Z"
 }

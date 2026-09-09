@@ -1375,7 +1375,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     const isLargeNetwork = edges.length > 25000;
     const glowData = isLargeNetwork
       ? edges.filter((f: any) => {
-          const hw = f.properties?.highway_class || '';
+          const hw = f.properties?.highway_class || f.properties?.highway || f.properties?.type || '';
           return hw.includes('motorway') || hw.includes('trunk') || hw.includes('primary') || hw.includes('secondary');
         })
       : edges;
@@ -1388,7 +1388,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
         getColor: (f: any) => { const c = getEdgeColor(f); return [c[0], c[1], c[2], 22]; },
         getWidth: (f: any) => {
-          const hw = f.properties?.highway_class || '';
+          const hw = f.properties?.highway_class || f.properties?.highway || f.properties?.type || '';
           if (hw.includes('motorway') || hw.includes('trunk')) return 18;
           if (hw.includes('primary')) return 14;
           if (hw.includes('secondary')) return 10;
@@ -1406,7 +1406,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
         getColor: (f: any) => getEdgeColor(f),
         getWidth: (f: any) => {
-          const hw = f.properties?.highway_class || '';
+          const hw = f.properties?.highway_class || f.properties?.highway || f.properties?.type || '';
           const lanes = f.properties?.lanes ?? 2;
           if (hw.includes('motorway') || hw.includes('trunk')) return Math.max(6, lanes * 1.2);
           if (hw.includes('primary')) return Math.max(4, lanes * 1.0);
@@ -1440,8 +1440,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       // ─ CRITICAL FAILURE NODES ─
       new ScatterplotLayer({
         id: 'critical-nodes',
-        data: criticalRoads,
-        getPosition: (f: any) => f.geometry?.coordinates?.[0] ?? [77.2090, 28.6139],
+        data: criticalRoads.filter((f: any) => f.geometry?.coordinates?.[0]),
+        getPosition: (f: any) => f.geometry.coordinates[0],
         getRadius: 5, radiusUnits: 'pixels',
         getFillColor: [255, 59, 107, 230],
         pickable: false,

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { RoadClassDistribution } from './road_policy.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -60,6 +61,12 @@ export interface CanonicalRoadsRecord {
   grid_cells_total?: number | undefined;
   grid_cells_covered?: number | undefined;
   grid_coverage_pct?: number | undefined;
+  source_feature_count?: number | undefined;
+  eligible_feature_count?: number | undefined;
+  excluded_by_class_count?: number | undefined;
+  excluded_by_geometry_count?: number | undefined;
+  road_class_distribution?: RoadClassDistribution | undefined;
+  coverage_classification?: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'CENTRAL_ONLY' | undefined;
 }
 
 export interface CanonicalRuntimeRecord {

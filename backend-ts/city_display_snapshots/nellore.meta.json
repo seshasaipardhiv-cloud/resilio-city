@@ -1,0 +1,40 @@
+{
+  "city_id": "nellore",
+  "city_name": "Nellore",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-08T18:14:55.661Z",
+  "feature_count": 694,
+  "total_roads": 694,
+  "boundary_area_sq_km": 355.91,
+  "boundary_hash": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+  "sha256": "c1b97a88f958e81796939341e48c176b496869bfd7d0061f7fb950f9bae14788",
+  "bbox": [
+    79.7700977,
+    14.3263158,
+    80.0652909,
+    14.5400218
+  ],
+  "fit_bounds": [
+    [
+      79.7700977,
+      14.3263158
+    ],
+    [
+      80.0652909,
+      14.5400218
+    ]
+  ],
+  "center_lat": 14.4331688,
+  "center_lon": 79.9176943,
+  "raw_size_bytes": 310532,
+  "compressed_size_bytes": 52278,
+  "raw_sha256": "1ee8a5c3f01768fe5d676a2e5289fdff165bd0339e2d3dcbe6d75023ee8a8d6f",
+  "compressed_sha256": "9c1106a3fe79c759433dc6a22e796c49ca70f71bba3d207aec042ff4e5da28ae",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 35,
+    "critical_corridors_count": 0
+  }
+}

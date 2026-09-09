@@ -52,13 +52,13 @@ export class CityDataFusionEngine {
 
       // STAGE 5: Satellite / Orbital Intelligence & Live Traffic
       console.log(`[Digital Twin Pipeline] Stage 5: Ingesting Copernicus Sentinel, Open-Meteo, & Live Traffic profiles...`);
-      const centerLat = osmMunicipalGraph.center_lat || 28.6139;
-      const centerLon = osmMunicipalGraph.center_lon || 77.2090;
+      const centerLat = osmMunicipalGraph.center_lat || (osmMunicipalGraph.bbox ? (osmMunicipalGraph.bbox[1] + osmMunicipalGraph.bbox[3]) / 2 : 0);
+      const centerLon = osmMunicipalGraph.center_lon || (osmMunicipalGraph.bbox ? (osmMunicipalGraph.bbox[0] + osmMunicipalGraph.bbox[2]) / 2 : 0);
       const telemetry = await SatelliteIntelligenceEngine.fetchTelemetry(cityId, centerLat, centerLon);
 
       SatelliteIntelligenceEngine.attachObservationsToEdges(metadataEnrichedGraph.edges, telemetry, cityId);
 
-      const isCoastal = cityId === 'coastal_mumbai' || cityId === 'techno_hyderabad';
+      const isCoastal = (centerLon < 73.2 && centerLat < 22) || (centerLon > 80.0 && centerLat < 16) || (centerLat < 10);
       metadataEnrichedGraph.edges.forEach((edge) => {
         InfrastructureIntelligenceEngine.evaluateAsset(edge, isCoastal);
         TrafficIntelligenceEngine.enrichEdgeTraffic(edge);

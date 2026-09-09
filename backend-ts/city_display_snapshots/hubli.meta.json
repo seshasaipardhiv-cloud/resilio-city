@@ -1,50 +1,22 @@
 {
   "city_id": "hubli",
-  "resolved_city_id": "hubli",
-  "city_name": "Hubli",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 35438,
-  "raw_size_bytes": 25373494,
-  "compressed_size_bytes": 2225180,
-  "raw_sha256": "86ded18391c6dc4ec549bf4591502260fd93c28c777c80871d041c13e96aec85",
-  "compressed_sha256": "65bb09f81a3acee7fc4190402c1384da6ff3e5342b9f7cb22790ce745186fc42",
-  "center_lat": 15.404452,
-  "center_lon": 75.072316,
-  "bbox": [
-    15.312043,
-    74.959577,
-    15.496861,
-    75.185055
-  ],
-  "fit_bounds": [
-    [
-      74.959577,
-      15.312043
-    ],
-    [
-      75.185055,
-      15.496861
-    ]
-  ],
-  "total_roads": 35438,
-  "total_nodes": 28851,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 35438,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "d3dafde8e6fb84910d76a043f2d1470016e1b958d8926cb4d53523b4abe3c131",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1772,
-    "critical_corridors_count": 709
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 174,
+    "primary": 625,
+    "secondary": 901,
+    "tertiary": 1726,
+    "unclassified": 1464,
+    "residential": 26301,
+    "service": 933,
+    "living_street": 22,
+    "track": 39,
+    "links": 0,
+    "other_eligible": 3253
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 2225180,
-  "simulation_file_size_bytes": 42017036,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:33.392Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:12.831Z"
 }

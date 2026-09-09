@@ -15,6 +15,11 @@ import {
   TwoSourceValidationReport
 } from './geospatial_providers.js';
 import {
+  RoadPolicyEngine,
+  RoadClassDistribution,
+  CentralClusterClassification
+} from './road_policy.js';
+import {
   CityPackageService,
   CityPackage,
   CanonicalCityRecord,
@@ -78,25 +83,27 @@ export interface CityProvisioningRequest {
     user_name?: string;
     user_email?: string;
     reason?: string;
-  };
+  } | undefined;
   theme?: string;
   emoji?: string;
   subtitle?: string;
 }
 
 export interface BoundaryValidationReport {
-  geometry_type: string;
-  feature_count: number;
-  ring_count: number;
+  source?: string | undefined;
+  area_sq_km?: number | undefined;
+  area_km2?: number | undefined;
   vertex_count: number;
-  area_km2: number;
+  ring_count: number;
   bbox: [number, number, number, number];
-  country_valid: boolean;
   coordinate_valid: boolean;
   topology_valid: boolean;
   self_intersection_free: boolean;
   boundary_hash: string;
   rejection_reason?: string | undefined;
+  geometry_type?: string | undefined;
+  feature_count?: number | undefined;
+  country_valid?: boolean | undefined;
 }
 
 export interface RoadValidationReport {
@@ -106,10 +113,18 @@ export interface RoadValidationReport {
   crossing_count: number;
   outside_count: number;
   outside_displayed_count: number;
-  spatial_coverage_status: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'BBOX_MISMATCH';
+  spatial_coverage_status: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'BBOX_MISMATCH' | 'CENTRAL_ONLY';
   coverage_ratio_pct: number;
   grid_cells_total: number;
   grid_cells_covered: number;
+  source_feature_count?: number | undefined;
+  eligible_feature_count?: number | undefined;
+  excluded_by_class_count?: number | undefined;
+  excluded_by_geometry_count?: number | undefined;
+  road_class_distribution?: RoadClassDistribution | undefined;
+  central_cluster_classification?: CentralClusterClassification | undefined;
+  municipal_display_count?: number | undefined;
+  municipal_simulation_count?: number | undefined;
 }
 
 export interface CityProvisioningResult {
@@ -466,23 +481,20 @@ export class CityProvisioningPipeline {
 
     log(`Containment breakdown: ${insideCount} INSIDE (simulate+display), ${crossingCount} CROSSING (display only), ${outsideCount} OUTSIDE (strictly excluded).`);
 
-    // Spatial grid coverage analysis
-    const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
+    // Spatial cluster and coverage audit
+    const clusterAudit = RoadPolicyEngine.auditCoverageAndCluster(
       geom,
       bbox,
       displayEdges,
       roadRes.nodes
     );
+    const roadDist = RoadPolicyEngine.computeDistribution(displayEdges);
+    const bboxAudit = RoadPolicyEngine.auditBbox(bbox, clusterAudit.roadBbox);
 
-    let coverageStatusStr: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'BBOX_MISMATCH' = 'COMPLETE';
-    let cityCoverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
-    if (gridRes.coverageRatioPct < 40) {
-      coverageStatusStr = 'TRUNCATED';
-      cityCoverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-    } else if (gridRes.coverageRatioPct < 75) {
-      coverageStatusStr = 'PARTIAL';
-      cityCoverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-    }
+    const coverageStatusStr: 'COMPLETE' | 'PARTIAL' | 'TRUNCATED' | 'BBOX_MISMATCH' | 'CENTRAL_ONLY' =
+      !bboxAudit.valid ? 'BBOX_MISMATCH' : clusterAudit.classification;
+    const cityCoverageStatus: CityCoverageStatus =
+      clusterAudit.classification === 'COMPLETE' ? 'FULL_MUNICIPAL_COVERAGE' : 'PARTIAL_MUNICIPAL_COVERAGE';
 
     const roadReport: RoadValidationReport = {
       source: roadRes.provider,
@@ -492,9 +504,17 @@ export class CityProvisioningPipeline {
       outside_count: outsideCount,
       outside_displayed_count: 0,
       spatial_coverage_status: coverageStatusStr,
-      coverage_ratio_pct: gridRes.coverageRatioPct,
-      grid_cells_total: gridRes.municipalCells,
-      grid_cells_covered: gridRes.coveredCells
+      coverage_ratio_pct: clusterAudit.coverageRatioPct,
+      grid_cells_total: clusterAudit.totalMunicipalCells,
+      grid_cells_covered: clusterAudit.coveredMunicipalCells,
+      source_feature_count: roadRes.source_feature_count ?? roadRes.edges.length,
+      eligible_feature_count: roadRes.eligible_feature_count ?? roadRes.edges.length,
+      excluded_by_class_count: roadRes.excluded_by_class_count ?? 0,
+      excluded_by_geometry_count: roadRes.excluded_by_geometry_count ?? 0,
+      road_class_distribution: roadDist,
+      central_cluster_classification: clusterAudit.classification,
+      municipal_display_count: displayEdges.length,
+      municipal_simulation_count: simulationEdges.length
     };
 
     // ── STAGE 7: BUILDING CITY DATASET ──────────────────────────────────────
@@ -522,7 +542,13 @@ export class CityProvisioningPipeline {
           properties: {
             id: edge.id || `edge_${displayFeatures.length + 1}`,
             name: (edge as any).name || (edge as any).road_name || 'Municipal Corridor',
-            highway: (edge as any).highway || 'unclassified',
+            road_name: (edge as any).road_name || (edge as any).name || 'Municipal Corridor',
+            highway_class: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
+            highway: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
+            type: (edge as any).type || (edge as any).highway_class || 'road_segment',
+            lanes: (edge as any).lanes ?? 2,
+            speed_limit_kmh: (edge as any).speed_limit_kmh ?? 40,
+            surface: (edge as any).surface ?? 'asphalt',
             rci: (edge as any).rci ?? 75,
             failure_probability: (edge as any).failure_probability ?? 0.05,
             boundary_status: (edge as any).boundary_status,
@@ -712,10 +738,16 @@ export class CityProvisioningPipeline {
         inside_count: insideCount,
         crossing_count: crossingCount,
         outside_count: outsideCount,
-        coverage_status: coverageStatusStr,
-        grid_cells_total: gridRes.municipalCells,
-        grid_cells_covered: gridRes.coveredCells,
-        grid_coverage_pct: gridRes.coverageRatioPct
+        coverage_status: coverageStatusStr as any,
+        coverage_classification: clusterAudit.classification,
+        grid_cells_total: clusterAudit.totalMunicipalCells,
+        grid_cells_covered: clusterAudit.coveredMunicipalCells,
+        grid_coverage_pct: clusterAudit.coverageRatioPct,
+        source_feature_count: roadRes.source_feature_count ?? roadRes.edges.length,
+        eligible_feature_count: roadRes.eligible_feature_count ?? roadRes.edges.length,
+        excluded_by_class_count: roadRes.excluded_by_class_count ?? 0,
+        excluded_by_geometry_count: roadRes.excluded_by_geometry_count ?? 0,
+        road_class_distribution: roadDist
       },
       runtime: {
         display_snapshot: `city_display_snapshots/${cityId}.geojson.gz`,

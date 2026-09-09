@@ -1,0 +1,18 @@
+{
+  "city_id": "hypothetical_indrapuri",
+  "city_name": "Indrapuri",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
+  "boundary_hash": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
+  "area_sq_km": 116.8,
+  "bbox": [
+    72.8,
+    19.1,
+    72.9,
+    19.2
+  ],
+  "vertex_count": 5,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-09T05:35:30.343Z"
+}

@@ -18,7 +18,7 @@
   "crossing_count": 331,
   "outside_count": 0,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:41.682Z",
+  "provisioning_timestamp": "2026-09-08T18:16:56.710Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Ranchi (Esri Living Atlas / Smart Cities Mission)",
@@ -46,13 +46,32 @@
     "crossing_count": 331,
     "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 95.6
+    "grid_coverage_pct": 95.6,
+    "source_feature_count": 30960,
+    "eligible_feature_count": 30960,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 54,
+      "primary": 374,
+      "secondary": 1489,
+      "tertiary": 1321,
+      "unclassified": 1781,
+      "residential": 23370,
+      "service": 1834,
+      "living_street": 232,
+      "track": 140,
+      "links": 50,
+      "other_eligible": 315
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 160,
+    "grid_cells_covered": 153
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/ranchi.geojson.gz",
     "simulation_snapshot": "city_snapshots/ranchi.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:41.684Z"
+    "provisioned_at": "2026-09-08T18:16:56.712Z"
   },
   "fit_bounds": [
     [

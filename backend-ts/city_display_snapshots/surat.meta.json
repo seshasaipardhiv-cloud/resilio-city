@@ -1,50 +1,22 @@
 {
   "city_id": "surat",
-  "resolved_city_id": "surat",
-  "city_name": "Surat",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 88231,
-  "raw_size_bytes": 63039033,
-  "compressed_size_bytes": 5517198,
-  "raw_sha256": "76c9d4a832578dfb73b9e93b643b20469123306fbde0c72c2ee1a830cdbb4a2d",
-  "compressed_sha256": "5d55b999995e7e7818cb9202fb9319d2dadb35863f92249f18e5b283f3aef27f",
-  "center_lat": 21.176139,
-  "center_lon": 72.81947,
-  "bbox": [
-    21.034163,
-    72.669823,
-    21.318114,
-    72.969116
-  ],
-  "fit_bounds": [
-    [
-      72.669823,
-      21.034163
-    ],
-    [
-      72.969116,
-      21.318114
-    ]
-  ],
-  "total_roads": 88231,
-  "total_nodes": 77390,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 88231,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "872db0dd36ca7f883bacc582f12de58794bfbb154258fc5773c6da07fc7eb157",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 4412,
-    "critical_corridors_count": 1765
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 720,
+    "primary": 1596,
+    "secondary": 3354,
+    "tertiary": 10378,
+    "unclassified": 2665,
+    "residential": 59351,
+    "service": 4850,
+    "living_street": 164,
+    "track": 413,
+    "links": 0,
+    "other_eligible": 4740
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 5517198,
-  "simulation_file_size_bytes": 105380352,
-  "is_large_city": true,
-  "created_at": "2026-09-07T19:39:48.997Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:42.272Z"
 }

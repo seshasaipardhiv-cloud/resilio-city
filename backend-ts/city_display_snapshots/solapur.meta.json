@@ -1,50 +1,22 @@
 {
   "city_id": "solapur",
-  "resolved_city_id": "solapur",
-  "city_name": "Solapur",
-  "snapshot_version": "4.1.0-overture-full",
-  "status": "READY",
-  "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "feature_count": 23428,
-  "raw_size_bytes": 16718880,
-  "compressed_size_bytes": 1447854,
-  "raw_sha256": "ac7ec87b331c776fc6e8e7e4c45a15f30a45d6684c91d3a4a7a28b8451425313",
-  "compressed_sha256": "4589ce83046496f2d1aa0e6b52ed126855240c1277cd0bdf0cf19eec32e930a7",
-  "center_lat": 17.655679,
-  "center_lon": 75.888301,
-  "bbox": [
-    17.580231,
-    75.812985,
-    17.731128,
-    75.963617
-  ],
-  "fit_bounds": [
-    [
-      75.812985,
-      17.580231
-    ],
-    [
-      75.963617,
-      17.731128
-    ]
-  ],
-  "total_roads": 23428,
-  "total_nodes": 18939,
-  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
-  "coverage_status": "FULL_MUNICIPAL_COVERAGE",
-  "boundary_source": "Official Municipal Authority Verified Polygon",
+  "total_features": 23428,
+  "version": "4.0.0-snapshot",
   "boundary_hash": "8a91c2b1664e3fa4bf0ab177f7b663af38fc272b816261a8f94056b4207ac974",
-  "baseline_metrics": {
-    "health_score": 85,
-    "mean_rci": 85,
-    "high_risk_roads_count": 1171,
-    "critical_corridors_count": 469
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 335,
+    "primary": 391,
+    "secondary": 520,
+    "tertiary": 1383,
+    "unclassified": 199,
+    "residential": 17526,
+    "service": 55,
+    "living_street": 2,
+    "track": 14,
+    "links": 0,
+    "other_eligible": 3003
   },
-  "emergency_services": [],
-  "satellite_telemetry": {},
-  "geographic_profile": null,
-  "display_file_size_bytes": 1447854,
-  "simulation_file_size_bytes": 27524739,
-  "is_large_city": false,
-  "created_at": "2026-09-07T19:39:47.638Z"
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:18.768Z"
 }

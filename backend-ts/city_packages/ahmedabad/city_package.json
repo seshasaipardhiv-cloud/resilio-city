@@ -18,7 +18,7 @@
   "crossing_count": 543,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:39.990Z",
+  "provisioning_timestamp": "2026-09-08T18:15:51.078Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Town: Ahmedabad (Esri Living Atlas / DataMeet)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 121839,
     "node_count": 120509,
-    "inside_count": 121294,
-    "crossing_count": 543,
-    "outside_count": 2,
+    "inside_count": 121265,
+    "crossing_count": 574,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 98.2
+    "grid_coverage_pct": 99.8,
+    "source_feature_count": 121839,
+    "eligible_feature_count": 121839,
+    "road_class_distribution": {
+      "motorway": 12,
+      "trunk": 413,
+      "primary": 2968,
+      "secondary": 4320,
+      "tertiary": 13727,
+      "unclassified": 485,
+      "residential": 63179,
+      "service": 4332,
+      "living_street": 1131,
+      "track": 143,
+      "links": 0,
+      "other_eligible": 31129
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 449,
+    "grid_cells_covered": 448
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/ahmedabad.geojson.gz",
     "simulation_snapshot": "city_snapshots/ahmedabad.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:40.003Z"
+    "provisioned_at": "2026-09-08T18:15:51.093Z"
   },
   "fit_bounds": [
     [

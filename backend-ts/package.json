@@ -8,6 +8,7 @@
     "start": "node --max-old-space-size=8192 server.js",
     "build": "tsc",
     "dev": "node --max-old-space-size=8192 --loader ts-node/esm server.ts",
+    "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

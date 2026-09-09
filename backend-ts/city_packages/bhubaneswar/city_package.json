@@ -18,7 +18,7 @@
   "crossing_count": 448,
   "outside_count": 3,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:23:49.339Z",
+  "provisioning_timestamp": "2026-09-08T18:16:02.498Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278470",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 31157,
     "node_count": 28702,
-    "inside_count": 30706,
-    "crossing_count": 448,
-    "outside_count": 3,
+    "inside_count": 30670,
+    "crossing_count": 487,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 98.1
+    "grid_coverage_pct": 98.1,
+    "source_feature_count": 31157,
+    "eligible_feature_count": 31157,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 190,
+      "primary": 701,
+      "secondary": 477,
+      "tertiary": 2705,
+      "unclassified": 108,
+      "residential": 21668,
+      "service": 2140,
+      "living_street": 13,
+      "track": 38,
+      "links": 0,
+      "other_eligible": 3117
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 155,
+    "grid_cells_covered": 152
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/bhubaneswar.geojson.gz",
     "simulation_snapshot": "city_snapshots/bhubaneswar.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:49.342Z"
+    "provisioned_at": "2026-09-08T18:16:02.500Z"
   },
   "fit_bounds": [
     [

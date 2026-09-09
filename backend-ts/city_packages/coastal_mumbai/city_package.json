@@ -18,7 +18,7 @@
   "crossing_count": 17,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-08T17:23:51.634Z",
+  "provisioning_timestamp": "2026-09-08T18:16:04.953Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "7964376",
@@ -46,13 +46,32 @@
     "crossing_count": 17,
     "outside_count": 0,
     "coverage_status": "PARTIAL",
-    "grid_coverage_pct": 62
+    "grid_coverage_pct": 56.8,
+    "source_feature_count": 13877,
+    "eligible_feature_count": 13877,
+    "road_class_distribution": {
+      "motorway": 7,
+      "trunk": 312,
+      "primary": 781,
+      "secondary": 1282,
+      "tertiary": 1388,
+      "unclassified": 0,
+      "residential": 7425,
+      "service": 2496,
+      "living_street": 186,
+      "track": 0,
+      "links": 0,
+      "other_eligible": 0
+    },
+    "coverage_classification": "TRUNCATED",
+    "grid_cells_total": 37,
+    "grid_cells_covered": 21
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/coastal_mumbai.geojson.gz",
     "simulation_snapshot": "city_snapshots/coastal_mumbai.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:23:51.635Z"
+    "provisioned_at": "2026-09-08T18:16:04.954Z"
   },
   "fit_bounds": [
     [

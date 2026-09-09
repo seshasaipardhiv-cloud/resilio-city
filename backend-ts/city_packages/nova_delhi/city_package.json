@@ -18,7 +18,7 @@
   "crossing_count": 651,
   "outside_count": 5,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:34.725Z",
+  "provisioning_timestamp": "2026-09-08T18:16:49.414Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "1942586",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 32656,
     "node_count": 35493,
-    "inside_count": 32000,
-    "crossing_count": 651,
-    "outside_count": 5,
+    "inside_count": 31973,
+    "crossing_count": 683,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 100
+    "grid_coverage_pct": 100,
+    "source_feature_count": 32656,
+    "eligible_feature_count": 32656,
+    "road_class_distribution": {
+      "motorway": 67,
+      "trunk": 97,
+      "primary": 461,
+      "secondary": 2307,
+      "tertiary": 1894,
+      "unclassified": 229,
+      "residential": 13938,
+      "service": 5585,
+      "living_street": 445,
+      "track": 103,
+      "links": 0,
+      "other_eligible": 7530
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 163,
+    "grid_cells_covered": 163
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/nova_delhi.geojson.gz",
     "simulation_snapshot": "city_snapshots/nova_delhi.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:34.728Z"
+    "provisioned_at": "2026-09-08T18:16:49.417Z"
   },
   "fit_bounds": [
     [

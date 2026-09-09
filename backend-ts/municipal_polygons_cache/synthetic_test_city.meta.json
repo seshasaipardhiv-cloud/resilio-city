@@ -1,0 +1,18 @@
+{
+  "city_id": "synthetic_test_city",
+  "city_name": "Synthetic Test City",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
+  "boundary_hash": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
+  "area_sq_km": 266.64,
+  "bbox": [
+    80.5,
+    16.5,
+    80.65,
+    16.65
+  ],
+  "vertex_count": 5,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-09T05:35:30.332Z"
+}

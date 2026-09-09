@@ -18,7 +18,7 @@
   "crossing_count": 308,
   "outside_count": 2,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:31.293Z",
+  "provisioning_timestamp": "2026-09-08T18:16:45.773Z",
   "boundary": {
     "source_type": "OSM_ADMIN_RELATION",
     "source": "2278084",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 33093,
     "node_count": 24852,
-    "inside_count": 32783,
-    "crossing_count": 308,
-    "outside_count": 2,
+    "inside_count": 32773,
+    "crossing_count": 320,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 97.8
+    "grid_coverage_pct": 97.8,
+    "source_feature_count": 33093,
+    "eligible_feature_count": 33093,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 150,
+      "primary": 655,
+      "secondary": 1093,
+      "tertiary": 2365,
+      "unclassified": 44,
+      "residential": 25535,
+      "service": 953,
+      "living_street": 100,
+      "track": 34,
+      "links": 0,
+      "other_eligible": 2164
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 89,
+    "grid_cells_covered": 87
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/mysuru.geojson.gz",
     "simulation_snapshot": "city_snapshots/mysuru.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:31.295Z"
+    "provisioned_at": "2026-09-08T18:16:45.776Z"
   },
   "fit_bounds": [
     [

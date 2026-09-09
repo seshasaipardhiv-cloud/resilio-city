@@ -18,7 +18,7 @@
   "crossing_count": 462,
   "outside_count": 29778,
   "validation_status": "READY",
-  "provisioning_timestamp": "2026-09-08T17:24:11.349Z",
+  "provisioning_timestamp": "2026-09-08T18:16:25.087Z",
   "boundary": {
     "source_type": "DATAMEET_OFFICIAL_WARDS",
     "source": "Faridabad_Boundary.geojson (DataMeet Municipal Spatial Data)",
@@ -42,17 +42,36 @@
     "snapshot_version": "4.1.0-overture-full",
     "feature_count": 75776,
     "node_count": 69983,
-    "inside_count": 45536,
-    "crossing_count": 462,
-    "outside_count": 29778,
+    "inside_count": 75387,
+    "crossing_count": 389,
+    "outside_count": 0,
     "coverage_status": "COMPLETE",
-    "grid_coverage_pct": 92.9
+    "grid_coverage_pct": 99.3,
+    "source_feature_count": 75776,
+    "eligible_feature_count": 75776,
+    "road_class_distribution": {
+      "motorway": 90,
+      "trunk": 144,
+      "primary": 32,
+      "secondary": 787,
+      "tertiary": 5862,
+      "unclassified": 1244,
+      "residential": 52479,
+      "service": 4329,
+      "living_street": 772,
+      "track": 844,
+      "links": 0,
+      "other_eligible": 9193
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 142,
+    "grid_cells_covered": 141
   },
   "runtime": {
     "display_snapshot": "city_display_snapshots/faridabad.geojson.gz",
     "simulation_snapshot": "city_snapshots/faridabad.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-08T17:24:11.357Z"
+    "provisioned_at": "2026-09-08T18:16:25.095Z"
   },
   "fit_bounds": [
     [
