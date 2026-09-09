@@ -11,6 +11,7 @@ import { CityCoverageStatus } from './geospatial_providers.js';
 import { DisplaySnapshotService, CityDisplayMetadata, LARGE_CITY_THRESHOLD_BYTES, MAX_SIMULATION_CACHE_MB } from './display_snapshot_service.js';
 import { CityRegistry } from './city_registry.js';
 import { CityPackageService } from './canonical_city_package.js';
+import { MemoryBudgetManager } from './memory_budget_manager.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -117,8 +118,24 @@ export class CitySnapshotService {
 
   private static putInMemoryCache(cityId: string, resolvedId: string, snapshot: PreparedCitySnapshot): void {
     const canonicalId = snapshot.city_id || resolvedId;
-    const isLarge = DisplaySnapshotService.isLargeCity(canonicalId);
-    const maxCapacity = isLarge ? 1 : CitySnapshotService.MAX_MEMORY_SNAPSHOTS;
+    const isLarge = DisplaySnapshotService.isLargeCity(canonicalId) || (snapshot.edges && snapshot.edges.length > 25000);
+    const maxCapacity = isLarge ? MemoryBudgetManager.MAX_ACTIVE_LARGE_CITY_GRAPHS : CitySnapshotService.MAX_MEMORY_SNAPSHOTS;
+
+    // Strict single large graph rule: If loading a large graph, evict all other cached graphs immediately
+    if (isLarge) {
+      for (const evictId of [...CitySnapshotService.memoryCacheOrder]) {
+        if (evictId !== canonicalId && evictId !== cityId && evictId !== resolvedId) {
+          CitySnapshotService.evictCityGraph(evictId);
+        }
+      }
+    } else {
+      // If loading a smaller graph, evict any large graphs currently in cache
+      for (const evictId of [...CitySnapshotService.memoryCacheOrder]) {
+        if (DisplaySnapshotService.isLargeCity(evictId)) {
+          CitySnapshotService.evictCityGraph(evictId);
+        }
+      }
+    }
 
     while (CitySnapshotService.memoryCacheOrder.length >= maxCapacity) {
       const evictId = CitySnapshotService.memoryCacheOrder.shift();
@@ -134,6 +151,20 @@ export class CitySnapshotService {
     CitySnapshotService.memoryCache.set(cityId, snapshot);
     CitySnapshotService.memoryCache.set(resolvedId, snapshot);
     CitySnapshotService.memoryCache.set(canonicalId, snapshot);
+
+    let mtime = 0;
+    try {
+      const filePath = CitySnapshotService.getSnapshotFilePath(cityId);
+      if (fs.existsSync(filePath)) mtime = fs.statSync(filePath).mtimeMs;
+      else {
+        const gz = DisplaySnapshotService.getDisplayGzSnapshotPath(resolvedId);
+        if (fs.existsSync(gz)) mtime = fs.statSync(gz).mtimeMs;
+      }
+    } catch {}
+    if (mtime === 0) mtime = Date.now();
+    CitySnapshotService.diskMtimeCache.set(cityId, mtime);
+    CitySnapshotService.diskMtimeCache.set(resolvedId, mtime);
+    CitySnapshotService.diskMtimeCache.set(canonicalId, mtime);
   }
 
   /**
@@ -288,9 +319,10 @@ export class CitySnapshotService {
     const cachedMtime = CitySnapshotService.diskMtimeCache.get(cityId) || CitySnapshotService.diskMtimeCache.get(resolvedId) || 0;
 
     // 1. RAM Cache check — strictly invalidate if underlying disk file was modified
-    if (diskMtime > 0 && cachedMtime > 0 && diskMtime <= cachedMtime) {
-      const cached = CitySnapshotService.memoryCache.get(cityId) || CitySnapshotService.memoryCache.get(resolvedId);
-      if (cached) {
+    const cached = CitySnapshotService.memoryCache.get(cityId) || CitySnapshotService.memoryCache.get(resolvedId);
+    if (cached) {
+      const diskChanged = (diskMtime > 0 && cachedMtime > 0 && diskMtime > cachedMtime);
+      if (!diskChanged) {
         const canonicalId = cached.city_id || resolvedId;
         CitySnapshotService.memoryCacheOrder = CitySnapshotService.memoryCacheOrder.filter(id => id !== canonicalId);
         CitySnapshotService.memoryCacheOrder.push(canonicalId);
@@ -298,7 +330,22 @@ export class CitySnapshotService {
       }
     }
 
-    // 2. Persistent Disk Cache check
+    const isLargeCity = DisplaySnapshotService.isLargeCity(cityId) || DisplaySnapshotService.isLargeCity(resolvedId);
+    const gzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(cityId);
+    const resolvedGzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(resolvedId);
+    const effectiveGzPath = fs.existsSync(resolvedGzPath) ? resolvedGzPath : (fs.existsSync(gzPath) ? gzPath : null);
+
+    // 2. Large City Fast Path: Prefer compressed display snapshot hydration to avoid reading 500MB+ raw JSON into V8 heap
+    if (isLargeCity && effectiveGzPath) {
+      try {
+        const snap = CitySnapshotService.hydrateFromCompressedDisplay(cityId, resolvedId, effectiveGzPath);
+        if (snap) return snap;
+      } catch (e: any) {
+        console.warn(`[CitySnapshotService] Compressed display hydration failed for large city, falling back to disk:`, e?.message);
+      }
+    }
+
+    // 3. Persistent Disk Cache check
     if (fs.existsSync(filePath)) {
       try {
         const raw = fs.readFileSync(filePath, 'utf-8');
@@ -374,110 +421,142 @@ export class CitySnapshotService {
       }
     }
 
-    // 3. Persistent Compressed Display Snapshot Fallback (Cloud & Render Parity)
-    // Enables fresh cloud containers without uncompressed 500MB JSONs in Git to hydrate full simulation graphs on-demand
-    const gzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(cityId);
-    if (fs.existsSync(gzPath)) {
+    // 4. Persistent Compressed Display Snapshot Fallback (Cloud & Render Parity)
+    if (effectiveGzPath) {
       try {
-        console.log(`[CitySnapshotService] Hydrating simulation graph for '${cityId}' from compressed display snapshot...`);
-        const startTime = Date.now();
-        const buffer = fs.readFileSync(gzPath);
-        const uncompressed = zlib.gunzipSync(buffer).toString('utf-8');
-        const geojson = JSON.parse(uncompressed);
-        const meta = DisplaySnapshotService.getDisplayMetadata(cityId);
-        const pkg = CityPackageService.loadCityPackage(resolvedId) || CityPackageService.loadCityPackage(cityId);
-
-        const nodes: Record<string, { id: string; lat: number; lon: number }> = {};
-        const edges: any[] = [];
-
-        const features = geojson.features || [];
-        for (let i = 0; i < features.length; i++) {
-          const f = features[i];
-          const coords = f.geometry?.coordinates;
-          if (!coords || !Array.isArray(coords) || coords.length < 2) continue;
-
-          const props = f.properties || {};
-          const firstPt = coords[0];
-          const lastPt = coords[coords.length - 1];
-
-          const srcId = props.source || `node_${firstPt[0].toFixed(5)}_${firstPt[1].toFixed(5)}`;
-          const tgtId = props.target || `node_${lastPt[0].toFixed(5)}_${lastPt[1].toFixed(5)}`;
-
-          if (!nodes[srcId]) {
-            nodes[srcId] = { id: srcId, lon: firstPt[0], lat: firstPt[1] };
-          }
-          if (!nodes[tgtId]) {
-            nodes[tgtId] = { id: tgtId, lon: lastPt[0], lat: lastPt[1] };
-          }
-
-          edges.push({
-            id: f.id || props.id || `edge_${i}`,
-            source: srcId,
-            target: tgtId,
-            name: props.road_name || props.name || 'Municipal Corridor',
-            road_name: props.road_name || props.name || 'Municipal Corridor',
-            length: props.length_meters || props.length || 100,
-            lanes: props.lanes || 2,
-            highway: props.highway_class || props.highway || 'residential',
-            highway_class: props.highway_class || props.highway || 'residential',
-            maxspeed: props.speed_limit_kmh || 50,
-            surface: props.surface || 'asphalt',
-            is_bridge: Boolean(props.is_bridge),
-            is_tunnel: Boolean(props.is_tunnel),
-            rci: props.rci ?? 85,
-            criticality: props.criticality ?? 0.5,
-            failure_probability: props.failure_probability ?? 0.04,
-            damage_type: props.damage_type || 'none',
-            damage_state: props.damage_state || 'none',
-            polyline: coords,
-            boundary_status: props.boundary_status || 'INSIDE'
-          });
-        }
-
-        const centerLat = meta?.center_lat || (pkg?.boundary?.bbox ? ((pkg.boundary.bbox[1] + pkg.boundary.bbox[3]) / 2) : 17.432);
-        const centerLon = meta?.center_lon || (pkg?.boundary?.bbox ? ((pkg.boundary.bbox[0] + pkg.boundary.bbox[2]) / 2) : 78.411);
-
-        const snapshot: PreparedCitySnapshot = {
-          city_id: resolvedId,
-          city_name: meta?.city_name || pkg?.official_name || cityId,
-          version: meta?.snapshot_version || '4.0.0-snapshot',
-          status: 'READY',
-          created_at: meta?.created_at || new Date().toISOString(),
-          center_lat: centerLat,
-          center_lon: centerLon,
-          bbox: meta?.bbox || (pkg?.boundary?.bbox as any) || [centerLon - 0.1, centerLat - 0.1, centerLon + 0.1, centerLat + 0.1],
-          fit_bounds: meta?.fit_bounds || null,
-          nodes,
-          edges,
-          total_roads: edges.length,
-          total_nodes: Object.keys(nodes).length,
-          emergency_services: meta?.emergency_services && meta.emergency_services.length > 0 ? meta.emergency_services : getFacilitiesForMunicipality(resolvedId, centerLat, centerLon, meta?.city_name || cityId),
-          satellite_telemetry: meta?.satellite_telemetry || null,
-          geographic_profile: meta?.geographic_profile || null,
-          boundary: pkg?.boundary || null,
-          boundary_source: meta?.boundary_source || pkg?.boundary_source || 'MUNICIPAL_BOUNDARIES',
-          boundary_hash: meta?.boundary_hash || pkg?.boundary_hash || 'SHA256_VERIFIED',
-          road_source: meta?.road_source || pkg?.road_source || 'OSM_BULK_ROAD_INGESTION',
-          road_source_version: meta?.snapshot_version || '4.0.0-snapshot',
-          coverage_status: (meta?.coverage_status as any) || 'FULL_MUNICIPAL_COVERAGE',
-          baseline_metrics: meta?.baseline_metrics || {
-            health_score: 85,
-            mean_rci: 85,
-            high_risk_roads_count: Math.round(edges.length * 0.05),
-            critical_corridors_count: Math.round(edges.length * 0.02)
-          },
-          source: 'COMPRESSED_DISPLAY_SNAPSHOT_HYDRATION'
-        };
-
-        CitySnapshotService.putInMemoryCache(cityId, resolvedId, snapshot);
-        console.log(`[CitySnapshotService] Successfully hydrated simulation graph for '${cityId}' in ${Date.now() - startTime}ms (${edges.length} edges, ${Object.keys(nodes).length} nodes).`);
-        return snapshot;
+        const snap = CitySnapshotService.hydrateFromCompressedDisplay(cityId, resolvedId, effectiveGzPath);
+        if (snap) return snap;
       } catch (hydrateErr: any) {
         console.warn(`[CitySnapshotService] Failed hydrating snapshot from display gz for '${cityId}':`, hydrateErr?.message);
       }
     }
 
     return null;
+  }
+
+  /**
+   * Hydrate a complete simulation graph from compressed display snapshot (.geojson.gz).
+   * Used for memory-safe fast loading and container environment parity.
+   */
+  public static hydrateFromCompressedDisplay(cityId: string, resolvedId: string, gzPath: string): PreparedCitySnapshot | null {
+    console.log(`[CitySnapshotService] Hydrating simulation graph for '${cityId}' from compressed display snapshot...`);
+    const startTime = Date.now();
+    const buffer = fs.readFileSync(gzPath);
+    const uncompressed = zlib.gunzipSync(buffer).toString('utf-8');
+    const geojson = JSON.parse(uncompressed);
+    const meta = DisplaySnapshotService.getDisplayMetadata(cityId) || DisplaySnapshotService.getDisplayMetadata(resolvedId);
+    const pkg = CityPackageService.loadCityPackage(resolvedId) || CityPackageService.loadCityPackage(cityId);
+
+    const nodes: Record<string, { id: string; lat: number; lon: number }> = {};
+    const edges: any[] = [];
+
+    const features = geojson.features || [];
+    let inside = 0, outside = 0, crossing = 0;
+    let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
+
+    for (let i = 0; i < features.length; i++) {
+      const f = features[i];
+      const coords = f.geometry?.coordinates;
+      if (!coords || !Array.isArray(coords) || coords.length < 2) continue;
+
+      const props = f.properties || {};
+      const firstPt = coords[0];
+      const lastPt = coords[coords.length - 1];
+
+      const srcId = props.source || `node_${firstPt[0].toFixed(5)}_${firstPt[1].toFixed(5)}`;
+      const tgtId = props.target || `node_${lastPt[0].toFixed(5)}_${lastPt[1].toFixed(5)}`;
+
+      if (!nodes[srcId]) {
+        nodes[srcId] = { id: srcId, lon: firstPt[0], lat: firstPt[1] };
+      }
+      if (!nodes[tgtId]) {
+        nodes[tgtId] = { id: tgtId, lon: lastPt[0], lat: lastPt[1] };
+      }
+
+      for (const pt of coords) {
+        if (pt[0] < minLon) minLon = pt[0];
+        if (pt[0] > maxLon) maxLon = pt[0];
+        if (pt[1] < minLat) minLat = pt[1];
+        if (pt[1] > maxLat) maxLat = pt[1];
+      }
+
+      const boundaryStatus = props.boundary_status || 'INSIDE';
+      if (boundaryStatus === 'INSIDE') inside++;
+      else if (boundaryStatus === 'CROSSING_BOUNDARY') crossing++;
+      else outside++;
+
+      edges.push({
+        id: f.id || props.id || `edge_${i}`,
+        source: srcId,
+        target: tgtId,
+        name: props.road_name || props.name || 'Municipal Corridor',
+        road_name: props.road_name || props.name || 'Municipal Corridor',
+        length: props.length_meters || props.length || 100,
+        lanes: props.lanes || 2,
+        highway: props.highway_class || props.highway || 'residential',
+        highway_class: props.highway_class || props.highway || 'residential',
+        maxspeed: props.speed_limit_kmh || 50,
+        surface: props.surface || 'asphalt',
+        is_bridge: Boolean(props.is_bridge),
+        is_tunnel: Boolean(props.is_tunnel),
+        rci: props.rci ?? 85,
+        criticality: props.criticality ?? 0.5,
+        failure_probability: props.failure_probability ?? 0.04,
+        damage_type: props.damage_type || 'none',
+        damage_state: props.damage_state || 'none',
+        polyline: coords,
+        boundary_status: boundaryStatus
+      });
+    }
+
+    const centerLat = meta?.center_lat || (pkg?.boundary?.bbox ? ((pkg.boundary.bbox[1] + pkg.boundary.bbox[3]) / 2) : 17.432);
+    const centerLon = meta?.center_lon || (pkg?.boundary?.bbox ? ((pkg.boundary.bbox[0] + pkg.boundary.bbox[2]) / 2) : 78.411);
+    const roadBbox: [number, number, number, number] | undefined = minLon < maxLon && minLat < maxLat ? [minLon, minLat, maxLon, maxLat] : undefined;
+
+    const snapshot: PreparedCitySnapshot = {
+      city_id: resolvedId,
+      city_name: meta?.city_name || pkg?.official_name || cityId,
+      version: meta?.snapshot_version || '4.0.0-snapshot',
+      status: 'READY',
+      created_at: meta?.created_at || new Date().toISOString(),
+      center_lat: centerLat,
+      center_lon: centerLon,
+      bbox: meta?.bbox || (pkg?.boundary?.bbox as any) || [centerLon - 0.1, centerLat - 0.1, centerLon + 0.1, centerLat + 0.1],
+      fit_bounds: meta?.fit_bounds || null,
+      nodes,
+      edges,
+      total_roads: edges.length,
+      total_nodes: Object.keys(nodes).length,
+      road_count: edges.length,
+      node_count: Object.keys(nodes).length,
+      physical_road_segments: edges.length,
+      directed_edges: edges.length,
+      inside_count: inside > 0 ? inside : edges.length,
+      outside_count: outside,
+      crossing_count: crossing,
+      ...(roadBbox ? { road_bbox: roadBbox, road_geometry_bbox: roadBbox } : {}),
+      ...(meta?.bbox || pkg?.boundary?.bbox ? { road_query_bbox: (meta?.bbox || pkg?.boundary?.bbox) as any } : {}),
+      emergency_services: meta?.emergency_services && meta.emergency_services.length > 0 ? meta.emergency_services : getFacilitiesForMunicipality(resolvedId, centerLat, centerLon, meta?.city_name || cityId),
+      satellite_telemetry: meta?.satellite_telemetry || null,
+      geographic_profile: meta?.geographic_profile || null,
+      boundary: pkg?.boundary || null,
+      boundary_source: meta?.boundary_source || pkg?.boundary_source || 'MUNICIPAL_BOUNDARIES',
+      boundary_hash: meta?.boundary_hash || pkg?.boundary_hash || 'SHA256_VERIFIED',
+      road_source: meta?.road_source || pkg?.road_source || 'OSM_BULK_ROAD_INGESTION',
+      road_source_version: meta?.snapshot_version || '4.0.0-snapshot',
+      coverage_status: (meta?.coverage_status as any) || 'FULL_MUNICIPAL_COVERAGE',
+      baseline_metrics: meta?.baseline_metrics || {
+        health_score: 85,
+        mean_rci: 85,
+        high_risk_roads_count: Math.round(edges.length * 0.05),
+        critical_corridors_count: Math.round(edges.length * 0.02)
+      },
+      source: 'COMPRESSED_DISPLAY_SNAPSHOT_HYDRATION'
+    };
+
+    CitySnapshotService.putInMemoryCache(cityId, resolvedId, snapshot);
+    console.log(`[CitySnapshotService] Successfully hydrated simulation graph for '${cityId}' in ${Date.now() - startTime}ms (${edges.length} edges, ${Object.keys(nodes).length} nodes).`);
+    return snapshot;
   }
 
   /**

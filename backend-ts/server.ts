@@ -35,6 +35,7 @@ import { CityPackageService } from './engine/canonical_city_package.js';
 import { RoadNameResolver } from './engine/road_name_resolver.js';
 import { CityRoadSearchIndex } from './engine/road_search_index.js';
 import { BudgetRecommendationEngine } from './engine/budget_recommendation_engine.js';
+import { MemoryBudgetManager } from './engine/memory_budget_manager.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -156,6 +157,7 @@ app.get(['/diagnostics', '/api/diagnostics', '/api/admin/diagnostics'], (_req: R
       heap_used_mb: Math.round(mem.heapUsed / 1024 / 1024),
       external_mb: Math.round(mem.external / 1024 / 1024)
     },
+    memory_budget: MemoryBudgetManager.getRuntimeMemoryProfile(),
     active_city: activeCity?.city_id || null,
     simulation_edges_loaded: activeCity?.edges?.length || 0,
     timestamp: Date.now()
@@ -942,14 +944,15 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
   const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
+  const isDetailed = req.query['detailed'] === 'true' || req.query['mode'] === 'detailed' || detailed === true || mode === 'detailed';
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
   const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}`;
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -973,6 +976,8 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       edges: activeCity.edges as any,
       simulationMode: simMode,
       seed: typeof seed === 'number' ? seed : undefined,
+      mode: isDetailed ? 'detailed' : 'compact',
+      detailed: isDetailed,
       scenarioEpicenter: epicenter && typeof epicenter.lat === 'number' && typeof epicenter.lon === 'number' ? {
         lat: epicenter.lat,
         lon: epicenter.lon,
@@ -994,6 +999,13 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       },
       targetRoadIds: Array.isArray(target_road_ids) ? target_road_ids : undefined
     });
+
+    // Bound deterministic simulation result cache
+    while (SIMULATION_RESULT_CACHE.size >= MemoryBudgetManager.MAX_RESULT_CACHE_ENTRIES) {
+      const oldest = SIMULATION_RESULT_CACHE.keys().next().value;
+      if (oldest) SIMULATION_RESULT_CACHE.delete(oldest);
+      else break;
+    }
 
     // Cache deterministic result keyed by city snapshot version
     SIMULATION_RESULT_CACHE.set(simCacheKey, pipelineResult);

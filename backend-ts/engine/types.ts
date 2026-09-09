@@ -60,6 +60,7 @@ export interface GraphEdge {
   flood_vulnerability: number; // 0.0 to 1.0
   earthquake_vulnerability: number; // 0.0 to 1.0
   damage_state: 'none' | 'flooded' | 'subsided' | 'collapsed' | 'obstructed';
+  damage_type?: string | undefined;
   google_place_id?: string | undefined;
   osm_id?: string | undefined;
   width?: number | undefined;

@@ -10,6 +10,8 @@ import { EarthquakeModel } from './models/earthquake_model.js';
 import { FloodModel } from './models/flood_model.js';
 import { CycloneModel } from './models/cyclone_model.js';
 import { WildfireModel } from './models/wildfire_model.js';
+import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
+import { MemoryBudgetManager } from './memory_budget_manager.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 6));
@@ -100,6 +102,7 @@ export interface SimulationPipelineResult {
   };
   geo_intelligence: any;
   cascade_analysis: CascadeAnalysis;
+  scenario_overlay?: ScenarioGraphOverlay | undefined;
   edge_updates: Array<{
     id: string;
     failure_probability: number;
@@ -571,6 +574,8 @@ export class SimulationWorkerPool {
     scenarioEpicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string } | undefined;
     simulationMode?: 'deterministic' | 'monte_carlo' | undefined;
     seed?: number | undefined;
+    mode?: 'compact' | 'detailed' | undefined;
+    detailed?: boolean | undefined;
   }): Promise<SimulationPipelineResult> {
     const pipelineStartTime = Date.now();
     const { cityId, cityName, hazard, intensity, intensityValue, nodes, edges, targetRoadIds, scenarioEpicenter: customEpicenter } = params;
@@ -652,6 +657,7 @@ export class SimulationWorkerPool {
           recovery_priority_explanation: 'No recovery action required.',
           source_attribution: ['DisasterPhysicsEngine Geodetic Assessment']
         },
+        scenario_overlay: new ScenarioGraphOverlay(cityId, hazardKey),
         edge_updates: [],
         summary: `⚠️ HAZARD NOT APPLICABLE: ${geoIntelligence.reasoning}`,
         execution_meta: {
@@ -696,24 +702,39 @@ export class SimulationWorkerPool {
     const seismicZone = cityGeoProfile?.seismic_zone || 'III';
 
     // ──────────────────────────────────────────────────────────────────────────
-    // PHASE A: Partition Roads into Batches of EXACTLY 10 & Process in Worker Pool
+    // PHASE A: Streaming Execution Across Worker Pool with ScenarioGraphOverlay
     // ──────────────────────────────────────────────────────────────────────────
     const phaseAStart = Date.now();
-    const batches = SimulationWorkerPool.partitionRoads(edges);
-    const totalBatches = batches.length;
-    const batchResults: BatchProcessingResult[] = new Array(totalBatches);
+    const totalBatches = Math.ceil(edges.length / ROAD_BATCH_SIZE);
+    const overlay = new ScenarioGraphOverlay(cityId, `${hazardKey}_${params.simulationMode || 'det'}`);
 
-    console.log(`[SimulationWorkerPool] Starting Phase A: Partitioned ${edges.length} roads into ${totalBatches} batches (batch size: ${ROAD_BATCH_SIZE}). Concurrency: ${MAX_SIMULATION_WORKERS} workers.`);
+    const isDetailed = params.detailed === true || params.mode === 'detailed' || edges.length <= 5000;
+    const workerCount = MemoryBudgetManager.getSafeWorkerConcurrency(edges.length);
+
+    let totalBridgesDamaged = 0;
+    let totalArterialsFlooded = 0;
+    let totalCollapsesDetected = 0;
+    let totalDebrisBlockagesDetected = 0;
+    let totalRoadsClosed = 0;
+    let totalRoadsDegraded = 0;
+    let totalRoadsIntact = 0;
+    let sumRciDrop = 0;
+    let totalAffectedLengthMeters = 0;
+    let totalClosedLengthMeters = 0;
+    const allAffectedRoadIds: string[] = [];
+    const allDetailedUpdates: SimulationPipelineResult['edge_updates'] = isDetailed ? [] : [];
+
+    console.log(`[SimulationWorkerPool] Starting Phase A: Streaming ${edges.length} roads across ${totalBatches} batches (batch size: ${ROAD_BATCH_SIZE}). Concurrency: ${workerCount} workers (mode: ${isDetailed ? 'detailed' : 'compact'}).`);
 
     // Clear any previous cancellation signal for this city before starting
     SimulationWorkerPool.cancelledCities.delete(cityId);
 
-    // Work queue with concurrency limit MAX_SIMULATION_WORKERS
+    // Work queue with dynamic safe concurrency limit
     let nextBatchIdx = 0;
     let completedBatchesCount = 0;
     const workerPromises: Promise<void>[] = [];
 
-    for (let workerId = 0; workerId < Math.min(MAX_SIMULATION_WORKERS, totalBatches); workerId++) {
+    for (let workerId = 0; workerId < Math.min(workerCount, totalBatches); workerId++) {
       workerPromises.push((async () => {
         while (nextBatchIdx < totalBatches) {
           if (SimulationWorkerPool.isCityCancelled(cityId)) {
@@ -721,7 +742,8 @@ export class SimulationWorkerPool {
             return;
           }
           const currentIdx = nextBatchIdx++;
-          const batchEdges = batches[currentIdx]!;
+          const startIdx = currentIdx * ROAD_BATCH_SIZE;
+          const batchEdges = edges.slice(startIdx, Math.min(startIdx + ROAD_BATCH_SIZE, edges.length));
           const res = await SimulationWorkerPool.processBatchPhaseA(
             currentIdx,
             batchEdges,
@@ -737,9 +759,61 @@ export class SimulationWorkerPool {
               seed: params.seed
             }
           );
-          batchResults[currentIdx] = res;
+
+          // Stream batch stats into accumulators without retaining batch objects
+          totalBridgesDamaged += res.batchStats.bridgesDamaged;
+          totalArterialsFlooded += res.batchStats.arterialsFlooded;
+          totalCollapsesDetected += res.batchStats.collapsesDetected;
+          totalDebrisBlockagesDetected += res.batchStats.debrisBlockagesDetected || 0;
+          totalRoadsClosed += res.batchStats.roadsClosed || 0;
+          totalRoadsDegraded += res.batchStats.roadsDegraded;
+          totalRoadsIntact += res.batchStats.roadsIntact;
+          sumRciDrop += res.batchStats.totalRciDrop;
+          totalAffectedLengthMeters += res.batchStats.affectedLengthMeters || 0;
+          totalClosedLengthMeters += res.batchStats.closedLengthMeters || 0;
+
+          if (res.affectedRoadIds.length > 0) {
+            allAffectedRoadIds.push(...res.affectedRoadIds);
+          }
+
+          // Record delta states into overlay
+          for (const upd of res.updates) {
+            const hasChange = upd.is_affected || upd.is_closed || upd.damage_state !== 'none' ||
+              (upd.closure_probability ?? 0) > 0 || (upd.blockage_probability ?? 0) > 0 ||
+              (upd.capacity_multiplier !== undefined && upd.capacity_multiplier < 1.0) ||
+              (upd.speed_multiplier !== undefined && upd.speed_multiplier < 1.0) ||
+              (upd.pga_g !== undefined && upd.pga_g > 0.05);
+
+            if (hasChange) {
+              overlay.setEdgeState(upd.id, {
+                damage_state: upd.damage_state,
+                damage_type: upd.damage_type,
+                structural_state: upd.structural_state,
+                navigability: upd.navigability,
+                failure_probability: upd.failure_probability,
+                rci: upd.rci,
+                current_speed_kmh: upd.current_speed_kmh,
+                capacity_multiplier: upd.capacity_multiplier !== undefined ? upd.capacity_multiplier : (upd.is_closed ? 0.0 : 1.0),
+                speed_multiplier: upd.speed_multiplier !== undefined ? upd.speed_multiplier : (upd.is_closed ? 0.0 : 1.0),
+                is_closed: Boolean(upd.is_closed),
+                closure_probability: upd.closure_probability,
+                debris_extent_m: upd.debris_extent_m,
+                blockage_probability: upd.blockage_probability,
+                is_blocked_by_debris: upd.is_blocked_by_debris,
+                pga_g: upd.pga_g,
+                epicentral_distance_km: upd.epicentral_distance_km,
+                is_affected: upd.is_affected,
+                hazard_specific_metrics: upd.hazard_specific_metrics
+              });
+            }
+
+            if (isDetailed) {
+              allDetailedUpdates.push(upd);
+            }
+          }
+
           completedBatchesCount++;
-          if (completedBatchesCount % 500 === 0 || completedBatchesCount === totalBatches) {
+          if (completedBatchesCount % 1000 === 0 || completedBatchesCount === totalBatches) {
             console.log(`[SimulationWorkerPool] Progress: ${completedBatchesCount} / ${totalBatches} road batches processed (${((completedBatchesCount / totalBatches) * 100).toFixed(1)}%).`);
           }
         }
@@ -751,75 +825,22 @@ export class SimulationWorkerPool {
       throw new Error(`Simulation cancelled on city switch for '${cityId}'`);
     }
     const phaseATime = Date.now() - phaseAStart;
-    console.log(`[SimulationWorkerPool] Phase A complete in ${phaseATime}ms across ${totalBatches} batches.`);
+    console.log(`[SimulationWorkerPool] Phase A complete in ${phaseATime}ms. Changed corridors in overlay: ${overlay.getChangedCount()}, Closed: ${overlay.getClosedCount()}.`);
 
     // ──────────────────────────────────────────────────────────────────────────
-    // PHASE B: Deterministic Result Merge (Preserve Original Road Order)
+    // PHASE B: Deterministic Result Assembly (Zero Full-Graph Cloning)
     // ──────────────────────────────────────────────────────────────────────────
     const phaseBStart = Date.now();
-    const simulatedEdges: GraphEdge[] = [];
-    const edgeUpdates: SimulationPipelineResult['edge_updates'] = [];
-    const allAffectedRoadIds: string[] = [];
-
-    let totalBridgesDamaged = 0;
-    let totalArterialsFlooded = 0;
-    let totalCollapsesDetected = 0;
-    let totalDebrisBlockagesDetected = 0;
-    let totalRoadsClosed = 0;
-    let totalRoadsDegraded = 0;
-    let totalRoadsIntact = 0;
-    let sumRciDrop = 0;
-    let totalAffectedLengthMeters = 0;
-    let totalClosedLengthMeters = 0;
-
-    for (let i = 0; i < totalBatches; i++) {
-      const res = batchResults[i]!;
-      simulatedEdges.push(...res.simulatedEdges);
-      for (const upd of res.updates) {
-        edgeUpdates.push({
-          id: upd.id,
-          failure_probability: upd.failure_probability,
-          damage_type: upd.damage_type,
-          rci: upd.rci,
-          damage_state: upd.damage_state,
-          is_affected: upd.is_affected,
-          pga_g: upd.pga_g,
-          epicentral_distance_km: upd.epicentral_distance_km,
-          age_provenance: upd.age_provenance,
-          structural_state: upd.structural_state,
-          navigability: upd.navigability,
-          hazard_specific_metrics: upd.hazard_specific_metrics,
-          is_closed: upd.is_closed,
-          closure_probability: upd.closure_probability,
-          capacity_multiplier: upd.capacity_multiplier,
-          speed_multiplier: upd.speed_multiplier,
-          debris_extent_m: upd.debris_extent_m,
-          blockage_probability: upd.blockage_probability,
-          is_blocked_by_debris: upd.is_blocked_by_debris
-        });
-      }
-      allAffectedRoadIds.push(...res.affectedRoadIds);
-      totalBridgesDamaged += res.batchStats.bridgesDamaged;
-      totalArterialsFlooded += res.batchStats.arterialsFlooded;
-      totalCollapsesDetected += res.batchStats.collapsesDetected;
-      totalDebrisBlockagesDetected += res.batchStats.debrisBlockagesDetected || 0;
-      totalRoadsClosed += res.batchStats.roadsClosed || 0;
-      totalRoadsDegraded += res.batchStats.roadsDegraded;
-      totalRoadsIntact += res.batchStats.roadsIntact;
-      sumRciDrop += res.batchStats.totalRciDrop;
-      totalAffectedLengthMeters += res.batchStats.affectedLengthMeters || 0;
-      totalClosedLengthMeters += res.batchStats.closedLengthMeters || 0;
-    }
-
     const affectedEdgesCount = allAffectedRoadIds.length;
     const avgRciDrop = affectedEdgesCount > 0 ? Math.round(sumRciDrop / affectedEdgesCount) : 0;
+    const edgeUpdates: SimulationPipelineResult['edge_updates'] = isDetailed ? allDetailedUpdates : (overlay.toCompactUpdates() as any);
     const phaseBTime = Date.now() - phaseBStart;
 
     // ──────────────────────────────────────────────────────────────────────────
-    // PHASE C: Graph-Level Cascade & Connectivity Analysis
+    // PHASE C: Graph-Level Cascade & Connectivity Analysis with Overlay
     // ──────────────────────────────────────────────────────────────────────────
     const phaseCStart = Date.now();
-    const connectivity = GraphAnalyticsEngine.analyzeConnectivity(nodes, simulatedEdges);
+    const connectivity = GraphAnalyticsEngine.analyzeConnectivity(nodes, edges, overlay);
 
     const totalNodes = Math.max(1, Object.keys(nodes).length);
     const totalEdges = Math.max(1, edges.length);
@@ -845,7 +866,7 @@ export class SimulationWorkerPool {
     // ──────────────────────────────────────────────────────────────────────────
     const phaseDStart = Date.now();
     const resScore = Math.round(Math.max(5, Math.min(100, 100 - pctLost * 1.35)) * 10) / 10;
-    const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(nodes, simulatedEdges, allAffectedRoadIds);
+    const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(nodes, edges, allAffectedRoadIds, overlay);
     const recoveryTime = Math.round(recoveryPlan.summary.estimated_completion_days * 24);
 
     const simEntry = {
@@ -914,6 +935,7 @@ export class SimulationWorkerPool {
       network_metrics: networkMetrics,
       geo_intelligence: geoIntelligence,
       cascade_analysis: cascadeAnalysis,
+      scenario_overlay: overlay,
       edge_updates: edgeUpdates,
       summary,
       provenance_meta: (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) ? {

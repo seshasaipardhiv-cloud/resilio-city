@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T17:25:37.308Z",
+  "provisioning_timestamp": "2026-09-09T19:33:15.272Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       30.4
     ],
     "sha256": "d5aeec1c333a9acd99dea30b1fdb44ffb1b1dec46921bfd09832bb0fff41b64d",
-    "retrieved_at": "2026-09-09T17:25:37.308Z",
+    "retrieved_at": "2026-09-09T19:33:15.272Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -132,7 +132,7 @@
     "display_snapshot": "city_display_snapshots/hypothetical_parvatpur.geojson.gz",
     "simulation_snapshot": "city_snapshots/hypothetical_parvatpur.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T17:25:37.308Z"
+    "provisioned_at": "2026-09-09T19:33:15.272Z"
   },
   "fit_bounds": [
     [

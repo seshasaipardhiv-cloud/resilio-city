@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T17:25:37.291Z",
+  "provisioning_timestamp": "2026-09-09T19:33:15.260Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       16.65
     ],
     "sha256": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
-    "retrieved_at": "2026-09-09T17:25:37.291Z",
+    "retrieved_at": "2026-09-09T19:33:15.260Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -132,7 +132,7 @@
     "display_snapshot": "city_display_snapshots/synthetic_test_city.geojson.gz",
     "simulation_snapshot": "city_snapshots/synthetic_test_city.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T17:25:37.291Z"
+    "provisioned_at": "2026-09-09T19:33:15.260Z"
   },
   "fit_bounds": [
     [

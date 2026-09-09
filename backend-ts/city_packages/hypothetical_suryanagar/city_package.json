@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T17:25:37.303Z",
+  "provisioning_timestamp": "2026-09-09T19:33:15.269Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       26.9
     ],
     "sha256": "ba2a3a4e8011d3291d033f31ce1a54fc5c4769667576002dcb57f41d56867b0e",
-    "retrieved_at": "2026-09-09T17:25:37.303Z",
+    "retrieved_at": "2026-09-09T19:33:15.269Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -132,7 +132,7 @@
     "display_snapshot": "city_display_snapshots/hypothetical_suryanagar.geojson.gz",
     "simulation_snapshot": "city_snapshots/hypothetical_suryanagar.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T17:25:37.303Z"
+    "provisioned_at": "2026-09-09T19:33:15.269Z"
   },
   "fit_bounds": [
     [

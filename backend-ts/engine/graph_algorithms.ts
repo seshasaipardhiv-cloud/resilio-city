@@ -1,4 +1,5 @@
 import { GraphNode, GraphEdge, RoutingMode, RouteResponse } from './types.js';
+import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
 
 export class MinHeap<T> {
   private data: Array<{ item: T; priority: number }> = [];
@@ -64,9 +65,14 @@ export class MinHeap<T> {
  */
 export class GraphAnalyticsEngine {
   /**
-   * Computes connected components to detect network fragmentation and isolated emergency hubs (hospitals/airports)
+   * Computes connected components to detect network fragmentation and isolated emergency hubs (hospitals/airports).
+   * Supports optional ScenarioGraphOverlay to avoid cloning the canonical graph.
    */
-  public static analyzeConnectivity(nodes: Record<string, GraphNode>, edges: GraphEdge[]): {
+  public static analyzeConnectivity(
+    nodes: Record<string, GraphNode>,
+    edges: GraphEdge[],
+    overlay?: ScenarioGraphOverlay
+  ): {
     componentCount: number;
     isolatedHospitals: string[];
     fragmentationRatio: number;
@@ -76,8 +82,16 @@ export class GraphAnalyticsEngine {
 
     // Construct adjacency list from intact edges
     edges.forEach((e) => {
-      const isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
-      if (e.damage_state !== 'collapsed' && e.damage_state !== 'flooded' && !isClosed) {
+      let isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
+      let dmg = e.damage_state;
+      if (overlay) {
+        const delta = overlay.getEdgeState(e.id);
+        if (delta) {
+          isClosed = Boolean(delta.is_closed || delta.capacity_multiplier === 0);
+          dmg = delta.damage_state as any;
+        }
+      }
+      if (dmg !== 'collapsed' && dmg !== 'flooded' && !isClosed) {
         adj.get(e.source)?.push(e.target);
         adj.get(e.target)?.push(e.source);
       }
@@ -140,15 +154,28 @@ export class GraphAnalyticsEngine {
     sourceId: string,
     targetId: string,
     nodes: Record<string, GraphNode>,
-    edges: GraphEdge[]
+    edges: GraphEdge[],
+    overlay?: ScenarioGraphOverlay
   ): { path: string[]; totalTravelTimeSeconds: number } {
     const adj: Map<string, Array<{ target: string; time: number; edgeId: string }>> = new Map();
     Object.keys(nodes).forEach((n) => adj.set(n, []));
 
     edges.forEach((e) => {
-      const isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
-      if (e.damage_state !== 'collapsed' && !isClosed) {
-        const speedKmh = Math.max(5, e.current_speed_kmh || (e.speed_limit_kmh ? e.speed_limit_kmh * ((e as any).speed_multiplier || 1.0) : 50));
+      let isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
+      let dmg = e.damage_state;
+      let spdMult = (e as any).speed_multiplier || 1.0;
+      let curSpd: number | undefined = e.current_speed_kmh;
+      if (overlay) {
+        const delta = overlay.getEdgeState(e.id);
+        if (delta) {
+          isClosed = Boolean(delta.is_closed || delta.capacity_multiplier === 0);
+          dmg = delta.damage_state as any;
+          spdMult = delta.speed_multiplier;
+          curSpd = delta.current_speed_kmh;
+        }
+      }
+      if (dmg !== 'collapsed' && !isClosed) {
+        const speedKmh = Math.max(5, curSpd || (e.speed_limit_kmh ? e.speed_limit_kmh * spdMult : 50));
         const travelTimeSeconds = e.length_meters ? (e.length_meters / (speedKmh * 1000 / 3600)) : (e.travel_time_seconds || 30);
         adj.get(e.source)?.push({ target: e.target, time: travelTimeSeconds, edgeId: e.id });
         adj.get(e.target)?.push({ target: e.source, time: travelTimeSeconds, edgeId: e.id });
@@ -184,17 +211,24 @@ export class GraphAnalyticsEngine {
     }
 
     const path: string[] = [];
-    let u: string | null = targetId;
-    if (prev.get(u) !== null || u === sourceId) {
-      while (u !== null) {
+    if (dist.has(targetId)) {
+      let u: string | null | undefined = targetId;
+      while (u !== null && u !== undefined) {
         path.unshift(u);
-        u = prev.get(u)!;
+        u = prev.get(u);
       }
     }
 
+    const totalTravelTimeSeconds = dist.get(targetId) === Infinity || !dist.has(targetId) ? -1 : (dist.get(targetId) ?? -1);
+
+    // Explicitly release map allocations
+    adj.clear();
+    dist.clear();
+    prev.clear();
+
     return {
       path,
-      totalTravelTimeSeconds: dist.get(targetId) === Infinity ? -1 : dist.get(targetId)!
+      totalTravelTimeSeconds
     };
   }
 
@@ -220,7 +254,8 @@ export class GraphAnalyticsEngine {
     targetId: string,
     mode: RoutingMode,
     nodes: Record<string, GraphNode>,
-    edges: GraphEdge[]
+    edges: GraphEdge[],
+    overlay?: ScenarioGraphOverlay
   ): RouteResponse {
     if (!nodes[sourceId] || !nodes[targetId]) {
       return {
@@ -245,7 +280,22 @@ export class GraphAnalyticsEngine {
       let cost = Infinity;
       const time = Math.max(1, e.travel_time_seconds || (e.length_meters / 10));
 
-      if (e.damage_state === 'collapsed') {
+      let isClosed = Boolean((e as any).is_closed || (e as any).capacity_multiplier === 0);
+      let dmgState = e.damage_state;
+      let failProb = e.failure_probability;
+      let rciVal = e.rci || 70;
+
+      if (overlay) {
+        const delta = overlay.getEdgeState(e.id);
+        if (delta) {
+          isClosed = Boolean(delta.is_closed || delta.capacity_multiplier === 0);
+          dmgState = delta.damage_state as any;
+          failProb = delta.failure_probability;
+          rciVal = delta.rci;
+        }
+      }
+
+      if (dmgState === 'collapsed' || isClosed) {
         cost = Infinity; // Completely inaccessible
       } else if (mode === 'shortest') {
         cost = e.length_meters;
@@ -253,10 +303,10 @@ export class GraphAnalyticsEngine {
         const congestion = e.traffic_status?.congestion_coefficient ?? 1.0;
         cost = time * congestion;
       } else if (mode === 'safest') {
-        cost = time * (1 + (e.failure_probability * 12) + ((100 - (e.rci || 70)) / 15));
+        cost = time * (1 + (failProb * 12) + ((100 - rciVal) / 15));
       } else if (mode === 'flood_avoidance') {
         const floodDepth = e.satellite_observations?.flood_water_depth_m ?? 0;
-        if (e.damage_state === 'flooded' || floodDepth > 0.2 || e.flood_vulnerability > 0.75) {
+        if (dmgState === 'flooded' || floodDepth > 0.2 || e.flood_vulnerability > 0.75) {
           cost = Infinity; // Bypass flooded or severely high-risk inundation corridors
         } else {
           cost = time * (1 + Math.pow((e.flood_vulnerability || 0) * 6, 2));
@@ -288,14 +338,14 @@ export class GraphAnalyticsEngine {
       const top = heap.pop();
       if (!top) break;
       const curr = top.item;
-      const currCost = top.priority;
+      const currDist = top.priority;
 
-      if (currCost > (dist.get(curr) ?? Infinity)) continue;
+      if (currDist > (dist.get(curr) ?? Infinity)) continue;
       if (curr === targetId) break;
 
       const neighbors = adj.get(curr) || [];
       for (const nb of neighbors) {
-        const alt = currCost + nb.cost;
+        const alt = currDist + nb.cost;
         if (alt < (dist.get(nb.target) ?? Infinity)) {
           dist.set(nb.target, alt);
           prev.set(nb.target, { node: curr, edge: nb.edge });
@@ -304,19 +354,27 @@ export class GraphAnalyticsEngine {
       }
     }
 
-    if (dist.get(targetId) === Infinity) {
+    if (!prev.has(targetId) && sourceId !== targetId) {
+      adj.clear();
+      dist.clear();
+      prev.clear();
       return {
-        mode, path_node_ids: [], path_edge_ids: [], polyline: [],
-        total_distance_meters: 0, estimated_travel_time_seconds: 0,
-        average_rci: 0, max_failure_probability: 0, hazard_score: 0,
+        mode,
+        path_node_ids: [],
+        path_edge_ids: [],
+        polyline: [],
+        total_distance_meters: 0,
+        estimated_travel_time_seconds: 0,
+        average_rci: 0,
+        max_failure_probability: 0,
+        hazard_score: 0,
         status: 'NO_ROUTE_FOUND'
       };
     }
 
-    // Reconstruct exact path and geometry
     const pathNodes: string[] = [];
     const pathEdges: GraphEdge[] = [];
-    const polyline: Array<[number, number]> = [];
+    const polyline: [number, number][] = [];
     let currNode: string | null = targetId;
 
     while (currNode && currNode !== sourceId) {
@@ -340,9 +398,18 @@ export class GraphAnalyticsEngine {
     pathEdges.forEach((e) => {
       totalDist += e.length_meters || 0;
       totalTime += e.travel_time_seconds || 0;
-      totalRci += e.rci || 70;
-      if ((e.failure_probability || 0) > maxFail) maxFail = e.failure_probability;
-      hazardScore += (e.failure_probability || 0) * 10 + ((100 - (e.rci || 70)) / 10);
+      let eRci = e.rci || 70;
+      let eFail = e.failure_probability || 0;
+      if (overlay) {
+        const delta = overlay.getEdgeState(e.id);
+        if (delta) {
+          eRci = delta.rci;
+          eFail = delta.failure_probability;
+        }
+      }
+      totalRci += eRci;
+      if (eFail > maxFail) maxFail = eFail;
+      hazardScore += eFail * 10 + ((100 - eRci) / 10);
 
       if (e.polyline && e.polyline.length > 0) {
         e.polyline.forEach(pt => polyline.push([pt[0], pt[1]]));
@@ -355,6 +422,11 @@ export class GraphAnalyticsEngine {
         }
       }
     });
+
+    // Explicitly release per-request map allocations
+    adj.clear();
+    dist.clear();
+    prev.clear();
 
     return {
       mode,

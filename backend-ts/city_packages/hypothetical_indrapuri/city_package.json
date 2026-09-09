@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T17:25:37.298Z",
+  "provisioning_timestamp": "2026-09-09T19:33:15.265Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       19.2
     ],
     "sha256": "5d9231eb53dd7c2ba21fcb88322ba9c21e3ace360fad559957a903fe56508fa5",
-    "retrieved_at": "2026-09-09T17:25:37.298Z",
+    "retrieved_at": "2026-09-09T19:33:15.265Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -132,7 +132,7 @@
     "display_snapshot": "city_display_snapshots/hypothetical_indrapuri.geojson.gz",
     "simulation_snapshot": "city_snapshots/hypothetical_indrapuri.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T17:25:37.298Z"
+    "provisioned_at": "2026-09-09T19:33:15.265Z"
   },
   "fit_bounds": [
     [

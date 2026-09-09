@@ -8,6 +8,7 @@ import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 import { CITY_OSM_CONFIG } from './osm_loader.js';
 import { CitySnapshotService, PreparedCitySnapshot } from './city_snapshot_service.js';
 import { SimulationWorkerPool, BatchProcessingResult as PoolBatchResult, SimulatedEdgeUpdate } from './simulation_worker_pool.js';
+import { MemoryBudgetManager } from './memory_budget_manager.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 8));
@@ -205,6 +206,16 @@ export class SimulationJobManager {
       start_time: Date.now(),
       tasks: childTasks
     };
+
+    // Bound memory footprint by pruning oldest completed jobs
+    while (SimulationJobManager.jobs.size >= MemoryBudgetManager.MAX_JOB_HISTORY) {
+      const oldestKey = SimulationJobManager.jobs.keys().next().value;
+      if (oldestKey) {
+        SimulationJobManager.jobs.delete(oldestKey);
+      } else {
+        break;
+      }
+    }
 
     SimulationJobManager.jobs.set(jobId, job);
 

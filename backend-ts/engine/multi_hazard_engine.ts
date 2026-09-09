@@ -15,6 +15,7 @@ import {
   ImpactRating,
   DamageState
 } from './multi_hazard_types.js';
+import { MemoryBudgetManager } from './memory_budget_manager.js';
 
 export class MultiHazardEngine {
   private static scenarioCache = new Map<string, SimulationPipelineResult>();
@@ -128,6 +129,7 @@ export class MultiHazardEngine {
           intensityValue: normIntensity,
           nodes,
           edges,
+          mode: 'compact',
           scenarioEpicenter: spec.epicenter && typeof spec.epicenter.lat === 'number' && typeof spec.epicenter.lon === 'number' ? {
             lat: spec.epicenter.lat,
             lon: spec.epicenter.lon,
@@ -135,6 +137,13 @@ export class MultiHazardEngine {
             source_assumption: spec.epicenter.source_assumption || 'USER_SPECIFIED_SCENARIO_EPICENTER'
           } : undefined
         });
+
+        // Bound scenario cache to prevent memory bloat
+        while (MultiHazardEngine.scenarioCache.size >= MemoryBudgetManager.MAX_RESULT_CACHE_ENTRIES) {
+          const oldest = MultiHazardEngine.scenarioCache.keys().next().value;
+          if (oldest) MultiHazardEngine.scenarioCache.delete(oldest);
+          else break;
+        }
         MultiHazardEngine.scenarioCache.set(scenarioKey, pipelineResult);
       }
 
@@ -336,17 +345,25 @@ export class MultiHazardEngine {
         envelope_failure_probability: envelopeFailureProbability
       };
 
-      crossHazardRoads.push(roadCriticality);
+      // Filter candidates on large graphs to prevent accumulating hundreds of thousands of zero-impact entries
+      const isLargeGraph = edges.length > 5000;
+      const isCandidateForCritical = !isLargeGraph || hazardCoverage > 0 || networkConsequence >= 0.60 || isBridge || emergencySignificance >= 0.50;
 
-      matrixEntries.push({
-        road_id: edge.id,
-        road_name: roadName,
-        is_bridge: isBridge,
-        highway_class: highwayClass,
-        ratings: matrixRatings,
-        raw_probabilities: matrixProbs,
-        damage_states: matrixDamageStates
-      });
+      if (isCandidateForCritical) {
+        crossHazardRoads.push(roadCriticality);
+      }
+
+      if (!isLargeGraph || hazardsAffected.length > 0 || matrixEntries.length < 300) {
+        matrixEntries.push({
+          road_id: edge.id,
+          road_name: roadName,
+          is_bridge: isBridge,
+          highway_class: highwayClass,
+          ratings: matrixRatings,
+          raw_probabilities: matrixProbs,
+          damage_states: matrixDamageStates
+        });
+      }
 
       // Prepare Optimization Candidate if vulnerable to at least one hazard and on a viable corridor
       if (hazardCoverage > 0 && (networkConsequence >= 0.40 || emergencySignificance >= 0.40)) {
@@ -464,6 +481,13 @@ export class MultiHazardEngine {
       },
       cached: false
     };
+
+    // Prune analysis cache to maintain strict memory envelope
+    while (MultiHazardEngine.analysisCache.size >= MemoryBudgetManager.MAX_RESULT_CACHE_ENTRIES) {
+      const oldest = MultiHazardEngine.analysisCache.keys().next().value;
+      if (oldest) MultiHazardEngine.analysisCache.delete(oldest);
+      else break;
+    }
 
     MultiHazardEngine.analysisCache.set(multiHazardKey, result);
     return result;

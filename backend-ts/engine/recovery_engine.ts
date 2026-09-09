@@ -1,5 +1,6 @@
 import { GraphNode, GraphEdge, RecoveryAction } from './types.js';
 import { GraphAnalyticsEngine } from './graph_algorithms.js';
+import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
 
 /**
  * Recovery Recommendation & Logistics Engine
@@ -10,7 +11,8 @@ export class RecoveryRecommendationEngine {
   public static generateRecoveryPlan(
     nodes: Record<string, GraphNode>,
     edges: GraphEdge[],
-    affectedEdgeIds: string[]
+    affectedEdgeIds: string[],
+    overlay?: ScenarioGraphOverlay
   ): {
     summary: {
       total_estimated_cost_inr: number;
@@ -28,7 +30,7 @@ export class RecoveryRecommendationEngine {
     let maxHours = 0;
 
     // Perform structural network connectivity analysis
-    const connectivity = GraphAnalyticsEngine.analyzeConnectivity(nodes, edges);
+    const connectivity = GraphAnalyticsEngine.analyzeConnectivity(nodes, edges, overlay);
     const emergencyStatus = connectivity.isolatedHospitals.length === 0 && connectivity.fragmentationRatio < 15
       ? "FULLY_ACCESSIBLE"
       : connectivity.fragmentationRatio < 50
@@ -36,7 +38,27 @@ export class RecoveryRecommendationEngine {
       : "CRITICAL_ISOLATION_DETECTED";
 
     // Filter and order critical damaged road components
-    const damagedEdges = edges.filter((e) => affectedSet.has(e.id) || e.damage_state !== 'none' || e.rci < 45);
+    let damagedEdges: GraphEdge[];
+    if (overlay && overlay.getChangedCount() > 0) {
+      const edgeMap = new Map<string, GraphEdge>();
+      edges.forEach(e => {
+        if (affectedSet.has(e.id) || overlay.has(e.id)) {
+          edgeMap.set(e.id, e);
+        }
+      });
+      damagedEdges = [];
+      for (const edgeId of overlay.getChangedEdgeIds()) {
+        const base = edgeMap.get(edgeId);
+        if (base) {
+          const effective = overlay.resolveEffectiveEdge(base);
+          if (affectedSet.has(effective.id) || effective.damage_state !== 'none' || (effective.rci || 80) < 45) {
+            damagedEdges.push(effective);
+          }
+        }
+      }
+    } else {
+      damagedEdges = edges.filter((e) => affectedSet.has(e.id) || e.damage_state !== 'none' || (e.rci || 80) < 45);
+    }
     const sortedDamaged = GraphAnalyticsEngine.rankCriticalRoads(damagedEdges);
 
     sortedDamaged.forEach((edge, index) => {
