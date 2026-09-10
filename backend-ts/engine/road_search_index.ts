@@ -47,6 +47,18 @@ export interface RoadSearchResult {
   name_confidence?: number | undefined;
 }
 
+export interface RoadSuggestion {
+  road_name: string;
+  normalized_name: string;
+  road_class: string;
+  road_ids: string[];
+  segment_count: number;
+  match_type: 'EXACT' | 'PREFIX' | 'TOKEN_START' | 'TOKEN' | 'FUZZY';
+  score: number;
+  name_source?: string | undefined;
+  name_confidence?: number | undefined;
+}
+
 export class CityRoadSearchIndex {
   // Global cache of city search indexes: keyed by `${cityId}__${version}`
   private static readonly indexCache = new Map<string, CityRoadSearchIndex>();
@@ -57,6 +69,15 @@ export class CityRoadSearchIndex {
   private readonly items: IndexedRoadItem[] = [];
   private readonly normalizedMap = new Map<string, IndexedRoadItem[]>();
   private readonly queryCache = new Map<string, RoadSearchResult[]>();
+  private readonly suggestionsMap = new Map<string, {
+    road_name: string;
+    normalized_name: string;
+    road_class: string;
+    road_ids: string[];
+    name_source?: string | undefined;
+    name_confidence?: number | undefined;
+  }>();
+  private readonly suggestionsCache = new Map<string, RoadSuggestion[]>();
 
   constructor(cityId: string, snapshotVersion: string) {
     this.cityId = cityId;
@@ -91,7 +112,16 @@ export class CityRoadSearchIndex {
   public static disposeIndex(cityId: string): void {
     for (const key of Array.from(CityRoadSearchIndex.indexCache.keys())) {
       if (key.startsWith(`${cityId}__`)) {
+        const idx = CityRoadSearchIndex.indexCache.get(key);
+        if (idx) {
+          idx.items.length = 0;
+          idx.normalizedMap.clear();
+          idx.queryCache.clear();
+          idx.suggestionsMap.clear();
+          idx.suggestionsCache.clear();
+        }
         CityRoadSearchIndex.indexCache.delete(key);
+        console.log(`[CityRoadSearchIndex] Disposed road search index and live suggestions for '${cityId}'.`);
       }
     }
   }
@@ -119,12 +149,29 @@ export class CityRoadSearchIndex {
   }
 
   /**
+   * Static autocomplete suggestion helper looking up cached index by cityId and snapshotVersion
+   */
+  public static getSuggestions(
+    cityId: string,
+    snapshotVersion: string,
+    query: string,
+    limit: number = 8
+  ): RoadSuggestion[] {
+    const key = `${cityId}__${snapshotVersion || 'latest'}`;
+    const index = CityRoadSearchIndex.indexCache.get(key);
+    if (!index) return [];
+    return index.getSuggestions(query, limit);
+  }
+
+  /**
    * Build index from graph edges
    */
   public buildFromEdges(edges: any[], nodes: Record<string, any> = {}): void {
     this.items.length = 0;
     this.normalizedMap.clear();
     this.queryCache.clear();
+    this.suggestionsMap.clear();
+    this.suggestionsCache.clear();
 
     if (!edges || !Array.isArray(edges)) return;
 
@@ -212,6 +259,28 @@ export class CityRoadSearchIndex {
         this.normalizedMap.set(normName, []);
       }
       this.normalizedMap.get(normName)!.push(item);
+
+      // 5. Populate distinct named road suggestions (strictly omit unnamed roads)
+      if (resolved.is_named && roadName !== 'Unnamed Road' && normName) {
+        const existingSug = this.suggestionsMap.get(normName);
+        if (existingSug) {
+          if (!existingSug.road_ids.includes(id)) {
+            existingSug.road_ids.push(id);
+          }
+          if (CityRoadSearchIndex.getClassWeight(roadClass) > CityRoadSearchIndex.getClassWeight(existingSug.road_class)) {
+            existingSug.road_class = roadClass;
+          }
+        } else {
+          this.suggestionsMap.set(normName, {
+            road_name: roadName,
+            normalized_name: normName,
+            road_class: roadClass,
+            road_ids: [id],
+            name_source: resolved.name_source,
+            name_confidence: resolved.name_confidence
+          });
+        }
+      }
     }
   }
 
@@ -365,5 +434,111 @@ export class CityRoadSearchIndex {
       }
     }
     return matrix[b.length]![a.length]!;
+  }
+
+  /**
+   * Helper to rank road hierarchy classes
+   */
+  public static getClassWeight(c: string): number {
+    const cl = String(c || '').toLowerCase();
+    if (cl.includes('motorway')) return 7;
+    if (cl.includes('trunk')) return 6;
+    if (cl.includes('primary')) return 5;
+    if (cl.includes('secondary')) return 4;
+    if (cl.includes('tertiary')) return 3;
+    if (cl.includes('residential')) return 2;
+    return 1;
+  }
+
+  /**
+   * Universal Live Autocomplete Suggestions (Stage 1D)
+   *
+   * Provides Google-like typing assistance:
+   * 1. Exact match (1000)
+   * 2. Prefix match (800 - lenDiff * 2) -> "Dwaraka" ranks above "Reddy" for "D"
+   * 3. Token-start match (600 - lenDiff * 2) -> "MG Road" ranks above "Road MG Junction" for "MG"
+   * 4. Token match (400 - lenDiff)
+   * 5. Bounded fuzzy match (200 - dist * 40)
+   *
+   * Excludes "Unnamed Road" and collapses multi-segment corridors into single suggestions with road_ids array.
+   */
+  public getSuggestions(query: string, limit: number = 8): RoadSuggestion[] {
+    if (!query) return [];
+    const trimmed = query.trim();
+    if (!trimmed) return [];
+    const normQ = RoadNameResolver.normalizeName(trimmed);
+    if (!normQ) return [];
+
+    const cacheKey = `${normQ}__${limit}`;
+    const cached = this.suggestionsCache.get(cacheKey);
+    if (cached) return cached;
+
+    const suggestions: RoadSuggestion[] = [];
+    const qWords = normQ.split(' ').filter(w => w.length > 0);
+
+    for (const item of this.suggestionsMap.values()) {
+      const target = item.normalized_name;
+      if (!target) continue;
+
+      let matchType: RoadSuggestion['match_type'] | null = null;
+      let score = 0;
+
+      // 1. Exact Match
+      if (target === normQ) {
+        matchType = 'EXACT';
+        score = 1000;
+      }
+      // 2. Prefix Match (target begins with query string)
+      else if (target.startsWith(normQ)) {
+        matchType = 'PREFIX';
+        score = 800 - Math.min(150, (target.length - normQ.length) * 2);
+      }
+      // 3. Token-Start Match (any word in target begins with query string, e.g. "MG" in "MG Road" or "Ring" in "Outer Ring Road")
+      else if (target.split(' ').some(tw => tw.startsWith(normQ))) {
+        matchType = 'TOKEN_START';
+        score = 600 - Math.min(150, (target.length - normQ.length) * 2);
+      }
+      // 4. All Words / Token Match
+      else if (qWords.length > 1 ? qWords.every(qw => target.includes(qw)) : target.includes(normQ)) {
+        matchType = 'TOKEN';
+        score = 400 - Math.min(150, target.length - normQ.length);
+      }
+      // 5. Bounded Fuzzy Match (Only for queries >= 3 chars and length difference <= maxTol)
+      else if (normQ.length >= 3) {
+        const maxTol = normQ.length >= 6 ? 2 : 1;
+        if (Math.abs(normQ.length - target.length) <= maxTol) {
+          const dist = CityRoadSearchIndex.levenshtein(normQ, target);
+          if (dist <= maxTol) {
+            matchType = 'FUZZY';
+            score = 200 - dist * 40;
+          }
+        }
+      }
+
+      if (matchType) {
+        suggestions.push({
+          road_name: item.road_name,
+          normalized_name: item.normalized_name,
+          road_class: item.road_class,
+          road_ids: item.road_ids,
+          segment_count: item.road_ids.length,
+          match_type: matchType,
+          score,
+          name_source: item.name_source,
+          name_confidence: item.name_confidence
+        });
+      }
+    }
+
+    // Sort by score descending, then by segment_count descending, then alphabetical
+    suggestions.sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      if (b.segment_count !== a.segment_count) return b.segment_count - a.segment_count;
+      return a.road_name.localeCompare(b.road_name);
+    });
+
+    const finalSuggestions = suggestions.slice(0, Math.max(1, Math.min(limit, 20)));
+    this.suggestionsCache.set(cacheKey, finalSuggestions);
+    return finalSuggestions;
   }
 }

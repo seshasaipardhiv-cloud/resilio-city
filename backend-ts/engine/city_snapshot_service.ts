@@ -192,6 +192,17 @@ export class CitySnapshotService {
     }
   }
 
+  /**
+   * Check if a city simulation graph is currently resident in RAM memory cache (without rehydrating from disk).
+   */
+  public static isGraphInMemory(cityId: string): boolean {
+    const resolvedId = CitySnapshotService.resolveCityId(cityId);
+    return CitySnapshotService.memoryCache.has(cityId) ||
+           CitySnapshotService.memoryCache.has(resolvedId) ||
+           CitySnapshotService.memoryCacheOrder.includes(cityId) ||
+           CitySnapshotService.memoryCacheOrder.includes(resolvedId);
+  }
+
   public static invalidateCache(cityId?: string): void {
     if (cityId) {
       CitySnapshotService.evictCityGraph(cityId);

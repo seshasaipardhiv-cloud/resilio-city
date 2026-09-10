@@ -36,6 +36,7 @@ import { RoadNameResolver } from './engine/road_name_resolver.js';
 import { CityRoadSearchIndex } from './engine/road_search_index.js';
 import { BudgetRecommendationEngine } from './engine/budget_recommendation_engine.js';
 import { MemoryBudgetManager } from './engine/memory_budget_manager.js';
+import { HeavySimulationResourceManager } from './engine/simulation_resource_manager.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -354,6 +355,8 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
   if (activeCity && activeCity.city_id !== cityId && activeCity.city_id !== rawCityId) {
     SimulationJobManager.cancelJobsForCity(activeCity.city_id);
     SimulationWorkerPool.cancelCitySimulations(activeCity.city_id);
+    HeavySimulationResourceManager.cancelCitySimulations(activeCity.city_id);
+    CityRoadSearchIndex.disposeIndex(activeCity.city_id);
     CitySnapshotService.evictCityGraph(activeCity.city_id);
     activeCity = null as any;
     cachedGeoJSONFeatures = null;
@@ -965,6 +968,17 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     return;
   }
 
+  const isLarge = HeavySimulationResourceManager.isLargeSimulation(activeCity.city_id, activeCity.edges.length);
+  const lease = await HeavySimulationResourceManager.acquireResource(activeCity.city_id, isLarge);
+  if (!lease.acquired) {
+    res.status(429).json({
+      status: 'QUEUED',
+      state: lease.state,
+      detail: lease.message || 'Heavy simulation resource lock unavailable.'
+    });
+    return;
+  }
+
   try {
     const pipelineResult = await SimulationWorkerPool.runSimulationPipeline({
       cityId: activeCity.city_id,
@@ -1019,6 +1033,8 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
   } catch (err: any) {
     console.error(`[handleDisasterSim Error]`, err);
     res.status(500).json({ detail: `Simulation pipeline failed: ${err.message || err}` });
+  } finally {
+    lease.release();
   }
 };
 
@@ -1203,6 +1219,17 @@ const handleMultiHazardAnalysis = async (req: Request, res: Response): Promise<v
     return;
   }
 
+  const isLarge = HeavySimulationResourceManager.isLargeSimulation(cityId);
+  const lease = await HeavySimulationResourceManager.acquireResource(cityId, isLarge);
+  if (!lease.acquired) {
+    res.status(429).json({
+      status: 'QUEUED',
+      state: lease.state,
+      detail: lease.message || 'Multi-hazard simulation resource lock unavailable.'
+    });
+    return;
+  }
+
   try {
     const analysis = await MultiHazardEngine.runMultiHazardAnalysis({ cityId, scenarios });
     res.setHeader('X-MultiHazard-Cache', analysis.cached ? 'HIT' : 'MISS');
@@ -1214,6 +1241,8 @@ const handleMultiHazardAnalysis = async (req: Request, res: Response): Promise<v
   } catch (err: any) {
     console.error(`[handleMultiHazardAnalysis Error]`, err);
     res.status(500).json({ detail: `Multi-hazard analysis failed: ${err.message || err}` });
+  } finally {
+    lease.release();
   }
 };
 
@@ -1523,6 +1552,64 @@ app.get(['/city/:cityId/roads/search', '/api/cities/:cityId/roads/search'], asyn
     query,
     total_matches: results.length,
     results
+  });
+});
+
+// ── 12B. Universal Live Road Search Suggestions (Stage 1D) ─────────────────
+app.get(['/city/:cityId/roads/suggestions', '/api/cities/:cityId/roads/suggestions', '/cities/:cityId/roads/suggestions'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const query = String(req.query.q || req.query.query || '').trim();
+
+  if (!cityId) {
+    res.status(400).json({ error: 'Missing city_id' });
+    return;
+  }
+
+  const cityEntry = CityRegistry.getCity(cityId);
+  if (!cityEntry) {
+    res.status(404).json({ error: `City '${cityId}' not found in registry.` });
+    return;
+  }
+
+  // Section 17: For zero characters, do not load arbitrary roads. Return empty without building index.
+  if (!query) {
+    res.json({
+      status: 'SUCCESS',
+      city_id: cityId,
+      query: '',
+      total_suggestions: 0,
+      suggestions: []
+    });
+    return;
+  }
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot) {
+    snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  }
+
+  if (!snapshot || !snapshot.edges) {
+    res.status(404).json({ error: `No road network available for city '${cityId}'.` });
+    return;
+  }
+
+  const index = CityRoadSearchIndex.getOrBuildIndex(
+    cityId,
+    snapshot.version || '4.0.0-snapshot',
+    snapshot.edges,
+    snapshot.nodes
+  );
+  const limit = Math.max(1, Math.min(Number(req.query.limit) || 8, 20));
+  const suggestions = index.getSuggestions(query, limit);
+
+  res.json({
+    status: 'SUCCESS',
+    city_id: cityId,
+    city_name: snapshot.city_name,
+    snapshot_version: snapshot.version || '4.0.0-snapshot',
+    query,
+    total_suggestions: suggestions.length,
+    suggestions
   });
 });
 

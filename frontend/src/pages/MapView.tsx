@@ -141,7 +141,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [roadSearchQuery, setRoadSearchQuery] = useState('');
   const [roadSearchResults, setRoadSearchResults] = useState<any[]>([]);
   const [roadSearching, setRoadSearching] = useState(false);
+  const [roadSuggestions, setRoadSuggestions] = useState<any[]>([]);
+  const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState<number>(-1);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const roadSearchTimeoutRef = useRef<any>(null);
+  const suggestionAbortRef = useRef<AbortController | null>(null);
+  const suggestionSequenceRef = useRef<number>(0);
   const [recommendedBudget, setRecommendedBudget] = useState<any | null>(null);
   const [budgetReportData, setBudgetReportData] = useState<any | null>(null);
   const [targetRiskFilter, setTargetRiskFilter] = useState<number>(20);
@@ -331,35 +337,125 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     showToast(`📍 ${res.name} — ${res.source} · ${(res.confidence * 100).toFixed(0)}% confidence`, 'success');
   };
 
-  // ── Stage 9.5 Road Search Handlers ─────────────────────────────────────────
+  // ── Stage 1D Road Search & Autocomplete Handlers ───────────────────────────
   const handleRoadSearchInput = (val: string) => {
     setRoadSearchQuery(val);
     if (roadSearchTimeoutRef.current) clearTimeout(roadSearchTimeoutRef.current);
-    if (!val || val.trim().length < 1) {
+    if (suggestionAbortRef.current) {
+      suggestionAbortRef.current.abort();
+      suggestionAbortRef.current = null;
+    }
+
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.length < 1) {
+      setRoadSuggestions([]);
+      setShowSuggestions(false);
+      setSelectedSuggestionIndex(-1);
       setRoadSearchResults([]);
       setRoadSearching(false);
+      setIsSuggesting(false);
       return;
     }
-    setRoadSearching(true);
+
+    setIsSuggesting(true);
+    const seq = ++suggestionSequenceRef.current;
+    const abortController = new AbortController();
+    suggestionAbortRef.current = abortController;
+
     roadSearchTimeoutRef.current = setTimeout(async () => {
       try {
-        const resp = await axios.get(`${API}/city/${cityId}/roads/search`, {
-          params: { q: val.trim(), limit: 15 },
-          timeout: 6000
+        const resp = await axios.get(`${API}/city/${cityId}/roads/suggestions`, {
+          params: { q: trimmed, limit: 8 },
+          signal: abortController.signal,
+          timeout: 4000
         });
-        if (Array.isArray(resp.data?.results)) {
-          setRoadSearchResults(resp.data.results);
-        } else if (resp.data?.status === 'SUCCESS' && Array.isArray(resp.data.results)) {
-          setRoadSearchResults(resp.data.results);
-        } else {
-          setRoadSearchResults([]);
+        if (seq === suggestionSequenceRef.current) {
+          const sugs = Array.isArray(resp.data?.suggestions) ? resp.data.suggestions : [];
+          setRoadSuggestions(sugs);
+          setShowSuggestions(sugs.length > 0);
+          setSelectedSuggestionIndex(-1);
         }
-      } catch {
-        setRoadSearchResults([]);
+      } catch (err: any) {
+        if (axios.isCancel(err) || err.name === 'CanceledError' || err.name === 'AbortError') return;
+        if (seq === suggestionSequenceRef.current) {
+          setRoadSuggestions([]);
+          setShowSuggestions(false);
+        }
       } finally {
-        setRoadSearching(false);
+        if (seq === suggestionSequenceRef.current) {
+          setIsSuggesting(false);
+        }
       }
-    }, 200);
+    }, 150);
+  };
+
+  const handleExecuteRoadSearch = async (queryToSearch: string) => {
+    const q = (queryToSearch || roadSearchQuery).trim();
+    if (!q) return;
+    if (roadSearchTimeoutRef.current) clearTimeout(roadSearchTimeoutRef.current);
+    setShowSuggestions(false);
+    setRoadSearching(true);
+
+    try {
+      const resp = await axios.get(`${API}/city/${cityId}/roads/search`, {
+        params: { q, limit: 15 },
+        timeout: 6000
+      });
+      const results = Array.isArray(resp.data?.results) ? resp.data.results : [];
+      setRoadSearchResults(results);
+      if (results.length === 0) {
+        showToast(`No corridors matching "${q}" found in ${cityName || cityId}.`, 'error');
+      }
+    } catch {
+      setRoadSearchResults([]);
+      showToast(`Search failed for "${q}".`, 'error');
+    } finally {
+      setRoadSearching(false);
+    }
+  };
+
+  const handleSelectSuggestion = (sug: any) => {
+    const rName = sug.road_name || 'Unnamed Road';
+    setRoadSearchQuery(rName);
+    setShowSuggestions(false);
+    setSelectedSuggestionIndex(-1);
+    handleExecuteRoadSearch(rName);
+  };
+
+  const handleRoadSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (showSuggestions && roadSuggestions.length > 0) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedSuggestionIndex(prev => (prev + 1) % roadSuggestions.length);
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedSuggestionIndex(prev => (prev <= 0 ? roadSuggestions.length - 1 : prev - 1));
+        return;
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setShowSuggestions(false);
+        setRoadSearchResults([]);
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (selectedSuggestionIndex >= 0 && selectedSuggestionIndex < roadSuggestions.length) {
+          handleSelectSuggestion(roadSuggestions[selectedSuggestionIndex]);
+        } else {
+          handleExecuteRoadSearch(roadSearchQuery);
+        }
+        return;
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      handleExecuteRoadSearch(roadSearchQuery);
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+      setRoadSearchResults([]);
+    }
   };
 
   const handleSelectRoadSearchResult = (item: any) => {
@@ -657,6 +753,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setRoadSearchQuery('');
     setRoadSearchResults([]);
     setRoadSearching(false);
+    setRoadSuggestions([]);
+    setShowSuggestions(false);
+    setSelectedSuggestionIndex(-1);
+    setIsSuggesting(false);
+    if (suggestionAbortRef.current) {
+      suggestionAbortRef.current.abort();
+      suggestionAbortRef.current = null;
+    }
   }, []);
 
   // ── Auto-evaluate Budget Recommendation on City/Hazard Change ─────────────
@@ -1934,7 +2038,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     <div style={{ position: 'relative', zIndex: 2, width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', background: '#030810' }}>
 
       {/* ── TOP NAV BAR ── */}
-      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px', gap: 16, zIndex: 10, background: 'rgba(4, 8, 18, 0.92)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(0,212,255,0.18)', flexShrink: 0, boxShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px', gap: 16, zIndex: 1500, background: 'rgba(4, 8, 18, 0.92)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(0,212,255,0.18)', flexShrink: 0, boxShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
         <button
           onClick={onBack}
           style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(160,200,230,0.8)', padding: '6px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 600, transition: 'all 0.2s', fontFamily: 'Space Grotesk' }}
@@ -1995,30 +2099,127 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               ROAD SEARCH
             </span>
             <input
+              id="road-search-input"
               type="text"
-              placeholder="Search roads by name..."
+              placeholder={`Search road in ${cityName || 'city'}...`}
               value={roadSearchQuery}
               onChange={(e) => handleRoadSearchInput(e.target.value)}
+              onKeyDown={handleRoadSearchKeyDown}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showSuggestions && roadSuggestions.length > 0}
+              aria-controls="road-search-suggestions-list"
+              aria-activedescendant={selectedSuggestionIndex >= 0 ? `road-suggestion-${selectedSuggestionIndex}` : undefined}
               style={{
                 background: 'transparent', border: 'none', outline: 'none',
                 color: '#fff', fontSize: 12, width: '100%', minWidth: 140, flex: 1, fontFamily: 'Space Grotesk',
                 letterSpacing: 0.2,
               }}
             />
+            {isSuggesting && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginRight: 4 }}>
+                <div style={{ width: 11, height: 11, border: '2px solid rgba(255,170,0,0.3)', borderTop: '2px solid #ffb830', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
+              </div>
+            )}
             {roadSearching && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <div style={{ width: 13, height: 13, border: '2px solid rgba(255,170,0,0.4)', borderTop: '2px solid #ffb830', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
               </div>
             )}
-            {roadSearchQuery && !roadSearching && (
+            {roadSearchQuery && !roadSearching && !isSuggesting && (
               <button
-                onClick={() => { setRoadSearchQuery(''); setRoadSearchResults([]); }}
+                onClick={() => { setRoadSearchQuery(''); setRoadSearchResults([]); setRoadSuggestions([]); setShowSuggestions(false); }}
                 style={{ background: 'none', border: 'none', color: 'rgba(255,200,100,0.6)', cursor: 'pointer', fontSize: 13, padding: 0, lineHeight: 1 }}
               >✕</button>
             )}
           </div>
+
+          {/* ── STAGE 1D: LIVE AUTOCOMPLETE SUGGESTIONS DROPDOWN ── */}
+          {showSuggestions && roadSuggestions.length > 0 && !roadSearching && (
+            <div
+              id="road-search-suggestions-list"
+              role="listbox"
+              aria-label="Road name suggestions"
+              className="custom-scroll"
+              style={{
+                position: 'absolute', top: '40px', left: 0, right: 0,
+                background: 'rgba(6, 14, 26, 0.98)',
+                border: '1px solid rgba(255, 170, 0, 0.55)',
+                borderRadius: 12,
+                maxHeight: 280, overflowY: 'auto', zIndex: 1200,
+                boxShadow: '0 16px 40px rgba(0,0,0,0.95), 0 0 20px rgba(255,170,0,0.18)',
+                backdropFilter: 'blur(12px)',
+              }}
+            >
+              <div style={{
+                padding: '6px 12px', borderBottom: '1px solid rgba(255,170,0,0.18)',
+                fontSize: 9.5, color: '#ffb830', fontWeight: 800, letterSpacing: 1.1,
+                textTransform: 'uppercase', display: 'flex', justifyContent: 'space-between', alignItems: 'center'
+              }}>
+                <span>💡 {roadSuggestions.length} Road Suggestion{roadSuggestions.length > 1 ? 's' : ''}</span>
+                <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 8.5 }}>Use ↑↓ arrows or click</span>
+              </div>
+              {roadSuggestions.map((sug: any, idx: number) => {
+                const isSelected = idx === selectedSuggestionIndex;
+                const rClass = sug.road_class || 'Corridor';
+                const segCount = sug.segment_count || (sug.road_ids ? sug.road_ids.length : 1);
+                return (
+                  <div
+                    key={`sug-${sug.road_name}-${idx}`}
+                    id={`road-suggestion-${idx}`}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectSuggestion(sug)}
+                    style={{
+                      padding: '8px 12px',
+                      borderBottom: idx < roadSuggestions.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      background: isSelected ? 'rgba(255, 170, 0, 0.22)' : 'transparent',
+                      transition: 'all 0.12s',
+                    }}
+                    onMouseEnter={() => setSelectedSuggestionIndex(idx)}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, overflow: 'hidden' }}>
+                      <span style={{ fontSize: 12, opacity: isSelected ? 1 : 0.7 }}>🛣️</span>
+                      <span style={{
+                        fontWeight: isSelected ? 700 : 600,
+                        fontSize: 12,
+                        color: isSelected ? '#ffb830' : '#fff',
+                        overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                        maxWidth: 200
+                      }}>
+                        {sug.road_name}
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
+                      <span style={{
+                        fontSize: 8.5, fontWeight: 700, letterSpacing: 0.4,
+                        background: 'rgba(255,170,0,0.18)', color: '#ffb830',
+                        padding: '1px 5px', borderRadius: 4, textTransform: 'uppercase'
+                      }}>
+                        {rClass}
+                      </span>
+                      {segCount > 1 && (
+                        <span style={{
+                          fontSize: 8.5, fontWeight: 600,
+                          background: 'rgba(0,255,200,0.12)', color: '#00ffd0',
+                          padding: '1px 5px', borderRadius: 4
+                        }}>
+                          {segCount} segs
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {roadSearchResults.length > 0 && (
-            <div className="custom-scroll" style={{
+            <div id="road-search-results-dropdown" className="custom-scroll" style={{
               position: 'absolute', top: '40px', left: 0, right: 0,
               background: 'rgba(5,12,22,0.98)',
               border: '1px solid rgba(255,170,0,0.45)',
