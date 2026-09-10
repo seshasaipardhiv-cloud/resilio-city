@@ -947,7 +947,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed, rainfall_mm } = req.body || {};
+  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed, rainfall_mm, max_wind_speed_kmh, wind_direction_deg, storm_surge_m, central_pressure_hpa } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
   const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
@@ -955,7 +955,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
   const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}_${rainfall_mm || 0}`;
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}_${rainfall_mm || 0}_${max_wind_speed_kmh || 0}_${storm_surge_m || 0}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -1002,7 +1002,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
         rainfall_mm: rainfall_mm !== undefined ? Number(rainfall_mm) : (activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0)),
         temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,
         pressure_hpa: 1009.5,
-        wind_speed_kmh: 18.0,
+        wind_speed_kmh: max_wind_speed_kmh !== undefined ? Number(max_wind_speed_kmh) : (hazardKey.includes('cyclone') ? 80.0 + intensityValue * 120 : 18.0),
         humidity_percent: activeCity.satellite_telemetry?.relative_humidity || 65,
         soil_moisture_index: activeCity.satellite_telemetry?.soil_moisture_0_to_7cm || 0.35,
         ground_subsidence_mm_yr: activeCity.satellite_telemetry?.insar_subsidence_rate_mm_yr || -2.5,
@@ -1011,7 +1011,11 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
         source_verification: 'SIMULATION_WORKER_POOL_PHASED_PIPELINE',
         timestamp: new Date().toISOString()
       },
-      targetRoadIds: Array.isArray(target_road_ids) ? target_road_ids : undefined
+      targetRoadIds: Array.isArray(target_road_ids) ? target_road_ids : undefined,
+      maxWindSpeedKmh: max_wind_speed_kmh !== undefined ? Number(max_wind_speed_kmh) : undefined,
+      windDirectionDeg: wind_direction_deg !== undefined ? Number(wind_direction_deg) : undefined,
+      stormSurgeM: storm_surge_m !== undefined ? Number(storm_surge_m) : undefined,
+      centralPressureHpa: central_pressure_hpa !== undefined ? Number(central_pressure_hpa) : undefined
     });
 
     // Bound deterministic simulation result cache
@@ -1049,6 +1053,10 @@ app.post(['/api/cities/:id/simulate/flood', '/cities/:id/simulate/flood'], (req:
 });
 app.post(['/api/cities/:id/simulate/earthquake', '/cities/:id/simulate/earthquake'], (req: Request, res: Response) => {
   req.body = { ...req.body, hazard: 'Earthquake' };
+  return handleDisasterSim(req, res);
+});
+app.post(['/api/cities/:id/simulate/cyclone', '/cities/:id/simulate/cyclone'], (req: Request, res: Response) => {
+  req.body = { ...req.body, hazard: 'Cyclone' };
   return handleDisasterSim(req, res);
 });
 

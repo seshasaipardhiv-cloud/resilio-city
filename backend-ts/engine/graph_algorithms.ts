@@ -99,7 +99,6 @@ export class GraphAnalyticsEngine {
 
     const visited: Set<string> = new Set();
     let components = 0;
-    const componentMembership: Map<string, number> = new Map();
     let largestComponentSize = 0;
 
     for (const nodeId of Object.keys(nodes)) {
@@ -108,9 +107,9 @@ export class GraphAnalyticsEngine {
         let size = 0;
         const queue = [nodeId];
         visited.add(nodeId);
-        while (queue.length > 0) {
-          const curr = queue.shift()!;
-          componentMembership.set(curr, components);
+        let head = 0;
+        while (head < queue.length) {
+          const curr = queue[head++]!;
           size++;
           const neighbors = adj.get(curr) || [];
           for (const n of neighbors) {
@@ -139,6 +138,9 @@ export class GraphAnalyticsEngine {
         }
       }
     });
+
+    adj.clear();
+    visited.clear();
 
     return {
       componentCount: components,

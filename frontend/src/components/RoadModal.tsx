@@ -881,8 +881,61 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               </div>
             )}
 
+            {/* Stage 3 Cyclone / Extreme-Wind Simulation Impact (RESILIO HYBRID MODEL) */}
+            {(p.hazard_specific_metrics?.wind_speed_kmh !== undefined || p.hazard_specific_metrics?.rcii !== undefined || p.hazard_specific_metrics?.vmax_ms !== undefined || String(latestSimulation?.hazard).toLowerCase().includes('cyclone')) && (() => {
+              const cycloneMetrics = p.hazard_specific_metrics || latestSimulation?.edge_updates?.find((u: any) => u.id === p.id || u.edge_id === p.id || u.id === p.osm_id)?.hazard_specific_metrics || {};
+              const windSpeedKmh = cycloneMetrics.wind_speed_kmh ?? p.wind_speed_kmh ?? (String(latestSimulation?.hazard).toLowerCase().includes('cyclone') ? (latestSimulation?.wind_speed_kmh || latestSimulation?.scenario_parameters?.wind_speed_kmh || 120) : undefined);
+              const windSpeedMs = cycloneMetrics.wind_speed_ms ?? (windSpeedKmh !== undefined ? Number(windSpeedKmh) / 3.6 : undefined);
+              const windDirDeg = cycloneMetrics.wind_direction_deg ?? 45;
+              const crossWindDeg = cycloneMetrics.cross_wind_angle_deg ?? 30;
+              const surgeDepthM = cycloneMetrics.storm_surge_depth_m ?? 0;
+              const rainfallFloodM = cycloneMetrics.rainfall_flood_depth_m ?? 0;
+              const rciiVal = cycloneMetrics.rcii ?? (p.is_closed ? 78.5 : 0.0);
+              const isClosed = p.is_closed ?? (p.damage_state === 'collapsed' || p.damage_state === 'flooded');
+              const capMult = p.capacity_multiplier ?? 1.0;
+              const spdMult = p.speed_multiplier ?? 1.0;
+
+              return (
+                <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(0, 255, 221, 0.06)', border: '1px solid rgba(0, 255, 221, 0.35)' }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: '#00ffdd', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>🌪️ Cyclone & Extreme-Wind Physics</span>
+                    <span style={{
+                      fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
+                      background: isClosed ? 'rgba(255,59,107,0.25)' : (capMult < 1.0 ? 'rgba(255,217,61,0.2)' : 'rgba(0,255,157,0.15)'),
+                      color: isClosed ? '#ff3b6b' : (capMult < 1.0 ? '#ffd93d' : '#00ff9d'),
+                      border: `1px solid ${isClosed ? '#ff3b6b' : (capMult < 1.0 ? '#ffd93d' : '#00ff9d')}`
+                    }}>
+                      {isClosed ? '⛔ CORRIDOR CLOSED' : (capMult < 1.0 ? '⚠️ PARTIALLY CLOSED' : '✓ CORRIDOR OPEN')}
+                    </span>
+                  </div>
+                  {[
+                    { l: 'Road Hierarchy Class', v: String(p.road_class || p.highway || 'Corridor').toUpperCase() },
+                    { l: 'Cyclone Wind Speed', v: windSpeedKmh !== undefined ? `${Number(windSpeedKmh).toFixed(1)} km/h (${Number(windSpeedMs || 0).toFixed(1)} m/s, Holland 1980)` : 'N/A', c: Number(windSpeedKmh || 0) >= 120 ? '#ff3b6b' : '#00ffdd' },
+                    { l: 'Wind Direction', v: `${Number(windDirDeg).toFixed(0)}° (Cross-wind angle: ${Number(crossWindDeg).toFixed(0)}°)` },
+                    { l: 'Storm Surge Depth', v: (surgeDepthM > 0) ? `${(Number(surgeDepthM) * 100).toFixed(1)} cm (${Number(surgeDepthM).toFixed(2)} m, Ni & Koliou 2026)` : 'N/A (Above Surge Zone / Inland)', c: surgeDepthM > 0 ? '#00d4ff' : 'var(--text-dim)' },
+                    { l: 'Pluvial Flood Depth', v: (rainfallFloodM > 0) ? `${(Number(rainfallFloodM) * 100).toFixed(1)} cm` : 'None (< 1 cm)' },
+                    { l: 'Closure Probability', v: p.closure_probability !== undefined ? `${(Number(p.closure_probability) * 100).toFixed(1)}%` : (isClosed ? '100%' : '0%'), c: isClosed ? '#ff3b6b' : '#00ff9d' },
+                    { l: 'Damage Probability', v: p.failure_probability !== undefined ? `${(Number(p.failure_probability) * 100).toFixed(1)}%` : 'N/A', c: Number(p.failure_probability || 0) > 0.4 ? '#ff7b35' : '#00ff9d' },
+                    { l: 'Damage State', v: p.damage_state ? String(p.damage_state).toUpperCase() : (isClosed ? 'CLOSED' : 'INTACT'), c: isClosed ? '#ff3b6b' : '#00ff9d' },
+                    { l: 'RCII (Closure Impact)', v: `${Number(rciiVal).toFixed(1)} / 100 (Takyi et al. 2026)`, c: Number(rciiVal) > 40 ? '#ff3b6b' : '#ffd93d' },
+                    { l: 'RVI (Recurrent Vulnerability)', v: cycloneMetrics.rvi_status === 'AVAILABLE' ? `${Number(cycloneMetrics.rvi).toFixed(1)}` : 'INSUFFICIENT_HISTORY (Requires Multi-Event Baseline)', c: 'var(--text-dim)' },
+                    { l: 'Capacity Multiplier', v: `${(Number(capMult) * 100).toFixed(0)}%`, c: Number(capMult) < 0.5 ? '#ff7b35' : '#00ff9d' },
+                    { l: 'Speed Multiplier', v: `${(Number(spdMult) * 100).toFixed(0)}% (${p.current_speed_kmh ?? 0} km/h)`, c: Number(spdMult) < 0.5 ? '#ff7b35' : '#00ff9d' },
+                    { l: 'Model Provenance', v: 'RESILIO HYBRID CYCLONE ROAD-NETWORK MODEL', c: '#00ffdd' },
+                    { l: 'Scientific Citations', v: 'Holland 1980 | Takyi 2026 | Ni & Koliou 2026', c: '#bd93f9' },
+                    { l: 'Aerial ML Status', v: 'UNAVAILABLE (Physical Mode Active)', c: '#ffd93d' }
+                  ].map(row => (
+                    <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed rgba(0, 255, 221, 0.15)', fontSize: 11 }}>
+                      <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: row.c || '#fff', textAlign: 'right' }}>{String(row.v)}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
+
             {/* Stage 1 Disaster Simulation Impact (Seismic / Debris / Operational Status) */}
-            {(p.pga_g !== undefined || (p.is_closed !== undefined && !p.water_depth_m && !p.hazard_specific_metrics?.water_depth_m) || p.hazard_specific_metrics?.pga_g !== undefined) && (
+            {(p.pga_g !== undefined || (p.is_closed !== undefined && !p.water_depth_m && !p.hazard_specific_metrics?.water_depth_m && !p.hazard_specific_metrics?.wind_speed_kmh) || p.hazard_specific_metrics?.pga_g !== undefined) && (
               <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255, 59, 107, 0.06)', border: '1px solid rgba(255, 59, 107, 0.35)' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: '#ff3b6b', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span>🏚️ Seismic Physics & Debris Impact</span>

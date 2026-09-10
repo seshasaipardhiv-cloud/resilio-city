@@ -74,6 +74,7 @@ export interface PhysicalHazardIntensity {
  */
 export interface SimulationProvenance {
   modelId: string;
+  model_name?: string | undefined;
   modelVersion: string;
   hazardModel: string;
   fragilityModel: string;

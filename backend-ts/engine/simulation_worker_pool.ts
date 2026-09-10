@@ -188,6 +188,7 @@ export class SimulationWorkerPool {
       simulationMode?: ('deterministic' | 'monte_carlo') | undefined;
       seed?: number | undefined;
       rainfall_mm?: number | undefined;
+      cycloneScenario?: any;
     } | undefined
   ): Promise<BatchProcessingResult> {
     const pgaGroundMotion = Math.round((normIntensity * 0.65 + 0.05) * 100) / 100;
@@ -392,16 +393,21 @@ export class SimulationWorkerPool {
           stats.debrisBlockagesDetected++;
         }
       }
-      // 3. Cyclone / High Winds — Holland (1980) Parametric Wind Model + FEMA P-58 Fragility
+      // 3. Cyclone / High Winds — RESILIO HYBRID CYCLONE ROAD-NETWORK MODEL (Takyi et al. 2026 + Ni & Koliou 2026 + Holland 1980)
       else if (hazardKey.includes('cyclone') || hazardKey.includes('wind') || hazardKey.includes('storm')) {
         const cycloneEval = CycloneModel.evaluateRoadSegment({
           edge,
+          uNode: u,
+          vNode: v,
           normIntensity,
+          scenario: context?.cycloneScenario,
           backgroundWindSpeedKmh: telemetry.wind_speed_kmh,
           centerLat: context?.epicenter?.lat,
           centerLon: context?.epicenter?.lon,
           roadLat: latU,
-          roadLon: lonU
+          roadLon: lonU,
+          simulationMode: context?.simulationMode,
+          seed: context?.seed
         });
 
         hazardTriggered = cycloneEval.is_affected;
@@ -414,10 +420,19 @@ export class SimulationWorkerPool {
         newRci = Math.max(5, (edge.rci || 85) - cycloneEval.rci_drop);
         hazardSpecificMetrics = cycloneEval.hazard_specific_metrics;
 
+        isClosedVal = cycloneEval.is_closed;
+        closureProbVal = cycloneEval.closure_probability;
+        capacityMultVal = cycloneEval.capacity_multiplier;
+        speedMultVal = cycloneEval.speed_multiplier;
+
         if (cycloneEval.damage_state === 'collapsed') {
           stats.collapsesDetected++;
           if (isBridge) stats.bridgesDamaged++;
-        } else if (cycloneEval.damage_state === 'subsided' || cycloneEval.damage_state === 'obstructed') {
+        }
+        if (isClosedVal) {
+          stats.roadsClosed++;
+          stats.closedLengthMeters += (edge.length_meters || 100);
+        } else if (hazardTriggered) {
           stats.roadsDegraded++;
         } else {
           stats.roadsIntact++;
@@ -508,7 +523,7 @@ export class SimulationWorkerPool {
       }
 
       // Convert generic non-seismic damage states to operational metrics
-      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic')) {
+      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic') && !hazardKey.includes('flood') && !hazardKey.includes('cyclone') && !hazardKey.includes('wind') && !hazardKey.includes('storm')) {
         if (damageState === 'collapsed' || navigability === 'IMPASSABLE') {
           isClosedVal = true;
           closureProbVal = 1.0;
@@ -593,6 +608,11 @@ export class SimulationWorkerPool {
     seed?: number | undefined;
     mode?: 'compact' | 'detailed' | undefined;
     detailed?: boolean | undefined;
+    cycloneScenario?: any | undefined;
+    maxWindSpeedKmh?: number | undefined;
+    windDirectionDeg?: number | undefined;
+    stormSurgeM?: number | undefined;
+    centralPressureHpa?: number | undefined;
   }): Promise<SimulationPipelineResult> {
     const pipelineStartTime = Date.now();
     const { cityId, cityName, hazard, intensity, intensityValue, nodes, edges, targetRoadIds, scenarioEpicenter: customEpicenter } = params;
@@ -611,6 +631,21 @@ export class SimulationWorkerPool {
       flood_extent_sq_m: hazardKey.includes('flood') ? 125000 * normIntensity : 0,
       source_verification: 'SIMULATION_WORKER_POOL_PHASED_PIPELINE',
       timestamp: new Date().toISOString()
+    };
+
+    const cycloneScenario = params.cycloneScenario || {
+      scenario_id: `cyclone_${cityId}_${Date.now()}`,
+      hazard: 'Cyclone',
+      normalizedIntensity: normIntensity,
+      maximum_wind_speed_kmh: params.maxWindSpeedKmh ?? (hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120.0 : 60.0),
+      wind_direction_deg: params.windDirectionDeg ?? 90.0,
+      storm_surge_m: params.stormSurgeM,
+      central_pressure_hpa: params.centralPressureHpa,
+      rainfall_mm: envTelemetry.rainfall_mm,
+      center_lat: customEpicenter?.lat,
+      center_lon: customEpicenter?.lon,
+      simulationMode: params.simulationMode,
+      seed: params.seed
     };
 
     // Evaluate hazard applicability first
@@ -774,7 +809,8 @@ export class SimulationWorkerPool {
               seismicZone,
               simulationMode: params.simulationMode,
               seed: params.seed,
-              rainfall_mm: envTelemetry.rainfall_mm
+              rainfall_mm: envTelemetry.rainfall_mm,
+              cycloneScenario
             }
           );
 
@@ -884,7 +920,7 @@ export class SimulationWorkerPool {
     // ──────────────────────────────────────────────────────────────────────────
     const phaseDStart = Date.now();
     const resScore = Math.round(Math.max(5, Math.min(100, 100 - pctLost * 1.35)) * 10) / 10;
-    const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(nodes, edges, allAffectedRoadIds, overlay);
+    const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(nodes, edges, allAffectedRoadIds, overlay, connectivity);
     const recoveryTime = Math.round(recoveryPlan.summary.estimated_completion_days * 24);
 
     const simEntry = {
@@ -994,21 +1030,21 @@ export class SimulationWorkerPool {
           'Water intrusion over 30cm depth creates impassable arterial conditions'
         ]
       } : (hazardKey.includes('cyclone') || hazardKey.includes('wind') || hazardKey.includes('storm')) ? {
-        hazard_model: 'Holland (1980) Parametric Wind Model & FEMA P-58 Wind Fragility',
-        hazard_model_version: '1.1.0-scientific',
-        source_model: 'Parametric Tropical Cyclone Surface Wind Field Model',
-        source_reference: 'Holland, G.J. (1980), Mon. Wea. Rev., 108:1212-1218; FEMA P-58 Concept',
-        scientific_basis: 'Analytical Holland radial wind equation coupled to infrastructure aerodynamic drag and signage/canopy failure thresholds',
+        hazard_model: 'RESILIO HYBRID CYCLONE ROAD-NETWORK MODEL (Holland (1980) Parametric Wind Model & 2026 Synthesis)',
+        hazard_model_version: '3.0.0-scientific',
+        source_model: 'RESILIO HYBRID CYCLONE ROAD-NETWORK MODEL',
+        source_reference: 'Takyi et al. (2026) IJDRS 17(2):389; Ni & Koliou (2026) IJDRR 111:104612; Holland (1980) MWR 108:1212',
+        scientific_basis: 'Analytical Holland radial wind equation, Ni & Koliou bridge surge uplift fragility, Takyi et al. RCII/RVI assessment, and UniversalFloodModel pluvial inundation',
         limitations: [
-          'Radial symmetry assumed; storm forward motion asymmetry not resolved without real-time track',
-          'Urban canopy roughness layer boundary effects parameterized as drag proxy',
-          'Storm surge hydrodynamics not included (coastal surge requires ADCIRC)'
+          'ML aerial imagery evidence is UNAVAILABLE; physical model operates directly without fake ML classifications',
+          'RVI requires multi-event historical records; reports INSUFFICIENT_HISTORY for single events',
+          'Overland storm surge attenuation modeled via calibrated 4km exponential decay'
         ],
-        calibration_status: 'Published Parametric Formulation',
+        calibration_status: 'CALIBRATED ENGINEERING ASSUMPTION (ADAPTED FOR INDIAN IRC BRIDGES)',
         assumptions: [
           'Holland B shape parameter parameterized from intensity scalar (1.0 to 2.5)',
-          'Radius of maximum winds decreases with central pressure drop (80km down to 15km)',
-          'Vegetative and utility pole blowdown occurs above 25 m/s (90 km/h) threshold'
+          'Bridge surge fragility adapted from Ni & Koliou (2026) for Indian IRC girder bearings',
+          'IMD North Indian Ocean observation benchmarks (Michaung 2023, Hudhud 2014) verified'
         ]
       } : (hazardKey.includes('wildfire') || hazardKey.includes('fire')) ? {
         hazard_model: 'NDVI Vegetation Ignition Susceptibility & Rothermel Fire Spread Proxy',

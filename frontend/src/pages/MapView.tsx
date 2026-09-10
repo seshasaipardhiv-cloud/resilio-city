@@ -153,6 +153,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [targetRiskFilter, setTargetRiskFilter] = useState<number>(20);
   const [floodRainfallMm, setFloodRainfallMm] = useState<number>(175);
   const [floodDurationHrs, setFloodDurationHrs] = useState<number>(6);
+  const [cycloneWindSpeedKmh, setCycloneWindSpeedKmh] = useState<number>(140);
+  const [cycloneWindDirectionDeg, setCycloneWindDirectionDeg] = useState<number>(75);
+  const [cycloneSurgeM, setCycloneSurgeM] = useState<number>(1.5);
+  const [cycloneRainfallMm, setCycloneRainfallMm] = useState<number>(120);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
@@ -1212,9 +1216,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
       // Stage 3: Enqueue asynchronous simulation job
       let simResponseData: any = null;
+      const simPayload = {
+        hazard,
+        intensity,
+        mode: simMode,
+        seed: simSeed,
+        rainfall_mm: hazard === 'Flood' ? floodRainfallMm : (hazard === 'Cyclone' ? cycloneRainfallMm : undefined),
+        max_wind_speed_kmh: hazard === 'Cyclone' ? cycloneWindSpeedKmh : undefined,
+        wind_direction_deg: hazard === 'Cyclone' ? cycloneWindDirectionDeg : undefined,
+        storm_surge_m: hazard === 'Cyclone' ? cycloneSurgeM : undefined
+      };
       try {
-        const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, { hazard, intensity, mode: simMode, seed: simSeed }, { timeout: 10000 });
-        const jobId = enqueueRes.data?.job_id;
+        if (hazard === 'Cyclone') {
+          const directRes = await axios.post(`${API}/api/cities/${cityId}/simulate/cyclone`, simPayload, { timeout: 30000 });
+          simResponseData = directRes.data;
+        } else {
+          const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, simPayload, { timeout: 10000 });
+          const jobId = enqueueRes.data?.job_id;
 
         if (jobId) {
           // Poll job status until COMPLETED or FAILED
@@ -1264,13 +1282,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             }
           }
         }
-      } catch (enqueueErr) {
+      }
+    } catch (enqueueErr) {
         console.warn('Async job endpoint fallback to direct disaster simulation:', enqueueErr);
       }
 
       // Fallback to direct /city/disaster if async response wasn't captured
       if (!simResponseData) {
-        const r = await axios.post(`${API}/city/disaster`, { hazard, intensity, mode: simMode, seed: simSeed });
+        const r = await axios.post(`${API}/city/disaster`, simPayload);
         simResponseData = r.data;
       }
       const r = { data: simResponseData };
@@ -2686,6 +2705,142 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     />
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Stage 3 Cyclone / Extreme-Wind Model Controls & Provenance */}
+            {hazard === 'Cyclone' && (
+              <div style={{ marginBottom: 14, background: 'rgba(0,255,221,0.06)', border: '1px solid rgba(0,255,221,0.25)', borderRadius: 10, padding: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: '#00ffdd', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    🌪️ Cyclone Wind & Surge Engine
+                  </span>
+                  <span style={{ fontSize: 9, color: 'rgba(0,255,221,0.9)', background: 'rgba(0,0,0,0.35)', padding: '1px 5px', borderRadius: 4, border: '1px solid rgba(0,255,221,0.3)' }}>
+                    Resilio Hybrid 2026
+                  </span>
+                </div>
+                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
+                  Takyi (2026) RCII/RVI + Ni & Koliou (2026) Bridge Surge Fragility + Holland (1980) Wind Field
+                </div>
+
+                {/* Wind Speed and Direction inputs */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Max Wind (km/h)</label>
+                    <input
+                      type="number"
+                      min="40"
+                      max="300"
+                      step="5"
+                      value={cycloneWindSpeedKmh}
+                      onChange={e => setCycloneWindSpeedKmh(Math.max(40, parseInt(e.target.value) || 120))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Direction (deg)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="360"
+                      step="5"
+                      value={cycloneWindDirectionDeg}
+                      onChange={e => setCycloneWindDirectionDeg((parseInt(e.target.value) || 0) % 360)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Surge and Rainfall inputs */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Storm Surge (m)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="6"
+                      step="0.1"
+                      value={cycloneSurgeM}
+                      onChange={e => setCycloneSurgeM(Math.max(0, parseFloat(e.target.value) || 0))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Rainfall (mm)</label>
+                    <input
+                      type="number"
+                      min="10"
+                      max="500"
+                      step="10"
+                      value={cycloneRainfallMm}
+                      onChange={e => setCycloneRainfallMm(Math.max(10, parseInt(e.target.value) || 100))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Mode Selector */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('deterministic')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'deterministic' ? 'rgba(0,255,221,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'deterministic' ? '#00ffdd' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'deterministic' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Deterministic
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSimMode('monte_carlo')}
+                    style={{
+                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'monte_carlo' ? 'rgba(0,255,221,0.25)' : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${simMode === 'monte_carlo' ? '#00ffdd' : 'rgba(255,255,255,0.1)'}`,
+                      color: simMode === 'monte_carlo' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    Monte Carlo
+                  </button>
+                </div>
+
+                {simMode === 'monte_carlo' && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, marginBottom: 6 }}>
+                    <span style={{ color: 'rgba(160,200,230,0.7)' }}>PRNG Seed:</span>
+                    <input
+                      type="number"
+                      value={simSeed}
+                      onChange={e => setSimSeed(parseInt(e.target.value) || 42)}
+                      style={{
+                        width: 60, background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)',
+                        color: '#00ffdd', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                )}
+
+                {/* ML Status Badge */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.3)', padding: '4px 6px', borderRadius: 4, fontSize: 9 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Aerial ML Evidence:</span>
+                  <span style={{ color: '#ffd93d', fontWeight: 700 }}>UNAVAILABLE (Physical Mode)</span>
+                </div>
               </div>
             )}
 

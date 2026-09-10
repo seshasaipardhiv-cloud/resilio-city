@@ -12,7 +12,8 @@ export class RecoveryRecommendationEngine {
     nodes: Record<string, GraphNode>,
     edges: GraphEdge[],
     affectedEdgeIds: string[],
-    overlay?: ScenarioGraphOverlay
+    overlay?: ScenarioGraphOverlay,
+    cachedConnectivity?: { componentCount: number; isolatedHospitals: string[]; fragmentationRatio: number }
   ): {
     summary: {
       total_estimated_cost_inr: number;
@@ -29,35 +30,32 @@ export class RecoveryRecommendationEngine {
     let totalManpower = 0;
     let maxHours = 0;
 
-    // Perform structural network connectivity analysis
-    const connectivity = GraphAnalyticsEngine.analyzeConnectivity(nodes, edges, overlay);
+    // Reuse cached connectivity from Phase C if provided, otherwise perform analysis
+    const connectivity = cachedConnectivity || GraphAnalyticsEngine.analyzeConnectivity(nodes, edges, overlay);
     const emergencyStatus = connectivity.isolatedHospitals.length === 0 && connectivity.fragmentationRatio < 15
       ? "FULLY_ACCESSIBLE"
       : connectivity.fragmentationRatio < 50
       ? "PARTIALLY_RESTRICTED"
       : "CRITICAL_ISOLATION_DETECTED";
 
-    // Filter and order critical damaged road components
-    let damagedEdges: GraphEdge[];
+    // Filter and order critical damaged road components without allocating massive intermediate Maps
+    const damagedEdges: GraphEdge[] = [];
+    const maxCandidates = 500;
     if (overlay && overlay.getChangedCount() > 0) {
-      const edgeMap = new Map<string, GraphEdge>();
-      edges.forEach(e => {
-        if (affectedSet.has(e.id) || overlay.has(e.id)) {
-          edgeMap.set(e.id, e);
-        }
-      });
-      damagedEdges = [];
-      for (const edgeId of overlay.getChangedEdgeIds()) {
-        const base = edgeMap.get(edgeId);
-        if (base) {
-          const effective = overlay.resolveEffectiveEdge(base);
-          if (affectedSet.has(effective.id) || effective.damage_state !== 'none' || (effective.rci || 80) < 45) {
-            damagedEdges.push(effective);
-          }
+      for (const e of edges) {
+        const delta = overlay.getEdgeState(e.id);
+        if (delta && (delta.is_closed || delta.damage_state !== 'none' || delta.rci < 45)) {
+          damagedEdges.push(overlay.resolveEffectiveEdge(e));
+          if (damagedEdges.length >= maxCandidates) break;
         }
       }
     } else {
-      damagedEdges = edges.filter((e) => affectedSet.has(e.id) || e.damage_state !== 'none' || (e.rci || 80) < 45);
+      for (const e of edges) {
+        if (affectedSet.has(e.id) || e.damage_state !== 'none' || (e.rci || 80) < 45) {
+          damagedEdges.push(e);
+          if (damagedEdges.length >= maxCandidates) break;
+        }
+      }
     }
     const sortedDamaged = GraphAnalyticsEngine.rankCriticalRoads(damagedEdges);
 
