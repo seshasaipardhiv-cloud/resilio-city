@@ -63,13 +63,13 @@ export class RoadNameResolver {
     { field: 'gov_road_name', source: 'GOVERNMENT', lang: 'official', confidence: 0.95 },
     { field: 'pwd_name', source: 'GOVERNMENT', lang: 'official', confidence: 0.95 },
 
-    // 3. OSM English / Primary name
-    { field: 'name:en', source: 'OSM', lang: 'en', confidence: 0.92 },
-    { field: 'int_name', source: 'OSM', lang: 'en', confidence: 0.90 },
-    { field: 'name', source: 'OSM', confidence: 0.90 },
-    { field: 'road_name', source: 'OSM', confidence: 0.90 },
+    // 3. OSM Primary name (tags.name)
+    { field: 'name', source: 'OSM', confidence: 0.92 },
+    { field: 'road_name', source: 'OSM', confidence: 0.92 },
 
-    // 4. OSM localized names (Indian official languages)
+    // 4. OSM localized names (Indian official languages + English)
+    { field: 'name:en', source: 'OSM', lang: 'en', confidence: 0.90 },
+    { field: 'int_name', source: 'OSM', lang: 'en', confidence: 0.89 },
     { field: 'name:hi', source: 'OSM', lang: 'hi', confidence: 0.88 },
     { field: 'name:te', source: 'OSM', lang: 'te', confidence: 0.88 },
     { field: 'name:ta', source: 'OSM', lang: 'ta', confidence: 0.88 },
@@ -91,6 +91,14 @@ export class RoadNameResolver {
     { field: 'alt_name', source: 'OSM', confidence: 0.75 },
     { field: 'loc_name', source: 'OSM', confidence: 0.70 }
   ];
+
+  /**
+   * Check whether Google Maps Platform Provider is configured
+   */
+  public static isGoogleProviderConfigured(): boolean {
+    const key = process.env.GOOGLE_MAPS_API_KEY || process.env.VITE_GOOGLE_MAPS_API_KEY;
+    return typeof key === 'string' && key.trim().length > 0;
+  }
 
   /**
    * Generic name cleaner:

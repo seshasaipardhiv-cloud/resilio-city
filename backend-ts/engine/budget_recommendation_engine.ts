@@ -95,7 +95,7 @@ export interface EvaluatedCorridorCandidate {
   expected_rci_gain: number;
   risk_reduction: number;
   utilization_score: number;
-  utilization_source: 'OBSERVED_TRAFFIC' | 'ESTIMATED UTILIZATION / NETWORK CRITICALITY';
+  utilization_source: 'OBSERVED_TRAFFIC' | 'ESTIMATED NETWORK CRITICALITY';
   traffic_volume_vph?: number | undefined;
   emergency_access_score: number;
   alternative_scarcity: number;
@@ -142,8 +142,11 @@ export interface NetworkBudgetRecommendation {
     id: string;
     road_name: string;
     priority_score: number;
+    risk_failure_prob: number;
     repair_cost_inr: number;
     repair_cost_cr: number;
+    expected_risk_reduction: number;
+    expected_resilience_benefit: number;
     why_ranked: string;
   }>;
   generated_at: string;
@@ -232,8 +235,11 @@ export class BudgetRecommendationEngine {
       id: c.id,
       road_name: c.road_name,
       priority_score: c.priority_score,
+      risk_failure_prob: c.failure_probability,
       repair_cost_inr: c.repair_cost_inr,
       repair_cost_cr: Number((c.repair_cost_inr / 1e7).toFixed(4)),
+      expected_risk_reduction: c.risk_reduction,
+      expected_resilience_benefit: c.expected_rci_gain,
       why_ranked: c.why_ranked
     }));
 
@@ -301,8 +307,8 @@ export class BudgetRecommendationEngine {
 
       // Traffic utilization: Check if observed traffic exists
       let utilScore = 0.30;
-      let utilSource: 'OBSERVED_TRAFFIC' | 'ESTIMATED UTILIZATION / NETWORK CRITICALITY' =
-        'ESTIMATED UTILIZATION / NETWORK CRITICALITY';
+      let utilSource: 'OBSERVED_TRAFFIC' | 'ESTIMATED NETWORK CRITICALITY' =
+        'ESTIMATED NETWORK CRITICALITY';
       let trafficVph = e.traffic_volume_vph;
 
       if (typeof trafficVph === 'number' && trafficVph > 0) {
@@ -591,8 +597,8 @@ export class BudgetRecommendationEngine {
       critical_arterials_count: arterialsCount,
       bridges_culverts_count: bridgesCount,
       local_streets_count: localCount,
-      definition: 'Minimum budget to repair all disaster-damaged, impassable, and high-risk corridors (P_fail >= 0.30 or RCI <= 65 or damage != none).',
-      explanation: `Complete disaster restoration across ${disasterAffected.length} eligible corridors requires an estimated ₹${totalCostCr} Cr to return the municipal network to 100% operational serviceability.`
+      definition: 'Total capital investment required to repair and rehabilitate 100% of modeled disaster-damaged, impassable, and high-risk corridors back to intact baseline condition. (Note: Residual risk is restored to intact network baseline; disaster science dictates inherent environmental and seismic risk never reaches absolute zero).',
+      explanation: `Complete disaster restoration across ${disasterAffected.length} eligible corridors requires an estimated ₹${totalCostCr} Cr to return all damaged corridors to baseline operational serviceability without claiming inherent hazards can be reduced to absolute zero.`
     };
   }
 

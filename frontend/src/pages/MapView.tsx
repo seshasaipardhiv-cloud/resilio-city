@@ -347,7 +347,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           params: { q: val.trim(), limit: 15 },
           timeout: 6000
         });
-        if (resp.data?.status === 'SUCCESS' && Array.isArray(resp.data.results)) {
+        if (Array.isArray(resp.data?.results)) {
+          setRoadSearchResults(resp.data.results);
+        } else if (resp.data?.status === 'SUCCESS' && Array.isArray(resp.data.results)) {
           setRoadSearchResults(resp.data.results);
         } else {
           setRoadSearchResults([]);
@@ -438,12 +440,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   };
 
   // ── Stage 9.5 Budget Recommendation Handlers ──────────────────────────────
-  const fetchBudgetRecommendation = useCallback(async (cId: string, currentHazard: string) => {
+  const fetchBudgetRecommendation = useCallback(async (cId: string, currentHazard: string, customTargetRisk?: number) => {
     if (!cId) return;
     try {
       setBudgetLoading(true);
+      const params: any = { hazard: currentHazard };
+      if (customTargetRisk !== undefined && customTargetRisk !== null && !isNaN(customTargetRisk)) {
+        params.target_risk = customTargetRisk;
+      }
       const res = await axios.get(`${API}/city/${cId}/budget/recommendation`, {
-        params: { hazard: currentHazard },
+        params,
         timeout: 8000
       });
       if (res.data?.status === 'SUCCESS') {
@@ -657,6 +663,19 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   useEffect(() => {
     fetchBudgetRecommendation(cityId, hazard);
   }, [cityId, hazard, fetchBudgetRecommendation]);
+
+  // ── Auto-solve Custom Target Risk via Backend Optimizer ───────────────────
+  useEffect(() => {
+    if (!cityId || !budgetReportData) return;
+    const presets = [50, 40, 30, 20, 10, 5];
+    if (presets.includes(targetRiskFilter)) return;
+    if (budgetReportData.custom_target_solution?.target_risk_pct === targetRiskFilter) return;
+
+    const timer = setTimeout(() => {
+      fetchBudgetRecommendation(cityId, hazard, targetRiskFilter);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [targetRiskFilter, cityId, hazard, budgetReportData, fetchBudgetRecommendation]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -961,7 +980,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       console.log('[STAGE 8 & 9: RENDERED ENGINE STATE]');
       console.log(`  Rendered Roads:    ${validated.validRoads.length}`);
       console.log(`  Rendered Nodes:    ${validated.nodeCount}`);
-      console.log(`  Camera Position:   [Lon: ${bounds.longitude.toFixed(4)}, Lat: ${bounds.latitude.toFixed(4)}, Zoom: ${bounds.zoom}]`);
+      console.log(`  Camera Position:   [Lon: ${(bounds?.longitude ?? validated.centerLon).toFixed(4)}, Lat: ${(bounds?.latitude ?? validated.centerLat).toFixed(4)}, Zoom: ${bounds?.zoom ?? 12.5}]`);
       console.log(`  Camera Target:     [${validated.centerLon.toFixed(4)}, ${validated.centerLat.toFixed(4)}, 0.0000]`);
       console.log('====================================================');
 
@@ -1962,7 +1981,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         })()}
 
         {/* ── 🛣️ STAGE 9.5 DEDICATED ROAD SEARCH BAR ── */}
-        <div style={{ position: 'relative', flex: 1, maxWidth: 360, margin: '0 8px' }}>
+        <div style={{ position: 'relative', flex: '1 1 280px', minWidth: 260, maxWidth: 380, margin: '0 8px', flexShrink: 0 }}>
           <div style={{
             display: 'flex', alignItems: 'center',
             background: roadSearching ? 'rgba(255,170,0,0.12)' : 'rgba(255,170,0,0.05)',
@@ -1982,7 +2001,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               onChange={(e) => handleRoadSearchInput(e.target.value)}
               style={{
                 background: 'transparent', border: 'none', outline: 'none',
-                color: '#fff', fontSize: 12, width: '100%', fontFamily: 'Space Grotesk',
+                color: '#fff', fontSize: 12, width: '100%', minWidth: 140, flex: 1, fontFamily: 'Space Grotesk',
                 letterSpacing: 0.2,
               }}
             />
@@ -2646,54 +2665,93 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 })()}
 
                 {/* 🎯 Target Residual Risk Solver (Mode B) */}
-                {budgetReportData?.target_risk_solutions && (
+                {budgetReportData && (
                   <div style={{ marginTop: 12, borderTop: '1px solid rgba(0,212,255,0.15)', paddingTop: 10 }}>
                     <div style={{ fontSize: 10, fontWeight: 800, color: '#ffb830', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 6, display: 'flex', justifyContent: 'space-between' }}>
-                      <span>🎯 Target Residual Risk Solver</span>
-                      <span style={{ fontSize: 9, color: 'rgba(255,184,48,0.7)' }}>Mode B</span>
+                      <span>🎯 TARGET RESIDUAL RISK</span>
+                      <span style={{ fontSize: 9, color: 'rgba(255,184,48,0.7)' }}>MODE B SOLVER</span>
                     </div>
 
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 3, marginBottom: 8 }}>
-                      {[50, 40, 30, 20, 10, 5].map(tgt => {
-                        const isTgtSel = targetRiskFilter === tgt;
-                        return (
-                          <button
-                            key={tgt}
-                            type="button"
-                            onClick={() => setTargetRiskFilter(tgt)}
-                            style={{
-                              padding: '4px 0', borderRadius: 5, fontSize: 9.5, fontWeight: 800,
-                              background: isTgtSel ? 'rgba(255,184,48,0.25)' : 'rgba(255,255,255,0.03)',
-                              border: `1px solid ${isTgtSel ? '#ffb830' : 'rgba(255,255,255,0.08)'}`,
-                              color: isTgtSel ? '#ffb830' : 'rgba(160,200,230,0.7)',
-                              cursor: 'pointer'
-                            }}
-                          >
-                            ≤{tgt}%
-                          </button>
-                        );
-                      })}
+                    <div style={{ display: 'flex', gap: 4, alignItems: 'center', marginBottom: 8 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 2, flex: 1 }}>
+                        {[50, 40, 30, 20, 10, 5].map(tgt => {
+                          const isTgtSel = targetRiskFilter === tgt;
+                          return (
+                            <button
+                              key={tgt}
+                              type="button"
+                              onClick={() => setTargetRiskFilter(tgt)}
+                              style={{
+                                padding: '4px 0', borderRadius: 5, fontSize: 9, fontWeight: 800,
+                                background: isTgtSel ? 'rgba(255,184,48,0.25)' : 'rgba(255,255,255,0.03)',
+                                border: `1px solid ${isTgtSel ? '#ffb830' : 'rgba(255,255,255,0.08)'}`,
+                                color: isTgtSel ? '#ffb830' : 'rgba(160,200,230,0.7)',
+                                cursor: 'pointer'
+                              }}
+                            >
+                              {tgt}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 2, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,184,48,0.3)', borderRadius: 5, padding: '2px 4px', flexShrink: 0 }}>
+                        <span style={{ fontSize: 8.5, color: 'rgba(160,200,230,0.6)' }}>Custom:</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="95"
+                          value={targetRiskFilter}
+                          onChange={e => {
+                            const v = parseFloat(e.target.value);
+                            if (!isNaN(v)) setTargetRiskFilter(Math.max(1, Math.min(95, v)));
+                          }}
+                          style={{ width: 24, background: 'transparent', border: 'none', outline: 'none', color: '#ffb830', fontSize: 9.5, fontWeight: 800, textAlign: 'right' }}
+                        />
+                        <span style={{ fontSize: 8.5, color: '#ffb830' }}>%</span>
+                      </div>
                     </div>
 
                     {(() => {
-                      const sol = budgetReportData.target_risk_solutions[`target_${targetRiskFilter}`];
-                      if (!sol) return null;
+                      const sol = budgetReportData.target_risk_solutions?.[`target_${targetRiskFilter}`] ||
+                        (budgetReportData.custom_target_solution?.target_risk_pct === targetRiskFilter ? budgetReportData.custom_target_solution : null);
+
+                      if (!sol) {
+                        return (
+                          <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,184,48,0.25)', borderRadius: 7, padding: '10px', fontSize: 10, textAlign: 'center', color: 'rgba(160,200,230,0.7)' }}>
+                            ⏳ Solving minimum budget for target risk ≤{targetRiskFilter}% via network optimizer...
+                          </div>
+                        );
+                      }
+
                       return (
-                        <div style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,184,48,0.2)', borderRadius: 7, padding: '7px 8px', fontSize: 10 }}>
+                        <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,184,48,0.25)', borderRadius: 7, padding: '8px 9px', fontSize: 10 }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Required Budget:</span>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>TARGET RISK:</span>
+                            <span style={{ color: '#ffb830', fontWeight: 800 }}>[{targetRiskFilter}%]</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Recommended Budget:</span>
                             <span style={{ color: '#00ff9d', fontWeight: 800 }}>₹{sol.recommended_budget_cr} Cr</span>
                           </div>
                           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Corridors Mitigated:</span>
-                            <span style={{ color: '#00d4ff', fontWeight: 700 }}>{sol.corridors_repaired_count} roads</span>
-                          </div>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Predicted Residual Risk:</span>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Expected Residual Risk:</span>
                             <span style={{ color: sol.is_achievable ? '#00ff9d' : '#ffd93d', fontWeight: 700 }}>
-                              {sol.predicted_residual_risk_pct}% {sol.is_achievable ? '✓' : '(limit)'}
+                              {sol.predicted_residual_risk_pct ?? sol.achieved_risk_pct}% {sol.is_achievable ? '✓' : '(limit)'}
                             </span>
                           </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Roads Improved:</span>
+                            <span style={{ color: '#00d4ff', fontWeight: 700 }}>{sol.roads_improved ?? sol.corridors_repaired_count ?? 0}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                            <span style={{ color: 'rgba(160,200,230,0.7)' }}>Network Resilience Gain:</span>
+                            <span style={{ color: '#00ff9d', fontWeight: 700 }}>+{sol.resilience_gain ?? 0} pts</span>
+                          </div>
+                          {sol.explanation && (
+                            <div style={{ fontSize: 8.5, color: 'rgba(160,200,230,0.6)', marginBottom: 5, fontStyle: 'italic' }}>
+                              {sol.explanation}
+                            </div>
+                          )}
                           {sol.warning && (
                             <div style={{ fontSize: 9, color: '#ffd93d', marginBottom: 6, lineHeight: 1.3 }}>
                               ⚠️ {sol.warning}
@@ -2702,22 +2760,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                           <button
                             type="button"
                             onClick={() => {
-                              setBudget(sol.recommended_budget_inr);
-                              setBudgetInputCr(String(sol.recommended_budget_cr));
-                              showToast(`🎯 Applied Target Risk ≤${targetRiskFilter}% Budget: ₹${sol.recommended_budget_cr} Cr`, 'info');
+                              const inr = sol.recommended_budget_inr ?? Math.round(sol.recommended_budget_cr * 1e7);
+                              const cr = String(sol.recommended_budget_cr);
+                              setBudget(inr);
+                              setBudgetInputCr(cr);
+                              showToast(`🎯 Applied Target Risk ≤${targetRiskFilter}% Recommended Budget: ₹${cr} Cr`, 'info');
                             }}
                             style={{
-                              width: '100%', padding: '5px 0',
-                              background: 'rgba(255,184,48,0.15)',
+                              width: '100%', padding: '6px 0',
+                              background: 'rgba(255,184,48,0.18)',
                               border: '1px solid #ffb830',
                               color: '#ffb830',
                               borderRadius: 6,
                               fontWeight: 800,
                               fontSize: 10,
-                              cursor: 'pointer'
+                              cursor: 'pointer',
+                              letterSpacing: 0.3
                             }}
                           >
-                            Apply Target Budget (₹{sol.recommended_budget_cr} Cr)
+                            [USE RECOMMENDED BUDGET] (₹{sol.recommended_budget_cr} Cr)
                           </button>
                         </div>
                       );
@@ -2732,34 +2793,84 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   </div>
                 )}
 
-                {/* 🛠️ Complete Disaster Recovery Budget */}
-                {budgetReportData?.complete_recovery_budget && (
-                  <div style={{ marginTop: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 7, padding: '7px 8px', fontSize: 10, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', textTransform: 'uppercase' }}>Full Disaster Recovery</div>
-                      <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
-                        ₹{budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr} Cr
-                        <span style={{ fontSize: 9, fontWeight: 500, color: 'rgba(160,200,230,0.5)', marginLeft: 4 }}>
-                          ({budgetReportData.complete_recovery_budget.eligible_damaged_corridors} corridors)
-                        </span>
-                      </div>
+                {/* 📈 Budget vs Residual Risk Frontier (Section 19) */}
+                {budgetReportData?.budget_frontier && budgetReportData.budget_frontier.length > 0 && (
+                  <div style={{ marginTop: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(0,212,255,0.15)', borderRadius: 7, padding: '7px 8px' }}>
+                    <div style={{ fontSize: 9.5, fontWeight: 800, color: '#00d4ff', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                      📈 Budget Frontier (Residual Risk Curve)
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const recInr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_inr;
-                        const recCr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr;
-                        setBudget(recInr);
-                        setBudgetInputCr(String(recCr));
-                        showToast(`🛠️ Applied Complete Disaster Recovery: ₹${recCr} Cr`, 'info');
-                      }}
-                      style={{
-                        padding: '4px 8px', background: 'rgba(0,255,157,0.12)', border: '1px solid #00ff9d',
-                        color: '#00ff9d', borderRadius: 5, fontSize: 9.5, fontWeight: 800, cursor: 'pointer'
-                      }}
-                    >
-                      Apply Full
-                    </button>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                      {budgetReportData.budget_frontier.filter((_: any, idx: number) => idx % 2 === 0 || idx === budgetReportData.budget_frontier.length - 1).slice(0, 4).map((pt: any) => (
+                        <div key={pt.budget_cr} style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 4, padding: '3px 4px', fontSize: 8.5, textAlign: 'center', border: '1px solid rgba(255,255,255,0.06)' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.6)' }}>₹{pt.budget_cr} Cr</span>
+                          <div style={{ color: '#00ff9d', fontWeight: 700 }}>➔ {pt.residual_risk_pct}%</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* 🛠️ Complete Disaster Recovery Budget (Section 14) */}
+                {budgetReportData?.complete_recovery_budget && (
+                  <div style={{ marginTop: 8, background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 7, padding: '7px 8px', fontSize: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                      <div>
+                        <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', textTransform: 'uppercase', fontWeight: 700 }}>FULL DISASTER RECOVERY BUDGET</div>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>
+                          ₹{budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr} Cr
+                          <span style={{ fontSize: 9, fontWeight: 500, color: 'rgba(160,200,230,0.5)', marginLeft: 4 }}>
+                            ({budgetReportData.complete_recovery_budget.eligible_damaged_corridors} corridors)
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const recInr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_inr;
+                          const recCr = budgetReportData.complete_recovery_budget.total_disaster_recovery_budget_cr;
+                          setBudget(recInr);
+                          setBudgetInputCr(String(recCr));
+                          showToast(`🛠️ Applied Complete Disaster Recovery: ₹${recCr} Cr`, 'info');
+                        }}
+                        style={{
+                          padding: '4px 8px', background: 'rgba(0,255,157,0.12)', border: '1px solid #00ff9d',
+                          color: '#00ff9d', borderRadius: 5, fontSize: 9.5, fontWeight: 800, cursor: 'pointer'
+                        }}
+                      >
+                        [USE FULL RECOVERY BUDGET]
+                      </button>
+                    </div>
+                    <div style={{ fontSize: 8.5, color: 'rgba(160,200,230,0.55)', lineHeight: 1.3, borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: 4 }}>
+                      ℹ️ {budgetReportData.complete_recovery_budget.definition || 'Rehabilitates 100% of modeled disaster-damaged, impassable, and high-risk corridors back to intact baseline condition without claiming inherent hazards can reach absolute zero.'}
+                    </div>
+                  </div>
+                )}
+
+                {/* 📋 Repair Candidates & Explanations (Section 18) */}
+                {budgetReportData?.top_priority_candidates && budgetReportData.top_priority_candidates.length > 0 && (
+                  <div style={{ marginTop: 8, background: 'rgba(0,0,0,0.25)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 7, padding: '7px 8px' }}>
+                    <div style={{ fontSize: 9, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', marginBottom: 5, display: 'flex', justifyContent: 'space-between' }}>
+                      <span>TOP REPAIR CANDIDATES & EXPLANATIONS</span>
+                      <span style={{ color: 'rgba(160,200,230,0.5)', fontSize: 8 }}>Priority Score</span>
+                    </div>
+                    <div style={{ maxHeight: 120, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4, paddingRight: 2 }}>
+                      {budgetReportData.top_priority_candidates.slice(0, 3).map((c: any) => (
+                        <div key={c.id} style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 5, padding: '4px 6px', fontSize: 8.5 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#fff', marginBottom: 2 }}>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>{c.road_name}</span>
+                            <span style={{ color: '#ffd93d' }}>Score: {c.priority_score}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(160,200,230,0.7)', fontSize: 8, marginBottom: 2 }}>
+                            <span>Risk: {Math.round((c.risk_failure_prob ?? 0.03) * 100)}%</span>
+                            <span>Cost: ₹{c.repair_cost_cr} Cr</span>
+                            <span>Resilience: +{c.expected_resilience_benefit ?? 15} RCI</span>
+                          </div>
+                          <div style={{ color: '#00ff9d', fontSize: 7.5, fontStyle: 'italic', borderTop: '1px solid rgba(255,255,255,0.04)', paddingTop: 2 }}>
+                            Why Selected: {c.why_ranked}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>

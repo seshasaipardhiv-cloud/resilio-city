@@ -56,6 +56,7 @@ export class CityRoadSearchIndex {
   public readonly createdAt: number;
   private readonly items: IndexedRoadItem[] = [];
   private readonly normalizedMap = new Map<string, IndexedRoadItem[]>();
+  private readonly queryCache = new Map<string, RoadSearchResult[]>();
 
   constructor(cityId: string, snapshotVersion: string) {
     this.cityId = cityId;
@@ -123,6 +124,7 @@ export class CityRoadSearchIndex {
   public buildFromEdges(edges: any[], nodes: Record<string, any> = {}): void {
     this.items.length = 0;
     this.normalizedMap.clear();
+    this.queryCache.clear();
 
     if (!edges || !Array.isArray(edges)) return;
 
@@ -221,6 +223,10 @@ export class CityRoadSearchIndex {
     const normQ = RoadNameResolver.normalizeName(query);
     if (!normQ) return [];
 
+    const cacheKey = `${normQ}__${limit}`;
+    const cached = this.queryCache.get(cacheKey);
+    if (cached) return cached;
+
     const results: RoadSearchResult[] = [];
     const seenIds = new Set<string>();
 
@@ -264,17 +270,20 @@ export class CityRoadSearchIndex {
         matchType = 'SUBSTRING';
         score = 300;
       }
-      // 5. Fuzzy Match (Full string or multi-word Levenshtein tolerance)
-      else if (normQ.length >= 3) {
-        const fullDist = CityRoadSearchIndex.levenshtein(normQ, target);
+      // 5. Fuzzy Match (Only when needed and candidates are close in length)
+      else if (normQ.length >= 3 && results.length < limit * 2) {
         const maxTol = normQ.length >= 7 ? 2 : 1;
-        if (fullDist <= maxTol) {
-          matchType = 'FUZZY';
-          score = 200 - fullDist * 50;
-        } else if (qWords.length > 0) {
+        const lenDiff = Math.abs(normQ.length - target.length);
+        if (lenDiff <= maxTol) {
+          const fullDist = CityRoadSearchIndex.levenshtein(normQ, target);
+          if (fullDist <= maxTol) {
+            matchType = 'FUZZY';
+            score = 200 - fullDist * 50;
+          }
+        } else if (qWords.length > 0 && target.length <= 40) {
           const targetWords = target.split(' ');
           const allWordsFuzzy = qWords.every(qw =>
-            targetWords.some(tw => tw.startsWith(qw) || (qw.length >= 4 && CityRoadSearchIndex.levenshtein(qw, tw) <= 1))
+            targetWords.some(tw => tw.startsWith(qw) || (qw.length >= 4 && Math.abs(qw.length - tw.length) <= 1 && CityRoadSearchIndex.levenshtein(qw, tw) <= 1))
           );
           if (allWordsFuzzy) {
             matchType = 'FUZZY';
@@ -313,7 +322,9 @@ export class CityRoadSearchIndex {
       return a.rci - b.rci;
     });
 
-    return results.slice(0, Math.max(1, Math.min(limit, 50)));
+    const finalResults = results.slice(0, Math.max(1, Math.min(limit, 50)));
+    this.queryCache.set(cacheKey, finalResults);
+    return finalResults;
   }
 
   public get totalIndexed(): number {

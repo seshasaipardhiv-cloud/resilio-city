@@ -18,7 +18,7 @@
   "crossing_count": 0,
   "outside_count": 0,
   "validation_status": "PARTIAL",
-  "provisioning_timestamp": "2026-09-09T19:33:15.260Z",
+  "provisioning_timestamp": "2026-09-10T04:18:36.736Z",
   "boundary": {
     "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
     "source": "DIRECT_INPUT",
@@ -33,7 +33,7 @@
       16.65
     ],
     "sha256": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
-    "retrieved_at": "2026-09-09T19:33:15.260Z",
+    "retrieved_at": "2026-09-10T04:18:36.736Z",
     "validation_status": "PARTIAL"
   },
   "roads": {
@@ -82,49 +82,52 @@
         "target_budget_cr": 0.05,
         "roads_improved": 2,
         "high_risk_roads_mitigated": 2,
-        "estimated_resilience_gain": 0,
-        "expected_rci_gain": 0,
-        "cost_per_rci_point_inr": 5000000,
+        "estimated_resilience_gain": 0.6,
+        "expected_rci_gain": 0.6,
+        "cost_per_rci_point_inr": 833333,
         "estimated_high_risk_reduction_pct": 100,
-        "new_resilience_score": 99,
-        "explanation": "Allocates ₹0.05 Cr across 2 most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities.",
-        "rationale": "Allocates ₹0.05 Cr across 2 most critical corridors. Resolves immediate structural hazards and critical failure vulnerabilities."
+        "new_resilience_score": 98.6,
+        "residual_risk_pct": 5,
+        "explanation": "Immediate hazard alleviation: Allocates ₹0.05 Cr to stabilize 2 critical lifeline corridors.",
+        "rationale": "Immediate hazard alleviation: Allocates ₹0.05 Cr to stabilize 2 critical lifeline corridors."
       },
       "balanced": {
         "tier": "BALANCED_RESILIENCE",
         "title": "Balanced Resilience (Recommended)",
         "tier_name": "Balanced Resilience (Recommended)",
-        "recommended_budget_inr": 1000000,
-        "recommended_budget_cr": 0.1,
-        "target_budget_inr": 1000000,
-        "target_budget_cr": 0.1,
+        "recommended_budget_inr": 2500000,
+        "recommended_budget_cr": 0.25,
+        "target_budget_inr": 2500000,
+        "target_budget_cr": 0.25,
         "roads_improved": 2,
         "high_risk_roads_mitigated": 2,
-        "estimated_resilience_gain": 0,
-        "expected_rci_gain": 0,
-        "cost_per_rci_point_inr": 10000000,
+        "estimated_resilience_gain": 0.6,
+        "expected_rci_gain": 0.6,
+        "cost_per_rci_point_inr": 4166667,
         "estimated_high_risk_reduction_pct": 100,
-        "new_resilience_score": 99,
-        "explanation": "Optimal cost-benefit inflection point: Allocates ₹0.10 Cr across 2 high-value corridors, delivering +0 resilience improvement and eliminating 100% of high-risk bottlenecks.",
-        "rationale": "Optimal cost-benefit inflection point: Allocates ₹0.10 Cr across 2 high-value corridors, delivering +0 resilience improvement and eliminating 100% of high-risk bottlenecks."
+        "new_resilience_score": 98.6,
+        "residual_risk_pct": 5,
+        "explanation": "Optimal cost-benefit inflection point: Allocates ₹0.25 Cr across 2 corridors, delivering +0.6 resilience improvement.",
+        "rationale": "Optimal cost-benefit inflection point: Allocates ₹0.25 Cr across 2 corridors, delivering +0.6 resilience improvement."
       },
       "maximum": {
         "tier": "MAXIMUM_PRACTICAL_RESILIENCE",
         "title": "Maximum Practical Resilience",
         "tier_name": "Maximum Practical Resilience",
-        "recommended_budget_inr": 1000000,
-        "recommended_budget_cr": 0.1,
-        "target_budget_inr": 1000000,
-        "target_budget_cr": 0.1,
+        "recommended_budget_inr": 2500000,
+        "recommended_budget_cr": 0.25,
+        "target_budget_inr": 2500000,
+        "target_budget_cr": 0.25,
         "roads_improved": 2,
         "high_risk_roads_mitigated": 2,
-        "estimated_resilience_gain": 0,
-        "expected_rci_gain": 0,
-        "cost_per_rci_point_inr": 10000000,
+        "estimated_resilience_gain": 0.6,
+        "expected_rci_gain": 0.6,
+        "cost_per_rci_point_inr": 4166667,
         "estimated_high_risk_reduction_pct": 100,
-        "new_resilience_score": 99,
-        "explanation": "Comprehensive municipal upgrade: Allocates ₹0.10 Cr across 2 corridors, covering major arterials, emergency spines, and local municipal residential roads.",
-        "rationale": "Comprehensive municipal upgrade: Allocates ₹0.10 Cr across 2 corridors, covering major arterials, emergency spines, and local municipal residential roads."
+        "new_resilience_score": 98.6,
+        "residual_risk_pct": 3,
+        "explanation": "Comprehensive municipal upgrade: Allocates ₹0.25 Cr across 2 corridors covering major arterials and local streets.",
+        "rationale": "Comprehensive municipal upgrade: Allocates ₹0.25 Cr across 2 corridors covering major arterials and local streets."
       }
     }
   },
@@ -132,7 +135,7 @@
     "display_snapshot": "city_display_snapshots/synthetic_test_city.geojson.gz",
     "simulation_snapshot": "city_snapshots/synthetic_test_city.json",
     "package_version": "1.0.0",
-    "provisioned_at": "2026-09-09T19:33:15.260Z"
+    "provisioned_at": "2026-09-10T04:18:36.736Z"
   },
   "fit_bounds": [
     [

@@ -1516,6 +1516,7 @@ app.get(['/city/:cityId/roads/search', '/api/cities/:cityId/roads/search'], asyn
   const results = index.search(query, limit);
 
   res.json({
+    status: 'SUCCESS',
     city_id: cityId,
     city_name: snapshot.city_name,
     snapshot_version: snapshot.version || '4.0.0-snapshot',
