@@ -1,0 +1,17 @@
+{
+  "id": "kaki",
+  "name": "Kaki",
+  "administrative_authority": "Kaki Municipal Administration",
+  "bbox": [
+    13.7657577,
+    77.1017918,
+    13.8057577,
+    77.1417918
+  ],
+  "center_lat": 13.7857577,
+  "center_lon": 77.1217918,
+  "area_sq_km": 19,
+  "major_rivers": [],
+  "average_elevation_meters": 100,
+  "state": "Andhra Pradesh"
+}
