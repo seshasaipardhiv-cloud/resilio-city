@@ -67,6 +67,7 @@ export class CityRoadSearchIndex {
   public readonly snapshotVersion: string;
   public readonly createdAt: number;
   private readonly items: IndexedRoadItem[] = [];
+  private readonly idMap = new Map<string, IndexedRoadItem>();
   private readonly normalizedMap = new Map<string, IndexedRoadItem[]>();
   private readonly queryCache = new Map<string, RoadSearchResult[]>();
   private readonly suggestionsMap = new Map<string, {
@@ -115,6 +116,7 @@ export class CityRoadSearchIndex {
         const idx = CityRoadSearchIndex.indexCache.get(key);
         if (idx) {
           idx.items.length = 0;
+          idx.idMap.clear();
           idx.normalizedMap.clear();
           idx.queryCache.clear();
           idx.suggestionsMap.clear();
@@ -168,6 +170,7 @@ export class CityRoadSearchIndex {
    */
   public buildFromEdges(edges: any[], nodes: Record<string, any> = {}): void {
     this.items.length = 0;
+    this.idMap.clear();
     this.normalizedMap.clear();
     this.queryCache.clear();
     this.suggestionsMap.clear();
@@ -254,6 +257,7 @@ export class CityRoadSearchIndex {
       };
 
       this.items.push(item);
+      this.idMap.set(item.road_id, item);
 
       if (!this.normalizedMap.has(normName)) {
         this.normalizedMap.set(normName, []);
@@ -406,6 +410,13 @@ export class CityRoadSearchIndex {
       if (it.is_named) count++;
     }
     return count;
+  }
+
+  /**
+   * Look up indexed road by exact road ID (O(1))
+   */
+  public getRoadById(roadId: string): IndexedRoadItem | undefined {
+    return this.idMap.get(roadId);
   }
 
   /**

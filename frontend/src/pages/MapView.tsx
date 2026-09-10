@@ -3741,38 +3741,143 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 {repairReport.repair_report && repairReport.repair_report.length > 0 ? (
                   repairReport.repair_report.map((item: any, i: number) => (
                     <div
-                      key={i}
+                      key={item.road_id || item.id || i}
                       onClick={() => {
-                        if (geoData?.features) {
-                          const target = geoData.features.find((f: any) => (f.properties?.id ?? f.properties?.osm_id) === item.id);
-                          if (target) {
-                            setSelectedRoad(target);
-                            const [lon, lat] = target.geometry?.coordinates?.[0] || [78.474, 17.375];
-                            showToast(`📍 Inspecting Repaired Road: ${item.name}`, 'success');
+                        const roadId = item.road_id || item.id;
+                        const roadName = item.road_name || item.name || 'Unnamed Road';
+                        const roadClass = String(item.road_class || 'residential').toLowerCase();
+                        const feats = geoData?.features ?? [];
+
+                        let target = feats.find((f: any) =>
+                          f.id === roadId ||
+                          f.properties?.id === roadId ||
+                          f.properties?.osm_id === roadId ||
+                          (item.osm_id && (f.properties?.osm_id === item.osm_id || f.properties?.id === item.osm_id))
+                        );
+
+                        // Resolve coordinates & fly camera
+                        let lon: number | undefined;
+                        let lat: number | undefined;
+                        if (target?.geometry?.coordinates) {
+                          const coords = target.geometry.coordinates;
+                          if (Array.isArray(coords) && coords.length > 0) {
+                            if (Array.isArray(coords[0]) && typeof coords[0][0] === 'number') {
+                              const mid = Math.floor(coords.length / 2);
+                              lon = coords[mid][0];
+                              lat = coords[mid][1];
+                            }
                           }
                         }
+                        if (!lat || !lon) {
+                          lat = item.lat;
+                          lon = item.lon;
+                        }
+
+                        if (lat && lon) {
+                          setViewState((v: any) => ({
+                            ...v,
+                            latitude: lat,
+                            longitude: lon,
+                            zoom: 16.5,
+                            pitch: 55,
+                            bearing: -8,
+                            transitionDuration: 1200
+                          }));
+                        }
+
+                        // Guarantee RoadModal displays identical canonical road name, road class, and metadata
+                        const enrichedTarget = target ? {
+                          ...target,
+                          properties: {
+                            ...target.properties,
+                            id: roadId,
+                            road_id: roadId,
+                            name: roadName,
+                            road_name: roadName,
+                            road_class: roadClass,
+                            highway: roadClass,
+                            road_name_source: item.name_source || target.properties?.road_name_source || 'OSM',
+                            road_name_confidence: item.name_confidence ?? target.properties?.road_name_confidence ?? 0.9,
+                            rci: item.rci_after ?? item.new_rci ?? target.properties?.rci ?? 95,
+                            failure_probability: item.risk_after ?? item.new_fail ?? 0.02,
+                            repair_cost: item.repair_cost ?? item.cost ?? 75000,
+                            priority_score: item.priority_score,
+                          }
+                        } : {
+                          type: 'Feature',
+                          id: roadId,
+                          geometry: {
+                            type: 'LineString',
+                            coordinates: lat && lon ? [[lon, lat], [lon + 0.001, lat + 0.001]] : []
+                          },
+                          properties: {
+                            id: roadId,
+                            road_id: roadId,
+                            name: roadName,
+                            road_name: roadName,
+                            road_class: roadClass,
+                            highway: roadClass,
+                            road_name_source: item.name_source || 'OSM',
+                            road_name_confidence: item.name_confidence ?? 0.9,
+                            rci: item.rci_after ?? item.new_rci ?? 95,
+                            failure_probability: item.risk_after ?? item.new_fail ?? 0.02,
+                            repair_cost: item.repair_cost ?? item.cost ?? 75000,
+                            priority_score: item.priority_score,
+                          }
+                        };
+
+                        setSelectedRoad(enrichedTarget);
+                        showToast(`📍 Inspecting Repaired Road: ${roadName}`, 'success');
                       }}
                       style={{
                         background: 'rgba(0,255,157,0.06)',
                         border: '1px solid rgba(0,255,157,0.22)',
                         borderRadius: 6,
-                        padding: '7px 9px',
+                        padding: '8px 10px',
                         marginBottom: 6,
                         cursor: 'pointer',
                         transition: 'all 0.2s'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 135 }}>
-                          {item.name}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 170 }}>
+                          {item.road_name || item.name || 'Unnamed Road'}
                         </span>
                         <span style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', flexShrink: 0 }}>
-                          +{item.pct_improved}% RCI
+                          +{item.expected_resilience_gain ?? item.pct_improved ?? 25}% RCI
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(160,200,230,0.7)' }}>
-                        <span>RCI: {item.old_rci} ➔ <b style={{ color: '#fff' }}>{item.new_rci}</b></span>
-                        <span>Risk: {Math.round(item.old_fail * 100)}% ➔ <b style={{ color: '#00ff9d' }}>2%</b></span>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                        <span style={{
+                          fontSize: 9,
+                          fontWeight: 800,
+                          padding: '1px 5px',
+                          borderRadius: 3,
+                          background: 'rgba(255,170,0,0.18)',
+                          color: '#ffb830',
+                          border: '1px solid rgba(255,170,0,0.35)',
+                          textTransform: 'uppercase'
+                        }}>
+                          {String(item.road_class || 'residential').toUpperCase()}
+                        </span>
+                        <span style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.6)', fontFamily: 'monospace' }}>
+                          ID: {String(item.road_id || item.id || '').slice(0, 18)}
+                        </span>
+                        {item.name_source && item.name_source !== 'NONE' && (
+                          <span style={{ fontSize: 8.5, color: 'rgba(0,255,157,0.7)' }}>
+                            [{item.name_source}]
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 2 }}>
+                        <span>RCI: {item.rci_before ?? item.old_rci ?? 60} ➔ <b style={{ color: '#fff' }}>{item.rci_after ?? item.new_rci ?? 95}</b></span>
+                        <span>Risk: {Math.round((item.risk_before ?? item.old_fail ?? 0.2) * 100)}% ➔ <b style={{ color: '#00ff9d' }}>{Math.round((item.risk_after ?? item.new_fail ?? 0.02) * 100)}%</b></span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.5)' }}>
+                        <span>Cost: ₹{(((item.repair_cost ?? item.cost ?? 75000)) / 100000).toFixed(2)} L</span>
+                        {item.priority_score !== undefined && (
+                          <span>Priority: <b style={{ color: '#ffd93d' }}>{item.priority_score}</b></span>
+                        )}
                       </div>
                     </div>
                   ))

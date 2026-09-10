@@ -10,6 +10,7 @@ import { EarthquakeModel } from './models/earthquake_model.js';
 import { FloodModel } from './models/flood_model.js';
 import { CycloneModel } from './models/cyclone_model.js';
 import { WildfireModel } from './models/wildfire_model.js';
+import { UniversalLandslideModel } from './models/universal_landslide_model.js';
 import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
 import { MemoryBudgetManager } from './memory_budget_manager.js';
 
@@ -208,6 +209,8 @@ export class SimulationWorkerPool {
       affectedLengthMeters: 0,
       closedLengthMeters: 0
     };
+
+    const landslideModel = new UniversalLandslideModel();
 
     for (const edge of batchEdges) {
       // If target roads specified and edge not in target set, keep pristine
@@ -474,28 +477,68 @@ export class SimulationWorkerPool {
           stats.affectedLengthMeters += (edge.length_meters || 100);
         }
       }
-      // 5. Landslide / Slope Hazards
+      // 5. Landslide / Slope Hazards — Stage 4A Universal Model (Pawar et al. 2026 Prior Baseline)
       else if (hazardKey.includes('landslide')) {
-        const slopePct = Math.abs(elevationU - elevationV) / Math.max(15, edge.length_meters || 100) * 100;
-        const vulnerabilityScore = normIntensity * 0.75 + (slopePct / 30.0) * 0.25;
-        if (vulnerabilityScore >= 0.45 + (1.0 - normIntensity) * 0.35) {
-          hazardTriggered = true;
-          damageState = 'obstructed';
-          structuralState = 'OBSTRUCTED';
-          navigability = 'CAUTION_NAVIGABLE';
-          damageType = 'debris_flow';
-          currentSpeed = 5;
-          const rciDrop = Math.round((edge.rci || 85) * (0.35 + 0.4 * normIntensity));
-          newRci = Math.max(5, (edge.rci || 85) - rciDrop);
-          newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
+        const cityNdvi = telemetry.ndvi_index ?? 0.3;
+        const rti = Math.min(1.0, normIntensity);
+        const exposure = landslideModel.calculateExposure(edge, u, v);
+        const hazardIntensity = landslideModel.generateHazardIntensity(
+          { normalizedIntensity: normIntensity, rainfall_trigger_intensity: rti },
+          { lat: latU, lon: lonU },
+          { edge, uNode: u, vNode: v, cityNdvi }
+        );
+        const impact = landslideModel.evaluateRoadImpact(
+          exposure,
+          hazardIntensity,
+          { normalizedIntensity: normIntensity, rainfall_trigger_intensity: rti },
+          context?.simulationMode || 'deterministic',
+          context?.seed
+        );
+
+        hazardTriggered = impact.isAffected;
+        damageState = impact.damageState === 'collapsed' ? 'collapsed' :
+                      (impact.damageState === 'severe' || impact.damageState === 'moderate' || impact.damageState === 'minor') ? 'obstructed' : 'none';
+        structuralState = impact.structuralState === 'STRUCTURAL_FAILURE' ? 'COLLAPSED' :
+                          impact.structuralState === 'DEGRADED' ? 'DEGRADED' : 'INTACT';
+        navigability = impact.navigability;
+        damageType = impact.damageType;
+        currentSpeed = impact.currentSpeedKmh;
+        newRci = impact.newRci;
+        newFailProb = impact.failureProbability;
+        isClosedVal = impact.isClosed;
+        closureProbVal = impact.closureProbability;
+        capacityMultVal = impact.capacityMultiplier;
+        speedMultVal = impact.speedMultiplier;
+        debrisExtentVal = impact.debrisExtentM || 0.0;
+        blockageProbVal = impact.blockageProbability || 0.0;
+        isBlockedVal = Boolean(impact.isBlockedByDebris);
+
+        hazardSpecificMetrics = {
+          susceptibility_probability: hazardIntensity.susceptibility_probability,
+          susceptibility_class: hazardIntensity.susceptibility_class,
+          calibration_status: hazardIntensity.calibration_status,
+          model_path: hazardIntensity.model_path,
+          slope_deg: hazardIntensity.slope_deg,
+          relative_relief_m: hazardIntensity.relative_relief_m,
+          feature_provenance: hazardIntensity.feature_provenance
+        };
+
+        if (damageState === 'collapsed') {
+          stats.collapsesDetected++;
+          if (isBridge) stats.bridgesDamaged++;
+        }
+        if (isClosedVal) {
+          stats.roadsClosed++;
+          stats.closedLengthMeters += (edge.length_meters || 100);
+        } else if (hazardTriggered) {
           stats.roadsDegraded++;
-          affectedRoadIds.push(edge.id);
-          stats.totalRciDrop += rciDrop;
-          stats.affectedLengthMeters += (edge.length_meters || 100);
         } else {
           stats.roadsIntact++;
-          newFailProb = Math.min(0.08, newFailProb);
-          newRci = Math.max(82, newRci);
+        }
+        if (hazardTriggered) {
+          affectedRoadIds.push(edge.id);
+          stats.totalRciDrop += impact.rciDrop;
+          stats.affectedLengthMeters += (edge.length_meters || 100);
         }
       }
       // 6. Heatwave / Other Hazards
@@ -523,7 +566,7 @@ export class SimulationWorkerPool {
       }
 
       // Convert generic non-seismic damage states to operational metrics
-      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic') && !hazardKey.includes('flood') && !hazardKey.includes('cyclone') && !hazardKey.includes('wind') && !hazardKey.includes('storm')) {
+      if (!hazardKey.includes('earthquake') && !hazardKey.includes('seismic') && !hazardKey.includes('flood') && !hazardKey.includes('cyclone') && !hazardKey.includes('wind') && !hazardKey.includes('storm') && !hazardKey.includes('landslide')) {
         if (damageState === 'collapsed' || navigability === 'IMPASSABLE') {
           isClosedVal = true;
           closureProbVal = 1.0;

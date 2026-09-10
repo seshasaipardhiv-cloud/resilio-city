@@ -84,10 +84,14 @@ export interface CompleteDisasterRecoveryResult {
   explanation: string;
 }
 
+import { RoadNameResolver } from './road_name_resolver.js';
+
 export interface EvaluatedCorridorCandidate {
   id: string;
   road_name: string;
   road_class: string;
+  name_source?: string | undefined;
+  name_confidence?: number | undefined;
   rci: number;
   failure_probability: number;
   criticality: number;
@@ -379,10 +383,14 @@ export class BudgetRecommendationEngine {
       if (reasons.length === 0) reasons.push('Standard municipal infrastructure maintenance');
       const whyRanked = reasons.join('; ');
 
+      const resolvedName = RoadNameResolver.resolveRoadName(e);
+
       evaluated.push({
         id: String(e.id || e.osm_id),
-        road_name: e.road_name || e.name || 'Unnamed Road',
+        road_name: resolvedName.name,
         road_class: hw,
+        name_source: resolvedName.name_source,
+        name_confidence: resolvedName.name_confidence,
         rci,
         failure_probability: failProb,
         criticality: centrality,

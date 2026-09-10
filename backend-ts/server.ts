@@ -1393,14 +1393,15 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
   }
 
   // Sort candidates by hazard-aware priority
+  const hazardScore = (e: any) => {
+    const base = (e.failure_probability || 0) * 100 + (100 - (e.rci || 85));
+    if (hazardKey === 'flood') return base + (e.flood_risk || 0) * 50;
+    if (hazardKey === 'earthquake') return base + (e.earthquake_risk || 0) * 50;
+    if (hazardKey === 'cyclone') return base + (e.criticality || 0) * 40;
+    return base + (e.criticality || 0) * 30;
+  };
+
   candidates.sort((a: any, b: any) => {
-    const hazardScore = (e: any) => {
-      const base = (e.failure_probability || 0) * 100 + (100 - (e.rci || 85));
-      if (hazardKey === 'flood') return base + (e.flood_risk || 0) * 50;
-      if (hazardKey === 'earthquake') return base + (e.earthquake_risk || 0) * 50;
-      if (hazardKey === 'cyclone') return base + (e.criticality || 0) * 40;
-      return base + (e.criticality || 0) * 30;
-    };
     return hazardScore(b) - hazardScore(a);
   });
 
@@ -1416,7 +1417,26 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     return;
   }
 
+  // Canonical road lookup by exact road_id (Stage 3A Section 3 & 5)
+  const canonicalEdgeMap = new Map<string, any>();
+  for (const e of edges) {
+    canonicalEdgeMap.set(e.id, e);
+  }
+
   const repairReport: Array<{
+    road_id: string;
+    road_name: string;
+    road_class: string;
+    name_source: string;
+    name_confidence: number;
+    rci_before: number;
+    rci_after: number;
+    risk_before: number;
+    risk_after: number;
+    repair_cost: number;
+    priority_score: number;
+    expected_resilience_gain: number;
+    // Backward compatibility aliases
     id: string;
     name: string;
     old_rci: number;
@@ -1437,6 +1457,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
 
   for (const road of toRepair) {
     const r = road as any;
+    const canonicalRoad = canonicalEdgeMap.get(r.id) || r;
     const oldRci = Math.round((r.rci || 60) * 10) / 10;
     const oldFail = Math.round((r.failure_probability || 0.2) * 100) / 100;
     r.failure_probability = 0.02;
@@ -1447,8 +1468,26 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     let pctImprove = Math.round(((r.rci - oldRci) / Math.max(1, oldRci)) * 100 * 10) / 10;
     if (pctImprove <= 0) pctImprove = 1.0;
 
-    const resolvedName = RoadNameResolver.resolveRoadName((r as any).tags || r);
+    const resolvedName = RoadNameResolver.resolveRoadName(canonicalRoad);
+    const roadClass = String(canonicalRoad.highway_class || canonicalRoad.highway || canonicalRoad.type || 'residential').toLowerCase();
+    const priorityScore = Number(hazardScore(r).toFixed(1));
+    const expectedResilienceGain = Number((r.rci - oldRci).toFixed(1));
+
     repairReport.push({
+      // Section 4 Required Fields
+      road_id: r.id,
+      road_name: resolvedName.name,
+      road_class: roadClass,
+      name_source: resolvedName.name_source,
+      name_confidence: resolvedName.name_confidence,
+      rci_before: oldRci,
+      rci_after: r.rci,
+      risk_before: oldFail,
+      risk_after: 0.02,
+      repair_cost: costPerRoad,
+      priority_score: priorityScore,
+      expected_resilience_gain: expectedResilienceGain,
+      // Backward compatibility aliases
       id: r.id,
       name: resolvedName.name,
       old_rci: oldRci,
@@ -1505,7 +1544,19 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     old_resilience_score: oldResilience,
     new_resilience_score: newResilience,
     resilience_improvement: resilienceImprovement,
-    investments: toRepair.map(r => ({ id: r.id, name: RoadNameResolver.resolveRoadName((r as any).tags || r).name })),
+    investments: toRepair.map(r => {
+      const canonicalRoad = canonicalEdgeMap.get(r.id) || r;
+      const res = RoadNameResolver.resolveRoadName(canonicalRoad);
+      return {
+        id: r.id,
+        road_id: r.id,
+        name: res.name,
+        road_name: res.name,
+        road_class: String(canonicalRoad.highway_class || canonicalRoad.highway || canonicalRoad.type || 'residential').toLowerCase(),
+        name_source: res.name_source,
+        name_confidence: res.name_confidence
+      };
+    }),
     edge_updates: edgeUpdates,
     summary: budget === 0 || toRepair.length === 0
       ? `No corridors repaired (budget: ₹${(budget/1e7).toFixed(2)} Cr). Network resilience baseline remains ${oldResilience}/100.`

@@ -139,11 +139,15 @@ export class RoadNameResolver {
       };
     }
 
-    const sourceId = tagsOrProperties.google_place_id || tagsOrProperties.osm_id || tagsOrProperties.id;
+    const props = (tagsOrProperties.properties || tagsOrProperties.tags)
+      ? { ...tagsOrProperties, ...(tagsOrProperties.properties || {}), ...(tagsOrProperties.tags || {}) }
+      : tagsOrProperties;
+
+    const sourceId = props.google_place_id || props.osm_id || props.id;
 
     // 1. Traverse prioritized field hierarchy
     for (const entry of RoadNameResolver.NAME_FIELD_HIERARCHY) {
-      const val = RoadNameResolver.getNestedProperty(tagsOrProperties, entry.field);
+      const val = RoadNameResolver.getNestedProperty(props, entry.field);
       if (typeof val === 'string' && val.trim().length > 0) {
         if (!RoadNameResolver.isSyntheticOrPlaceholder(val)) {
           const cleanedName = RoadNameResolver.cleanDisplayName(val);
@@ -166,23 +170,31 @@ export class RoadNameResolver {
     }
 
     // 2. Check direct 'name' or 'road_name' properties
-    const directName = tagsOrProperties.name || tagsOrProperties.road_name;
+    const directName = props.name || props.road_name;
     if (typeof directName === 'string' && directName.trim().length > 0) {
       if (!RoadNameResolver.isSyntheticOrPlaceholder(directName)) {
         const cleanedName = RoadNameResolver.cleanDisplayName(directName);
-        const directLang = tagsOrProperties.road_name_language || 'en';
+        const directLang = props.road_name_language || 'en';
+        const declaredSource = props.name_source || props.road_name_source;
+        const resolvedSource: 'GOOGLE' | 'GOVERNMENT' | 'OSM' | 'OVERTURE' | 'ROUTE_REF' =
+          declaredSource === 'GOOGLE' ? 'GOOGLE' :
+          declaredSource === 'GOVERNMENT' ? 'GOVERNMENT' :
+          declaredSource === 'OVERTURE' ? 'OVERTURE' :
+          declaredSource === 'ROUTE_REF' ? 'ROUTE_REF' :
+          (String(props.id || '').startsWith('ovt_') ? 'OVERTURE' : 'OSM');
+
         return {
           name: cleanedName,
           source_name: directName,
           resolved_name: cleanedName,
           normalized_name: RoadNameResolver.normalizeName(cleanedName),
           is_named: true,
-          name_source: tagsOrProperties.road_name_source === 'GOOGLE' ? 'GOOGLE' : 'OSM',
+          name_source: resolvedSource,
           name_source_id: sourceId ? String(sourceId) : undefined,
           name_language: directLang,
           language: directLang,
-          name_confidence: 0.88,
-          source_field: tagsOrProperties.road_name ? 'road_name' : 'name'
+          name_confidence: typeof props.name_confidence === 'number' ? props.name_confidence : 0.88,
+          source_field: props.road_name ? 'road_name' : 'name'
         };
       }
     }
