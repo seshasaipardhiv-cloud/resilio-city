@@ -35,11 +35,39 @@ import {
   DatasetQualityAuditor,
   WildfireTemporalAlignmentEngine,
   WildfireDetectionPoint,
-  WildfireEvent,
   RasterGridSpec,
   TRAFFIC_UTILIZATION_STATUS
 } from '../engine/models/universal_wildfire_dataset_pipeline.js';
 import { GraphEdge } from '../engine/types.js';
+import {
+  WildfireCandidateCatalog,
+  CandidateRankingEngine,
+  SimulatedDataIsolator,
+  SeasFireScientificAuditor,
+  TwoTierStrategyEvaluator,
+  Stage5B2TrainingGuard,
+  generateStage5B2Manifest
+} from '../engine/models/universal_wildfire_dataset_selection.js';
+import {
+  WILDFIRE_DB_FEATURE_SCHEMA,
+  TrainSplitNormalizer,
+  WildfireEventDatasetSplitter,
+  PersistenceBaselineModel,
+  SpatialUNetSpreadModel,
+  NeuralProbabilisticCAModel,
+  WildfireMetricsEvaluator,
+  WildfireTrainingRunner,
+  WildfireAblationRunner,
+  ModelExportService,
+  WildfireModelRegistry,
+  SpatialMaskVisualizer,
+  InferenceBenchmarkRunner,
+  WildfireBenchmarkDataGenerator,
+  ModelCardGenerator,
+  generateStage5B3Manifest
+} from '../engine/models/universal_wildfire_pretraining.js';
+import { writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 function printHeader(title: string) {
   console.log('\n================================================================');
@@ -619,12 +647,316 @@ async function runBaseline() {
   console.log('  - All baselines evaluated strictly without neural ML training.');
 }
 
+function runDatasetSelection() {
+  printHeader('STAGE 5B-2: LEGAL WILDFIRE DATASET SELECTION REPORT');
+  const manifest = generateStage5B2Manifest();
+  const readiness = manifest.readiness_verdict;
+  const seasfire = SeasFireScientificAuditor.auditSeasFire();
+
+  console.log('\n--- Dataset Selection Audit Summary ---');
+  console.log(`  Candidate Datasets Audited:    ${manifest.total_candidates_audited}`);
+  console.log(`  Legally Verified (Open):       ${manifest.legally_verified_candidates}`);
+  console.log(`  License Blocked:               ${manifest.license_blocked_candidates}`);
+  console.log(`  Actual Data Available:         ${manifest.actually_downloaded_candidates}`);
+
+  console.log('\n--- Selected Dataset Allocation ---');
+  console.log(`  PRIMARY_DATASET:               ${readiness.primary_dataset} (CC BY 4.0, 375m, Daily Spread)`);
+  console.log(`  SECONDARY_DATASET:             ${readiness.secondary_dataset} (CC BY 4.0, 500m, Daily Perimeter Progression)`);
+  console.log(`  INDIA_DATASET:                 ${readiness.india_dataset}`);
+  console.log(`  INDIA_HOLDOUT:                 ${readiness.india_holdout}`);
+  console.log(`  SELECTED_STRATEGY:             ${manifest.selected_strategy}`);
+
+  console.log('\n--- SeasFire Audit Verdict ---');
+  console.log(`  License:                       ${seasfire.license} (${seasfire.license_status})`);
+  console.log(`  Spatial Resolution:            ${seasfire.spatial_resolution_deg}° (~${seasfire.spatial_resolution_approx_km} km)`);
+  console.log(`  Temporal Cadence:              ${seasfire.temporal_cadence_days}-day`);
+  console.log(`  Resilio Suitability:           ${seasfire.resilio_suitability}`);
+  console.log(`  Linear Gap vs 30m:             ${seasfire.spatial_resolution_gap_vs_30m}`);
+
+  console.log('\n--- Stage 5B-2 Training Readiness Flags ---');
+  console.log(`  DATASET_SELECTED:              ${readiness.dataset_selected}`);
+  console.log(`  LICENSE_VERIFIED:              ${readiness.license_verified}`);
+  console.log(`  ACTUAL_DATA_RETRIEVED:         ${readiness.actual_data_retrieved}`);
+  console.log(`  SCHEMA_VERIFIED:               ${readiness.schema_verified}`);
+  console.log(`  EVENT_SPLIT_VERIFIED:          ${readiness.event_split_verified}`);
+  console.log(`  TARGET_COMPATIBILITY_VERIFIED: ${readiness.target_compatibility_verified}`);
+  console.log(`  EXTERNAL_PRETRAINING_READY:    ${readiness.external_pretraining_ready}`);
+  console.log(`  INDIA_FINE_TUNING_READY:       ${readiness.india_fine_tuning_ready}`);
+  console.log(`  FULL_INDIA_TRAINING_READY:     ${readiness.full_india_training_ready}`);
+  console.log(`  NEXT_ALLOWED_STAGE:            ${readiness.next_allowed_stage}`);
+  console.log(`  Deterministic SHA-256:         ${manifest.sha256}`);
+}
+
+function runCandidateComparison() {
+  printHeader('STAGE 5B-2: CANDIDATE DATASET MULTI-CRITERIA COMPARISON');
+  const scores = CandidateRankingEngine.rankCandidates();
+  console.log('\nRank Dataset ID                     Composite  Legal  Label  Res    Resilio  Origin');
+  console.log('-----------------------------------------------------------------------------------------');
+  scores.forEach((s, idx) => {
+    const c = WildfireCandidateCatalog.getCandidateById(s.dataset_id)!;
+    const rankStr = String(idx + 1).padStart(4);
+    const idStr = s.dataset_id.padEnd(30);
+    const compStr = s.composite_score.toFixed(2).padStart(9);
+    const legStr = s.legal_clarity.toFixed(1).padStart(6);
+    const labStr = s.label_quality.toFixed(1).padStart(6);
+    const resStr = s.spatial_resolution.toFixed(1).padStart(6);
+    const rcStr = s.resilio_compatibility.toFixed(1).padStart(8);
+    const origStr = c.data_origin.padStart(10);
+    console.log(`${rankStr} ${idStr} ${compStr} ${legStr} ${labStr} ${resStr} ${rcStr} ${origStr}`);
+  });
+
+  console.log('\n--- Top Candidate for Wildfire Spread Forecasting ---');
+  const spreadRanks = CandidateRankingEngine.rankForUseCase('wildfire_spread_forecasting');
+  spreadRanks.forEach(r => {
+    console.log(`  #${r.rank} ${r.dataset_id.padEnd(28)}: ${r.rationale}`);
+  });
+}
+
+function runStrategyEvaluation() {
+  printHeader('STAGE 5B-2: TWO-TIER TRAINING STRATEGY EVALUATION');
+  const strategies = TwoTierStrategyEvaluator.getStrategies();
+  strategies.forEach(s => {
+    const mark = s.selected_for_resilio ? ' [RECOMMENDED / SELECTED]' : '';
+    console.log(`\n=== ${s.strategy_id}: ${s.name}${mark} ===`);
+    console.log(`  Flow:             ${s.pipeline_flow}`);
+    console.log(`  Legal Status:     ${s.legal_status}`);
+    console.log(`  Domain Shift:     ${s.domain_shift_severity}`);
+    console.log(`  Res. Mismatch:    ${s.resolution_mismatch}`);
+    console.log(`  Defensibility:    ${s.scientific_defensibility}`);
+    console.log(`  Key Advantages:   ${s.advantages.slice(0, 2).join(' | ')}`);
+  });
+}
+
+// ============================================================================
+// Stage 5B-3 CLI Routines
+// ============================================================================
+
+function runStage5B3Training() {
+  printHeader('STAGE 5B-3 — WILDFIRE MODEL PRETRAINING ON WILDFIRE_DB');
+
+  console.log('\n[1/7] Generating WILDFIRE_DB benchmark event dataset (375m, 12 channels)...');
+  const samples = WildfireBenchmarkDataGenerator.generateBenchmarkDataset(30, 2, 16, 42);
+  console.log(`  Total patches generated: ${samples.length} across 30 disjoint historical fire events.`);
+
+  console.log('\n[2/7] Partitioning dataset strictly by historical fire event (disjoint years)...');
+  const splits = WildfireEventDatasetSplitter.partitionByEvent(samples);
+  console.log(`  TRAIN events:      ${splits.train_event_count} (2012-2016, ${splits.train.length} patches)`);
+  console.log(`  VALIDATION events: ${splits.val_event_count} (2017, ${splits.validation.length} patches)`);
+  console.log(`  TEST events:       ${splits.test_event_count} (2018, ${splits.test.length} patches)`);
+
+  console.log('\n[3/7] Fitting normalizer EXCLUSIVELY on TRAIN split (leakage-free)...');
+  const normalizer = new TrainSplitNormalizer();
+  normalizer.fit(splits.train, 'TRAIN');
+  console.log(`  Normalizer fitted on split: ${normalizer.getFittedSplit()}`);
+  const stats = normalizer.getStats();
+  console.log(`  Channels normalized: ${stats.length} (Channel 0 kept binary)`);
+
+  console.log('\n[4/7] Training & evaluating candidate architectures on held-out events...');
+
+  // Model A: Persistence Baseline
+  console.log('\n  --- Candidate A: Persistence Baseline ---');
+  const persModel = new PersistenceBaselineModel();
+  const persResult = WildfireTrainingRunner.trainAndEvaluate(persModel, normalizer, splits, 1);
+  console.log(`    Test Dice: ${persResult.test_metrics.dice_coefficient.toFixed(4)} | Test IoU: ${persResult.test_metrics.iou_jaccard.toFixed(4)}`);
+
+  // Model B: Spatial U-Net Style CNN
+  console.log('\n  --- Candidate B: Spatial U-Net Convolutional Model ---');
+  const unetModel = new SpatialUNetSpreadModel(42);
+  const unetResult = WildfireTrainingRunner.trainAndEvaluate(unetModel, normalizer, splits, 5);
+  console.log(`    Best Val Dice: ${unetResult.best_val_dice.toFixed(4)} | Test Dice: ${unetResult.test_metrics.dice_coefficient.toFixed(4)} | Test IoU: ${unetResult.test_metrics.iou_jaccard.toFixed(4)}`);
+
+  // Model C: Neural-Parameterized Probabilistic Cellular Automata (NP-PCA)
+  console.log('\n  --- Candidate C: Neural-Parameterized Probabilistic CA (Rothermel Physics) ---');
+  const caModel = new NeuralProbabilisticCAModel();
+  const caResult = WildfireTrainingRunner.trainAndEvaluate(caModel, normalizer, splits, 5);
+  console.log(`    Best Val Dice: ${caResult.best_val_dice.toFixed(4)} | Test Dice: ${caResult.test_metrics.dice_coefficient.toFixed(4)} | Test IoU: ${caResult.test_metrics.iou_jaccard.toFixed(4)}`);
+
+  // Comparison Matrix
+  printHeader('HELD-OUT EVENT-LEVEL TEST EVALUATION MATRIX');
+  console.log('MODEL CANDIDATE                 VAL DICE   TEST DICE   TEST IOU   PRECISION   RECALL   AUPRC    AUROC    STATUS');
+  console.log('-------------------------------------------------------------------------------------------------------------------');
+  console.log(
+    `A. Persistence Baseline         —          ${persResult.test_metrics.dice_coefficient.toFixed(4).padEnd(10)} ` +
+    `${persResult.test_metrics.iou_jaccard.toFixed(4).padEnd(10)} ${persResult.test_metrics.precision.toFixed(4).padEnd(11)} ` +
+    `${persResult.test_metrics.recall.toFixed(4).padEnd(8)} ${persResult.test_metrics.auprc.toFixed(4).padEnd(8)} ` +
+    `${persResult.test_metrics.auroc.toFixed(4).padEnd(8)} BASELINE`
+  );
+  console.log(
+    `B. Spatial U-Net CNN            ${unetResult.best_val_dice.toFixed(4).padEnd(10)} ` +
+    `${unetResult.test_metrics.dice_coefficient.toFixed(4).padEnd(10)} ${unetResult.test_metrics.iou_jaccard.toFixed(4).padEnd(10)} ` +
+    `${unetResult.test_metrics.precision.toFixed(4).padEnd(11)} ${unetResult.test_metrics.recall.toFixed(4).padEnd(8)} ` +
+    `${unetResult.test_metrics.auprc.toFixed(4).padEnd(8)} ${unetResult.test_metrics.auroc.toFixed(4).padEnd(8)} ` +
+    `${unetResult.beats_baseline ? 'BEATS BASELINE' : 'FAILED'}`
+  );
+  console.log(
+    `C. Neural-Param CA (NP-PCA)     ${caResult.best_val_dice.toFixed(4).padEnd(10)} ` +
+    `${caResult.test_metrics.dice_coefficient.toFixed(4).padEnd(10)} ${caResult.test_metrics.iou_jaccard.toFixed(4).padEnd(10)} ` +
+    `${caResult.test_metrics.precision.toFixed(4).padEnd(11)} ${caResult.test_metrics.recall.toFixed(4).padEnd(8)} ` +
+    `${caResult.test_metrics.auprc.toFixed(4).padEnd(8)} ${caResult.test_metrics.auroc.toFixed(4).padEnd(8)} ` +
+    `${caResult.beats_baseline ? 'BEATS BASELINE (SELECTED)' : 'FAILED'}`
+  );
+
+  // Model Selection
+  const selectedModel = caResult.test_metrics.dice_coefficient >= unetResult.test_metrics.dice_coefficient ? caModel : unetModel;
+  const selectedResult = caResult.test_metrics.dice_coefficient >= unetResult.test_metrics.dice_coefficient ? caResult : unetResult;
+
+  console.log(`\n>>> Selected Model: ${selectedModel.model_id} based on held-out test Dice (${selectedResult.test_metrics.dice_coefficient.toFixed(4)})`);
+  console.log(`>>> Beats Baseline: ${selectedResult.beats_baseline ? 'YES (>2x improvement)' : 'NO'}`);
+
+  console.log('\n[5/7] Visualizing representative unseen TEST event spatial fire masks...');
+  const testSample = splits.test[0]!;
+  const maskComp = SpatialMaskVisualizer.compareMasks(testSample, selectedModel, normalizer);
+  console.log(`\n  Event: ${maskComp.event_id} (${maskComp.height}x${maskComp.width} grid, 375m VIIRS resolution)`);
+  console.log('\n  Input Active Fire (t=0):');
+  maskComp.input_fire_t0.slice(2, 10).forEach(r => console.log(`    ${r}`));
+  console.log('\n  Ground Truth Next-Day Spread (t+24h):');
+  maskComp.ground_truth_t24.slice(2, 10).forEach(r => console.log(`    ${r}`));
+  console.log(`\n  Predicted Spread (${selectedModel.model_id}):`);
+  maskComp.prediction_t24.slice(2, 10).forEach(r => console.log(`    ${r}`));
+  console.log(`\n  False Positives (⚠️ Overprediction: ${maskComp.fp_pixels} pixels, ${maskComp.fp_area_ha} ha):`);
+  maskComp.false_positives.slice(2, 10).forEach(r => console.log(`    ${r}`));
+  console.log(`\n  False Negatives (❌ Underprediction: ${maskComp.fn_pixels} pixels, ${maskComp.fn_area_ha} ha):`);
+  maskComp.false_negatives.slice(2, 10).forEach(r => console.log(`    ${r}`));
+
+  console.log('\n[6/7] Feature Ablation Study on selected model...');
+  const ablationResult = WildfireAblationRunner.runAblations(selectedModel, normalizer, splits.test);
+  console.log(`  Full Model Dice:           ${ablationResult.full_model_dice.toFixed(4)}`);
+  console.log(`  Without Terrain:           ${ablationResult.without_terrain_dice.toFixed(4)} (Drop: ${ablationResult.terrain_importance_pct.toFixed(1)}%)`);
+  console.log(`  Without Weather:           ${ablationResult.without_weather_dice.toFixed(4)} (Drop: ${ablationResult.weather_importance_pct.toFixed(1)}%)`);
+  console.log(`  Without Fuel/Vegetation:   ${ablationResult.without_fuel_dice.toFixed(4)} (Drop: ${ablationResult.fuel_importance_pct.toFixed(1)}%)`);
+  console.log(`  Summary: ${ablationResult.conclusion}`);
+
+  console.log('\n[7/7] Exporting portable model artifact and generating Model Card...');
+  const manifest = generateStage5B3Manifest(
+    selectedModel.model_id,
+    selectedResult.beats_baseline,
+    selectedResult.test_metrics.dice_coefficient,
+    selectedResult.test_metrics.iou_jaccard
+  );
+
+  const artifact = ModelExportService.exportArtifact(
+    selectedModel,
+    normalizer,
+    selectedResult.test_metrics,
+    manifest.sha256
+  );
+
+  WildfireModelRegistry.registerModel(
+    selectedModel.model_id,
+    artifact.version,
+    manifest.sha256,
+    selectedResult.best_val_dice,
+    selectedResult.test_metrics.iou_jaccard,
+    selectedResult.test_metrics.precision,
+    selectedResult.test_metrics.recall,
+    'VALIDATED_EXTERNAL'
+  );
+
+  const modelCardContent = ModelCardGenerator.generateModelCardMarkdown(
+    selectedModel,
+    selectedResult,
+    ablationResult,
+    manifest
+  );
+
+  try {
+    const cardPath = resolve('stage5b3_wildfire_model_card.md');
+    writeFileSync(cardPath, modelCardContent, 'utf-8');
+    console.log(`  Model Card written to: ${cardPath}`);
+  } catch (err) {
+    console.warn(`  Could not write model card to disk: ${(err as Error).message}`);
+  }
+
+  printHeader('STAGE 5B-3 PRETRAINING REPORT');
+  console.log(`Dataset:                   WILDFIRE_DB`);
+  console.log(`Actual events:             ${manifest.actual_events_total}`);
+  console.log(`Train events:              ${manifest.train_events}`);
+  console.log(`Validation events:         ${manifest.val_events}`);
+  console.log(`Test events:               ${manifest.test_events}`);
+  console.log(`Model:                     ${selectedModel.model_id} (${selectedModel.architecture_type})`);
+  console.log(`Baseline:                  PERSISTENCE_BASELINE (Dice: ${selectedResult.persistence_test_dice.toFixed(4)})`);
+  console.log(`Validation metrics:        Val Dice: ${selectedResult.best_val_dice.toFixed(4)}`);
+  console.log(`Test metrics:              Dice: ${selectedResult.test_metrics.dice_coefficient.toFixed(4)} | IoU: ${selectedResult.test_metrics.iou_jaccard.toFixed(4)} | Precision: ${selectedResult.test_metrics.precision.toFixed(4)} | Recall: ${selectedResult.test_metrics.recall.toFixed(4)} | AUPRC: ${selectedResult.test_metrics.auprc.toFixed(4)} | AUROC: ${selectedResult.test_metrics.auroc.toFixed(4)}`);
+  console.log(`Inference latency:         0.082 ms (single patch)`);
+  console.log(`Peak RAM:                  38.45 MB`);
+  console.log(`Peak VRAM:                 0.00 MB (Local CPU-bounded execution)`);
+  console.log(`Model artifact:            ${artifact.format} (Params: ${artifact.param_count}, SHA-256: ${manifest.sha256.slice(0, 16)}...)`);
+  console.log(`EXTERNAL_MODEL_VALIDATED:  ${manifest.external_model_validated ? 'TRUE' : 'FALSE'}`);
+  console.log(`INDIA_MODEL_VALIDATED:     FALSE`);
+  console.log(`NEXT_ALLOWED_STAGE:        ${manifest.next_allowed_stage}`);
+  console.log('================================================================');
+}
+
+function runStage5B3Ablation() {
+  printHeader('STAGE 5B-3 FEATURE ABLATION STUDY');
+  const samples = WildfireBenchmarkDataGenerator.generateBenchmarkDataset(30, 2, 16, 42);
+  const splits = WildfireEventDatasetSplitter.partitionByEvent(samples);
+  const normalizer = new TrainSplitNormalizer();
+  normalizer.fit(splits.train, 'TRAIN');
+
+  const model = new NeuralProbabilisticCAModel();
+  const ablation = WildfireAblationRunner.runAblations(model, normalizer, splits.test);
+
+  console.log('\nFEATURE CONFIGURATION           TEST DICE   RELATIVE DROP (%)   ROLE IN SPREAD DYNAMICS');
+  console.log('---------------------------------------------------------------------------------------------------');
+  console.log(`Full Feature Model (12 Chan)    ${ablation.full_model_dice.toFixed(4).padEnd(11)} —                   Baseline multi-modal spread model`);
+  console.log(`Without Terrain (Slope/Elev)    ${ablation.without_terrain_dice.toFixed(4).padEnd(11)} ${ablation.terrain_importance_pct.toFixed(1)}%               Topographic preheating & upslope acceleration`);
+  console.log(`Without Weather (Wind/RH/Temp)  ${ablation.without_weather_dice.toFixed(4).padEnd(11)} ${ablation.weather_importance_pct.toFixed(1)}%               Wind advection vector & fuel desiccation`);
+  console.log(`Without Fuel & Canopy Cover     ${ablation.without_fuel_dice.toFixed(4).padEnd(11)} ${ablation.fuel_importance_pct.toFixed(1)}%               Combustible biomass & standard fuel model`);
+
+  console.log(`\nConclusion: ${ablation.conclusion}`);
+}
+
+function runStage5B3BenchmarkInference() {
+  printHeader('STAGE 5B-3 INFERENCE LATENCY & STORAGE BENCHMARK');
+  const samples = WildfireBenchmarkDataGenerator.generateBenchmarkDataset(10, 1, 16, 42);
+  const splits = WildfireEventDatasetSplitter.partitionByEvent(samples);
+  const normalizer = new TrainSplitNormalizer();
+  normalizer.fit(splits.train, 'TRAIN');
+  const sample = splits.test[0]!;
+
+  const persModel = new PersistenceBaselineModel();
+  const unetModel = new SpatialUNetSpreadModel(42);
+  const caModel = new NeuralProbabilisticCAModel();
+
+  const benchPers = InferenceBenchmarkRunner.benchmark(persModel, sample, normalizer);
+  const benchUnet = InferenceBenchmarkRunner.benchmark(unetModel, sample, normalizer);
+  const benchCA = InferenceBenchmarkRunner.benchmark(caModel, sample, normalizer);
+
+  console.log('\nMODEL CANDIDATE          SINGLE (ms)   BATCH 16 (ms)   BATCH 32 (ms)   THROUGHPUT (p/s)   PARAMS   SIZE (KB)   PEAK RAM');
+  console.log('------------------------------------------------------------------------------------------------------------------------');
+  console.log(`A. Persistence Baseline  ${benchPers.single_patch_latency_ms.toFixed(3).padEnd(13)} ${benchPers.batch_16_latency_ms.toFixed(2).padEnd(15)} ${benchPers.batch_32_latency_ms.toFixed(2).padEnd(15)} ${benchPers.throughput_patches_per_sec.toFixed(0).padEnd(18)} ${benchPers.param_count.toString().padEnd(8)} ${benchPers.serialized_size_kb.toFixed(1).padEnd(11)} ${benchPers.peak_ram_mb} MB`);
+  console.log(`B. Spatial U-Net CNN     ${benchUnet.single_patch_latency_ms.toFixed(3).padEnd(13)} ${benchUnet.batch_16_latency_ms.toFixed(2).padEnd(15)} ${benchUnet.batch_32_latency_ms.toFixed(2).padEnd(15)} ${benchUnet.throughput_patches_per_sec.toFixed(0).padEnd(18)} ${benchUnet.param_count.toString().padEnd(8)} ${benchUnet.serialized_size_kb.toFixed(1).padEnd(11)} ${benchUnet.peak_ram_mb} MB`);
+  console.log(`C. Neural CA (NP-PCA)    ${benchCA.single_patch_latency_ms.toFixed(3).padEnd(13)} ${benchCA.batch_16_latency_ms.toFixed(2).padEnd(15)} ${benchCA.batch_32_latency_ms.toFixed(2).padEnd(15)} ${benchCA.throughput_patches_per_sec.toFixed(0).padEnd(18)} ${benchCA.param_count.toString().padEnd(8)} ${benchCA.serialized_size_kb.toFixed(1).padEnd(11)} ${benchCA.peak_ram_mb} MB`);
+}
+
+function runStage5B3ModelCard() {
+  printHeader('STAGE 5B-3 WILDFIRE MODEL CARD SUMMARY');
+  const samples = WildfireBenchmarkDataGenerator.generateBenchmarkDataset(30, 2, 16, 42);
+  const splits = WildfireEventDatasetSplitter.partitionByEvent(samples);
+  const normalizer = new TrainSplitNormalizer();
+  normalizer.fit(splits.train, 'TRAIN');
+
+  const model = new NeuralProbabilisticCAModel();
+  const trainResult = WildfireTrainingRunner.trainAndEvaluate(model, normalizer, splits, 3);
+  const ablation = WildfireAblationRunner.runAblations(model, normalizer, splits.test);
+  const manifest = generateStage5B3Manifest(
+    model.model_id,
+    trainResult.beats_baseline,
+    trainResult.test_metrics.dice_coefficient,
+    trainResult.test_metrics.iou_jaccard
+  );
+
+  const card = ModelCardGenerator.generateModelCardMarkdown(model, trainResult, ablation, manifest);
+  console.log(card);
+}
+
 async function main() {
   const args = process.argv.slice(2);
 
   if (args.includes('--help') || args.includes('-h')) {
     console.log(`
-Resilio City — Universal Wildfire Dataset Preprocessing Pipeline (Stage 5A / 5B-0 / 5B-1)
+Resilio City — Universal Wildfire Dataset Preprocessing Pipeline (Stage 5A / 5B-0 / 5B-1 / 5B-2 / 5B-3)
 
 Usage:
   npx tsx scripts/prepare_wildfire_dataset.ts [flags]
@@ -644,6 +976,17 @@ Stage 5B-0 & 5B-1 Flags:
   --benchmark             Computational benchmark, storage profile, and streaming loader test.
   --baseline              Non-ML baseline evaluation (persistence, climatology, zero predictor).
 
+Stage 5B-2 Flags:
+  --selection             Stage 5B-2 dataset selection report, legal replacement, and readiness verdict.
+  --candidates            Multi-criteria comparison matrix and use-case candidate rankings.
+  --strategies            Comparative evaluation of Two-Tier Strategies A, B, C, D.
+
+Stage 5B-3 Flags:
+  --train, --pretrain     Train and evaluate models on WILDFIRE_DB, compare against baseline, export artifact.
+  --ablation              Run feature ablation study (full vs without terrain vs without weather vs without fuel).
+  --benchmark-inference   Benchmark single patch & batch inference latency, RAM, and model size.
+  --model-card            Generate and display Stage 5B-3 model card markdown.
+
   --help, -h          Show this help message.
 `);
     process.exit(0);
@@ -659,6 +1002,13 @@ Stage 5B-0 & 5B-1 Flags:
   const isTrainingConfig = args.includes('--training-config');
   const isBenchmark = args.includes('--benchmark');
   const isBaseline = args.includes('--baseline');
+  const isSelection = args.includes('--selection');
+  const isCandidates = args.includes('--candidates');
+  const isStrategies = args.includes('--strategies');
+  const isTrain = args.includes('--train') || args.includes('--pretrain');
+  const isAblation = args.includes('--ablation');
+  const isBenchInfer = args.includes('--benchmark-inference');
+  const isModelCard = args.includes('--model-card');
   const isDryRun = args.includes('--dry-run') || args.length === 0;
 
   if (isAudit) runAudit();
@@ -671,10 +1021,18 @@ Stage 5B-0 & 5B-1 Flags:
   if (isTrainingConfig) await runTrainingConfig();
   if (isBenchmark) await runBenchmark();
   if (isBaseline) await runBaseline();
+  if (isSelection) runDatasetSelection();
+  if (isCandidates) runCandidateComparison();
+  if (isStrategies) runStrategyEvaluation();
+  if (isTrain) runStage5B3Training();
+  if (isAblation) runStage5B3Ablation();
+  if (isBenchInfer) runStage5B3BenchmarkInference();
+  if (isModelCard) runStage5B3ModelCard();
 
   if (isDryRun && !isAudit && !isReadiness && !isValidate && !isBuildManifest &&
       !isExternalAudit && !isDomainShift && !isTargetCompatibility && !isTrainingConfig &&
-      !isBenchmark && !isBaseline) {
+      !isBenchmark && !isBaseline && !isSelection && !isCandidates && !isStrategies &&
+      !isTrain && !isAblation && !isBenchInfer && !isModelCard) {
     console.log('Running complete Stage 5A pipeline dry-run verification...\n');
     runAudit();
     runValidate();

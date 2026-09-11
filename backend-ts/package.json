@@ -10,6 +10,7 @@
     "dev": "node --max-old-space-size=8192 --loader ts-node/esm server.ts",
     "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",
     "wildfire:prepare": "npx tsx scripts/prepare_wildfire_dataset.ts",
+    "wildfire:train-external": "npx tsx scripts/prepare_wildfire_dataset.ts --train",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

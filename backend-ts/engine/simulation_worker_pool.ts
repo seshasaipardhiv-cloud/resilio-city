@@ -10,6 +10,7 @@ import { EarthquakeModel } from './models/earthquake_model.js';
 import { FloodModel } from './models/flood_model.js';
 import { CycloneModel } from './models/cyclone_model.js';
 import { WildfireModel } from './models/wildfire_model.js';
+import { UniversalWildfireRoadNetworkEngine, WildfireRoadImpactResult } from './models/universal_wildfire_road_network_engine.js';
 import { UniversalLandslideModel } from './models/universal_landslide_model.js';
 import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
 import { MemoryBudgetManager } from './memory_budget_manager.js';
@@ -127,6 +128,7 @@ export interface SimulationPipelineResult {
   }>;
   summary: string;
   provenance_meta?: any;
+  wildfire_result?: WildfireRoadImpactResult | undefined;
   execution_meta: {
     batch_size: number;
     total_batches: number;
@@ -768,6 +770,125 @@ export class SimulationWorkerPool {
             total_pipeline: Date.now() - pipelineStartTime
           }
         }
+      };
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // STAGE 5C: Universal Wildfire Road Network Impact Pipeline
+    // ──────────────────────────────────────────────────────────────────────────
+    if (hazardKey.includes('wildfire') || hazardKey.includes('fire')) {
+      const wildfireResult = UniversalWildfireRoadNetworkEngine.simulateAndIntersect(
+        cityId,
+        nodes,
+        edges,
+        {
+          initial_intensity: intensityValue >= 0.75 ? 'HIGH' : (intensityValue >= 0.45 ? 'MODERATE' : 'LOW'),
+          forecast_horizon_hours: 24,
+          wind_speed_kmh: params.maxWindSpeedKmh || envTelemetry.wind_speed_kmh || 28.0,
+          wind_direction_deg: params.windDirectionDeg !== undefined ? params.windDirectionDeg : 45.0,
+          temperature_c: envTelemetry.temperature_celsius || 38.5,
+          relative_humidity_pct: envTelemetry.humidity_percent || 18.0,
+          simulation_mode: params.simulationMode,
+          seed: params.seed
+        }
+      );
+
+      const simEntry = {
+        hazard: 'Wildfire',
+        intensity: intensityValue,
+        gcc: Math.round(wildfireResult.network_metrics.scenario_gcc * 100),
+        reach: Math.round((1.0 - wildfireResult.network_metrics.gcc_loss_ratio) * 100),
+        ts: Date.now()
+      };
+
+      const recoveryPlan = RecoveryRecommendationEngine.generateRecoveryPlan(
+        nodes,
+        edges,
+        wildfireResult.impacts.map(i => i.road_id),
+        wildfireResult.scenario_overlay,
+        {
+          componentCount: wildfireResult.network_metrics.component_count,
+          isolatedHospitals: wildfireResult.network_metrics.isolated_facilities,
+          fragmentationRatio: wildfireResult.network_metrics.gcc_loss_ratio
+        }
+      );
+
+      const affectedNodeCount = Math.min(Object.keys(nodes).length, wildfireResult.affected_roads_count * 2);
+
+      return {
+        disaster_type: 'wildfire',
+        hazard: 'Wildfire',
+        intensity,
+        intensity_value: intensityValue,
+        affected_nodes: affectedNodeCount,
+        affected_edges: wildfireResult.affected_roads_count,
+        percentage_network_lost: Math.round(wildfireResult.network_metrics.gcc_loss_ratio * 100),
+        resilience_score: Math.max(15, Math.round((1.0 - wildfireResult.network_metrics.gcc_loss_ratio) * 100)),
+        estimated_recovery_time: Math.round(wildfireResult.closed_roads_count * 1.5 + 4),
+        giant_component_pct: Math.round(wildfireResult.network_metrics.scenario_gcc * 100),
+        reachability_pct: Math.round((1.0 - wildfireResult.network_metrics.gcc_loss_ratio) * 100),
+        sim_entry: simEntry,
+        recovery_plan: recoveryPlan,
+        structural_stats: {
+          total_edges_assessed: edges.length,
+          bridges_damaged: 0,
+          arterials_flooded: 0,
+          collapses_detected: 0,
+          debris_blockages_detected: 0,
+          roads_closed: wildfireResult.closed_roads_count,
+          roads_degraded: wildfireResult.partially_affected_count + wildfireResult.at_risk_roads_count,
+          roads_intact: wildfireResult.intact_roads_count,
+          average_network_rci_drop: wildfireResult.affected_roads_count > 0 ? 30 : 0,
+          total_affected_length_km: Number((wildfireResult.affected_length_meters / 1000).toFixed(2)),
+          total_closed_length_km: Number((wildfireResult.closed_length_meters / 1000).toFixed(2))
+        },
+        network_metrics: {
+          total_roads_assessed: edges.length,
+          affected_roads_count: wildfireResult.affected_roads_count,
+          closed_roads_count: wildfireResult.closed_roads_count,
+          partially_affected_roads_count: wildfireResult.partially_affected_count,
+          intact_roads_count: wildfireResult.intact_roads_count,
+          total_length_km: Number((edges.reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
+          affected_length_km: Number((wildfireResult.affected_length_meters / 1000).toFixed(2)),
+          closed_length_km: Number((wildfireResult.closed_length_meters / 1000).toFixed(2)),
+          reachability_pct: Math.round((1.0 - wildfireResult.network_metrics.gcc_loss_ratio) * 100),
+          giant_component_pct: Math.round(wildfireResult.network_metrics.scenario_gcc * 100),
+          disconnected_components_count: wildfireResult.network_metrics.component_count,
+          travel_time_increase_pct: wildfireResult.network_metrics.travel_time_increase_pct,
+          resilience_score: Math.max(15, Math.round((1.0 - wildfireResult.network_metrics.gcc_loss_ratio) * 100))
+        },
+        geo_intelligence: geoIntelligence,
+        cascade_analysis: {
+          hazard: 'Wildfire',
+          cascade_chain: [],
+          ai_scientific_explanation: `Wildfire propagation scenario evaluated using Stage 5B-4 Indian Hybrid Physics Cellular Automata (375m VIIRS grid).`,
+          hazard_applicability_explanation: `Wildfire scenario applies to wildland-urban interface vegetation and peri-urban forest boundaries.`,
+          hospital_isolation_report: {
+            total_hospitals: 5,
+            isolated_hospitals: wildfireResult.network_metrics.isolated_facilities.length,
+            response_delay_minutes: Math.round(wildfireResult.network_metrics.travel_time_increase_pct * 0.2),
+            explanation: `${wildfireResult.network_metrics.isolated_facilities.length} emergency health facilities have access routes impacted by smoke/flame corridors.`
+          },
+          recovery_priority_explanation: 'Emergency lane hardening and defensible clearance prioritized for critical lifeline arterials.',
+          source_attribution: ['Stage 5B-4 Indian Adapted Wildfire Hybrid Physics Model']
+        },
+        scenario_overlay: wildfireResult.scenario_overlay,
+        edge_updates: wildfireResult.edge_updates,
+        summary: `Wildfire (${intensity}): ${wildfireResult.affected_roads_count} affected roads (${wildfireResult.closed_roads_count} closed, ${wildfireResult.partially_affected_count} partially affected, ${wildfireResult.at_risk_roads_count} at risk). Burned area: ${wildfireResult.burned_area_hectares} ha. Recommended mitigation budget: ₹${wildfireResult.mitigation_budget.recommended_budget_cr} Cr.`,
+        execution_meta: {
+          batch_size: ROAD_BATCH_SIZE,
+          total_batches: Math.ceil(edges.length / ROAD_BATCH_SIZE),
+          worker_count: 1,
+          total_roads: edges.length,
+          phase_timings_ms: {
+            phase_a_hazard_batches: Date.now() - pipelineStartTime,
+            phase_b_merge: 0,
+            phase_c_cascade: 0,
+            phase_d_metrics: 0,
+            total_pipeline: Date.now() - pipelineStartTime
+          }
+        },
+        wildfire_result: wildfireResult
       };
     }
 

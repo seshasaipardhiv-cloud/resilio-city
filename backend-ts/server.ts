@@ -1036,6 +1036,17 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     res.json(pipelineResult);
   } catch (err: any) {
     console.error(`[handleDisasterSim Error]`, err);
+    if (hazardKey.includes('wildfire') || hazardKey.includes('fire')) {
+      res.status(200).json({
+        status: 'WILDFIRE_MODEL_UNAVAILABLE',
+        error: `Wildfire engine fallback: ${err.message || err}`,
+        model_info: {
+          status: 'WILDFIRE_MODEL_UNAVAILABLE',
+          reason: err.message || err
+        }
+      });
+      return;
+    }
     res.status(500).json({ detail: `Simulation pipeline failed: ${err.message || err}` });
   } finally {
     lease.release();
@@ -1057,6 +1068,10 @@ app.post(['/api/cities/:id/simulate/earthquake', '/cities/:id/simulate/earthquak
 });
 app.post(['/api/cities/:id/simulate/cyclone', '/cities/:id/simulate/cyclone'], (req: Request, res: Response) => {
   req.body = { ...req.body, hazard: 'Cyclone' };
+  return handleDisasterSim(req, res);
+});
+app.post(['/api/cities/:id/simulate/wildfire', '/cities/:id/simulate/wildfire'], (req: Request, res: Response) => {
+  req.body = { ...req.body, hazard: 'Wildfire' };
   return handleDisasterSim(req, res);
 });
 

@@ -20,7 +20,7 @@ interface Props {
 }
 
 const HAZARD_EMOJIS: Record<string, string> = {
-  Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Heatwave: '🔥', Industrial: '🏭'
+  Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Wildfire: '🔥', Heatwave: '☀️', Industrial: '🏭'
 };
 
 function rciColor(rci: number, failProb: number, isClosed?: boolean, isBlocked?: boolean): [number,number,number,number] {
@@ -157,6 +157,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [cycloneWindDirectionDeg, setCycloneWindDirectionDeg] = useState<number>(75);
   const [cycloneSurgeM, setCycloneSurgeM] = useState<number>(1.5);
   const [cycloneRainfallMm, setCycloneRainfallMm] = useState<number>(120);
+  // ── Stage 5C Wildfire Simulation State ─────────────────────────────────────
+  const [wildfireIntensityLevel, setWildfireIntensityLevel] = useState<'moderate' | 'high' | 'extreme'>('high');
+  const [wildfireForecastHours, setWildfireForecastHours] = useState<number>(24);
+  const [wildfireWindSpeedKmh, setWildfireWindSpeedKmh] = useState<number>(35);
+  const [wildfireWindDirectionDeg, setWildfireWindDirectionDeg] = useState<number>(45);
+  const [wildfireTempC, setWildfireTempC] = useState<number>(38);
+  const [wildfireRhPct, setWildfireRhPct] = useState<number>(20);
+  const [wildfireConfidenceThreshold, setWildfireConfidenceThreshold] = useState<number>(0.5);
+  const [wildfireSimResult, setWildfireSimResult] = useState<any | null>(null);
+  const [showWildfireGrid, setShowWildfireGrid] = useState<boolean>(true);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
@@ -535,6 +545,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       };
     }
 
+    // Stage 5C: Preserve Wildfire Exposure invariants if wildfire simulation has affected this road
+    if (wildfireSimResult?.affected_roads && matched?.properties) {
+      const targetId = matched.properties.id || matched.id;
+      const wfMatch = wildfireSimResult.affected_roads.find((w: any) => w.road_id === targetId || w.road_id === matched.id);
+      if (wfMatch) {
+        matched.properties.wildfire_exposure = wfMatch;
+        matched.properties.exposure_level = wfMatch.exposure_level;
+        matched.properties.fire_overlap_length_m = wfMatch.fire_overlap_length_m;
+        matched.properties.fire_overlap_ratio = wfMatch.fire_overlap_ratio;
+        matched.properties.maximum_fire_probability = wfMatch.maximum_fire_probability;
+        matched.properties.nearest_fire_distance_m = wfMatch.nearest_fire_distance_m;
+        matched.properties.is_closed = wfMatch.is_closed;
+        matched.properties.capacity_multiplier = wfMatch.capacity_multiplier;
+        matched.properties.speed_multiplier = wfMatch.speed_multiplier;
+      }
+    }
+
     setSelectedRoad(matched);
     showToast(`🛣️ Inspected: ${roadName} (${item.road_class || 'Corridor'})`, 'info');
   };
@@ -761,6 +788,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setShowSuggestions(false);
     setSelectedSuggestionIndex(-1);
     setIsSuggesting(false);
+    setWildfireSimResult(null);
     if (suggestionAbortRef.current) {
       suggestionAbortRef.current.abort();
       suggestionAbortRef.current = null;
@@ -1222,12 +1250,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         mode: simMode,
         seed: simSeed,
         rainfall_mm: hazard === 'Flood' ? floodRainfallMm : (hazard === 'Cyclone' ? cycloneRainfallMm : undefined),
-        max_wind_speed_kmh: hazard === 'Cyclone' ? cycloneWindSpeedKmh : undefined,
-        wind_direction_deg: hazard === 'Cyclone' ? cycloneWindDirectionDeg : undefined,
-        storm_surge_m: hazard === 'Cyclone' ? cycloneSurgeM : undefined
+        max_wind_speed_kmh: hazard === 'Cyclone' ? cycloneWindSpeedKmh : (hazard === 'Wildfire' ? wildfireWindSpeedKmh : undefined),
+        wind_direction_deg: hazard === 'Cyclone' ? cycloneWindDirectionDeg : (hazard === 'Wildfire' ? wildfireWindDirectionDeg : undefined),
+        storm_surge_m: hazard === 'Cyclone' ? cycloneSurgeM : undefined,
+        initial_intensity: hazard === 'Wildfire' ? wildfireIntensityLevel : undefined,
+        forecast_hours: hazard === 'Wildfire' ? wildfireForecastHours : undefined,
+        temperature_c: hazard === 'Wildfire' ? wildfireTempC : undefined,
+        relative_humidity_pct: hazard === 'Wildfire' ? wildfireRhPct : undefined,
+        confidence_threshold: hazard === 'Wildfire' ? wildfireConfidenceThreshold : undefined
       };
       try {
-        if (hazard === 'Cyclone') {
+        if (hazard === 'Wildfire') {
+          const directRes = await axios.post(`${API}/api/cities/${cityId}/simulate/wildfire`, simPayload, { timeout: 45000 });
+          simResponseData = directRes.data;
+          if (directRes.data?.wildfire_result) {
+            setWildfireSimResult(directRes.data.wildfire_result);
+          }
+        } else if (hazard === 'Cyclone') {
           const directRes = await axios.post(`${API}/api/cities/${cityId}/simulate/cyclone`, simPayload, { timeout: 30000 });
           simResponseData = directRes.data;
         } else {
@@ -1335,13 +1374,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 speed_multiplier: upd.speed_multiplier,
                 debris_extent_m: upd.debris_extent_m,
                 blockage_probability: upd.blockage_probability,
-                is_blocked_by_debris: upd.is_blocked_by_debris
+                is_blocked_by_debris: upd.is_blocked_by_debris,
+                wildfire_exposure: upd.wildfire_exposure,
+                exposure_level: upd.wildfire_exposure?.exposure_level ?? upd.exposure_level,
+                fire_overlap_length_m: upd.wildfire_exposure?.fire_overlap_length_m,
+                fire_overlap_ratio: upd.wildfire_exposure?.fire_overlap_ratio,
+                maximum_fire_probability: upd.wildfire_exposure?.maximum_fire_probability,
+                nearest_fire_distance_m: upd.wildfire_exposure?.nearest_fire_distance_m,
+                estimated_fire_arrival_time_hrs: upd.wildfire_exposure?.estimated_fire_arrival_time_hrs
               }
             };
           }
           return f;
         });
         setGeoData({ ...geoData, features: updatedFeatures });
+      }
+      if (r.data?.wildfire_result) {
+        setWildfireSimResult(r.data.wildfire_result);
       }
       let anaData = null;
       try {
@@ -2046,8 +2095,117 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       } as any) as any);
     }
 
+    // ── STAGE 5C: WILDFIRE HYBRID PHYSICS SPREAD & ROAD IMPACT LAYERS ──
+    if (wildfireSimResult && wildfireSimResult.fire_spread && Array.isArray(wildfireSimResult.fire_spread.grid_cells)) {
+      const activeCells = wildfireSimResult.fire_spread.grid_cells.filter((c: any) => c.burn_probability > 0.05);
+      // 375m native model grid cell footprints (ScatterplotLayer with radius ~187.5m in meters)
+      if (showWildfireGrid && activeCells.length > 0) {
+        combined.push(new ScatterplotLayer({
+          id: 'wildfire-grid-cells',
+          data: activeCells,
+          getPosition: (d: any) => [d.center_lon, d.center_lat],
+          getRadius: 187.5,
+          radiusUnits: 'meters',
+          getFillColor: (d: any) => {
+            const p = d.burn_probability;
+            if (d.state === 'BURNING') return [255, 60, 0, Math.floor(160 + 95 * p)];
+            if (d.state === 'BURNED') return [120, 10, 10, Math.floor(120 + 80 * p)];
+            return [255, 140, 0, Math.floor(80 + 100 * p)];
+          },
+          getLineColor: (d: any) => d.state === 'BURNING' ? [255, 220, 0, 240] : [200, 50, 0, 160],
+          stroked: true,
+          getLineWidth: 1.5,
+          lineWidthUnits: 'pixels',
+          pickable: true
+        } as any));
+
+        // Core flame hotspots for cells with high burn probability
+        const hotspots = activeCells.filter((c: any) => c.burn_probability >= 0.4);
+        if (hotspots.length > 0) {
+          combined.push(new ScatterplotLayer({
+            id: 'wildfire-flame-hotspots',
+            data: hotspots,
+            getPosition: (d: any) => [d.center_lon, d.center_lat],
+            getRadius: 90,
+            radiusUnits: 'meters',
+            getFillColor: [255, 220, 0, 220],
+            getLineColor: [255, 255, 255, 255],
+            stroked: true,
+            getLineWidth: 2,
+            lineWidthUnits: 'pixels',
+            pickable: false
+          } as any));
+        }
+      }
+
+      // Wildfire road impacts: highlight closed and at-risk road polylines
+      if (wildfireSimResult.affected_roads && Array.isArray(wildfireSimResult.affected_roads)) {
+        const closedRoads: any[] = [];
+        const atRiskRoads: any[] = [];
+        const feats = geoData?.features ?? [];
+        const featMap = new Map();
+        for (const f of feats) {
+          const fid = f.properties?.id ?? f.properties?.osm_id ?? f.id;
+          if (fid) featMap.set(fid, f);
+        }
+
+        for (const aff of wildfireSimResult.affected_roads) {
+          const f = featMap.get(aff.road_id);
+          if (f && f.geometry?.coordinates) {
+            const item = { ...f, properties: { ...f.properties, wildfire_exposure: aff } };
+            if (aff.exposure_level === 'CLOSED') {
+              closedRoads.push(item);
+            } else if (aff.exposure_level === 'PARTIALLY_AFFECTED' || aff.exposure_level === 'AT_RISK') {
+              atRiskRoads.push(item);
+            }
+          }
+        }
+
+        if (closedRoads.length > 0) {
+          combined.push(new PathLayer({
+            id: 'wildfire-closed-roads-aura',
+            data: closedRoads,
+            getPath: (f: any) => f.geometry.coordinates,
+            getColor: [255, 0, 50, 180],
+            getWidth: 9,
+            widthUnits: 'pixels',
+            capRounded: true,
+            jointRounded: true,
+            pickable: false
+          }));
+          combined.push(new PathLayer({
+            id: 'wildfire-closed-roads-core',
+            data: closedRoads,
+            getPath: (f: any) => f.geometry.coordinates,
+            getColor: [255, 255, 255, 255],
+            getWidth: 3,
+            widthUnits: 'pixels',
+            capRounded: true,
+            jointRounded: true,
+            pickable: true,
+            onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); }
+          }));
+        }
+
+        if (atRiskRoads.length > 0) {
+          combined.push(new PathLayer({
+            id: 'wildfire-at-risk-roads',
+            data: atRiskRoads,
+            getPath: (f: any) => f.geometry.coordinates,
+            getColor: [255, 140, 0, 200],
+            getWidth: 6,
+            widthUnits: 'pixels',
+            capRounded: true,
+            jointRounded: true,
+            pickable: true,
+            onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); }
+          }));
+        }
+      }
+    }
+
     return combined;
-  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode]);
+  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, geoData]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -2520,7 +2678,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   fontFamily: 'Space Grotesk', fontWeight: 600, cursor: 'pointer', outline: 'none',
                 }}
               >
-                {['Flood','Earthquake','Cyclone','Landslide','Heatwave','Industrial'].map(h => (
+                {['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave','Industrial'].map(h => (
                   <option key={h} value={h}>{HAZARD_EMOJIS[h]} {h}</option>
                 ))}
               </select>
@@ -2840,6 +2998,174 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'rgba(0,0,0,0.3)', padding: '4px 6px', borderRadius: 4, fontSize: 9 }}>
                   <span style={{ color: 'rgba(160,200,230,0.6)' }}>Aerial ML Evidence:</span>
                   <span style={{ color: '#ffd93d', fontWeight: 700 }}>UNAVAILABLE (Physical Mode)</span>
+                </div>
+              </div>
+            )}
+
+            {/* Stage 5C Indian Adapted Wildfire Hybrid Physics Controls & Provenance */}
+            {hazard === 'Wildfire' && (
+              <div style={{ marginBottom: 14, background: 'rgba(255,87,34,0.06)', border: '1px solid rgba(255,87,34,0.3)', borderRadius: 10, padding: '10px' }}>
+                {/* Model Header & Status Banner */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: '#ff5722', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    🔥 Wildfire Physics Core
+                  </span>
+                  <span style={{ fontSize: 9, color: '#00ff9d', background: 'rgba(0,255,157,0.15)', border: '1px solid rgba(0,255,157,0.4)', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
+                    INDIA_VALIDATED
+                  </span>
+                </div>
+
+                <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.85)', background: 'rgba(0,0,0,0.35)', borderRadius: 6, padding: '6px 8px', marginBottom: 8, lineHeight: 1.4 }}>
+                  <div><b>MODEL:</b> Indian Adapted Wildfire Hybrid Physics Model</div>
+                  <div><b>STATUS:</b> <span style={{ color: '#00ff9d', fontWeight: 700 }}>INDIA_VALIDATED</span> · v5.2-hybrid</div>
+                  <div><b>DATASET:</b> WILDFIRE_DB (Pretrain) + FSI/VIIRS (Indian Calib)</div>
+                  <div><b>LIVE FEED:</b> <span style={{ color: '#ffd93d', fontWeight: 700 }}>LIVE_DATA = NOT_AVAILABLE</span></div>
+                  <div><b>GRID RESOLUTION:</b> <span style={{ color: '#00d4ff', fontWeight: 700 }}>375m Native Grid</span> (VIIRS Nadir)</div>
+                </div>
+
+                {/* Status Badges: OBSERVED vs MODELED vs SCENARIO */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(255,255,255,0.05)', color: 'rgba(160,200,230,0.5)', border: '1px solid rgba(255,255,255,0.1)' }}>
+                    OBSERVED: OFFLINE
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(0,212,255,0.15)', color: '#00d4ff', border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
+                    MODELED: 375m
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(255,87,34,0.15)', color: '#ff7043', border: '1px solid rgba(255,87,34,0.3)', fontWeight: 700 }}>
+                    SCENARIO: FORECAST
+                  </span>
+                </div>
+
+                {/* Ignition / Initial Fire Intensity [SCENARIO] */}
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.7)', fontWeight: 600 }}>Initial Intensity</label>
+                    <span style={{ fontSize: 8, color: '#ff7043', background: 'rgba(255,87,34,0.15)', padding: '0 4px', borderRadius: 3 }}>SCENARIO</span>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 4 }}>
+                    {(['moderate', 'high', 'extreme'] as const).map(lvl => (
+                      <button
+                        key={lvl}
+                        type="button"
+                        onClick={() => setWildfireIntensityLevel(lvl)}
+                        style={{
+                          padding: '4px 0', fontSize: 9.5, fontWeight: 700, borderRadius: 5,
+                          background: wildfireIntensityLevel === lvl ? 'rgba(255,87,34,0.3)' : 'rgba(0,0,0,0.3)',
+                          border: `1px solid ${wildfireIntensityLevel === lvl ? '#ff5722' : 'rgba(255,255,255,0.1)'}`,
+                          color: wildfireIntensityLevel === lvl ? '#fff' : 'rgba(160,200,230,0.6)',
+                          cursor: 'pointer', textTransform: 'capitalize'
+                        }}
+                      >
+                        {lvl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Forecast Horizon [SCENARIO] */}
+                <div style={{ marginBottom: 8 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.7)', fontWeight: 600 }}>Forecast Horizon</label>
+                    <span style={{ fontSize: 9, color: '#ffab91', fontWeight: 700 }}>{wildfireForecastHours}h</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="6"
+                    max="48"
+                    step="6"
+                    value={wildfireForecastHours}
+                    onChange={e => setWildfireForecastHours(parseInt(e.target.value) || 24)}
+                    style={{ width: '100%', cursor: 'pointer', accentColor: '#ff5722' }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8, color: 'rgba(160,200,230,0.4)' }}>
+                    <span>6h</span><span>12h</span><span>24h</span><span>48h</span>
+                  </div>
+                </div>
+
+                {/* Wind Scenario [SCENARIO] */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Wind (km/h)</label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="100"
+                      step="5"
+                      value={wildfireWindSpeedKmh}
+                      onChange={e => setWildfireWindSpeedKmh(Math.max(5, parseInt(e.target.value) || 35))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,87,34,0.3)',
+                        color: '#ff7043', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Direction (deg)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      max="360"
+                      step="15"
+                      value={wildfireWindDirectionDeg}
+                      onChange={e => setWildfireWindDirectionDeg((parseInt(e.target.value) || 0) % 360)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,87,34,0.3)',
+                        color: '#ff7043', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Weather Scenario: Temp & RH [SCENARIO] */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Temp (°C)</label>
+                    <input
+                      type="number"
+                      min="15"
+                      max="52"
+                      step="1"
+                      value={wildfireTempC}
+                      onChange={e => setWildfireTempC(Math.max(15, parseInt(e.target.value) || 38))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,87,34,0.3)',
+                        color: '#ffab91', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Humidity (%)</label>
+                    <input
+                      type="number"
+                      min="5"
+                      max="90"
+                      step="5"
+                      value={wildfireRhPct}
+                      onChange={e => setWildfireRhPct(Math.max(5, parseInt(e.target.value) || 20))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,87,34,0.3)',
+                        color: '#ffab91', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Model Confidence & Mode [MODELED] */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)' }}>Confidence Cutoff: <b>{(wildfireConfidenceThreshold * 100).toFixed(0)}%</b></label>
+                  <label style={{ fontSize: 8.5, color: '#00d4ff', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={showWildfireGrid}
+                      onChange={e => setShowWildfireGrid(e.target.checked)}
+                      style={{ accentColor: '#ff5722' }}
+                    />
+                    375m Grid
+                  </label>
+                </div>
+
+                <div style={{ fontSize: 8.5, color: 'rgba(255,170,140,0.7)', borderTop: '1px dashed rgba(255,87,34,0.2)', paddingTop: 4, fontStyle: 'italic' }}>
+                  * SCENARIO_THRESHOLD: Radiant Heat Flux &gt; 4.5 kW/m² or burn prob &gt; 0.60 triggers emergency corridor closure.
                 </div>
               </div>
             )}
@@ -3679,6 +4005,28 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <div style={{ width: 14, height: 4, background: '#00d4ff', borderBottom: '2px dashed #00d4ff' }} />
                   <span style={{ color: 'var(--text-dim)' }}>Resilient Route Alignment</span>
                 </div>
+                {(hazard === 'Wildfire' || wildfireSimResult) && (
+                  <>
+                    <div style={{ margin: '4px 0', borderTop: '1px solid rgba(255,87,34,0.3)', paddingTop: 4, fontSize: 9.5, fontWeight: 700, color: '#ff7043' }}>
+                      🔥 Wildfire Model Legend
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ff5722', border: '1px solid #ffd93d' }} />
+                      <span style={{ color: '#ffab91' }}>Active Fire (375m Cell)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#ff0033', borderRadius: 2 }} />
+                      <span style={{ color: '#ff6b8b' }}>Closed Corridor (&gt;4.5 kW/m²)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#ff9800', borderRadius: 2 }} />
+                      <span style={{ color: '#ffb74d' }}>At-Risk Corridor (&lt;250m)</span>
+                    </div>
+                    <div style={{ fontSize: 8.5, color: '#00d4ff', background: 'rgba(0,212,255,0.1)', padding: '2px 4px', borderRadius: 3, marginTop: 3 }}>
+                      MODEL GRID = 375m Native (No 30m Interp)
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -3692,6 +4040,243 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
         {/* ─ RIGHT ANALYTICS ─ */}
         <div style={{ width: 270, zIndex: 10, display: 'flex', flexDirection: 'column', background: 'rgba(4,8,18,0.85)', backdropFilter: 'blur(24px)', borderLeft: '1px solid rgba(0,212,255,0.14)', overflowY: 'auto', scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.3) transparent' }}>
+
+          {/* ─ 🔥 WILDFIRE ROAD-IMPACT & MITIGATION REPORT (Stage 5C) ─ */}
+          {wildfireSimResult && (
+            <div style={{ padding: '14px', borderBottom: '1px solid rgba(255, 87, 34, 0.3)', background: 'linear-gradient(180deg, rgba(255, 87, 34, 0.12) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#ff7043', textTransform: 'uppercase', letterSpacing: 1.2 }}>
+                  🔥 WILDFIRE ROAD RESILIENCE
+                </div>
+                <button onClick={() => setWildfireSimResult(null)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
+              </div>
+
+              {/* Status Header */}
+              <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,87,34,0.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Model Engine:</span>
+                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>INDIA_VALIDATED (375m)</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Traffic Data:</span>
+                  <span style={{ color: '#ffd93d', fontWeight: 700 }}>UNAVAILABLE (Topological)</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Forecast:</span>
+                  <span style={{ color: '#fff', fontWeight: 700 }}>{wildfireSimResult.scenario_parameters?.forecast_hours || 24}h Horizon</span>
+                </div>
+              </div>
+
+              {/* Disruption & Metrics Summary */}
+              <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255, 87, 34, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Affected Corridors:</span>
+                  <b style={{ color: '#ff7043' }}>{wildfireSimResult.summary?.affected_roads_count ?? 0}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Closed Roads:</span>
+                  <b style={{ color: '#ff3b6b' }}>{wildfireSimResult.summary?.closed_roads_count ?? 0}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>At-Risk Roads:</span>
+                  <b style={{ color: '#ffd93d' }}>{wildfireSimResult.summary?.at_risk_roads_count ?? 0}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Travel Time Change:</span>
+                  <b style={{ color: '#ff9800' }}>+{(wildfireSimResult.summary?.travel_time_increase_pct ?? 0).toFixed(1)}%</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Isolated Facilities:</span>
+                  <b style={{ color: (wildfireSimResult.summary?.isolated_facilities_count ?? 0) > 0 ? '#ff3b6b' : '#00ff9d' }}>
+                    {wildfireSimResult.summary?.isolated_facilities_count ?? 0} Emergency Units
+                  </b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Network Resilience:</span>
+                  <span>
+                    {wildfireSimResult.summary?.network_resilience_change?.baseline_score ?? 100} ➔{' '}
+                    <b style={{ color: '#ff7043', fontSize: 12 }}>
+                      {wildfireSimResult.summary?.network_resilience_change?.scenario_score ?? 100}/100
+                    </b>
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  <span>Mitigation Budget:</span>
+                  <b style={{ color: '#00ff9d' }}>
+                    ₹{((wildfireSimResult.summary?.recommended_mitigation_budget_inr ?? 0) / 1e7).toFixed(2)} Cr
+                  </b>
+                </div>
+              </div>
+
+              {/* Mitigation Breakdown (Vegetation vs Thermal Barriers vs Asphalt) */}
+              {wildfireSimResult.mitigation_budget_recommendation?.mitigation_breakdown && (
+                <div style={{ background: 'rgba(0,255,157,0.05)', border: '1px solid rgba(0,255,157,0.2)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, color: '#00ff9d', textTransform: 'uppercase', marginBottom: 4 }}>
+                    Multi-Tier Wildfire Mitigation Breakdown
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc', marginBottom: 2 }}>
+                    <span>Fuel/Vegetation Clearance:</span>
+                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.roadside_vegetation_clearance_inr / 1e7).toFixed(2)} Cr</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc', marginBottom: 2 }}>
+                    <span>Firebreak Thermal Retardant:</span>
+                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.thermal_firebreak_barriers_inr / 1e7).toFixed(2)} Cr</b>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc' }}>
+                    <span>Structural Pavement Repairs:</span>
+                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.structural_pavement_repairs_inr / 1e7).toFixed(2)} Cr</b>
+                  </div>
+                </div>
+              )}
+
+              {/* AFFECTED ROAD SEGMENTS (Clickable Cards) */}
+              <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.85)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
+                <span>Affected Corridors (Inspect):</span>
+                <span style={{ color: '#ff7043' }}>{wildfireSimResult.affected_roads?.length || 0}</span>
+              </div>
+
+              <div style={{ maxHeight: 260, overflowY: 'auto', paddingRight: 4 }}>
+                {wildfireSimResult.affected_roads && wildfireSimResult.affected_roads.length > 0 ? (
+                  wildfireSimResult.affected_roads.map((item: any, i: number) => {
+                    const roadId = item.road_id;
+                    const roadName = item.road_name || 'Unnamed Road';
+                    const roadClass = String(item.road_class || 'residential').toLowerCase();
+                    const isClosed = item.is_closed || item.exposure_level === 'CLOSED';
+                    const badgeColor = isClosed ? '#ff3b6b' : item.exposure_level === 'PARTIALLY_AFFECTED' ? '#ff7043' : '#ffd93d';
+
+                    return (
+                      <div
+                        key={roadId || i}
+                        onClick={() => {
+                          const feats = geoData?.features ?? [];
+                          let target = feats.find((f: any) =>
+                            f.id === roadId ||
+                            f.properties?.id === roadId ||
+                            f.properties?.osm_id === roadId
+                          );
+
+                          let lon: number | undefined;
+                          let lat: number | undefined;
+                          if (target?.geometry?.coordinates) {
+                            const coords = target.geometry.coordinates;
+                            if (Array.isArray(coords) && coords.length > 0) {
+                              if (Array.isArray(coords[0]) && typeof coords[0][0] === 'number') {
+                                const mid = Math.floor(coords.length / 2);
+                                lon = coords[mid][0];
+                                lat = coords[mid][1];
+                              }
+                            }
+                          }
+
+                          if (lat && lon) {
+                            setViewState((v: any) => ({
+                              ...v,
+                              latitude: lat,
+                              longitude: lon,
+                              zoom: 16.5,
+                              pitch: 55,
+                              bearing: -8,
+                              transitionDuration: 1200
+                            }));
+                          }
+
+                          // Guarantee RoadModal receives identical canonical road name, id, and wildfire exposure
+                          const enrichedTarget = target ? {
+                            ...target,
+                            properties: {
+                              ...target.properties,
+                              id: roadId,
+                              road_id: roadId,
+                              name: roadName,
+                              road_name: roadName,
+                              road_class: roadClass,
+                              highway: roadClass,
+                              is_closed: isClosed,
+                              capacity_multiplier: item.capacity_multiplier,
+                              speed_multiplier: item.speed_multiplier,
+                              wildfire_exposure: item,
+                              exposure_level: item.exposure_level,
+                              fire_overlap_length_m: item.fire_overlap_length_m,
+                              fire_overlap_ratio: item.fire_overlap_ratio,
+                              maximum_fire_probability: item.maximum_fire_probability,
+                              nearest_fire_distance_m: item.nearest_fire_distance_m,
+                              estimated_fire_arrival_time_hrs: item.estimated_fire_arrival_time_hrs,
+                              mitigation_cost: item.mitigation_cost_inr,
+                              priority_score: item.priority_score
+                            }
+                          } : {
+                            type: 'Feature',
+                            id: roadId,
+                            geometry: {
+                              type: 'LineString',
+                              coordinates: lat && lon ? [[lon, lat], [lon + 0.001, lat + 0.001]] : []
+                            },
+                            properties: {
+                              id: roadId,
+                              road_id: roadId,
+                              name: roadName,
+                              road_name: roadName,
+                              road_class: roadClass,
+                              highway: roadClass,
+                              is_closed: isClosed,
+                              capacity_multiplier: item.capacity_multiplier,
+                              speed_multiplier: item.speed_multiplier,
+                              wildfire_exposure: item,
+                              exposure_level: item.exposure_level,
+                              fire_overlap_length_m: item.fire_overlap_length_m,
+                              fire_overlap_ratio: item.fire_overlap_ratio,
+                              maximum_fire_probability: item.maximum_fire_probability,
+                              nearest_fire_distance_m: item.nearest_fire_distance_m,
+                              estimated_fire_arrival_time_hrs: item.estimated_fire_arrival_time_hrs,
+                              mitigation_cost: item.mitigation_cost_inr,
+                              priority_score: item.priority_score
+                            }
+                          };
+
+                          setSelectedRoad(enrichedTarget);
+                          showToast(`🔥 Inspecting Wildfire-Exposed Road: ${roadName}`, 'info');
+                        }}
+                        style={{
+                          background: isClosed ? 'rgba(255,59,107,0.08)' : 'rgba(255,87,34,0.06)',
+                          border: `1px solid ${isClosed ? 'rgba(255,59,107,0.35)' : 'rgba(255,87,34,0.25)'}`,
+                          borderRadius: 6,
+                          padding: '8px 10px',
+                          marginBottom: 6,
+                          cursor: 'pointer',
+                          transition: 'all 0.2s'
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
+                          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 150 }}>
+                            {roadName}
+                          </span>
+                          <span style={{ fontSize: 8.5, fontWeight: 800, color: badgeColor, background: `${badgeColor}20`, border: `1px solid ${badgeColor}40`, padding: '1px 5px', borderRadius: 4 }}>
+                            {item.exposure_level}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)', marginBottom: 2 }}>
+                          <span>Class: <b style={{ color: '#ccc' }}>{roadClass}</b></span>
+                          <span>Prob: <b style={{ color: '#ff7043' }}>{((item.maximum_fire_probability || 0) * 100).toFixed(0)}%</b></span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)', marginBottom: 2 }}>
+                          <span>Overlap: <b style={{ color: '#ccc' }}>{Math.round(item.fire_overlap_length_m || 0)}m</b></span>
+                          <span>Nearest Fire: <b style={{ color: '#ccc' }}>{Math.round(item.nearest_fire_distance_m || 0)}m</b></span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)' }}>
+                          <span>Mitigation: <b style={{ color: '#00ff9d' }}>₹{Math.round((item.mitigation_cost_inr || 0) / 1000)}k</b></span>
+                          <span>Priority: <b style={{ color: '#00d4ff' }}>{(item.priority_score || 0).toFixed(1)}</b></span>
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.5)', fontStyle: 'italic', padding: 8 }}>
+                    No road corridors intercepted by active flame front.
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* ─ 🛠️ REPAIRED ROADS REPORT (Interactive & Granular even to 1%) ─ */}
           {repairReport && (

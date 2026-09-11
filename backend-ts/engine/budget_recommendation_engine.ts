@@ -359,6 +359,14 @@ export class BudgetRecommendationEngine {
           disasterRelevance = 1.50;
           reasons.push('Severe wind / storm surge damage');
         }
+      } else if (hazardKey.includes('wildfire') || hazardKey.includes('fire')) {
+        if (isClosed || damageType.includes('flame') || damageType.includes('fire')) {
+          disasterRelevance = 1.65;
+          reasons.push('Wildfire active flame front / roadside vegetation ignition');
+        } else if (e.hazard_specific_metrics?.exposure_level === 'AT_RISK' || e.hazard_specific_metrics?.exposure_level === 'PARTIALLY_AFFECTED' || failProb >= 0.30) {
+          disasterRelevance = 1.35;
+          reasons.push('Wildfire radiant heat & smoke plume exposure zone');
+        }
       }
 
       if (failProb >= 0.40) reasons.push(`High failure probability (${(failProb * 100).toFixed(0)}%)`);
