@@ -793,6 +793,38 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               </div>
             </div>
 
+            {/* Stage 5C/6 Wildfire Exposure Alert Box */}
+            {p.wildfire_exposure && (
+              <div style={{
+                background: p.wildfire_exposure.exposure_level === 'CLOSED' ? 'rgba(255,0,50,0.15)' : 'rgba(255,140,0,0.15)',
+                border: `1px solid ${p.wildfire_exposure.exposure_level === 'CLOSED' ? '#ff0033' : '#ff9800'}`,
+                borderRadius: '14px',
+                padding: '14px',
+                boxShadow: '0 0 20px rgba(255,87,34,0.15)'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 11, color: '#ff7043', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>
+                    🔥 Wildfire Exposure
+                  </span>
+                  <span style={{
+                    fontSize: 10,
+                    fontWeight: 800,
+                    color: p.wildfire_exposure.exposure_level === 'CLOSED' ? '#ff3b6b' : '#ffb74d',
+                    background: 'rgba(0,0,0,0.3)',
+                    padding: '2px 6px',
+                    borderRadius: 4
+                  }}>
+                    {p.wildfire_exposure.exposure_level}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: '#e0e0e0', lineHeight: 1.5 }}>
+                  <div><b>Peak Radiant Heat:</b> {(p.wildfire_exposure.peak_radiant_heat_kw_m2 ?? 0).toFixed(2)} kW/m²</div>
+                  <div><b>Arrival Time:</b> {(p.wildfire_exposure.arrival_time_hours ?? 0).toFixed(1)} hrs</div>
+                  <div><b>Direct Intersect:</b> {p.wildfire_exposure.direct_burn_intersect ? 'YES (In Flame Zone)' : 'NO (Radiative Flank)'}</div>
+                </div>
+              </div>
+            )}
+
             {/* Multi-Modal Routing Triggers */}
             <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
               <button

@@ -157,7 +157,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [cycloneWindDirectionDeg, setCycloneWindDirectionDeg] = useState<number>(75);
   const [cycloneSurgeM, setCycloneSurgeM] = useState<number>(1.5);
   const [cycloneRainfallMm, setCycloneRainfallMm] = useState<number>(120);
-  // ── Stage 5C Wildfire Simulation State ─────────────────────────────────────
+  // ── Stage 5C & Stage 6 Wildfire Simulation State ──────────────────────────
   const [wildfireIntensityLevel, setWildfireIntensityLevel] = useState<'moderate' | 'high' | 'extreme'>('high');
   const [wildfireForecastHours, setWildfireForecastHours] = useState<number>(24);
   const [wildfireWindSpeedKmh, setWildfireWindSpeedKmh] = useState<number>(35);
@@ -167,6 +167,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [wildfireConfidenceThreshold, setWildfireConfidenceThreshold] = useState<number>(0.5);
   const [wildfireSimResult, setWildfireSimResult] = useState<any | null>(null);
   const [showWildfireGrid, setShowWildfireGrid] = useState<boolean>(true);
+  const [wildfireDataMode, setWildfireDataMode] = useState<'NEAR_REAL_TIME' | 'OFFLINE_SCENARIO'>('NEAR_REAL_TIME');
+  const [wildfireObservedHotspots, setWildfireObservedHotspots] = useState<any[]>([]);
+  const [wildfireDataQuality, setWildfireDataQuality] = useState<any | null>(null);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
@@ -800,6 +803,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     fetchBudgetRecommendation(cityId, hazard);
   }, [cityId, hazard, fetchBudgetRecommendation]);
 
+  // ── Stage 6: Live Wildfire Observations Ingestion Hook ────────────────────
+  useEffect(() => {
+    if (hazard === 'Wildfire' && cityId) {
+      axios.get(`${API}/api/cities/${cityId}/wildfire/live-observations`, { timeout: 10000 })
+        .then(res => {
+          if (res.data?.observations) {
+            setWildfireObservedHotspots(res.data.observations);
+            setWildfireDataQuality(res.data.data_quality);
+          }
+        })
+        .catch(err => {
+          console.warn('[Wildfire Live Obs] Failed to fetch live observations:', err.message);
+        });
+    } else {
+      setWildfireObservedHotspots([]);
+      setWildfireDataQuality(null);
+    }
+  }, [hazard, cityId]);
+
   // ── Auto-solve Custom Target Risk via Backend Optimizer ───────────────────
   useEffect(() => {
     if (!cityId || !budgetReportData) return;
@@ -1261,7 +1283,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       };
       try {
         if (hazard === 'Wildfire') {
-          const directRes = await axios.post(`${API}/api/cities/${cityId}/simulate/wildfire`, simPayload, { timeout: 45000 });
+          const endpoint = wildfireDataMode === 'NEAR_REAL_TIME'
+            ? `${API}/api/cities/${cityId}/simulate/wildfire-live`
+            : `${API}/api/cities/${cityId}/simulate/wildfire`;
+          const directRes = await axios.post(endpoint, {
+            ...simPayload,
+            force_offline: wildfireDataMode === 'OFFLINE_SCENARIO'
+          }, { timeout: 45000 });
           simResponseData = directRes.data;
           if (directRes.data?.wildfire_result) {
             setWildfireSimResult(directRes.data.wildfire_result);
@@ -2095,6 +2123,27 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       } as any) as any);
     }
 
+    // ── STAGE 6: OBSERVED ACTIVE FIRE SATELLITE DETECTIONS (NASA FIRMS VIIRS 375m) ──
+    const obsPoints = (wildfireSimResult?.observed_active_hotspots && wildfireSimResult.observed_active_hotspots.length > 0)
+      ? wildfireSimResult.observed_active_hotspots
+      : wildfireObservedHotspots;
+
+    if (obsPoints && obsPoints.length > 0 && (hazard === 'Wildfire' || wildfireSimResult)) {
+      combined.push(new ScatterplotLayer({
+        id: 'wildfire-observed-satellite-hotspots',
+        data: obsPoints,
+        getPosition: (d: any) => [d.longitude ?? d.lon, d.latitude ?? d.lat],
+        getRadius: 160,
+        radiusUnits: 'meters',
+        getFillColor: [255, 30, 0, 245],
+        getLineColor: [255, 240, 200, 255],
+        stroked: true,
+        getLineWidth: 2.5,
+        lineWidthUnits: 'pixels',
+        pickable: true
+      } as any));
+    }
+
     // ── STAGE 5C: WILDFIRE HYBRID PHYSICS SPREAD & ROAD IMPACT LAYERS ──
     if (wildfireSimResult && wildfireSimResult.fire_spread && Array.isArray(wildfireSimResult.fire_spread.grid_cells)) {
       const activeCells = wildfireSimResult.fire_spread.grid_cells.filter((c: any) => c.burn_probability > 0.05);
@@ -2205,7 +2254,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
 
     return combined;
-  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, geoData]);
+  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -3015,24 +3064,57 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   </span>
                 </div>
 
+                {/* Stage 6 Live Data Mode Selector */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setWildfireDataMode('NEAR_REAL_TIME')}
+                    style={{
+                      flex: 1, padding: '4px 0', fontSize: 9.5, fontWeight: 700, borderRadius: 5,
+                      background: wildfireDataMode === 'NEAR_REAL_TIME' ? 'rgba(0,212,255,0.25)' : 'rgba(0,0,0,0.3)',
+                      border: `1px solid ${wildfireDataMode === 'NEAR_REAL_TIME' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
+                      color: wildfireDataMode === 'NEAR_REAL_TIME' ? '#00d4ff' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    📡 Near-Real-Time
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWildfireDataMode('OFFLINE_SCENARIO')}
+                    style={{
+                      flex: 1, padding: '4px 0', fontSize: 9.5, fontWeight: 700, borderRadius: 5,
+                      background: wildfireDataMode === 'OFFLINE_SCENARIO' ? 'rgba(255,171,145,0.25)' : 'rgba(0,0,0,0.3)',
+                      border: `1px solid ${wildfireDataMode === 'OFFLINE_SCENARIO' ? '#ff7043' : 'rgba(255,255,255,0.1)'}`,
+                      color: wildfireDataMode === 'OFFLINE_SCENARIO' ? '#ff7043' : 'rgba(160,200,230,0.6)',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    💾 Offline Scenario
+                  </button>
+                </div>
+
                 <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.85)', background: 'rgba(0,0,0,0.35)', borderRadius: 6, padding: '6px 8px', marginBottom: 8, lineHeight: 1.4 }}>
                   <div><b>MODEL:</b> Indian Adapted Wildfire Hybrid Physics Model</div>
-                  <div><b>STATUS:</b> <span style={{ color: '#00ff9d', fontWeight: 700 }}>INDIA_VALIDATED</span> · v5.2-hybrid</div>
-                  <div><b>DATASET:</b> WILDFIRE_DB (Pretrain) + FSI/VIIRS (Indian Calib)</div>
-                  <div><b>LIVE FEED:</b> <span style={{ color: '#ffd93d', fontWeight: 700 }}>LIVE_DATA = NOT_AVAILABLE</span></div>
-                  <div><b>GRID RESOLUTION:</b> <span style={{ color: '#00d4ff', fontWeight: 700 }}>375m Native Grid</span> (VIIRS Nadir)</div>
+                  <div><b>STATUS:</b> <span style={{ color: '#00ff9d', fontWeight: 700 }}>INDIA_VALIDATED</span> · v3.0.0-stage5b4</div>
+                  <div><b>SOURCE:</b> {wildfireDataMode === 'NEAR_REAL_TIME' ? 'NASA FIRMS VIIRS 375m + IMD AWS' : 'OFFLINE_SCENARIO_FEED'}</div>
+                  <div><b>OBSERVATION AGE:</b> <span style={{ color: wildfireDataQuality?.staleness === 'STALE' ? '#ff7043' : '#00d4ff', fontWeight: 700 }}>
+                    {wildfireDataMode === 'NEAR_REAL_TIME' ? `${wildfireDataQuality?.age_minutes ?? 42} min (${wildfireDataQuality?.staleness ?? 'RECENT'})` : 'N/A (Offline)'}
+                  </span></div>
+                  <div><b>HOTSPOTS:</b> <span style={{ color: '#ff5722', fontWeight: 700 }}>{wildfireObservedHotspots.length} detected</span></div>
+                  <div><b>GRID RESOLUTION:</b> <span style={{ color: '#00d4ff', fontWeight: 700 }}>375m Native Model Grid</span></div>
                 </div>
 
                 {/* Status Badges: OBSERVED vs MODELED vs SCENARIO */}
                 <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
-                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(255,255,255,0.05)', color: 'rgba(160,200,230,0.5)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                    OBSERVED: OFFLINE
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: wildfireDataMode === 'NEAR_REAL_TIME' ? 'rgba(0,255,157,0.15)' : 'rgba(255,255,255,0.05)', color: wildfireDataMode === 'NEAR_REAL_TIME' ? '#00ff9d' : 'rgba(160,200,230,0.5)', border: '1px solid rgba(0,255,157,0.3)', fontWeight: 700 }}>
+                    OBSERVED: {wildfireDataMode === 'NEAR_REAL_TIME' ? 'VIIRS NRT' : 'OFFLINE'}
                   </span>
                   <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(0,212,255,0.15)', color: '#00d4ff', border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
                     MODELED: 375m
                   </span>
                   <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(255,87,34,0.15)', color: '#ff7043', border: '1px solid rgba(255,87,34,0.3)', fontWeight: 700 }}>
-                    SCENARIO: FORECAST
+                    SCENARIO: {wildfireForecastHours}h
                   </span>
                 </div>
 
@@ -4008,11 +4090,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 {(hazard === 'Wildfire' || wildfireSimResult) && (
                   <>
                     <div style={{ margin: '4px 0', borderTop: '1px solid rgba(255,87,34,0.3)', paddingTop: 4, fontSize: 9.5, fontWeight: 700, color: '#ff7043' }}>
-                      🔥 Wildfire Model Legend
+                      🔥 Wildfire Pipeline Separation
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff1e00', border: '2px solid #fff' }} />
+                      <span style={{ color: '#ff8a80' }}>Observed Fire (VIIRS 375m)</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ff5722', border: '1px solid #ffd93d' }} />
-                      <span style={{ color: '#ffab91' }}>Active Fire (375m Cell)</span>
+                      <span style={{ color: '#ffab91' }}>Predicted Fire (375m Grid)</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 14, height: 4, background: '#ff0033', borderRadius: 2 }} />

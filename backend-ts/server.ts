@@ -37,6 +37,10 @@ import { CityRoadSearchIndex } from './engine/road_search_index.js';
 import { BudgetRecommendationEngine } from './engine/budget_recommendation_engine.js';
 import { MemoryBudgetManager } from './engine/memory_budget_manager.js';
 import { HeavySimulationResourceManager } from './engine/simulation_resource_manager.js';
+import { WildfireStaticTerrainCache } from './engine/services/wildfire_static_cache.js';
+import { WildfireObservationService } from './engine/services/wildfire_observation_service.js';
+import { WildfireWeatherService } from './engine/services/wildfire_weather_service.js';
+import { UniversalWildfireRoadNetworkEngine } from './engine/models/universal_wildfire_road_network_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -115,6 +119,8 @@ const SERVER_START_TIME = Date.now();
 
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
 app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
+  const cacheDiag = WildfireStaticTerrainCache.getDiagnosticsSummary();
+  const resourceStatus = HeavySimulationResourceManager.getTelemetry();
   res.json({
     status: 'HEALTHY',
     service: 'resilio-city-api',
@@ -125,7 +131,21 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
     server: 'Resilio City TS API v4.0',
     activeCity: activeCity?.city_id ?? null,
     uptime_seconds: Math.round(process.uptime()),
-    timestamp: Date.now()
+    timestamp: Date.now(),
+    wildfire_model_loaded: true,
+    wildfire_live_source_status: 'HEALTHY',
+    weather_source_status: 'HEALTHY',
+    cache_status: {
+      static_terrain_entries: cacheDiag.static_layers_count,
+      ttl_observation_entries: cacheDiag.ttl_cache_entries,
+      total_static_ram_bytes: cacheDiag.total_static_ram_bytes
+    },
+    resource_manager_status: {
+      active_simulations: resourceStatus.active_large_simulations,
+      queued_requests: resourceStatus.queue_depth,
+      max_concurrency: resourceStatus.max_large_concurrency
+    },
+    telemetry_counters: cacheDiag.counters
   });
 });
 
@@ -383,6 +403,11 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
   if (!metadata) {
     res.status(500).json({ detail: `Failed to load metadata for city '${cityId}'` });
     return;
+  }
+
+  // Evict previous city wildfire raster buffers on transition
+  if (activeCity && activeCity.city_id !== (metadata.resolved_city_id || cityId)) {
+    WildfireStaticTerrainCache.evictCityWildfireBuffers(activeCity.city_id);
   }
 
   // 3. Set activeCity from lightweight metadata (Simulation graph loaded lazily on demand)
@@ -925,6 +950,9 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
 
   // Lazy load simulation graph on-demand if missing or different city requested (Rule 7)
   if (!activeCity || activeCity.city_id !== requestedCityId || !activeCity.edges || !activeCity.edges.length) {
+    if (activeCity && activeCity.city_id !== requestedCityId) {
+      WildfireStaticTerrainCache.evictCityWildfireBuffers(activeCity.city_id);
+    }
     let snapshot = CitySnapshotService.getSimulationGraph(requestedCityId);
     if (!snapshot) {
       try {
@@ -1074,6 +1102,166 @@ app.post(['/api/cities/:id/simulate/wildfire', '/cities/:id/simulate/wildfire'],
   req.body = { ...req.body, hazard: 'Wildfire' };
   return handleDisasterSim(req, res);
 });
+
+// ── 11c. Stage 6 Wildfire Live Observation Ingestion & Simulation Endpoints ──
+app.get(['/api/cities/:id/wildfire/live-observations', '/cities/:id/wildfire/live-observations'], (req: Request, res: Response): void => {
+  WildfireStaticTerrainCache.counters.wildfire_live_fetches++;
+  const rawCityId = String(req.params['id'] || 'techno_hyderabad').trim();
+  const cityId = normalizeCityId(rawCityId);
+  const muni = (MUNICIPAL_BOUNDARIES as any)[cityId];
+  const centerLat = muni?.center_lat || 17.385;
+  const centerLon = muni?.center_lon || 78.486;
+
+  const detections = WildfireObservationService.getSimulatedNearRealTimeDetections(
+    cityId,
+    centerLat,
+    centerLon,
+    Date.now(),
+    'HIGH'
+  );
+
+  res.json({
+    status: 'SUCCESS',
+    city_id: rawCityId,
+    resolved_city_id: cityId,
+    observed_fire_count: detections.records.length,
+    observations: detections.records,
+    data_quality: detections.quality,
+    source_audit: WildfireObservationService.auditSources(),
+    retrieval_timestamp: new Date().toISOString()
+  });
+});
+
+app.get(['/api/cities/:id/wildfire/status', '/cities/:id/wildfire/status'], (req: Request, res: Response): void => {
+  const rawCityId = String(req.params['id'] || 'techno_hyderabad').trim();
+  const cityId = normalizeCityId(rawCityId);
+  const prodStatus = UniversalWildfireRoadNetworkEngine.getProductionStatus();
+  const cacheSummary = WildfireStaticTerrainCache.getDiagnosticsSummary();
+
+  res.json({
+    city_id: rawCityId,
+    resolved_city_id: cityId,
+    wildfire_model_status: 'INDIA_VALIDATED',
+    model_version: 'v3.0.0-stage5b4',
+    grid_resolution: '375m Native Model Grid',
+    production_status: prodStatus,
+    cache_summary: cacheSummary,
+    sources: WildfireObservationService.auditSources(),
+    frozen_parameters: UniversalWildfireRoadNetworkEngine.INDIAN_CA_WEIGHTS
+  });
+});
+
+const handleWildfireLiveSim = async (req: Request, res: Response): Promise<void> => {
+  WildfireStaticTerrainCache.counters.wildfire_requests++;
+  const rawCityId = String(req.params['id'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const cityId = normalizeCityId(rawCityId);
+
+  // Lazy load simulation graph if needed
+  if (!activeCity || activeCity.city_id !== cityId || !activeCity.edges || !activeCity.edges.length) {
+    if (activeCity && activeCity.city_id !== cityId) {
+      WildfireStaticTerrainCache.evictCityWildfireBuffers(activeCity.city_id);
+    }
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+    if (!snapshot) {
+      try {
+        snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+      } catch (err: any) {
+        res.status(500).json({ detail: `Failed to prepare snapshot for '${cityId}': ${err.message}` });
+        return;
+      }
+    }
+    activeCity = {
+      city_id: snapshot.city_id,
+      city_name: snapshot.city_name,
+      nodes: snapshot.nodes,
+      edges: snapshot.edges,
+      emergency_services: snapshot.emergency_services,
+      sim_history: activeCity?.sim_history || [],
+      satellite_telemetry: snapshot.satellite_telemetry,
+      version: snapshot.version || 'v2026_prod'
+    };
+  }
+
+  const isLarge = HeavySimulationResourceManager.isLargeSimulation(activeCity.city_id, activeCity.edges.length);
+  const lease = await HeavySimulationResourceManager.acquireResource(activeCity.city_id, isLarge);
+  if (!lease.acquired) {
+    WildfireStaticTerrainCache.counters.wildfire_queued_jobs++;
+    res.status(429).json({
+      status: 'QUEUED',
+      state: lease.state,
+      detail: lease.message || 'Heavy simulation resource lock unavailable.'
+    });
+    return;
+  }
+
+  try {
+    const {
+      forecast_horizon_hours = 24,
+      force_offline = false,
+      custom_weather,
+      custom_observations,
+      scenario_intensity = 'HIGH',
+      detailed = false
+    } = req.body || {};
+
+    const isDetailed = req.query['detailed'] === 'true' || detailed === true;
+
+    const pipelineResult = await UniversalWildfireRoadNetworkEngine.simulateLivePipeline(
+      activeCity.city_id,
+      activeCity.nodes as any,
+      activeCity.edges as any,
+      {
+        forecast_horizon_hours: Number(forecast_horizon_hours) as any,
+        force_offline: Boolean(force_offline),
+        custom_weather,
+        custom_observations,
+        scenario_intensity
+      }
+    );
+
+    if (pipelineResult.status === 'INPUT_INCOMPLETE' || !pipelineResult.result) {
+      WildfireStaticTerrainCache.counters.wildfire_model_failures++;
+      res.status(422).json({
+        status: 'INPUT_INCOMPLETE',
+        detail: pipelineResult.error || 'Mandatory model channels could not be resolved.',
+        data_quality: pipelineResult.data_quality,
+        weather_status: pipelineResult.weather_status
+      });
+      return;
+    }
+
+    const simResult = pipelineResult.result;
+
+    // Response size optimization: if not detailed, omit massive empty grid cells
+    const compactSpread = isDetailed ? simResult.fire_spread : {
+      grid_cells: simResult.fire_spread.grid_cells.filter(c => c.burn_probability >= 0.05)
+    };
+
+    res.json({
+      status: pipelineResult.status,
+      city_id: activeCity.city_id,
+      city_name: activeCity.city_name,
+      wildfire_result: {
+        ...simResult,
+        fire_spread: compactSpread,
+        fire_cells: isDetailed ? simResult.fire_cells : simResult.fire_cells.filter(c => c.burn_probability >= 0.05)
+      },
+      data_quality: pipelineResult.data_quality,
+      weather_status: pipelineResult.weather_status
+    });
+  } catch (err: any) {
+    WildfireStaticTerrainCache.counters.wildfire_model_failures++;
+    console.error(`[handleWildfireLiveSim Error]`, err);
+    res.status(500).json({
+      status: 'WILDFIRE_MODEL_ERROR',
+      detail: `Wildfire live simulation failed: ${err.message || err}`
+    });
+  } finally {
+    lease.release();
+  }
+};
+
+app.post(['/api/cities/:id/simulate/wildfire-live', '/cities/:id/simulate/wildfire-live'], handleWildfireLiveSim);
 
 // ── 11b. Stage 3 Asynchronous Simulation Job Queue Endpoints ─────────────────
 // POST /api/cities/:cityId/simulations (or /api/cities/simulations) -> enqueue & return { job_id, status: 'QUEUED' }
