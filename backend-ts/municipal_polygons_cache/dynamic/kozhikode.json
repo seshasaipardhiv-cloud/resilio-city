@@ -1,0 +1,17 @@
+{
+  "id": "kozhikode",
+  "name": "Kozhikode",
+  "administrative_authority": "Kozhikode Municipal Administration",
+  "bbox": [
+    11.0650558,
+    75.59547160000001,
+    11.425055799999999,
+    75.9554716
+  ],
+  "center_lat": 11.2450558,
+  "center_lon": 75.7754716,
+  "area_sq_km": 1566,
+  "major_rivers": [],
+  "average_elevation_meters": 100,
+  "state": "Kerala"
+}
