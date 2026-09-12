@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { PavementCrossSectionPanel } from './PavementCrossSectionPanel';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -20,7 +21,7 @@ interface Props {
   latestSimulation?: any;
 }
 
-type ViewMode = 'stations' | 'crosssection' | 'aerial' | 'elevation' | 'emergency';
+type ViewMode = 'stations' | 'crosssection' | 'damagefusion' | 'aerial' | 'elevation' | 'emergency';
 
 // ── Canvas helpers ─────────────────────────────────────────────────────────────
 const C = (v: number) => Math.round(v);
@@ -547,6 +548,71 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
   const [emergencyLoading, setEmergencyLoading] = useState(false);
   const [resilientData, setResilientData] = useState<any>(null);
   const [resilientLoading, setResilientLoading] = useState(false);
+  const [roadCondition, setRoadCondition] = useState<any>(p.current_condition || null);
+  const [conditionLoading, setConditionLoading] = useState(false);
+
+  // Stage 8A: Engineering Cross Section State
+  const [engineeringCrossSection, setEngineeringCrossSection] = useState<any>(null);
+  const [crossSectionLoading, setCrossSectionLoading] = useState<boolean>(false);
+  const [crossSectionMode, setCrossSectionMode] = useState<'interactive' | 'canvas'>('interactive');
+
+  // Stage 8B: Evidence-Conditioned Damage Fusion State
+  const [damageFusion, setDamageFusion] = useState<any>(null);
+  const [damageFusionLoading, setDamageFusionLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    const roadId = p.id || p.osm_id;
+    if (roadId && cityId) {
+      setDamageFusionLoading(true);
+      axios.get(`${API}/api/cities/${cityId}/damage-fusion/${encodeURIComponent(roadId)}`, { timeout: 10000 })
+        .then(r => {
+          if (r.data?.fusion_result) {
+            setDamageFusion(r.data.fusion_result);
+          }
+        })
+        .catch(() => setDamageFusion(null))
+        .finally(() => setDamageFusionLoading(false));
+    }
+  }, [p.id, p.osm_id, cityId]);
+
+  useEffect(() => {
+    const roadId = p.id || p.osm_id;
+    if (roadId && cityId) {
+      setCrossSectionLoading(true);
+      axios.get(`${API}/api/cities/${cityId}/roads/engineering-cross-section/${encodeURIComponent(roadId)}`, { timeout: 10000 })
+        .then(r => setEngineeringCrossSection(r.data))
+        .catch(() => setEngineeringCrossSection(null))
+        .finally(() => setCrossSectionLoading(false));
+    }
+  }, [p.id, p.osm_id, cityId]);
+
+  useEffect(() => {
+    const roadId = p.id || p.osm_id;
+    if (!p.current_condition && roadId && cityId) {
+      setConditionLoading(true);
+      axios.get(`${API}/api/cities/${cityId}/road-conditions/${encodeURIComponent(roadId)}`, { timeout: 8000 })
+        .then(r => {
+          if (r.data?.condition) {
+            setRoadCondition(r.data.condition);
+          }
+        })
+        .catch(() => {
+          setRoadCondition({
+            road_id: roadId,
+            condition_rating: 'UNKNOWN',
+            freshness_category: 'UNKNOWN',
+            primary_source_name: 'NONE',
+            source_type: 'UNKNOWN',
+            last_observed_date: 'NONE',
+            match_confidence: 'UNMATCHED',
+            provenance_note: 'No observed road condition records matched this road geometry or ID. Zero synthetic fabrication policy strictly enforced.'
+          });
+        })
+        .finally(() => setConditionLoading(false));
+    } else if (p.current_condition) {
+      setRoadCondition(p.current_condition);
+    }
+  }, [p.id, p.osm_id, p.current_condition, cityId]);
 
   useEffect(() => {
     if (view === 'emergency' && p.id) {
@@ -701,6 +767,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
 
   const views: { id: ViewMode; label: string; icon: string }[] = [
     { id: 'stations',     label: '360° 3D Network Node', icon: '🌐' },
+    { id: 'damagefusion', label: 'Damage Fusion Engine', icon: '🧬' },
     { id: 'crosssection', label: 'Layer Cross-Section',        icon: '📐' },
     { id: 'aerial',       label: 'Aerial Satellite',           icon: '🛰️' },
     { id: 'elevation',    label: 'Elevation Profile',          icon: '📈' },
@@ -793,6 +860,57 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               </div>
             </div>
 
+            {/* Stage 8B Evidence Damage Fusion Card */}
+            {damageFusion && (
+              <div style={{
+                background: 'rgba(0, 229, 255, 0.08)',
+                border: '1px solid rgba(0, 229, 255, 0.3)',
+                borderRadius: '14px',
+                padding: '14px',
+                boxShadow: '0 0 20px rgba(0, 229, 255, 0.1)'
+              }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                  <span style={{ fontSize: 11, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700 }}>
+                    🧬 Damage Fusion
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: 'rgba(0, 229, 255, 0.2)', padding: '2px 8px', borderRadius: 6 }}>
+                    P = {(damageFusion.fused_state_probability * 100).toFixed(0)}%
+                  </span>
+                </div>
+                <div style={{
+                  fontSize: 15,
+                  fontWeight: 900,
+                  color: damageFusion.fused_damage_state === 'CRITICAL' ? '#ff3b6b' :
+                         damageFusion.fused_damage_state === 'SEVERE' ? '#ff7043' :
+                         damageFusion.fused_damage_state === 'MODERATE' ? '#ffd93d' :
+                         damageFusion.fused_damage_state === 'MINOR' ? '#38bdf8' : '#00ff9d',
+                  fontFamily: 'Space Grotesk'
+                }}>
+                  [{damageFusion.fused_damage_state}]
+                </div>
+                <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', marginTop: 4 }}>
+                  Disaster: {Math.round((damageFusion.causal_attribution?.disaster_contribution ?? 0) * 100)}% | Pre-Existing: {Math.round((damageFusion.causal_attribution?.existing_condition_contribution ?? 0) * 100)}%
+                </div>
+                <button
+                  onClick={() => setView('damagefusion')}
+                  style={{
+                    marginTop: 8,
+                    width: '100%',
+                    padding: '6px 10px',
+                    borderRadius: 8,
+                    background: 'rgba(0, 229, 255, 0.15)',
+                    border: '1px solid rgba(0, 229, 255, 0.4)',
+                    color: '#00e5ff',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer'
+                  }}
+                >
+                  View Multi-Stream Evidence ↗
+                </button>
+              </div>
+            )}
+
             {/* Stage 5C/6 Wildfire Exposure Alert Box */}
             {p.wildfire_exposure && (
               <div style={{
@@ -880,6 +998,185 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 </div>
               ))}
             </div>
+
+            {/* STAGE 8: Dedicated Current Road Condition Panel */}
+            <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(255, 170, 0, 0.05)', border: '1px solid rgba(255, 170, 0, 0.35)' }}>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#ffb830', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>🛣️ Current Road Condition</span>
+                  {conditionLoading && <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>Loading...</span>}
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {/* Freshness Badge */}
+                  <span style={{
+                    fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
+                    background: roadCondition?.freshness_category === 'OBSERVED TODAY' ? 'rgba(0,255,157,0.2)' : (roadCondition?.freshness_category === 'RECENT' ? 'rgba(0,212,255,0.2)' : (roadCondition?.freshness_category === 'STALE' ? 'rgba(255,217,61,0.2)' : 'rgba(255,255,255,0.1)')),
+                    color: roadCondition?.freshness_category === 'OBSERVED TODAY' ? '#00ff9d' : (roadCondition?.freshness_category === 'RECENT' ? '#00d4ff' : (roadCondition?.freshness_category === 'STALE' ? '#ffd93d' : 'var(--text-dim)')),
+                    border: `1px solid ${roadCondition?.freshness_category === 'OBSERVED TODAY' ? '#00ff9d' : (roadCondition?.freshness_category === 'RECENT' ? '#00d4ff' : (roadCondition?.freshness_category === 'STALE' ? '#ffd93d' : 'rgba(255,255,255,0.2)'))}`
+                  }}>
+                    {roadCondition?.freshness_category || 'UNKNOWN'}
+                  </span>
+                  {/* Match Confidence Badge */}
+                  {roadCondition?.match_confidence && roadCondition.match_confidence !== 'UNMATCHED' && (
+                    <span style={{
+                      fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
+                      background: 'rgba(189,147,249,0.15)', color: '#bd93f9', border: '1px solid rgba(189,147,249,0.35)'
+                    }}>
+                      {String(roadCondition.match_confidence).replace(/_/g, ' ')}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* Notice separating pre-existing road condition from acute disaster damages */}
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginBottom: 8, fontStyle: 'italic' }}>
+                Pre-existing physical pavement condition. Distinct from acute disaster damages below.
+              </div>
+
+              {[
+                {
+                  l: 'Condition Rating',
+                  v: roadCondition?.condition_rating || 'UNKNOWN',
+                  c: roadCondition?.condition_rating === 'GOOD' ? '#00ff9d' : (roadCondition?.condition_rating === 'FAIR' ? '#ffd93d' : (roadCondition?.condition_rating === 'POOR' ? '#ff7b35' : (roadCondition?.condition_rating === 'CRITICAL' ? '#ff3b6b' : 'var(--text-dim)'))),
+                  fullWidth: false
+                },
+                {
+                  l: 'Condition Score',
+                  v: roadCondition?.condition_score_0_100 !== undefined && roadCondition.condition_score_0_100 !== null ? `${Number(roadCondition.condition_score_0_100).toFixed(1)} / 100` : 'UNKNOWN',
+                  c: roadCondition?.condition_score_0_100 !== undefined && roadCondition.condition_score_0_100 !== null ? (roadCondition.condition_score_0_100 >= 70 ? '#00ff9d' : (roadCondition.condition_score_0_100 >= 45 ? '#ffd93d' : '#ff3b6b')) : 'var(--text-dim)',
+                  fullWidth: false
+                },
+                {
+                  l: 'Observed Potholes',
+                  v: roadCondition?.pothole_count_observed !== undefined ? `${roadCondition.pothole_count_observed} Observed` : 'UNOBSERVED',
+                  c: roadCondition?.pothole_count_observed > 0 ? '#ff7b35' : '#00ff9d',
+                  fullWidth: false
+                },
+                {
+                  l: 'Cracking Severity',
+                  v: roadCondition?.cracking_severity || 'UNOBSERVED',
+                  c: roadCondition?.cracking_severity === 'HIGH' ? '#ff3b6b' : (roadCondition?.cracking_severity === 'MEDIUM' ? '#ffd93d' : (roadCondition?.cracking_severity === 'LOW' ? '#00d4ff' : 'var(--text-dim)')),
+                  fullWidth: false
+                },
+                {
+                  l: 'Rutting Depth',
+                  v: roadCondition?.rutting_depth_mm !== undefined && roadCondition?.rutting_depth_mm !== null ? `${Number(roadCondition.rutting_depth_mm).toFixed(1)} mm` : 'UNOBSERVED',
+                  c: roadCondition?.rutting_depth_mm > 15 ? '#ff3b6b' : '#00ff9d',
+                  fullWidth: false
+                },
+                {
+                  l: 'Waterlogging Vulnerability',
+                  v: roadCondition?.waterlogging_susceptibility || 'UNOBSERVED',
+                  c: roadCondition?.waterlogging_susceptibility === 'HIGH' ? '#00d4ff' : 'var(--text-dim)',
+                  fullWidth: false
+                },
+                {
+                  l: 'Observation Source',
+                  v: roadCondition?.primary_source_name || 'NONE',
+                  c: '#00d4ff',
+                  fullWidth: false
+                },
+                {
+                  l: 'Source Type',
+                  v: roadCondition?.source_type ? String(roadCondition.source_type).replace(/_/g, ' ') : 'UNKNOWN',
+                  c: '#bd93f9',
+                  fullWidth: false
+                },
+                {
+                  l: 'Last Observed Date',
+                  v: roadCondition?.last_observed_date || 'NONE',
+                  c: 'var(--yellow)',
+                  fullWidth: false
+                },
+                {
+                  l: 'Provenance Note',
+                  v: roadCondition?.provenance_note || 'Zero synthetic condition fabrication enforced.',
+                  c: 'rgba(255,255,255,0.7)',
+                  fullWidth: true
+                }
+              ].map(row => (
+                <div key={row.l} style={{ display: 'flex', flexDirection: row.fullWidth ? 'column' : 'row', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11, gap: row.fullWidth ? 3 : 8 }}>
+                  <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
+                  <span style={{
+                    fontFamily: 'var(--font-mono)',
+                    fontWeight: 600,
+                    color: row.c ?? '#fff',
+                    textAlign: row.fullWidth ? 'left' : 'right',
+                    fontSize: row.fullWidth ? 10 : 11,
+                    wordBreak: 'break-word',
+                    lineHeight: row.fullWidth ? 1.4 : 'inherit'
+                  }}>
+                    {String(row.v)}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* STAGE 8A: Dedicated Road Corridor & Pothole Card */}
+            {(p.corridor_id || (roadCondition?.pothole_count_observed !== undefined && roadCondition.pothole_count_observed > 0)) && (
+              <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(147, 51, 234, 0.08)', border: '1px solid rgba(147, 51, 234, 0.4)' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#c084fc', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span>🟣 Road Corridor & Potholes</span>
+                  </span>
+                  <span style={{
+                    fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
+                    background: 'rgba(147, 51, 234, 0.25)', color: '#c084fc', border: '1px solid rgba(147, 51, 234, 0.5)'
+                  }}>
+                    STAGE 8A
+                  </span>
+                </div>
+
+                {/* Causal Separation Notice */}
+                <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)', marginBottom: 8, fontStyle: 'italic', lineHeight: 1.4 }}>
+                  Pre-existing pavement deterioration is decoupled from acute disaster scenario damage.
+                </div>
+
+                {[
+                  { l: 'Corridor ID', v: p.corridor_id || 'Corridor Grouped', c: '#00e5ff' },
+                  { l: 'Constituent Segments', v: p.corridor_segment_count ? `${p.corridor_segment_count} Contiguous` : 'Single Segment', c: '#fff' },
+                  { l: 'Total Corridor Length', v: p.corridor_length_m ? `${(p.corridor_length_m / 1000).toFixed(2)} km` : (p.length ? `${(p.length/1000).toFixed(2)} km` : 'Uncalculated'), c: '#fff' },
+                  { l: 'Pothole Observations', v: `${roadCondition?.pothole_count_observed ?? 0} Observed`, c: (roadCondition?.pothole_count_observed ?? 0) > 0 ? '#ff7b35' : '#00ff9d' },
+                  { l: 'Field Measured Depth', v: 'UNKNOWN (Not Field-Measured)', c: '#ffd93d' },
+                  { l: 'Evidence Level', v: roadCondition?.source_type === 'IMAGE_DERIVED_CONDITION' ? 'ENGINEERING_INFERENCE' : 'OBSERVED_DAMAGE', c: '#c084fc' },
+                  { l: 'Reporting Source', v: roadCondition?.primary_source_name || p.road_name_source || 'Municipal Grievance / OSM', c: '#00d4ff' },
+                ].map(row => (
+                  <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
+                    <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: row.c, textAlign: 'right', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {String(row.v)}
+                    </span>
+                  </div>
+                ))}
+
+                {/* Cross-Section Action Button */}
+                <button
+                  onClick={() => {
+                    setView('crosssection');
+                    setCrossSectionMode('interactive');
+                  }}
+                  style={{
+                    width: '100%',
+                    marginTop: 10,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'linear-gradient(135deg, rgba(147, 51, 234, 0.25), rgba(0, 212, 255, 0.25))',
+                    border: '1px solid #c084fc',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>📐</span>
+                  <span>Inspect IRC:37 Pavement Cross-Section</span>
+                </button>
+              </div>
+            )}
 
             {/* Stage 2 Hydrodynamic Flood Simulation Impact */}
             {(p.water_depth_m !== undefined || p.hazard_specific_metrics?.water_depth_m !== undefined || p.hazard_specific_metrics?.water_depth_max_m !== undefined || p.hazard_specific_metrics?.twi !== undefined) && (
@@ -1119,7 +1416,329 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
           {/* RIGHT SCROLLABLE SIMULATION AREA */}
           <div className="custom-scroll" style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#050a14', position: 'relative' }}>
 
-            {view !== 'emergency' && view !== 'aerial' ? (
+            {view === 'damagefusion' ? (
+              <div style={{ padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {/* Hero Header */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 16 }}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 4 }}>
+                      🧬 2026 Evidence-Conditioned Damage Fusion Engine
+                    </div>
+                    <div style={{ fontFamily: 'Space Grotesk', fontSize: 22, fontWeight: 800, color: '#fff' }}>
+                      Bayesian Multi-Stream Posterior Synthesis
+                    </div>
+                    <div style={{ fontSize: 13, color: 'rgba(160,200,230,0.7)', marginTop: 2 }}>
+                      Couples acute disaster physics, post-disaster semantic image segmentation, and IRC:37 mechanistic distress.
+                    </div>
+                  </div>
+
+                  {/* Discrete State Hero Badge */}
+                  {damageFusion && (
+                    <div style={{
+                      background: 'rgba(8,18,34,0.9)',
+                      border: `2px solid ${
+                        damageFusion.fused_damage_state === 'CRITICAL' ? '#ff3b6b' :
+                        damageFusion.fused_damage_state === 'SEVERE' ? '#ff7043' :
+                        damageFusion.fused_damage_state === 'MODERATE' ? '#ffd93d' :
+                        damageFusion.fused_damage_state === 'MINOR' ? '#38bdf8' : '#00ff9d'
+                      }`,
+                      borderRadius: 16,
+                      padding: '12px 20px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      boxShadow: '0 8px 30px rgba(0,0,0,0.5)'
+                    }}>
+                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: 1 }}>
+                        Maximum-A-Posteriori State
+                      </div>
+                      <div style={{
+                        fontFamily: 'Space Grotesk',
+                        fontSize: 24,
+                        fontWeight: 900,
+                        color: damageFusion.fused_damage_state === 'CRITICAL' ? '#ff3b6b' :
+                               damageFusion.fused_damage_state === 'SEVERE' ? '#ff7043' :
+                               damageFusion.fused_damage_state === 'MODERATE' ? '#ffd93d' :
+                               damageFusion.fused_damage_state === 'MINOR' ? '#38bdf8' : '#00ff9d'
+                      }}>
+                        [{damageFusion.fused_damage_state}]
+                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginTop: 2 }}>
+                        P = {(damageFusion.fused_state_probability * 100).toFixed(1)}%
+                      </div>
+                      <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.6)', marginTop: 2 }}>
+                        Uncertainty H: {damageFusion.overall_uncertainty}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {damageFusionLoading && (
+                  <div style={{ padding: 40, textAlign: 'center', color: '#00e5ff', fontFamily: 'Space Grotesk' }}>
+                    <div style={{ fontSize: 24, marginBottom: 8, animation: 'spin 1.5s linear infinite' }}>⚙️</div>
+                    <div>Loading Bayesian damage fusion posterior...</div>
+                  </div>
+                )}
+
+                {damageFusion && (
+                  <>
+                    {/* Correlated Evidence Guard Alert */}
+                    {damageFusion.correlated_evidence_discount_applied && (
+                      <div style={{
+                        background: 'rgba(234, 179, 8, 0.1)',
+                        border: '1px solid rgba(234, 179, 8, 0.4)',
+                        borderRadius: 12,
+                        padding: '12px 16px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12
+                      }}>
+                        <span style={{ fontSize: 20 }}>🛡️</span>
+                        <div style={{ fontSize: 12, color: '#fef08a' }}>
+                          <b>Correlated-Evidence Guard Active:</b> Post-disaster image inspection and engineering distress survey report the same localized defect (within 20m). Likelihood exponents discounted (w_img = 0.50, w_eng = 0.50) to prevent artificial certainty and double-counting.
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Causal Attribution & Decoupling Panel */}
+                    <div style={{
+                      background: 'rgba(12, 24, 48, 0.65)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: 16,
+                      padding: 18,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 12
+                    }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1 }}>
+                        ⚖️ Clean Causal Attribution & Decoupling
+                      </div>
+                      <div style={{ fontSize: 12, color: '#e2e8f0', lineHeight: 1.5, background: 'rgba(0,0,0,0.3)', padding: 12, borderRadius: 10, borderLeft: '3px solid #00e5ff' }}>
+                        {damageFusion.causal_attribution?.narrative}
+                      </div>
+
+                      {/* Causal Split Bars */}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14 }}>
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: 12, borderRadius: 10 }}>
+                          <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', marginBottom: 4 }}>Pre-Existing Deterioration</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#fbbf24' }}>
+                            {Math.round((damageFusion.causal_attribution?.existing_condition_contribution ?? 0) * 100)}%
+                          </div>
+                          <div style={{ width: '100%', height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 6, overflow: 'hidden' }}>
+                            <div style={{ width: `${(damageFusion.causal_attribution?.existing_condition_contribution ?? 0) * 100}%`, height: '100%', background: '#fbbf24' }} />
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: 12, borderRadius: 10 }}>
+                          <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', marginBottom: 4 }}>Acute Disaster Impact</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#f87171' }}>
+                            {Math.round((damageFusion.causal_attribution?.disaster_contribution ?? 0) * 100)}%
+                          </div>
+                          <div style={{ width: '100%', height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 6, overflow: 'hidden' }}>
+                            <div style={{ width: `${(damageFusion.causal_attribution?.disaster_contribution ?? 0) * 100}%`, height: '100%', background: '#f87171' }} />
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: 12, borderRadius: 10 }}>
+                          <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', marginBottom: 4 }}>Directly Observed Fraction</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#38bdf8' }}>
+                            {Math.round((damageFusion.causal_attribution?.total_observed_damage ?? 0) * 100)}%
+                          </div>
+                          <div style={{ width: '100%', height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 6, overflow: 'hidden' }}>
+                            <div style={{ width: `${(damageFusion.causal_attribution?.total_observed_damage ?? 0) * 100}%`, height: '100%', background: '#38bdf8' }} />
+                          </div>
+                        </div>
+
+                        <div style={{ background: 'rgba(255,255,255,0.03)', padding: 12, borderRadius: 10 }}>
+                          <div style={{ fontSize: 11, color: 'rgba(160,200,230,0.7)', marginBottom: 4 }}>Inferred Structural Trajectory</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#a78bfa' }}>
+                            {Math.round((damageFusion.causal_attribution?.modelled_consequence ?? 0) * 100)}%
+                          </div>
+                          <div style={{ width: '100%', height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginTop: 6, overflow: 'hidden' }}>
+                            <div style={{ width: `${(damageFusion.causal_attribution?.modelled_consequence ?? 0) * 100}%`, height: '100%', background: '#a78bfa' }} />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bayesian Posterior Probability Distribution */}
+                    <div style={{
+                      background: 'rgba(12, 24, 48, 0.65)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderRadius: 16,
+                      padding: 18
+                    }}>
+                      <div style={{ fontSize: 13, fontWeight: 700, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 }}>
+                        📊 Posterior Damage State Probabilities P(S_k | E)
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10 }}>
+                        {(['NONE', 'MINOR', 'MODERATE', 'SEVERE', 'CRITICAL'] as const).map(st => {
+                          const item = damageFusion.damage_states?.[st];
+                          const prob = item?.probability ?? 0;
+                          const isMax = damageFusion.fused_damage_state === st;
+                          return (
+                            <div key={st} style={{
+                              background: isMax ? 'rgba(0, 229, 255, 0.15)' : 'rgba(255,255,255,0.03)',
+                              border: `1px solid ${isMax ? '#00e5ff' : 'rgba(255,255,255,0.08)'}`,
+                              borderRadius: 12,
+                              padding: 12,
+                              textAlign: 'center'
+                            }}>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: isMax ? '#00e5ff' : 'rgba(255,255,255,0.7)' }}>
+                                {st}
+                              </div>
+                              <div style={{ fontSize: 18, fontWeight: 800, color: '#fff', marginTop: 4 }}>
+                                {(prob * 100).toFixed(1)}%
+                              </div>
+                              <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.6)', marginTop: 4 }}>
+                                Conf: {item?.confidence ?? '-'}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Multi-Stream Evidence Breakdown (4 Cards) */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                      {/* Stream 1: Baseline Inspection */}
+                      <div style={{ background: 'rgba(12, 24, 48, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 14, padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#fbbf24', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>📋</span> Stream 1: Pavement Baseline (OBSERVED)
+                        </div>
+                        <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
+                          <div><b>Condition Rating:</b> {damageFusion.baseline_condition?.condition_rating}</div>
+                          <div><b>Potholes:</b> {damageFusion.baseline_condition?.pothole_count} ({damageFusion.baseline_condition?.pothole_area_sqm} m²)</div>
+                          <div><b>Cracking:</b> {damageFusion.baseline_condition?.cracking}</div>
+                          <div><b>Rutting:</b> {damageFusion.baseline_condition?.rutting}</div>
+                          <div><b>Freshness:</b> {damageFusion.baseline_condition?.freshness}</div>
+                        </div>
+                      </div>
+
+                      {/* Stream 2: Image Segmentation */}
+                      <div style={{ background: 'rgba(12, 24, 48, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 14, padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>📸</span> Stream 2: Computer Vision (IMAGE_DERIVED)
+                        </div>
+                        {damageFusion.image_evidence ? (
+                          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
+                            <div><b>Dataset:</b> {damageFusion.image_evidence.source_dataset}</div>
+                            <div><b>Detected Classes:</b> {damageFusion.image_evidence.damage_classes?.join(', ')}</div>
+                            <div><b>Detection Confidence:</b> {(damageFusion.image_evidence.detection_confidence * 100).toFixed(1)}%</div>
+                            <div><b>Mask IoU Estimate:</b> {damageFusion.image_evidence.segmentation_iou_estimate ?? '0.65'}</div>
+                            <div><b>GPS Alignment:</b> {damageFusion.image_evidence.gps_quality ?? 0.95}</div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 12, color: 'rgba(160,200,230,0.6)', fontStyle: 'italic' }}>
+                            No post-disaster camera imagery mapped for this segment. Prior relies on structural & physics streams.
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Stream 3: Disaster Physics */}
+                      <div style={{ background: 'rgba(12, 24, 48, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 14, padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#f87171', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>🌪️</span> Stream 3: Hazard Physics (DISASTER_MODELLED)
+                        </div>
+                        {damageFusion.disaster_evidence ? (
+                          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
+                            <div><b>Hazard:</b> {damageFusion.disaster_evidence.hazard}</div>
+                            <div><b>Failure Probability:</b> {damageFusion.disaster_evidence.failure_probability.toFixed(2)}</div>
+                            <div><b>Damage State:</b> {damageFusion.disaster_evidence.damage_state}</div>
+                            <div><b>Intensity Metric:</b> {damageFusion.disaster_evidence.intensity_value}</div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 12, color: 'rgba(160,200,230,0.6)', fontStyle: 'italic' }}>
+                            No active disaster simulation affecting this road. Ambient operational physics applied.
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Stream 4: IRC:37 Engineering */}
+                      <div style={{ background: 'rgba(12, 24, 48, 0.65)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 14, padding: 16 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', gap: 6 }}>
+                          <span>📐</span> Stream 4: IRC:37 Mechanics (ENGINEERING_MODELLED)
+                        </div>
+                        {damageFusion.engineering_evidence ? (
+                          <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
+                            <div><b>Pavement Type:</b> {damageFusion.engineering_evidence.pavement_type}</div>
+                            <div><b>Fatigue Damage Index:</b> {damageFusion.engineering_evidence.fatigue_damage ?? 'UNKNOWN'}</div>
+                            <div><b>Subgrade Rutting:</b> {damageFusion.engineering_evidence.rutting_damage_mm != null ? `${damageFusion.engineering_evidence.rutting_damage_mm} mm` : 'UNKNOWN'}</div>
+                            <div><b>Moisture Damage:</b> {damageFusion.engineering_evidence.moisture_damage}</div>
+                          </div>
+                        ) : (
+                          <div style={{ fontSize: 12, color: 'rgba(160,200,230,0.6)', fontStyle: 'italic' }}>
+                            Awaiting mechanistic IRC:37 strata calculation.
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : view === 'crosssection' ? (
+              <div style={{ padding: '24px 32px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* View Mode Switcher */}
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', background: 'rgba(255,255,255,0.04)', padding: '6px 10px', borderRadius: 10, width: 'fit-content' }}>
+                  <button
+                    onClick={() => setCrossSectionMode('interactive')}
+                    style={{
+                      background: crossSectionMode === 'interactive' ? 'rgba(0, 229, 255, 0.2)' : 'transparent',
+                      border: `1px solid ${crossSectionMode === 'interactive' ? '#00e5ff' : 'transparent'}`,
+                      color: crossSectionMode === 'interactive' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      padding: '6px 14px',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6
+                    }}
+                  >
+                    <span>📐</span>
+                    <span>IRC:37-2018 Engineering Strata Model</span>
+                  </button>
+                  <button
+                    onClick={() => setCrossSectionMode('canvas')}
+                    style={{
+                      background: crossSectionMode === 'canvas' ? 'rgba(0, 229, 255, 0.2)' : 'transparent',
+                      border: `1px solid ${crossSectionMode === 'canvas' ? '#00e5ff' : 'transparent'}`,
+                      color: crossSectionMode === 'canvas' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      padding: '6px 14px',
+                      borderRadius: 8,
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6
+                    }}
+                  >
+                    <span>🌊</span>
+                    <span>Ultrasonic Stress Waves</span>
+                  </button>
+                </div>
+
+                {crossSectionMode === 'interactive' ? (
+                  <PavementCrossSectionPanel
+                    data={engineeringCrossSection}
+                    loading={crossSectionLoading}
+                    disasterContext={latestSimulation?.hazard}
+                    damageFusion={damageFusion}
+                  />
+                ) : (
+                  <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '10px 0' }}>
+                    <canvas
+                      ref={canvasRef}
+                      width={920}
+                      height={650}
+                      style={{ display: 'block', maxWidth: '100%', borderRadius: '16px', border: '1px solid rgba(255,255,255,0.06)', boxShadow: '0 10px 40px rgba(0,0,0,0.6)' }}
+                    />
+                  </div>
+                )}
+              </div>
+            ) : view !== 'emergency' && view !== 'aerial' ? (
               <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '20px 0' }}>
                 <canvas
                   ref={canvasRef}

@@ -76,8 +76,8 @@ async function runStage5CTestSuite() {
   try {
     const mapViewContent = fs.readFileSync(path.resolve(__dirname, '../frontend/src/pages/MapView.tsx'), 'utf8');
     const hasWildfireEmoji = mapViewContent.includes("Wildfire: '🔥'");
-    const hasDropdownWildfire = mapViewContent.includes("'Wildfire'");
-    const inOrder = mapViewContent.includes("['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave','Industrial']");
+    const inOrder = mapViewContent.includes("['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave']") ||
+                    mapViewContent.includes("['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave','Industrial']");
     const passed1 = hasWildfireEmoji && hasDropdownWildfire && inOrder;
     recordCheck(1, 'Universal hazard selector includes Wildfire', passed1,
       `HAZARD_EMOJIS contains Wildfire: ${hasWildfireEmoji}, Dropdown has Wildfire: ${hasDropdownWildfire}, Strict Order: ${inOrder}`);

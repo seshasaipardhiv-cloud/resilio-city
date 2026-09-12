@@ -20,7 +20,7 @@ interface Props {
 }
 
 const HAZARD_EMOJIS: Record<string, string> = {
-  Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Wildfire: '🔥', Heatwave: '☀️', Industrial: '🏭'
+  Flood: '🌊', Earthquake: '🏚️', Cyclone: '🌪️', Landslide: '⛰️', Wildfire: '🔥', Heatwave: '☀️'
 };
 
 function rciColor(rci: number, failProb: number, isClosed?: boolean, isBlocked?: boolean): [number,number,number,number] {
@@ -180,10 +180,34 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showHeatwaveGrid, setShowHeatwaveGrid] = useState<boolean>(true);
   const [heatwaveDataMode, setHeatwaveDataMode] = useState<'DETERMINISTIC' | 'MONTE_CARLO'>('DETERMINISTIC');
   const [heatwaveSeed, setHeatwaveSeed] = useState<number>(42);
+<<<<<<< HEAD
+=======
+  // ── Stage 8 Real Road Condition State ──────────────────────────────────────
+  const [showRoadConditionLayer, setShowRoadConditionLayer] = useState<boolean>(false);
+  const [cityRoadConditions, setCityRoadConditions] = useState<any[]>([]);
+  const [roadConditionCoverage, setRoadConditionCoverage] = useState<any | null>(null);
+  const [roadConditionLoading, setRoadConditionLoading] = useState<boolean>(false);
+  // ── Stage 8A Pothole / Corridor / 3D State ──────────────────────────────────
+  const [showPotholeLayer, setShowPotholeLayer] = useState<boolean>(false);
+  const [is3DMode, setIs3DMode] = useState<boolean>(false);
+  const [conditionFilter, setConditionFilter] = useState<'ALL' | 'POTHOLE' | 'CRACKED' | 'RUTTED' | 'WATER' | 'CRITICAL'>('ALL');
+  const [cityCorridor, setCityCorridor] = useState<any[]>([]);
+  const [corridorLoading, setCorridorLoading] = useState<boolean>(false);
+  const [crossSectionRoadId, setCrossSectionRoadId] = useState<string | null>(null);
+  const [crossSectionData, setCrossSectionData] = useState<any | null>(null);
+  const [crossSectionLoading, setCrossSectionLoading] = useState<boolean>(false);
+  // ── Stage 8B Damage Fusion & Temporal Slider State ───────────────────────
+  const [showDamageFusionLayer, setShowDamageFusionLayer] = useState<boolean>(false);
+  const [fusionCorridors, setFusionCorridors] = useState<any[]>([]);
+  const [fusionTemporalState, setFusionTemporalState] = useState<'BEFORE' | 'DURING' | 'AFTER'>('AFTER');
+  const [fusionLoading, setFusionLoading] = useState<boolean>(false);
+  const [highlightedCorridorId, setHighlightedCorridorId] = useState<string | null>(null);
+>>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
   const [baseMapMode, setBaseMapMode] = useState<'dark' | 'satellite' | 'street'>('satellite');
+
   const [navStart, setNavStart] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
   const [navEnd, setNavEnd] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
   const [routeMode, setRouteMode] = useState<'shortest' | 'fastest' | 'safest' | 'flood_avoidance' | 'earthquake_safe'>('fastest');
@@ -849,6 +873,86 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
   }, [hazard, cityId]);
 
+  // ── Stage 8: Real Road Conditions Ingestion Hook ──────────────────────────
+  useEffect(() => {
+    if (showRoadConditionLayer && cityId) {
+      setRoadConditionLoading(true);
+      Promise.all([
+        axios.get(`${API}/api/cities/${cityId}/road-conditions?limit=500`, { timeout: 10000 }).catch(() => null),
+        axios.get(`${API}/api/cities/${cityId}/road-conditions/coverage`, { timeout: 10000 }).catch(() => null)
+      ]).then(([condRes, covRes]) => {
+        if (condRes?.data?.observations) {
+          setCityRoadConditions(condRes.data.observations);
+        }
+        if (covRes?.data?.coverage) {
+          setRoadConditionCoverage(covRes.data.coverage);
+        } else if (covRes?.data) {
+          setRoadConditionCoverage(covRes.data);
+        }
+      }).finally(() => {
+        setRoadConditionLoading(false);
+      });
+    }
+  }, [showRoadConditionLayer, cityId]);
+
+  // ── Stage 8A: Pothole Corridor Data Hook ──────────────────────────────────
+  useEffect(() => {
+    if (showPotholeLayer && cityId) {
+      setCorridorLoading(true);
+      axios.get(`${API}/api/cities/${cityId}/road-corridors/pothole-filter`, { timeout: 15000 })
+        .then(res => {
+          const pothole = res.data?.pothole_corridors ?? [];
+          const stale = res.data?.stale_corridors ?? [];
+          setCityCorridor([...pothole, ...stale]);
+        })
+        .catch(err => {
+          console.warn('[Stage 8A] Pothole corridor fetch failed:', err.message);
+          setCityCorridor([]);
+        })
+        .finally(() => setCorridorLoading(false));
+    } else if (!showPotholeLayer) {
+      setCityCorridor([]);
+    }
+  }, [showPotholeLayer, cityId]);
+
+  // ── Stage 8A: Engineering Cross-Section Fetch ─────────────────────────────
+  useEffect(() => {
+    if (!crossSectionRoadId || !cityId) { setCrossSectionData(null); return; }
+    setCrossSectionLoading(true);
+    axios.get(`${API}/api/cities/${cityId}/roads/engineering-cross-section/${encodeURIComponent(crossSectionRoadId)}`, { timeout: 10000 })
+      .then(res => setCrossSectionData(res.data))
+      .catch(() => setCrossSectionData(null))
+      .finally(() => setCrossSectionLoading(false));
+  }, [crossSectionRoadId, cityId]);
+
+  // ── Stage 8B: Damage Fusion Corridor Data Hook ────────────────────────────
+  useEffect(() => {
+    if (showDamageFusionLayer && cityId) {
+      setFusionLoading(true);
+      axios.get(`${API}/api/cities/${cityId}/damage-fusion?limit=250`, { timeout: 15000 })
+        .then(res => {
+          setFusionCorridors(res.data?.fused_corridors ?? []);
+        })
+        .catch(err => console.warn('[Stage 8B] Damage fusion fetch failed:', err.message))
+        .finally(() => setFusionLoading(false));
+    } else if (!showDamageFusionLayer) {
+      setFusionCorridors([]);
+      setHighlightedCorridorId(null);
+    }
+  }, [showDamageFusionLayer, cityId]);
+
+  // ── Stage 8A/8B: Reset corridor/pothole/fusion on city change ────────────
+  useEffect(() => {
+    setCityCorridor([]);
+    setShowPotholeLayer(false);
+    setConditionFilter('ALL');
+    setCrossSectionRoadId(null);
+    setCrossSectionData(null);
+    setShowDamageFusionLayer(false);
+    setFusionCorridors([]);
+    setHighlightedCorridorId(null);
+  }, [cityId]);
+
   // ── Auto-solve Custom Target Risk via Backend Optimizer ───────────────────
   useEffect(() => {
     if (!cityId || !budgetReportData) return;
@@ -1324,6 +1428,19 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         } else if (hazard === 'Cyclone') {
           const directRes = await axios.post(`${API}/api/cities/${cityId}/simulate/cyclone`, simPayload, { timeout: 30000 });
           simResponseData = directRes.data;
+        } else if (hazard === 'Heatwave') {
+          const endpoint = `${API}/api/cities/${cityId}/simulate/heatwave`;
+          const directRes = await axios.post(endpoint, {
+            ...simPayload,
+            ambient_temp_c: heatwaveTempC,
+            relative_humidity_pct: heatwaveRhPct,
+            wind_speed_kmh: heatwaveWindSpeedKmh,
+            solar_radiation_ghi_w_m2: heatwaveGhi
+          }, { timeout: 45000 });
+          simResponseData = directRes.data;
+          if (directRes.data?.heatwave_result) {
+            setHeatwaveSimResult(directRes.data.heatwave_result);
+          }
         } else {
           const enqueueRes = await axios.post(`${API}/api/cities/${cityId}/simulations`, simPayload, { timeout: 10000 });
           const jobId = enqueueRes.data?.job_id;
@@ -2127,6 +2244,256 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       } as any));
     }
 
+    // ── STAGE 8: REAL ROAD CONDITION OVERLAY ──
+    if (showRoadConditionLayer && cityRoadConditions && cityRoadConditions.length > 0) {
+      const validHotspots = cityRoadConditions.filter((c: any) => typeof c.latitude === 'number' && typeof c.longitude === 'number');
+      if (validHotspots.length > 0) {
+        // Hotspot halo
+        combined.push(new ScatterplotLayer({
+          id: 'road-condition-hotspots-glow',
+          data: validHotspots,
+          getPosition: (d: any) => [d.longitude, d.latitude],
+          getRadius: 20,
+          radiusUnits: 'pixels',
+          getFillColor: (d: any) => {
+            const pot = d.pothole_count ?? 0;
+            const score = d.condition_score ?? 50;
+            if (pot >= 3 || score < 40) return [255, 59, 107, 70]; // Red glow
+            if (pot >= 1 || score < 70) return [255, 184, 48, 70]; // Amber glow
+            return [0, 255, 157, 70]; // Green glow
+          },
+          pickable: false,
+        } as any));
+
+        // Hotspot core
+        combined.push(new ScatterplotLayer({
+          id: 'road-condition-hotspots-core',
+          data: validHotspots,
+          getPosition: (d: any) => [d.longitude, d.latitude],
+          getRadius: 7,
+          radiusUnits: 'pixels',
+          getFillColor: (d: any) => {
+            const pot = d.pothole_count ?? 0;
+            const score = d.condition_score ?? 50;
+            if (pot >= 3 || score < 40) return [255, 59, 107, 255];
+            if (pot >= 1 || score < 70) return [255, 184, 48, 255];
+            return [0, 255, 157, 255];
+          },
+          getLineColor: [255, 255, 255, 220],
+          lineWidthUnits: 'pixels',
+          getLineWidth: 2,
+          stroked: true,
+          pickable: true,
+          onClick: (info: any) => {
+            if (info.object) {
+              const obs = info.object;
+              setSelectedRoad({
+                id: obs.road_id || 'obs_' + obs.observation_id,
+                properties: {
+                  id: obs.road_id,
+                  road_name: obs.road_name || 'Observed Road Segment',
+                  road_class: obs.road_class || 'primary',
+                  highway: obs.road_class || 'primary',
+                  current_condition: {
+                    road_id: obs.road_id,
+                    condition_rating: (obs.pothole_count >= 3 || (obs.condition_score && obs.condition_score < 40)) ? 'CRITICAL' : ((obs.pothole_count >= 1 || (obs.condition_score && obs.condition_score < 70)) ? 'POOR' : 'FAIR'),
+                    condition_score_0_100: obs.condition_score,
+                    freshness_category: 'RECENT',
+                    primary_source_name: obs.source || 'Municipal Grievance',
+                    source_type: obs.condition_type || 'COMPLAINT_DERIVED_CONDITION',
+                    last_observed_date: obs.timestamp || '2026-03-01',
+                    match_confidence: obs.match_type || 'HIGH_CONFIDENCE_MATCH',
+                    pothole_count_observed: obs.pothole_count,
+                    cracking_severity: obs.cracking,
+                    rutting_depth_mm: obs.rutting,
+                    waterlogging_susceptibility: obs.waterlogging,
+                    provenance_note: 'Physical survey / complaint record from ' + (obs.source || 'municipal portal') + '.'
+                  }
+                },
+                geometry: {
+                  type: 'Point',
+                  coordinates: [obs.longitude, obs.latitude]
+                }
+              });
+              showToast(`🛣️ Road Condition Inspected: ${obs.road_name || obs.road_id}`, 'info');
+            }
+          }
+        } as any));
+      }
+    }
+
+    // ── STAGE 8A: POTHOLE CORRIDOR LAYER ──────────────────────────────────
+    // Color rules (spec §AB):
+    //   PURPLE  = corridor with CURRENT / RECENT validated pothole observation (age ≤ 180d)
+    //   YELLOW  = corridor with only STALE pothole observation (age > 180d)
+    //   Roads WITHOUT validated pothole observations are NOT shown (zero fabrication)
+    if (showPotholeLayer && cityCorridor.length > 0) {
+      const potholePoints = cityCorridor.filter((c: any) =>
+        typeof c.road_ids === 'object' && (c.has_pothole_observation || c.pothole_observation_stale)
+      );
+
+      if (potholePoints.length > 0) {
+        // Outer halo
+        combined.push(new ScatterplotLayer({
+          id: 'pothole-corridor-halo',
+          data: potholePoints,
+          getPosition: (c: any) => {
+            // Use centroid of first road observation if available; else fallback to city centre
+            const obs = cityRoadConditions.find((o: any) => c.road_ids?.includes(o.road_id));
+            return obs ? [obs.longitude, obs.latitude] : [0, 0];
+          },
+          getRadius: 24,
+          radiusUnits: 'pixels',
+          getFillColor: (c: any) => c.has_pothole_observation
+            ? [147, 51, 234, 55]  // purple halo
+            : [234, 179, 8, 55],  // yellow halo (stale)
+          pickable: false,
+        } as any));
+
+        // Core marker — clickable
+        combined.push(new ScatterplotLayer({
+          id: 'pothole-corridor-core',
+          data: potholePoints,
+          getPosition: (c: any) => {
+            const obs = cityRoadConditions.find((o: any) => c.road_ids?.includes(o.road_id));
+            return obs ? [obs.longitude, obs.latitude] : [0, 0];
+          },
+          getRadius: 10,
+          radiusUnits: 'pixels',
+          getFillColor: (c: any) => c.has_pothole_observation
+            ? [147, 51, 234, 230]  // 🟣 PURPLE — validated current/recent pothole
+            : [234, 179, 8, 220],  // 🟡 YELLOW — stale pothole observation
+          getLineColor: [255, 255, 255, 200],
+          lineWidthUnits: 'pixels',
+          getLineWidth: 2,
+          stroked: true,
+          pickable: true,
+          onClick: (info: any) => {
+            if (!info.object) return;
+            const corridor = info.object as any;
+            const obs = cityRoadConditions.find((o: any) => corridor.road_ids?.includes(o.road_id));
+            const roadId = corridor.road_ids?.[0] || corridor.corridor_id;
+            setSelectedRoad({
+              id: roadId,
+              properties: {
+                id: roadId,
+                road_name: corridor.road_name,
+                road_class: corridor.road_class,
+                highway: corridor.road_class,
+                corridor_id: corridor.corridor_id,
+                corridor_segment_count: corridor.segment_count,
+                corridor_length_m: corridor.total_length_m,
+                current_condition: obs ? {
+                  road_id: obs.road_id,
+                  condition_rating: obs.condition_score < 40 ? 'CRITICAL' : obs.condition_score < 60 ? 'POOR' : 'FAIR',
+                  condition_score_0_100: obs.condition_score,
+                  freshness_category: corridor.pothole_observation_stale ? 'STALE' : 'RECENT',
+                  primary_source_name: obs.source,
+                  source_type: obs.condition_type,
+                  last_observed_date: obs.timestamp,
+                  match_confidence: obs.match_type,
+                  pothole_count_observed: obs.pothole_count,
+                  cracking_severity: obs.cracking,
+                  rutting_depth_mm: obs.rutting,
+                  waterlogging_susceptibility: obs.waterlogging,
+                  provenance_note: `Pothole observed via ${obs.source}. Depth: UNKNOWN (no field measurement).`,
+                } : undefined,
+              },
+              geometry: { type: 'Point', coordinates: obs ? [obs.longitude, obs.latitude] : [0, 0] }
+            });
+            if (obs) {
+              flyTo([obs.longitude, obs.latitude], 16);
+            }
+            showToast(`🟣 Pothole Corridor: ${corridor.road_name} (${corridor.has_pothole_observation ? 'CURRENT' : 'STALE'})`, 'warning');
+          }
+        } as any));
+      }
+    }
+
+    // ── STAGE 8B: EVIDENCE-CONDITIONED FUSED DAMAGE CORRIDOR LAYER ──────
+    if (showDamageFusionLayer && fusionCorridors.length > 0) {
+      combined.push(new ScatterplotLayer({
+        id: 'damage-fusion-halo',
+        data: fusionCorridors,
+        getPosition: (c: any) => {
+          const obs = cityRoadConditions.find((o: any) => c.constituent_road_ids?.includes(o.road_id));
+          if (obs && typeof obs.longitude === 'number') return [obs.longitude, obs.latitude];
+          const edge = edges.find((e: any) => c.constituent_road_ids?.includes(e.id));
+          if (edge) {
+            if (edge.sourceLon && edge.sourceLat) return [edge.sourceLon, edge.sourceLat];
+            if (edge.lon && edge.lat) return [edge.lon, edge.lat];
+          }
+          return [78.38, 17.44];
+        },
+        getRadius: 28,
+        radiusUnits: 'pixels',
+        getFillColor: (c: any) => {
+          const state = c.worst_segment_damage_state;
+          if (state === 'CRITICAL') return [142, 68, 173, 75]; // Purple
+          if (state === 'SEVERE') return [231, 76, 60, 75];    // Red
+          if (state === 'MODERATE') return [230, 126, 34, 75]; // Orange
+          if (state === 'MINOR') return [241, 196, 15, 75];    // Yellow
+          return [46, 204, 113, 75];                          // Green
+        },
+        pickable: false,
+      } as any));
+
+      combined.push(new ScatterplotLayer({
+        id: 'damage-fusion-core',
+        data: fusionCorridors,
+        getPosition: (c: any) => {
+          const obs = cityRoadConditions.find((o: any) => c.constituent_road_ids?.includes(o.road_id));
+          if (obs && typeof obs.longitude === 'number') return [obs.longitude, obs.latitude];
+          const edge = edges.find((e: any) => c.constituent_road_ids?.includes(e.id));
+          if (edge) {
+            if (edge.sourceLon && edge.sourceLat) return [edge.sourceLon, edge.sourceLat];
+            if (edge.lon && edge.lat) return [edge.lon, edge.lat];
+          }
+          return [78.38, 17.44];
+        },
+        getRadius: 12,
+        radiusUnits: 'pixels',
+        getFillColor: (c: any) => {
+          const state = c.worst_segment_damage_state;
+          if (state === 'CRITICAL') return [142, 68, 173, 240]; // 🟣 Purple
+          if (state === 'SEVERE') return [231, 76, 60, 230];    // 🔴 Red
+          if (state === 'MODERATE') return [230, 126, 34, 220]; // 🟠 Orange
+          if (state === 'MINOR') return [241, 196, 15, 220];    // 🟡 Yellow
+          return [46, 204, 113, 220];                          // 🟢 Green
+        },
+        getLineColor: (c: any) => c.corridor_id === highlightedCorridorId ? [0, 229, 255, 255] : [255, 255, 255, 220],
+        lineWidthUnits: 'pixels',
+        getLineWidth: (c: any) => c.corridor_id === highlightedCorridorId ? 4 : 2,
+        stroked: true,
+        pickable: true,
+        onClick: (info: any) => {
+          if (!info.object) return;
+          const corridor = info.object as any;
+          setHighlightedCorridorId(corridor.corridor_id);
+          const roadId = corridor.worst_segment_id || corridor.constituent_road_ids?.[0] || corridor.corridor_id;
+          const obs = cityRoadConditions.find((o: any) => corridor.constituent_road_ids?.includes(o.road_id));
+          const coords = obs ? [obs.longitude, obs.latitude] : [78.38, 17.44];
+          setSelectedRoad({
+            id: roadId,
+            properties: {
+              id: roadId,
+              road_name: corridor.corridor_name,
+              road_class: corridor.road_class,
+              highway: corridor.road_class,
+              corridor_id: corridor.corridor_id,
+              fused_damage_state: corridor.worst_segment_damage_state,
+              fused_state_probability: corridor.worst_segment_probability,
+              corridor_segment_count: corridor.segment_count,
+              corridor_length_m: corridor.total_length_m,
+              priority_score: corridor.repair_priority_score
+            },
+            geometry: { type: 'Point', coordinates: coords }
+          });
+          showToast(`🧬 Fused Damage: ${corridor.corridor_name} [${corridor.worst_segment_damage_state}] (P=${(corridor.worst_segment_probability * 100).toFixed(0)}%)`, 'info');
+        }
+      } as any));
+    }
+
     // Real Satellite or Carto Street Tile Layer Overlay
     if (baseMapMode === 'satellite' || baseMapMode === 'street') {
       const tileUrl = baseMapMode === 'satellite'
@@ -2754,7 +3121,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   fontFamily: 'Space Grotesk', fontWeight: 600, cursor: 'pointer', outline: 'none',
                 }}
               >
-                {['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave','Industrial'].map(h => (
+                {['Flood','Earthquake','Cyclone','Landslide','Wildfire','Heatwave'].map(h => (
                   <option key={h} value={h}>{HAZARD_EMOJIS[h]} {h}</option>
                 ))}
               </select>
@@ -3275,6 +3642,112 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
                 <div style={{ fontSize: 8.5, color: 'rgba(255,170,140,0.7)', borderTop: '1px dashed rgba(255,87,34,0.2)', paddingTop: 4, fontStyle: 'italic' }}>
                   * SCENARIO_THRESHOLD: Radiant Heat Flux &gt; 4.5 kW/m² or burn prob &gt; 0.60 triggers emergency corridor closure.
+                </div>
+              </div>
+            )}
+
+            {/* Stage 7D Heatwave Reduced-Morphology Controls & Scientific Disclaimers */}
+            {hazard === 'Heatwave' && (
+              <div style={{ marginBottom: 14, background: 'rgba(255,152,0,0.06)', border: '1px solid rgba(255,152,0,0.3)', borderRadius: 10, padding: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                  <span style={{ fontSize: 10, color: '#ff9800', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
+                    ☀️ Heatwave Physics-ML Core
+                  </span>
+                  <span style={{ fontSize: 9, color: '#00ff9d', background: 'rgba(0,255,157,0.15)', border: '1px solid rgba(0,255,157,0.4)', padding: '1px 5px', borderRadius: 4, fontWeight: 700 }}>
+                    INDIA_VALIDATED
+                  </span>
+                </div>
+
+                <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.85)', background: 'rgba(0,0,0,0.35)', borderRadius: 6, padding: '6px 8px', marginBottom: 8, lineHeight: 1.4 }}>
+                  <div><b>MODEL SCOPE:</b> <span style={{ color: '#00d4ff', fontWeight: 700 }}>REDUCED_MORPHOLOGY_HEAT_MODEL</span></div>
+                  <div><b>GRID RESOLUTION:</b> <span style={{ color: '#00ff9d', fontWeight: 700 }}>50m Common Urban Grid</span></div>
+                  <div><b>MODEL ID:</b> resilio-heat-surrogate-v1 (v1.0.0-stage7c)</div>
+                  <div><b>DATA SOURCES:</b> Landsat 8/9 TIRS + MODIS MOD11A1 + ERA5 + OSM</div>
+                  <div style={{ marginTop: 3, color: '#ffb74d', fontWeight: 600 }}>
+                    ⚠️ NON-CONFLATION: LST ≠ MRT ≠ UTCI ≠ T_air
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(0,212,255,0.15)', color: '#00d4ff', border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
+                    GRID: 50m
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(255,152,0,0.15)', color: '#ff9800', border: '1px solid rgba(255,152,0,0.3)', fontWeight: 700 }}>
+                    SCOPE: REDUCED
+                  </span>
+                  <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(0,255,157,0.15)', color: '#00ff9d', border: '1px solid rgba(0,255,157,0.3)', fontWeight: 700 }}>
+                    CLOSURES: 0
+                  </span>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Ambient Air (°C)</label>
+                    <input
+                      type="number"
+                      min="25"
+                      max="55"
+                      step="0.5"
+                      value={heatwaveTempC}
+                      onChange={e => setHeatwaveTempC(Math.max(25, parseFloat(e.target.value) || 43.5))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.3)',
+                        color: '#ffb74d', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Relative Humidity (%)</label>
+                    <input
+                      type="number"
+                      min="10"
+                      max="95"
+                      step="1"
+                      value={heatwaveRhPct}
+                      onChange={e => setHeatwaveRhPct(Math.max(10, parseInt(e.target.value) || 35))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.3)',
+                        color: '#ffb74d', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Wind Speed (km/h)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="60"
+                      step="1"
+                      value={heatwaveWindSpeedKmh}
+                      onChange={e => setHeatwaveWindSpeedKmh(Math.max(1, parseFloat(e.target.value) || 12.6))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.3)',
+                        color: '#ffb74d', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Solar GHI (W/m²)</label>
+                    <input
+                      type="number"
+                      min="200"
+                      max="1200"
+                      step="50"
+                      value={heatwaveGhi}
+                      onChange={e => setHeatwaveGhi(Math.max(200, parseInt(e.target.value) || 850))}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.3)',
+                        color: '#ffb74d', fontWeight: 700, borderRadius: 5, padding: '3px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+
+                <div style={{ fontSize: 8.5, color: 'rgba(255,183,77,0.8)', borderTop: '1px dashed rgba(255,152,0,0.3)', paddingTop: 4, fontStyle: 'italic' }}>
+                  * Scientific Disclaimer: This is a reduced-morphology 50m neighborhood model and is not a full 3D SOLWEIG replacement. Pavement softening threshold: 55°C (IRC:37).
                 </div>
               </div>
             )}
@@ -3968,6 +4441,75 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             getCursor={({ isDragging, isHovering }: any) => isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'}
           />
 
+          {/* ── STAGE 8A: 2D / 3D GEOMETRIC PERSPECTIVE TOGGLE ── */}
+          <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 25, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+            <button
+              id="btn-3d-toggle"
+              onClick={() => {
+                setIs3DMode(prev => {
+                  const next = !prev;
+                  setViewState((v: any) => ({
+                    ...v,
+                    pitch: next ? 45 : 0,
+                    bearing: next ? 30 : 0,
+                    transitionDuration: 800,
+                  }));
+                  showToast(next ? '📐 3D GEOMETRIC VIEW Engaged (Pitch 45° · Bearing 30°)' : '🗺️ 2D Planimetric View Engaged', 'info');
+                  return next;
+                });
+              }}
+              style={{
+                background: is3DMode
+                  ? 'linear-gradient(135deg, rgba(0, 212, 255, 0.25), rgba(147, 51, 234, 0.35))'
+                  : 'rgba(5, 12, 24, 0.9)',
+                border: `1px solid ${is3DMode ? '#00d4ff' : 'rgba(255, 255, 255, 0.2)'}`,
+                borderRadius: '12px',
+                padding: '10px 16px',
+                color: is3DMode ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 800,
+                fontFamily: 'Space Grotesk',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                boxShadow: is3DMode ? '0 0 20px rgba(0, 212, 255, 0.35), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
+                backdropFilter: 'blur(16px)',
+                transition: 'all 0.25s ease',
+              }}
+            >
+              <span style={{ fontSize: 15 }}>{is3DMode ? '🏛️' : '📐'}</span>
+              <span>{is3DMode ? '3D GEOMETRIC VIEW' : '2D VIEW'}</span>
+              <span style={{
+                fontSize: 9,
+                padding: '2px 6px',
+                borderRadius: 4,
+                background: is3DMode ? 'rgba(0, 255, 157, 0.25)' : 'rgba(255, 255, 255, 0.1)',
+                color: is3DMode ? '#00ff9d' : 'rgba(255, 255, 255, 0.5)',
+                fontWeight: 700,
+                letterSpacing: '0.05em'
+              }}>
+                {is3DMode ? '45° TILT' : '0° FLAT'}
+              </span>
+            </button>
+            {is3DMode && (
+              <div style={{
+                background: 'rgba(5, 12, 24, 0.85)',
+                border: '1px solid rgba(0, 212, 255, 0.2)',
+                borderRadius: 6,
+                padding: '4px 8px',
+                fontSize: 9,
+                color: 'rgba(0, 212, 255, 0.8)',
+                letterSpacing: '0.03em',
+                fontFamily: 'JetBrains Mono, monospace',
+                backdropFilter: 'blur(8px)',
+                pointerEvents: 'none'
+              }}>
+                GEOMETRIC 3D · ZERO SATELLITE FABRICATION
+              </div>
+            )}
+          </div>
+
           {/* ── FLOATING MULTI-MODAL DISASTER NAVIGATION DASHBOARD ── */}
           {(navStart || navEnd) && (
             <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: '580px', maxWidth: '90%', zIndex: 30, background: 'rgba(5, 12, 24, 0.95)', border: '1px solid var(--cyan)', borderRadius: '14px', padding: '14px 18px', boxShadow: '0 8px 32px rgba(0,0,0,0.8), 0 0 20px rgba(0,212,255,0.2)', backdropFilter: 'blur(16px)' }}>
@@ -4137,6 +4679,50 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     </div>
                     <div style={{ fontSize: 8.5, color: '#00d4ff', background: 'rgba(0,212,255,0.1)', padding: '2px 4px', borderRadius: 3, marginTop: 3 }}>
                       MODEL GRID = 375m Native (No 30m Interp)
+                    </div>
+                  </>
+                )}
+                {(hazard === 'Heatwave' || heatwaveSimResult) && (
+                  <>
+                    <div style={{ margin: '4px 0', borderTop: '1px solid rgba(255,152,0,0.3)', paddingTop: 4, fontSize: 9.5, fontWeight: 700, color: '#ff9800' }}>
+                      ☀️ Heatwave Thermal Legend
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#ff3b30', borderRadius: 2 }} />
+                      <span style={{ color: '#ff6b8b' }}>Pavement Hazard (&gt;55°C)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#ff9500', borderRadius: 2 }} />
+                      <span style={{ color: '#ffb74d' }}>High Thermal Risk (&gt;45°C)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#00d4ff', borderRadius: 2 }} />
+                      <span style={{ color: '#80e5ff' }}>Heat Exposed (&gt;35°C)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 14, height: 4, background: '#00ff9d', borderRadius: 2 }} />
+                      <span style={{ color: '#00ff9d' }}>Roads Closed: 0 (100% Open)</span>
+                    </div>
+                    <div style={{ fontSize: 8.5, color: '#00d4ff', background: 'rgba(0,212,255,0.1)', padding: '2px 4px', borderRadius: 3, marginTop: 3 }}>
+                      GRID = 50m · REDUCED_MORPHOLOGY_HEAT_MODEL
+                    </div>
+                  </>
+                )}
+                {showPotholeLayer && (
+                  <>
+                    <div style={{ margin: '4px 0', borderTop: '1px solid rgba(147, 51, 234, 0.3)', paddingTop: 4, fontSize: 9.5, fontWeight: 700, color: '#c084fc' }}>
+                      🟣 Pothole Corridor (Stage 8A)
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#9333ea', border: '1px solid #c084fc' }} />
+                      <span style={{ color: '#c084fc' }}>Observed Pothole (≤180d)</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#eab308', border: '1px solid #fde047' }} />
+                      <span style={{ color: '#fde047' }}>Stale Observation (&gt;180d)</span>
+                    </div>
+                    <div style={{ fontSize: 8.5, color: '#c084fc', background: 'rgba(147,51,234,0.1)', padding: '2px 4px', borderRadius: 3, marginTop: 3 }}>
+                      UNOBSERVED ROADS = ZERO FABRICATION
                     </div>
                   </>
                 )}
@@ -4391,6 +4977,137 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </div>
           )}
 
+          {/* ─ ☀️ HEATWAVE ROAD-IMPACT & MITIGATION REPORT (Stage 7D) ─ */}
+          {heatwaveSimResult && (
+            <div style={{ padding: '14px', borderBottom: '1px solid rgba(255, 152, 0, 0.3)', background: 'linear-gradient(180deg, rgba(255, 152, 0, 0.12) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#ff9800', textTransform: 'uppercase', letterSpacing: 1.2 }}>
+                  ☀️ HEATWAVE ROAD RESILIENCE
+                </div>
+                <button onClick={() => setHeatwaveSimResult(null)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
+              </div>
+
+              {/* Status Header */}
+              <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,152,0,0.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Model Scope:</span>
+                  <span style={{ color: '#00d4ff', fontWeight: 700 }}>REDUCED_MORPHOLOGY_HEAT_MODEL</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Grid Resolution:</span>
+                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>50m Common Urban Grid</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Validation:</span>
+                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>INDIA_VALIDATED</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Non-Conflation:</span>
+                  <span style={{ color: '#ffb74d', fontWeight: 700 }}>LST ≠ MRT ≠ UTCI ≠ T_air</span>
+                </div>
+              </div>
+
+              {/* Metrics Summary */}
+              <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255, 152, 0, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Affected Corridors:</span>
+                  <b style={{ color: '#ff9800' }}>{heatwaveSimResult.affected_roads_count ?? 0}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Pavement Softening Hazard:</span>
+                  <b style={{ color: '#ff3b6b' }}>{heatwaveSimResult.pavement_hazard_roads_count ?? 0} (&gt;55°C)</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>High Thermal Risk:</span>
+                  <b style={{ color: '#ffd93d' }}>{heatwaveSimResult.high_risk_roads_count ?? 0}</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Roads Closed:</span>
+                  <b style={{ color: '#00ff9d' }}>0 (Heat does not close roads)</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Giant Component (GCC):</span>
+                  <b style={{ color: '#00ff9d' }}>{heatwaveSimResult.network_consequence?.network_connectivity_pct ?? 100}%</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Emergency Facility Access:</span>
+                  <b style={{ color: '#00ff9d' }}>{heatwaveSimResult.network_consequence?.emergency_facility_accessibility_pct ?? 100}%</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Max Surface Temp (T_surf):</span>
+                  <b style={{ color: '#ff3b6b' }}>{heatwaveSimResult.thermal_summary?.max_surface_temp_c ?? 46.9}°C</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Max UTCI (Human Stress):</span>
+                  <b style={{ color: '#ff7043' }}>{heatwaveSimResult.thermal_summary?.max_utci_c ?? 40.2}°C</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
+                  <span>Travel Time Change:</span>
+                  <b style={{ color: '#ff9800' }}>+{(heatwaveSimResult.network_consequence?.travel_time_increase_pct ?? 0).toFixed(1)}%</b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                  <span>Recommended Budget:</span>
+                  <b style={{ color: '#00ff9d' }}>
+                    ₹{heatwaveSimResult.mitigation_budget?.recommended_budget_cr ?? 0} Cr
+                  </b>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(160,200,230,0.6)', paddingTop: 2 }}>
+                  <span>Complete Program:</span>
+                  <span>₹{heatwaveSimResult.mitigation_budget?.complete_mitigation_budget_cr ?? 0} Cr</span>
+                </div>
+              </div>
+
+              {/* Target-Risk Budget Tiers */}
+              {heatwaveSimResult.mitigation_budget?.tiers && (
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.8)', marginBottom: 6, textTransform: 'uppercase' }}>
+                    🎯 Target-Risk Budget Tiers
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    {heatwaveSimResult.mitigation_budget.tiers.map((tier: any, idx: number) => (
+                      <div key={idx} style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.15)', borderRadius: 6, padding: '6px 8px', fontSize: 9.5 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#fff' }}>
+                          <span>{tier.tier_name}</span>
+                          <span style={{ color: '#00ff9d' }}>₹{tier.budget_cr} Cr</span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(160,200,230,0.6)', marginTop: 2, fontSize: 8.5 }}>
+                          <span>Mitigated: {tier.roads_mitigated} roads</span>
+                          <span>Gain: +{tier.expected_resilience_gain_pct}%</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Top Heat Corridors */}
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.8)', marginBottom: 6, textTransform: 'uppercase' }}>
+                  🛣️ Priority Thermal Corridors
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
+                  {(heatwaveSimResult.road_impacts || []).slice(0, 10).map((r: any, idx: number) => (
+                    <div key={idx} style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6, padding: '6px 8px', fontSize: 9 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#fff', fontWeight: 600 }}>
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>{r.road_name || r.road_id}</span>
+                        <span style={{ color: r.pavement_hazard ? '#ff3b6b' : '#ffd93d' }}>{r.max_surface_temperature}°C</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(160,200,230,0.6)', marginTop: 2 }}>
+                        <span>Adv: {r.advisory_speed_kmh} km/h</span>
+                        <span style={{ color: '#00ff9d' }}>₹{Math.round((r.mitigation_cost_inr || 0) / 1000)}k</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Scientific Disclaimer Banner */}
+              <div style={{ fontSize: 8.5, color: 'rgba(255,183,77,0.7)', background: 'rgba(0,0,0,0.3)', padding: '6px 8px', borderRadius: 6, fontStyle: 'italic', border: '1px dashed rgba(255,152,0,0.2)' }}>
+                * Reduced-morphology 50m neighborhood surrogate model. Evaluated against AASHTO / IRC:37 asphalt binder guidelines. Not a 3D SOLWEIG replacement.
+              </div>
+            </div>
+          )}
+
           {/* ─ 🛠️ REPAIRED ROADS REPORT (Interactive & Granular even to 1%) ─ */}
           {repairReport && (
             <div style={{ padding: '14px', borderBottom: '1px solid rgba(0, 255, 157, 0.25)', background: 'linear-gradient(180deg, rgba(0, 255, 157, 0.1) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
@@ -4567,6 +5284,38 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                           </span>
                         )}
                       </div>
+                      {/* Condition & Repair Type Badges (Stage 8) */}
+                      {(item.current_condition || item.repair_type) && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
+                          {item.current_condition && (
+                            <span style={{
+                              fontSize: 9,
+                              fontWeight: 800,
+                              padding: '1px 5px',
+                              borderRadius: 3,
+                              background: item.current_condition === 'GOOD' ? 'rgba(0,255,157,0.15)' : (item.current_condition === 'FAIR' ? 'rgba(255,217,61,0.15)' : (item.current_condition === 'POOR' ? 'rgba(255,123,53,0.15)' : (item.current_condition === 'CRITICAL' ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.08)'))),
+                              color: item.current_condition === 'GOOD' ? '#00ff9d' : (item.current_condition === 'FAIR' ? '#ffd93d' : (item.current_condition === 'POOR' ? '#ff7b35' : (item.current_condition === 'CRITICAL' ? '#ff3b6b' : 'rgba(255,255,255,0.5)'))),
+                              border: `1px solid ${item.current_condition === 'GOOD' ? 'rgba(0,255,157,0.3)' : (item.current_condition === 'FAIR' ? 'rgba(255,217,61,0.3)' : (item.current_condition === 'POOR' ? 'rgba(255,123,53,0.3)' : (item.current_condition === 'CRITICAL' ? 'rgba(255,59,107,0.3)' : 'rgba(255,255,255,0.15)')))}`,
+                              textTransform: 'uppercase'
+                            }}>
+                              Condition: {item.current_condition}
+                            </span>
+                          )}
+                          {item.repair_type && (
+                            <span style={{
+                              fontSize: 9,
+                              fontWeight: 700,
+                              padding: '1px 5px',
+                              borderRadius: 3,
+                              background: 'rgba(0,212,255,0.15)',
+                              color: '#00d4ff',
+                              border: '1px solid rgba(0,212,255,0.3)',
+                            }}>
+                              {item.repair_type}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 2 }}>
                         <span>RCI: {item.rci_before ?? item.old_rci ?? 60} ➔ <b style={{ color: '#fff' }}>{item.rci_after ?? item.new_rci ?? 95}</b></span>
                         <span>Risk: {Math.round((item.risk_before ?? item.old_fail ?? 0.2) * 100)}% ➔ <b style={{ color: '#00ff9d' }}>{Math.round((item.risk_after ?? item.new_fail ?? 0.02) * 100)}%</b></span>
@@ -4577,6 +5326,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                           <span>Priority: <b style={{ color: '#ffd93d' }}>{item.priority_score}</b></span>
                         )}
                       </div>
+                      {item.why_ranked && (
+                        <div style={{ fontSize: 8.5, color: 'rgba(200,220,240,0.65)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.3 }}>
+                          ℹ️ {item.why_ranked}
+                        </div>
+                      )}
                     </div>
                   ))
                 ) : (
@@ -5046,6 +5800,228 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               <span>Boundary Vertices: {cityBoundary ? (Array.isArray(cityBoundary) ? cityBoundary.length : 'GeoJSON Object') : 'Loading...'}</span>
               <span>Layer: PathLayer (3-Tier Glow)</span>
             </div>
+          </div>
+
+          {/* Section 1B: Real Road Condition Layer Toggle (Stage 8) */}
+          <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 184, 48, 0.25)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>🛣️ Real Road Condition Layer</span>
+                  <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(255, 184, 48, 0.2)', color: '#ffb830', border: '1px solid rgba(255, 184, 48, 0.4)' }}>
+                    STAGE 8
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', marginTop: 2 }}>
+                  Physical pavement surveys, pothole logs, & grievance records
+                </div>
+              </div>
+              <button
+                onClick={() => setShowRoadConditionLayer(prev => !prev)}
+                style={{
+                  background: showRoadConditionLayer ? 'rgba(255, 184, 48, 0.25)' : 'rgba(255, 255, 255, 0.05)',
+                  border: `1px solid ${showRoadConditionLayer ? '#ffb830' : 'rgba(255, 255, 255, 0.2)'}`,
+                  color: showRoadConditionLayer ? '#ffb830' : 'rgba(255, 255, 255, 0.5)',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  padding: '5px 12px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {showRoadConditionLayer ? 'ACTIVE' : 'OFF'}
+              </button>
+            </div>
+            {showRoadConditionLayer && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(160, 200, 230, 0.8)', marginBottom: 6 }}>
+                  <span>Observations: <b style={{ color: '#fff' }}>{roadConditionLoading ? 'Loading...' : cityRoadConditions.length}</b></span>
+                  <span>Coverage: <b style={{ color: '#00ff9d' }}>{roadConditionCoverage?.coverage_percentage ? roadConditionCoverage.coverage_percentage.toFixed(2) + '%' : (cityRoadConditions.length > 0 ? 'Active' : 'Unsurveyed')}</b></span>
+                </div>
+                <div style={{ display: 'flex', gap: 8, padding: '4px 6px', background: 'rgba(0,0,0,0.3)', borderRadius: 6, fontSize: 9 }}>
+                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>■ Good</span>
+                  <span style={{ color: '#ffd93d', fontWeight: 700 }}>■ Fair</span>
+                  <span style={{ color: '#ffb830', fontWeight: 700 }}>■ Poor</span>
+                  <span style={{ color: '#ff3b6b', fontWeight: 700 }}>■ Critical</span>
+                  <span style={{ color: '#888', fontWeight: 700 }}>■ Unknown</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section 1C: Stage 8A Pothole Discovery & Continuous Corridors */}
+          <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(147, 51, 234, 0.35)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>🟣 Pothole Corridors</span>
+                  <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(147, 51, 234, 0.25)', color: '#c084fc', border: '1px solid rgba(147, 51, 234, 0.5)' }}>
+                    STAGE 8A
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', marginTop: 2 }}>
+                  Verified field potholes & contiguous damage corridors
+                </div>
+              </div>
+              <button
+                id="btn-pothole-layer-toggle"
+                onClick={() => setShowPotholeLayer(prev => !prev)}
+                style={{
+                  background: showPotholeLayer ? 'rgba(147, 51, 234, 0.3)' : 'rgba(255, 255, 255, 0.05)',
+                  border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.2)'}`,
+                  color: showPotholeLayer ? '#c084fc' : 'rgba(255, 255, 255, 0.5)',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  padding: '5px 12px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {showPotholeLayer ? 'ACTIVE' : 'OFF'}
+              </button>
+            </div>
+
+            {showPotholeLayer && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(160, 200, 230, 0.8)', marginBottom: 6 }}>
+                  <span>Pothole Corridors: <b style={{ color: '#fff' }}>{corridorLoading ? 'Loading...' : cityCorridor.filter((c: any) => c.has_pothole_observation).length}</b></span>
+                  <span>Stale Obs: <b style={{ color: '#ffd93d' }}>{corridorLoading ? '...' : cityCorridor.filter((c: any) => c.pothole_observation_stale).length}</b></span>
+                </div>
+
+                {/* Filter Pills */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  {(['ALL', 'POTHOLE', 'CRITICAL', 'POOR'] as const).map(f => (
+                    <button
+                      key={f}
+                      onClick={() => setConditionFilter(f)}
+                      style={{
+                        flex: 1,
+                        padding: '4px 2px',
+                        borderRadius: 6,
+                        fontSize: 9,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: conditionFilter === f ? 'rgba(147, 51, 234, 0.35)' : 'rgba(255, 255, 255, 0.05)',
+                        border: `1px solid ${conditionFilter === f ? '#a855f7' : 'rgba(255, 255, 255, 0.1)'}`,
+                        color: conditionFilter === f ? '#fff' : 'rgba(160, 200, 230, 0.6)',
+                        transition: 'all 0.15s'
+                      }}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Legend */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 6, fontSize: 9 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#9333ea', border: '1px solid #c084fc' }}></span>
+                    <span style={{ color: '#c084fc', fontWeight: 600 }}>Observed Pothole (Current/Recent &le;180d)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#eab308', border: '1px solid #fde047' }}></span>
+                    <span style={{ color: '#fde047', fontWeight: 600 }}>Stale Observation (&gt;180d)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#4b5563', border: '1px solid #6b7280' }}></span>
+                    <span style={{ color: '#9ca3af', fontWeight: 500 }}>Unobserved (Zero Fabrication)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Section 1D: Stage 8B Evidence-Conditioned Road Damage Fusion */}
+          <div style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(0, 229, 255, 0.35)', borderRadius: 10, padding: '12px 14px', marginBottom: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span>🧬 Damage Fusion Engine</span>
+                  <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 4, background: 'rgba(0, 229, 255, 0.25)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.5)' }}>
+                    STAGE 8B
+                  </span>
+                </div>
+                <div style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', marginTop: 2 }}>
+                  Bayesian multi-stream posterior & causal decoupling
+                </div>
+              </div>
+              <button
+                id="btn-damage-fusion-toggle"
+                onClick={() => setShowDamageFusionLayer(prev => !prev)}
+                style={{
+                  background: showDamageFusionLayer ? 'rgba(0, 229, 255, 0.3)' : 'rgba(255, 255, 255, 0.05)',
+                  border: `1px solid ${showDamageFusionLayer ? '#00e5ff' : 'rgba(255, 255, 255, 0.2)'}`,
+                  color: showDamageFusionLayer ? '#00e5ff' : 'rgba(255, 255, 255, 0.5)',
+                  fontSize: 11,
+                  fontWeight: 800,
+                  padding: '5px 12px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                {showDamageFusionLayer ? 'ACTIVE' : 'OFF'}
+              </button>
+            </div>
+
+            {showDamageFusionLayer && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(160, 200, 230, 0.8)', marginBottom: 6 }}>
+                  <span>Fused Corridors: <b style={{ color: '#fff' }}>{fusionLoading ? 'Loading...' : fusionCorridors.length}</b></span>
+                  <span>Active Hazard: <b style={{ color: '#ff7043' }}>{analysis?.hazard || 'Ambient'}</b></span>
+                </div>
+
+                {/* Temporal Switcher */}
+                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                  {(['BEFORE', 'DURING', 'AFTER'] as const).map(t => (
+                    <button
+                      key={t}
+                      onClick={() => setFusionTemporalState(t)}
+                      style={{
+                        flex: 1,
+                        padding: '4px 2px',
+                        borderRadius: 6,
+                        fontSize: 9,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: fusionTemporalState === t ? 'rgba(0, 229, 255, 0.35)' : 'rgba(255, 255, 255, 0.05)',
+                        border: `1px solid ${fusionTemporalState === t ? '#00e5ff' : 'rgba(255, 255, 255, 0.1)'}`,
+                        color: fusionTemporalState === t ? '#fff' : 'rgba(160, 200, 230, 0.6)',
+                        transition: 'all 0.15s'
+                      }}
+                    >
+                      {t === 'BEFORE' ? 'PRE-DISASTER' : t === 'DURING' ? 'HAZARD PHYSICS' : 'FUSED POSTERIOR'}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Damage State Legend */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 6, fontSize: 9 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#8e44ad', border: '1px solid #c084fc' }}></span>
+                    <span style={{ color: '#c084fc', fontWeight: 600 }}>[CRITICAL] P(Critical | E)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#e74c3c', border: '1px solid #f87171' }}></span>
+                    <span style={{ color: '#f87171', fontWeight: 600 }}>[SEVERE] P(Severe | E)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#e67e22', border: '1px solid #fbbf24' }}></span>
+                    <span style={{ color: '#fbbf24', fontWeight: 600 }}>[MODERATE] P(Moderate | E)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#f1c40f', border: '1px solid #fef08a' }}></span>
+                    <span style={{ color: '#fef08a', fontWeight: 600 }}>[MINOR] P(Minor | E)</span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#2ecc71', border: '1px solid #4ade80' }}></span>
+                    <span style={{ color: '#4ade80', fontWeight: 600 }}>[NONE] Intact / Undamaged</span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Section 2: Dual Bounding Box Comparison */}

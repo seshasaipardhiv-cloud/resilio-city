@@ -10,6 +10,9 @@
  */
 
 import { RoadNameResolver } from './road_name_resolver.js';
+import { RoadConditionIngestionEngine } from './models/road_condition_ingestion_engine.js';
+import { RoadConditionIndexEngine } from './models/road_condition_index_engine.js';
+import { ConditionRating } from './models/road_condition_types.js';
 
 export interface IndexedRoadItem {
   road_id: string;
@@ -28,6 +31,12 @@ export interface IndexedRoadItem {
   lanes?: number | undefined;
   speed_limit_kmh?: number | undefined;
   city_id: string;
+  current_condition?: ConditionRating | undefined;
+  condition_score?: number | undefined;
+  condition_source?: string | undefined;
+  condition_timestamp?: string | undefined;
+  potholes_count?: number | undefined;
+  condition_keywords?: string[] | undefined;
 }
 
 export interface RoadSearchResult {
@@ -45,6 +54,11 @@ export interface RoadSearchResult {
   score: number;
   name_source?: string | undefined;
   name_confidence?: number | undefined;
+  current_condition?: ConditionRating | undefined;
+  condition_score?: number | undefined;
+  condition_source?: string | undefined;
+  condition_timestamp?: string | undefined;
+  potholes_count?: number | undefined;
 }
 
 export interface RoadSuggestion {
@@ -178,6 +192,18 @@ export class CityRoadSearchIndex {
 
     if (!edges || !Array.isArray(edges)) return;
 
+    // Load authentic road condition observations for this city if available
+    const obsMap = new Map<string, any[]>();
+    try {
+      const obsList = RoadConditionIngestionEngine.getObservationsForCity(this.cityId);
+      for (const o of obsList) {
+        if (!obsMap.has(o.road_id)) obsMap.set(o.road_id, []);
+        obsMap.get(o.road_id)!.push(o);
+      }
+    } catch {
+      // Fallback if not available
+    }
+
     for (const edge of edges) {
       // 1. Strict containment filter: OUTSIDE roads are NEVER indexed
       const bStatus = edge.boundary_status;
@@ -237,6 +263,23 @@ export class CityRoadSearchIndex {
       const roadClass = (edge.highway_class || edge.highway || edge.type || 'residential').toLowerCase();
       const id = String(edge.id || edge.osm_id || `edge_${this.items.length + 1}`);
 
+      // 5. Condition Integration
+      const roadObs = obsMap.get(id) || [];
+      const cond = roadObs.length > 0
+        ? RoadConditionIndexEngine.aggregateRoadObservations(id, roadName, roadClass, roadObs)
+        : null;
+
+      const currentCondition = cond ? cond.current_condition_rating : 'UNKNOWN';
+      const condKeywords: string[] = [];
+      if (cond && cond.current_condition_rating !== 'UNKNOWN') {
+        condKeywords.push(cond.current_condition_rating.toLowerCase());
+        if (cond.potholes_detected > 0) condKeywords.push('pothole', 'potholes', 'crater');
+        if (cond.cracking && cond.cracking !== 'NONE' && cond.cracking !== 'COMPONENT_UNAVAILABLE') condKeywords.push('crack', 'cracking');
+        if (cond.rutting && cond.rutting !== 'NONE' && cond.rutting !== 'COMPONENT_UNAVAILABLE') condKeywords.push('rut', 'rutting');
+        if (cond.waterlogging && cond.waterlogging !== 'NONE' && cond.waterlogging !== 'COMPONENT_UNAVAILABLE') condKeywords.push('waterlogging', 'waterlogged');
+        if (cond.surface_failure && cond.surface_failure !== 'NONE' && cond.surface_failure !== 'COMPONENT_UNAVAILABLE') condKeywords.push('failure', 'damaged');
+      }
+
       const item: IndexedRoadItem = {
         road_id: id,
         road_name: roadName,
@@ -253,7 +296,13 @@ export class CityRoadSearchIndex {
         name_confidence: resolved.name_confidence,
         lanes: edge.lanes,
         speed_limit_kmh: edge.speed_limit_kmh,
-        city_id: this.cityId
+        city_id: this.cityId,
+        current_condition: currentCondition,
+        condition_score: cond?.condition_score,
+        condition_source: cond?.primary_source,
+        condition_timestamp: cond?.latest_observation_time,
+        potholes_count: cond?.potholes_detected,
+        condition_keywords: condKeywords
       };
 
       this.items.push(item);
@@ -343,6 +392,13 @@ export class CityRoadSearchIndex {
         matchType = 'SUBSTRING';
         score = 300;
       }
+      // 4b. Road Condition Keyword Match (e.g. "pothole", "poor", "critical", "cracking")
+      else if (item.condition_keywords && item.condition_keywords.some(kw =>
+        normQ.includes(kw) || kw.includes(normQ)
+      )) {
+        matchType = 'WORD';
+        score = 650;
+      }
       // 5. Fuzzy Match (Only when needed and candidates are close in length)
       else if (normQ.length >= 3 && results.length < limit * 2) {
         const maxTol = normQ.length >= 7 ? 2 : 1;
@@ -384,7 +440,12 @@ export class CityRoadSearchIndex {
           match_type: matchType,
           score,
           name_source: item.name_source,
-          name_confidence: item.name_confidence
+          name_confidence: item.name_confidence,
+          current_condition: item.current_condition,
+          condition_score: item.condition_score,
+          condition_source: item.condition_source,
+          condition_timestamp: item.condition_timestamp,
+          potholes_count: item.potholes_count
         });
       }
     }
