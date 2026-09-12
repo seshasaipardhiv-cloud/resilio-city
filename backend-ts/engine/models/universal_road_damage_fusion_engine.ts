@@ -82,7 +82,8 @@ export class UniversalRoadDamageFusionEngine {
     let correlatedDiscountApplied = false;
 
     if (input.image_evidence && (input.engineering_evidence || input.baseline_condition.pothole_count > 0)) {
-      const hasImageLocalizedDefect = input.image_evidence.damage_classes.some(c =>
+      const classes = input.image_evidence.damage_classes || [];
+      const hasImageLocalizedDefect = classes.some(c =>
         c === 'POTHOLE' || c === 'CRACK' || c === 'RUTTING' || c === 'SURFACE_BREAK'
       );
       const hasBaselineLocalizedDefect = input.baseline_condition.pothole_count > 0 ||
@@ -435,9 +436,9 @@ export class UniversalRoadDamageFusionEngine {
   }
 
   private static computeImageLikelihood(img: ImageDamageEvidence): Record<FusedDamageState, number> {
-    const classes = img.damage_classes;
-    const conf = img.detection_confidence;
-    const quality = img.image_quality * img.gps_quality;
+    const classes = img.damage_classes || [];
+    const conf = img.detection_confidence ?? (img as any).confidence ?? 0.85;
+    const quality = (img.image_quality ?? 0.9) * (img.gps_quality ?? 0.9);
 
     if (classes.length === 0) {
       return { NONE: 0.75, MINOR: 0.18, MODERATE: 0.05, SEVERE: 0.015, CRITICAL: 0.005 };
@@ -521,8 +522,9 @@ export class UniversalRoadDamageFusionEngine {
 
     const modelledFraction = Number((1.0 - observedFraction).toFixed(2));
 
+    const failProb = disaster?.failure_probability ?? (disaster as any)?.hazard_intensity_score ?? 0.5;
     const narrative = disaster
-      ? `Baseline distress was ${base.condition_rating} (${base.pothole_count} potholes, ${base.cracking} cracking), contributing ${Math.round(baseContrib * 100)}% of distress. Acute ${disaster.hazard} hazard (Pf=${disaster.failure_probability.toFixed(2)}) contributed ${Math.round(disasterContrib * 100)}%, producing fused state [${fusedState}] (P=${maxProb.toFixed(2)}).`
+      ? `Baseline distress was ${base.condition_rating} (${base.pothole_count} potholes, ${base.cracking} cracking), contributing ${Math.round(baseContrib * 100)}% of distress. Acute ${disaster.hazard} hazard (Pf=${failProb.toFixed(2)}) contributed ${Math.round(disasterContrib * 100)}%, producing fused state [${fusedState}] (P=${maxProb.toFixed(2)}).`
       : `Pavement assessed under non-disaster operational conditions. Baseline distress rating is ${base.condition_rating}, governing 100% of current distress state [${fusedState}] (P=${maxProb.toFixed(2)}).`;
 
     return {

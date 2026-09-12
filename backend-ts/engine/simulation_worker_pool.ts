@@ -954,11 +954,8 @@ export class SimulationWorkerPool {
       }));
 
       const affectedNodeCount = Math.min(Object.keys(nodes).length, heatResult.affected_roads_count * 2);
-<<<<<<< HEAD
-=======
       const heatAffectedIds = new Set(heatResult.road_impacts.filter(i => i.thermal_risk !== 'OPEN').map(i => i.road_id));
       const totalHeatAffectedKm = Number((edges.filter(e => heatAffectedIds.has(e.id)).reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2));
->>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
 
       return {
         disaster_type: 'heatwave',
@@ -1000,11 +997,7 @@ export class SimulationWorkerPool {
           roads_degraded: heatResult.affected_roads_count,
           roads_intact: edges.length - heatResult.affected_roads_count,
           average_network_rci_drop: heatResult.affected_roads_count > 0 ? 5 : 0,
-<<<<<<< HEAD
-          total_affected_length_km: Number((edges.filter(e => heatResult.road_impacts.some(i => i.road_id === e.id && i.thermal_risk !== 'OPEN')).reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
-=======
           total_affected_length_km: totalHeatAffectedKm,
->>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
           total_closed_length_km: 0
         },
         network_metrics: {
@@ -1014,11 +1007,7 @@ export class SimulationWorkerPool {
           partially_affected_roads_count: heatResult.affected_roads_count,
           intact_roads_count: edges.length - heatResult.affected_roads_count,
           total_length_km: Number((edges.reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
-<<<<<<< HEAD
-          affected_length_km: Number((edges.filter(e => heatResult.road_impacts.some(i => i.road_id === e.id && i.thermal_risk !== 'OPEN')).reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
-=======
           affected_length_km: totalHeatAffectedKm,
->>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
           closed_length_km: 0,
           reachability_pct: Math.max(80, Math.round(100 - heatResult.network_consequence.travel_time_increase_pct)),
           giant_component_pct: 100,

@@ -180,8 +180,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showHeatwaveGrid, setShowHeatwaveGrid] = useState<boolean>(true);
   const [heatwaveDataMode, setHeatwaveDataMode] = useState<'DETERMINISTIC' | 'MONTE_CARLO'>('DETERMINISTIC');
   const [heatwaveSeed, setHeatwaveSeed] = useState<number>(42);
-<<<<<<< HEAD
-=======
   // ── Stage 8 Real Road Condition State ──────────────────────────────────────
   const [showRoadConditionLayer, setShowRoadConditionLayer] = useState<boolean>(false);
   const [cityRoadConditions, setCityRoadConditions] = useState<any[]>([]);
@@ -202,7 +200,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [fusionTemporalState, setFusionTemporalState] = useState<'BEFORE' | 'DURING' | 'AFTER'>('AFTER');
   const [fusionLoading, setFusionLoading] = useState<boolean>(false);
   const [highlightedCorridorId, setHighlightedCorridorId] = useState<string | null>(null);
->>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');

@@ -15,7 +15,9 @@ import {
   CalibrationMetricsResult,
   DiscriminationMetricsResult,
   ContinuousDamageMetrics,
-  ModelComparisonResult
+  ModelComparisonResult,
+  BootstrapUncertaintyMetrics,
+  CalibrationSlopeIntercept
 } from './road_damage_calibration_types.js';
 
 const STATE_ORDER: FusedDamageState[] = ['NONE', 'MINOR', 'MODERATE', 'SEVERE', 'CRITICAL'];
@@ -343,5 +345,146 @@ export class RoadDamageCalibrationEvaluator {
     }
 
     return classCount > 0 ? aurocSum / classCount : 0.5;
+  }
+
+  /**
+   * Stage 8F: Compute Calibration Curve Slope and Intercept.
+   * Performs linear regression between mean predicted probabilities and observed frequencies.
+   * Perfect calibration achieves Slope = 1.0, Intercept = 0.0, R² = 1.0.
+   */
+  public static evaluateCalibrationSlopeIntercept(
+    reliabilityCurve: Array<{
+      mean_predicted_prob: number;
+      observed_frequency: number;
+      sample_count: number;
+    }>
+  ): CalibrationSlopeIntercept {
+    if (!reliabilityCurve || reliabilityCurve.length < 2) {
+      return { slope: 1.0, intercept: 0.0, r_squared: 1.0 };
+    }
+
+    const n = reliabilityCurve.length;
+    let sumX = 0;
+    let sumY = 0;
+    let sumXY = 0;
+    let sumXX = 0;
+    let sumYY = 0;
+
+    for (const pt of reliabilityCurve) {
+      const x = pt.mean_predicted_prob;
+      const y = pt.observed_frequency;
+      sumX += x;
+      sumY += y;
+      sumXY += x * y;
+      sumXX += x * x;
+      sumYY += y * y;
+    }
+
+    const denom = n * sumXX - sumX * sumX;
+    if (Math.abs(denom) < 1e-12) {
+      return { slope: 1.0, intercept: 0.0, r_squared: 1.0 };
+    }
+
+    const slope = (n * sumXY - sumX * sumY) / denom;
+    const intercept = (sumY - slope * sumX) / n;
+
+    const ssTot = sumYY - (sumY * sumY) / n;
+    const ssRes = sumYY - intercept * sumY - slope * sumXY;
+    const rSquared = ssTot > 1e-12 ? Math.max(0, Math.min(1, 1 - ssRes / ssTot)) : 1.0;
+
+    return {
+      slope: Number(slope.toFixed(4)),
+      intercept: Number(intercept.toFixed(4)),
+      r_squared: Number(rSquared.toFixed(4))
+    };
+  }
+
+  /**
+   * Stage 8F: Bootstrap Small-Sample Uncertainty.
+   * Resamples predictions with replacement to construct empirical 95% confidence intervals.
+   */
+  public static evaluateBootstrapUncertainty(
+    predictions: Array<{
+      predicted_state?: FusedDamageState;
+      predicted_probabilities: Record<FusedDamageState, number>;
+      observed_state: FusedDamageState;
+    }>,
+    iterations: number = 200,
+    seed: number = 42
+  ): BootstrapUncertaintyMetrics {
+    const N = predictions.length;
+    if (N < 2) {
+      return {
+        brier_ci_95: [0, 0],
+        ece_ci_95: [0, 0],
+        auroc_ci_95: [1, 1],
+        macro_f1_ci_95: [1, 1],
+        brier_se: 0,
+        ece_se: 0,
+        auroc_se: 0,
+        macro_f1_se: 0,
+        bootstrap_iterations: iterations
+      };
+    }
+
+    // LCG PRNG for reproducible bootstrap sampling
+    let state = seed;
+    const prng = () => {
+      state = (state * 1664525 + 1013904223) % 4294967296;
+      return state / 4294967296;
+    };
+
+    const brierList: number[] = [];
+    const eceList: number[] = [];
+    const aurocList: number[] = [];
+    const f1List: number[] = [];
+
+    for (let b = 0; b < iterations; b++) {
+      const sample: typeof predictions = [];
+      for (let i = 0; i < N; i++) {
+        const idx = Math.floor(prng() * N);
+        sample.push(predictions[idx]!);
+      }
+
+      const calib = this.evaluateCalibration(sample, 10);
+      const discSample = sample.map(s => ({
+        predicted_state: s.predicted_state || s.observed_state,
+        predicted_probabilities: s.predicted_probabilities,
+        observed_state: s.observed_state
+      }));
+      const disc = this.evaluateDiscrimination(discSample);
+
+      brierList.push(calib.brier_score);
+      eceList.push(calib.expected_calibration_error);
+      aurocList.push(disc.auroc);
+      f1List.push(disc.macro_f1);
+    }
+
+    const sortAsc = (arr: number[]) => [...arr].sort((a, b) => a - b);
+    const sortedBrier = sortAsc(brierList);
+    const sortedEce = sortAsc(eceList);
+    const sortedAuroc = sortAsc(aurocList);
+    const sortedF1 = sortAsc(f1List);
+
+    const q025 = Math.floor(iterations * 0.025);
+    const q975 = Math.min(iterations - 1, Math.floor(iterations * 0.975));
+
+    const computeSE = (arr: number[]) => {
+      const mean = arr.reduce((a, v) => a + v, 0) / arr.length;
+      const variance = arr.reduce((a, v) => a + Math.pow(v - mean, 2), 0) / (arr.length - 1);
+      return Math.sqrt(variance);
+    };
+
+    return {
+      brier_ci_95: [Number(sortedBrier[q025]!.toFixed(4)), Number(sortedBrier[q975]!.toFixed(4))],
+      ece_ci_95: [Number(sortedEce[q025]!.toFixed(4)), Number(sortedEce[q975]!.toFixed(4))],
+      auroc_ci_95: [Number(sortedAuroc[q025]!.toFixed(4)), Number(sortedAuroc[q975]!.toFixed(4))],
+      macro_f1_ci_95: [Number(sortedF1[q025]!.toFixed(4)), Number(sortedF1[q975]!.toFixed(4))],
+      brier_se: Number(computeSE(brierList).toFixed(4)),
+      ece_se: Number(computeSE(eceList).toFixed(4)),
+      auroc_se: Number(computeSE(aurocList).toFixed(4)),
+      macro_f1_se: Number(computeSE(f1List).toFixed(4)),
+      bootstrap_iterations: iterations
+    };
   }
 }

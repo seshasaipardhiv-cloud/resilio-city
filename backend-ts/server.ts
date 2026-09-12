@@ -43,8 +43,6 @@ import { WildfireWeatherService } from './engine/services/wildfire_weather_servi
 import { UniversalWildfireRoadNetworkEngine } from './engine/models/universal_wildfire_road_network_engine.js';
 import { UniversalHeatwaveRoadNetworkEngine } from './engine/models/universal_heatwave_road_network_engine.js';
 import { HeatwaveSurrogateModel } from './engine/models/heatwave_surrogate_model.js';
-<<<<<<< HEAD
-=======
 import { RoadConditionIngestionEngine } from './engine/models/road_condition_ingestion_engine.js';
 import { RoadConditionIndexEngine } from './engine/models/road_condition_index_engine.js';
 import { RoadConditionRepairLinker } from './engine/models/road_condition_repair_linker.js';
@@ -55,7 +53,6 @@ import { UniversalRoadDamageFusionEngine, RoadDamageFusionInput } from './engine
 import { EvidenceConditionedRepairPriorityEngine } from './engine/models/evidence_conditioned_repair_priority.js';
 import { RoadDamageSegmentationModel } from './engine/models/road_damage_segmentation_model.js';
 import { RoadDamageFusionResult, CorridorDamageFusionSummary, FusedDamageState, CurrentConditionEvidence, DisasterDamageEvidence, ImageDamageEvidence, PavementEngineeringEvidence } from './engine/models/road_damage_fusion_types.js';
->>>>>>> b0b5e73 (feat(stage7-8): full heatwave pipeline, 3D pavement mechanics, damage fusion engine and stage 8c real-road calibration)
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server

@@ -14,9 +14,13 @@ import { FusedDamageState } from './road_damage_fusion_types.js';
  * qualify as authoritative ground truth. INFERRED and SIMULATED are disqualified.
  */
 export type GroundTruthQualityLevel =
-  | 'DIRECT_OBSERVED'          // PWD engineer field survey / physical measurement
+  | 'DIRECT_FIELD_MEASUREMENT' // PWD engineer field survey / physical measurement / core testing
+  | 'OFFICIAL_INSPECTION'      // Formal government engineering inspection (NHAI, DOT, PWD)
+  | 'DIRECT_OBSERVED'          // Backward-compat alias for DIRECT_FIELD_MEASUREMENT
   | 'OFFICIAL_REPORTED'        // Formal government disaster authority / police closure registry
-  | 'REMOTE_SENSING_DERIVED'   // Validated post-disaster high-res satellite / UAV imagery
+  | 'HIGH_QUALITY_REMOTE_SENSING' // Validated post-disaster high-res satellite / UAV / LiDAR imagery
+  | 'REMOTE_SENSING_DERIVED'   // Backward-compat alias for HIGH_QUALITY_REMOTE_SENSING
+  | 'IMAGE_DERIVED'            // Independent georeferenced ground-level post-disaster imagery
   | 'INFERRED'                 // Derived from proxy variables (DISQUALIFIED as ground truth)
   | 'SIMULATED';               // Simulation engine output (STRICTLY DISQUALIFIED as ground truth)
 
@@ -36,7 +40,51 @@ export type HazardCalibrationStatus =
   | 'CALIBRATED'               // >= 15 independent real records with full event holdouts
   | 'PARTIALLY_CALIBRATED'     // Real observations available, but limited event holdouts
   | 'INSUFFICIENT_REAL_LABELS' // < 15 real records; calibration aborted to protect against overfitting
+  | 'INSUFFICIENT_DATA'        // Explicitly defined in Stage 8D for data-deficient hazards
   | 'UNCALIBRATED';
+
+/**
+ * Real Dataset Candidate Record (Stage 8E Candidate Audit)
+ */
+export interface RealDatasetCandidateRecord {
+  candidate_id: string;
+  source: string;
+  event: string;
+  date: string;
+  country: string;
+  road_geometry: string;
+  road_id: string;
+  damage_label: FusedDamageState;
+  damage_measurement: Record<string, number | string>;
+  ground_truth_type: GroundTruthQualityLevel;
+  license: string;
+  actual_record_count: number;
+  geolocation_accuracy: string;
+  time_accuracy: string;
+  validation_eligibility: boolean;
+  notes?: string;
+}
+
+/**
+ * Real Disaster Event Metadata (Stage 8E Event Catalog)
+ */
+export interface RealDisasterEventMetadata {
+  event_id: string;
+  event_name: string;
+  hazard: 'Earthquake' | 'Flood' | 'Cyclone' | 'Landslide' | 'Wildfire' | 'Heatwave';
+  country: 'India' | 'Global_Benchmark';
+  region: string;
+  start_date: string;
+  end_date: string;
+  source: string;
+  road_observation_count: number;
+  ground_truth_quality: GroundTruthQualityLevel;
+  geometry_available: boolean;
+  damage_measurement_available: boolean;
+  validation_eligible: boolean;
+  license: string;
+  notes?: string;
+}
 
 /**
  * Real Post-Disaster Road Damage Record
@@ -71,6 +119,7 @@ export interface RealRoadDamageObservation {
     wind_speed_kmh?: number;
     storm_surge_m?: number;
     runout_thickness_m?: number;
+    debris_depth_m?: number;
     factor_of_safety?: number;
     radiant_heat_flux_kw_m2?: number;
     surface_asphalt_temp_c?: number;
@@ -86,8 +135,15 @@ export interface RealRoadDamageObservation {
     damaged_area_sqm?: number;
     scour_volume_m3?: number;
     debris_depth_m?: number;
+    water_depth_m?: number;
+    closure_duration_h?: number;
+    road_displacement_m?: number;
   };
-  causality_classification: 'PRE_EXISTING_DAMAGE' | 'POST_DISASTER_DAMAGE' | 'UNKNOWN_CAUSALITY';
+  causality_classification:
+    | 'PRE_EXISTING_DAMAGE'
+    | 'POST_DISASTER_DAMAGE'
+    | 'COMBINED_LOSS_ACCOUNT'
+    | 'UNKNOWN_CAUSALITY';
   notes: string;
 }
 
@@ -170,7 +226,7 @@ export interface ContinuousDamageMetrics {
 }
 
 /**
- * 5-Way Multi-Model Comparison Baseline
+ * 6-Way Multi-Model Comparison Baseline (Stage 8E Extension)
  */
 export interface ModelComparisonResult {
   model_name:
@@ -178,7 +234,8 @@ export interface ModelComparisonResult {
     | 'Hazard-Only Physics Model'
     | 'Existing-Condition-Only Model'
     | 'Image-Only Model'
-    | 'Calibrated Fusion (Stage 8C)';
+    | 'Calibrated Fusion (Stage 8C)'
+    | 'Calibrated Fusion v2 (Stage 8E Expanded)';
   brier_score: number;
   ece: number;
   macro_f1: number;
@@ -219,4 +276,183 @@ export interface HazardSpecificCalibrationSummary {
   macro_f1: number;
   auroc: number;
   primary_blocker?: string;
+}
+
+/**
+ * Domain Transfer Evaluation (India vs Global Benchmarks)
+ */
+export interface DomainTransferEvaluation {
+  hazard: string;
+  global_results: {
+    record_count: number;
+    event_count: number;
+    brier_score: number;
+    ece: number;
+    macro_f1: number;
+    auroc: number;
+    status: HazardCalibrationStatus;
+  };
+  india_results: {
+    record_count: number;
+    event_count: number;
+    brier_score: number;
+    ece: number;
+    macro_f1: number;
+    auroc: number;
+    status: HazardCalibrationStatus;
+  };
+  domain_shift_detected: boolean;
+  notes: string;
+}
+
+/**
+ * Calibration Drift Metrics (v1 vs v2)
+ */
+export interface CalibrationDriftMetrics {
+  hazard: string;
+  probability_drift_wasserstein: number; // Wasserstein distance between v1 and v2 posterior distributions
+  event_domain_drift_divergence: number; // Jensen-Shannon / KL divergence across event categories
+  geographic_domain_shift: number;      // Shift between Indian and global benchmark datasets
+  drift_acceptable: boolean;
+  version_transition_approved: boolean;
+  notes?: string;
+}
+
+/**
+ * Hazard Calibration Production Matrix
+ */
+export interface HazardCalibrationMatrixEntry {
+  hazard: 'Earthquake' | 'Flood' | 'Cyclone' | 'Landslide' | 'Wildfire' | 'Heatwave';
+  status: HazardCalibrationStatus;
+  india_events: number;
+  global_events: number;
+  total_events: number;
+  india_structural_records: number;
+  global_structural_records: number;
+  total_records: number;
+  calibration_method: 'Isotonic' | 'Platt' | 'Bayesian' | 'Literature_Prior_Preserved';
+  holdout_brier: number;
+  holdout_ece: number;
+  holdout_auroc: number;
+  holdout_macro_f1: number;
+  domain_transfer_gap: number;
+  production_gated: boolean;
+  notes: string;
+}
+
+/**
+ * Stage 8F: Primary-Source Evidence Classification
+ */
+export type PrimarySourceEvidenceType =
+  | 'DIRECT_FIELD_OBSERVATION'
+  | 'OFFICIAL_INSPECTION'
+  | 'OFFICIAL_ENGINEERING_REPORT'
+  | 'PRIMARY_RESEARCH_DATASET'
+  | 'HIGH_QUALITY_REMOTE_SENSING';
+
+/**
+ * Stage 8F: Primary-Source Provenance Metadata
+ */
+export interface PrimarySourceMetadata {
+  primary_source: string;
+  source_url: string;
+  source_document: string;
+  page_or_table_or_figure?: string;
+  ground_truth_type: PrimarySourceEvidenceType;
+  doi_or_report_id: string;
+  verified_publisher: string;
+}
+
+/**
+ * Stage 8F: 7-Point Primary Source Verification Result
+ */
+export interface PrimarySourceVerificationResult {
+  observation_id: string;
+  source_exists: boolean;
+  source_reachable: boolean;
+  source_supports_record: boolean;
+  event_matches: boolean;
+  location_matches: boolean;
+  date_matches: boolean;
+  damage_label_matches: boolean;
+  is_verified: boolean;
+  rejection_reasons: string[];
+}
+
+/**
+ * Stage 8F: Event Independence Summary
+ */
+export interface EventIndependenceSummary {
+  unique_events: number;
+  unique_sources: number;
+  unique_roads: number;
+  total_observations: number;
+  event_to_observations_map: Record<string, number>;
+  source_to_observations_map: Record<string, number>;
+  road_to_observations_map: Record<string, number>;
+  duplicated_records_found: number;
+  duplicate_record_ids: string[];
+}
+
+/**
+ * Stage 8F: Synthetic & Derived Record Audit Summary
+ */
+export interface SyntheticAuditSummary {
+  total_audited: number;
+  admitted_primary_records: number;
+  rejected_synthetic_records: number;
+  rejected_inferred_records: number;
+  rejected_combined_loss_records: number;
+  rejection_log: Array<{
+    observation_id: string;
+    reason: string;
+    ground_truth_quality: string;
+  }>;
+}
+
+/**
+ * Stage 8F: Bootstrap Small-Sample Uncertainty
+ */
+export interface BootstrapUncertaintyMetrics {
+  brier_ci_95: [number, number];
+  ece_ci_95: [number, number];
+  auroc_ci_95: [number, number];
+  macro_f1_ci_95: [number, number];
+  brier_se: number;
+  ece_se: number;
+  auroc_se: number;
+  macro_f1_se: number;
+  bootstrap_iterations: number;
+}
+
+/**
+ * Stage 8F: Calibration Curve Slope and Intercept
+ */
+export interface CalibrationSlopeIntercept {
+  slope: number;
+  intercept: number;
+  r_squared: number;
+}
+
+/**
+ * Stage 8F: Final Hazard Calibration Production Matrix (16 Columns)
+ */
+export interface Stage8FFinalMatrixRow {
+  hazard: 'Flood' | 'Earthquake' | 'Cyclone' | 'Landslide' | 'Wildfire' | 'Heatwave';
+  verified_events: number;
+  verified_records: number;
+  india_events: number;
+  global_events: number;
+  calibration_records: number;
+  holdout_records: number;
+  ground_truth_quality: string;
+  brier: number;
+  ece: number;
+  auroc: number;
+  auprc: number;
+  f1: number;
+  calibration_status: HazardCalibrationStatus;
+  uncertainty: string;
+  primary_source_verified: boolean;
+  blockers: string;
 }

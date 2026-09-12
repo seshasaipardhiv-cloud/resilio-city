@@ -205,19 +205,36 @@ export class HazardDamageCalibrators {
   /**
    * Wildfire Calibration
    * Small-sample protection: In India, real documented structural pavement destruction
-   * from brush wildfires is scarce (< 15 records).
+   * from brush wildfires is scarce (< 15 records). Across all authentic disaster events,
+   * structural failure records are fewer than 15 (N=4).
+   * Decouples operational closures (smoke, fallen timber) from structural failure.
    */
   public static calibrateWildfire(
     observations: RealRoadDamageObservation[],
-    testIntensity: { radiant_heat_flux_kw_m2?: number }
+    testIntensity: {
+      radiant_heat_flux_kw_m2?: number;
+      distance_from_fire_m?: number;
+      burn_severity?: string;
+      observed_pavement_distress?: boolean;
+    }
   ): CalibratedLikelihoodResult {
     const wfRecords = observations.filter(o => o.hazard === 'Wildfire');
+    const structuralRecords = wfRecords.filter(
+      o => o.observed_damage_state === 'SEVERE' || o.observed_damage_state === 'CRITICAL'
+    );
 
-    // Small-sample protection enforced!
-    if (wfRecords.length < this.MIN_RECORDS_FOR_CALIBRATION) {
+    // Small-sample protection enforced:
+    // Requires >= 15 independent real events documenting structural pavement failure.
+    if (structuralRecords.length < this.MIN_RECORDS_FOR_CALIBRATION || wfRecords.length < 15) {
       const flux = testIntensity.radiant_heat_flux_kw_m2 ?? 10.0;
+      const dist = testIntensity.distance_from_fire_m ?? 50.0;
+      const hasPhysicalDistress = testIntensity.observed_pavement_distress ?? (flux > 35.0 && dist < 10.0);
+
       let litPrior: Record<FusedDamageState, number>;
-      if (flux > 35) {
+      if (!hasPhysicalDistress) {
+        // Fire proximity / smoke / debris without physical pavement failure
+        litPrior = { NONE: 0.15, MINOR: 0.45, MODERATE: 0.35, SEVERE: 0.049, CRITICAL: 0.001 };
+      } else if (flux > 35) {
         litPrior = { NONE: 0.0001, MINOR: 0.003, MODERATE: 0.06, SEVERE: 0.52, CRITICAL: 0.4169 };
       } else if (flux > 15) {
         litPrior = { NONE: 0.02, MINOR: 0.15, MODERATE: 0.45, SEVERE: 0.30, CRITICAL: 0.08 };
@@ -228,10 +245,10 @@ export class HazardDamageCalibrators {
       return {
         hazard: 'Wildfire',
         status: 'INSUFFICIENT_REAL_LABELS',
-        sample_size: wfRecords.length,
+        sample_size: structuralRecords.length,
         literature_prior_retained: true,
         calibrated_likelihood: litPrior,
-        notes: `Wildfire real road-damage observations (${wfRecords.length}) < threshold (15). Literature prior preserved without synthetic overfitting.`
+        notes: `Wildfire verified structural pavement damage observations (${structuralRecords.length}) < threshold (${this.MIN_RECORDS_FOR_CALIBRATION}). Operational closures (smoke/tree fall) decoupled from structural failure; literature prior preserved.`
       };
     }
 
