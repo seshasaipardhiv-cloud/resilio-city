@@ -367,6 +367,16 @@ export class BudgetRecommendationEngine {
           disasterRelevance = 1.35;
           reasons.push('Wildfire radiant heat & smoke plume exposure zone');
         }
+      } else if (hazardKey.includes('heat') || hazardKey.includes('heatwave')) {
+        const hwImpact = e.heatwave_impact;
+        const surfT = hwImpact?.surface_temp_c ?? e.surface_temp_c;
+        if (hwImpact?.pavement_hazard_level === 'SOFTENING_RISK' || (typeof surfT === 'number' && surfT >= 55.0)) {
+          disasterRelevance = 1.60;
+          reasons.push('Extreme pavement surface temperature (T_surf >= 55°C) with binder softening / rutting risk');
+        } else if (hwImpact?.thermal_risk === 'EXTREME_HEAT' || (typeof e.utci_c === 'number' && e.utci_c >= 46.0)) {
+          disasterRelevance = 1.35;
+          reasons.push('Severe UTCI human heat stress & corridor thermal degradation');
+        }
       }
 
       if (failProb >= 0.40) reasons.push(`High failure probability (${(failProb * 100).toFixed(0)}%)`);

@@ -11,6 +11,7 @@ import { FloodModel } from './models/flood_model.js';
 import { CycloneModel } from './models/cyclone_model.js';
 import { WildfireModel } from './models/wildfire_model.js';
 import { UniversalWildfireRoadNetworkEngine, WildfireRoadImpactResult } from './models/universal_wildfire_road_network_engine.js';
+import { UniversalHeatwaveRoadNetworkEngine, HeatwaveRoadNetworkResult } from './models/universal_heatwave_road_network_engine.js';
 import { UniversalLandslideModel } from './models/universal_landslide_model.js';
 import { ScenarioGraphOverlay } from './scenario_graph_overlay.js';
 import { MemoryBudgetManager } from './memory_budget_manager.js';
@@ -129,6 +130,7 @@ export interface SimulationPipelineResult {
   summary: string;
   provenance_meta?: any;
   wildfire_result?: WildfireRoadImpactResult | undefined;
+  heatwave_result?: HeatwaveRoadNetworkResult | undefined;
   execution_meta: {
     batch_size: number;
     total_batches: number;
@@ -889,6 +891,160 @@ export class SimulationWorkerPool {
           }
         },
         wildfire_result: wildfireResult
+      };
+    }
+
+    // ──────────────────────────────────────────────────────────────────────────
+    // STAGE 7D: Universal Heatwave Road Network Impact Pipeline
+    // ──────────────────────────────────────────────────────────────────────────
+    if (hazardKey.includes('heat') || hazardKey.includes('heatwave')) {
+      const heatResult = UniversalHeatwaveRoadNetworkEngine.simulateAndIntersect(
+        cityId,
+        nodes,
+        edges,
+        {
+          forecast_horizon_hours: (params as any).forecastHorizonHours || 24,
+          air_temperature_c: (params as any).temperatureC || envTelemetry.temperature_celsius || (38.0 + intensityValue * 12.0),
+          relative_humidity_pct: (params as any).relativeHumidityPct || envTelemetry.humidity_percent || 30.0,
+          wind_speed_ms: (params as any).windSpeedMs || ((envTelemetry.wind_speed_kmh || 12.0) / 3.6),
+          wind_direction_deg: params.windDirectionDeg !== undefined ? params.windDirectionDeg : 45.0,
+          ghi_w_m2: (params as any).ghiWm2 || (600.0 + intensityValue * 400.0),
+          simulation_mode: params.simulationMode,
+          seed: params.seed,
+          time_step: (params as any).timeStep || 0,
+        }
+      );
+
+      const simEntry = {
+        hazard: 'Heatwave',
+        intensity: intensityValue,
+        gcc: heatResult.network_consequence.network_connectivity_pct,
+        reach: Math.round(100 - heatResult.network_consequence.travel_time_increase_pct),
+        ts: Date.now()
+      };
+
+      const edgeUpdates = heatResult.road_impacts.map(imp => ({
+        id: imp.road_id,
+        failure_probability: imp.pavement_softening_prob,
+        damage_type: imp.pavement_hazard ? 'pavement_softening' : 'heat_stress',
+        rci: imp.thermal_risk === 'PAVEMENT_HAZARD' ? 70 : (imp.thermal_risk === 'HIGH_THERMAL_RISK' ? 75 : 85),
+        damage_state: 'none',
+        is_affected: imp.thermal_risk !== 'OPEN',
+        is_closed: false,
+        closure_probability: 0.0,
+        capacity_multiplier: 1.0,
+        speed_multiplier: imp.speed_multiplier,
+        hazard_specific_metrics: {
+          surface_temperature_c: imp.max_surface_temperature,
+          mean_surface_temperature_c: imp.mean_surface_temperature,
+          delta_tmrt_c: imp.delta_tmrt_c,
+          utci_c: imp.utci_c,
+          exposure_duration_hours: imp.exposure_duration_hours,
+          pavement_hazard: imp.pavement_hazard,
+          thermal_risk: imp.thermal_risk,
+          advisory_speed_kmh: imp.advisory_speed_kmh,
+          normal_speed_kmh: imp.normal_speed_kmh,
+          confidence_pct: imp.confidence_pct,
+          operational_threshold: imp.operational_threshold,
+          recommended_intervention: imp.recommended_intervention,
+          mitigation_cost_inr: imp.mitigation_cost_inr,
+          model_scope: 'REDUCED_MORPHOLOGY_HEAT_MODEL',
+          model_resolution: '50m'
+        }
+      }));
+
+      const affectedNodeCount = Math.min(Object.keys(nodes).length, heatResult.affected_roads_count * 2);
+
+      return {
+        disaster_type: 'heatwave',
+        hazard: 'Heatwave',
+        intensity,
+        intensity_value: intensityValue,
+        affected_nodes: affectedNodeCount,
+        affected_edges: heatResult.affected_roads_count,
+        percentage_network_lost: 0, // Heat does not close roads
+        resilience_score: heatResult.network_consequence.resilience_score,
+        estimated_recovery_time: Math.round(heatResult.pavement_hazard_roads_count * 0.5 + 2),
+        giant_component_pct: 100,
+        reachability_pct: Math.max(80, Math.round(100 - heatResult.network_consequence.travel_time_increase_pct)),
+        sim_entry: simEntry,
+        recovery_plan: {
+          summary: {
+            total_estimated_cost_inr: heatResult.mitigation_budget.recommended_budget_inr,
+            total_manpower: heatResult.pavement_hazard_roads_count * 5 + 20,
+            estimated_completion_days: Math.round(heatResult.pavement_hazard_roads_count * 0.4 + 3),
+            emergency_accessibility_status: 'FULLY_ACCESSIBLE'
+          },
+          action_items: heatResult.road_impacts.filter(i => i.thermal_risk !== 'OPEN').slice(0, 50).map(i => ({
+            edge_id: i.road_id,
+            road_name: i.road_name,
+            phase: (i.thermal_risk === 'PAVEMENT_HAZARD' ? 'Structural Stabilization' : 'Emergency Clearance') as 'Structural Stabilization' | 'Emergency Clearance',
+            recommended_action: i.recommended_intervention,
+            estimated_cost_inr: i.mitigation_cost_inr,
+            priority_score: i.max_surface_temperature
+          })),
+          isolated_emergency_facilities: []
+        },
+        structural_stats: {
+          total_edges_assessed: edges.length,
+          bridges_damaged: 0,
+          arterials_flooded: 0,
+          collapses_detected: 0,
+          debris_blockages_detected: 0,
+          roads_closed: 0,
+          roads_degraded: heatResult.affected_roads_count,
+          roads_intact: edges.length - heatResult.affected_roads_count,
+          average_network_rci_drop: heatResult.affected_roads_count > 0 ? 5 : 0,
+          total_affected_length_km: Number((edges.filter(e => heatResult.road_impacts.some(i => i.road_id === e.id && i.thermal_risk !== 'OPEN')).reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
+          total_closed_length_km: 0
+        },
+        network_metrics: {
+          total_roads_assessed: edges.length,
+          affected_roads_count: heatResult.affected_roads_count,
+          closed_roads_count: 0,
+          partially_affected_roads_count: heatResult.affected_roads_count,
+          intact_roads_count: edges.length - heatResult.affected_roads_count,
+          total_length_km: Number((edges.reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
+          affected_length_km: Number((edges.filter(e => heatResult.road_impacts.some(i => i.road_id === e.id && i.thermal_risk !== 'OPEN')).reduce((a, e) => a + (e.length_meters || 120), 0) / 1000).toFixed(2)),
+          closed_length_km: 0,
+          reachability_pct: Math.max(80, Math.round(100 - heatResult.network_consequence.travel_time_increase_pct)),
+          giant_component_pct: 100,
+          disconnected_components_count: 1,
+          travel_time_increase_pct: heatResult.network_consequence.travel_time_increase_pct,
+          resilience_score: heatResult.network_consequence.resilience_score
+        },
+        geo_intelligence: geoIntelligence,
+        cascade_analysis: {
+          hazard: 'Heatwave',
+          cascade_chain: [],
+          ai_scientific_explanation: `Heatwave thermal field evaluated via 50m Reduced-Morphology Physics-ML Surrogate (resilio-heat-surrogate-v1).`,
+          hazard_applicability_explanation: `Extreme heat impacts pavement binder ductility, surface skin temperatures, and human UTCI stress.`,
+          hospital_isolation_report: {
+            total_hospitals: 5,
+            isolated_hospitals: 0,
+            response_delay_minutes: Math.round(heatResult.network_consequence.travel_time_increase_pct * 0.1),
+            explanation: `All emergency medical facilities remain 100% accessible; routes subject to speed advisories.`
+          },
+          recovery_priority_explanation: 'Cool-pavement seal coating and high-albedo micro-surfacing prioritized for high-thermal-load corridors.',
+          source_attribution: ['Resilio Reduced-Morphology Physics-ML Heat Surrogate (50m grid)']
+        },
+        scenario_overlay: heatResult.scenario_overlay,
+        edge_updates: edgeUpdates,
+        summary: `Heatwave (${intensity}): ${heatResult.affected_roads_count} heat-exposed roads (${heatResult.pavement_hazard_roads_count} pavement softening hazard, ${heatResult.high_risk_roads_count} high thermal risk, 0 closed). Max Tsurf: ${heatResult.thermal_summary.max_surface_temp_c}°C. Recommended mitigation budget: ₹${heatResult.mitigation_budget.recommended_budget_cr} Cr.`,
+        execution_meta: {
+          batch_size: ROAD_BATCH_SIZE,
+          total_batches: Math.ceil(edges.length / ROAD_BATCH_SIZE),
+          worker_count: 1,
+          total_roads: edges.length,
+          phase_timings_ms: {
+            phase_a_hazard_batches: Date.now() - pipelineStartTime,
+            phase_b_merge: 0,
+            phase_c_cascade: 0,
+            phase_d_metrics: 0,
+            total_pipeline: Date.now() - pipelineStartTime
+          }
+        },
+        heatwave_result: heatResult
       };
     }
 

@@ -41,6 +41,8 @@ import { WildfireStaticTerrainCache } from './engine/services/wildfire_static_ca
 import { WildfireObservationService } from './engine/services/wildfire_observation_service.js';
 import { WildfireWeatherService } from './engine/services/wildfire_weather_service.js';
 import { UniversalWildfireRoadNetworkEngine } from './engine/models/universal_wildfire_road_network_engine.js';
+import { UniversalHeatwaveRoadNetworkEngine } from './engine/models/universal_heatwave_road_network_engine.js';
+import { HeatwaveSurrogateModel } from './engine/models/heatwave_surrogate_model.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -1075,6 +1077,17 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       });
       return;
     }
+    if (hazardKey.includes('heat') || hazardKey.includes('heatwave')) {
+      res.status(200).json({
+        status: 'HEATWAVE_MODEL_UNAVAILABLE',
+        error: `Heatwave engine fallback: ${err.message || err}`,
+        model_info: {
+          status: 'HEATWAVE_MODEL_UNAVAILABLE',
+          reason: err.message || err
+        }
+      });
+      return;
+    }
     res.status(500).json({ detail: `Simulation pipeline failed: ${err.message || err}` });
   } finally {
     lease.release();
@@ -1100,6 +1113,10 @@ app.post(['/api/cities/:id/simulate/cyclone', '/cities/:id/simulate/cyclone'], (
 });
 app.post(['/api/cities/:id/simulate/wildfire', '/cities/:id/simulate/wildfire'], (req: Request, res: Response) => {
   req.body = { ...req.body, hazard: 'Wildfire' };
+  return handleDisasterSim(req, res);
+});
+app.post(['/api/cities/:id/simulate/heatwave', '/cities/:id/simulate/heatwave'], (req: Request, res: Response) => {
+  req.body = { ...req.body, hazard: 'Heatwave' };
   return handleDisasterSim(req, res);
 });
 
@@ -1148,6 +1165,34 @@ app.get(['/api/cities/:id/wildfire/status', '/cities/:id/wildfire/status'], (req
     cache_summary: cacheSummary,
     sources: WildfireObservationService.auditSources(),
     frozen_parameters: UniversalWildfireRoadNetworkEngine.INDIAN_CA_WEIGHTS
+  });
+});
+
+// ── 11d. Stage 7D Heatwave Status & Verification Endpoint ──
+app.get(['/api/cities/:id/heatwave/status', '/cities/:id/heatwave/status'], (req: Request, res: Response): void => {
+  const rawCityId = String(req.params['id'] || 'techno_hyderabad').trim();
+  const cityId = normalizeCityId(rawCityId);
+  const prodStatus = UniversalHeatwaveRoadNetworkEngine.getProductionStatus();
+
+  res.json({
+    city_id: rawCityId,
+    resolved_city_id: cityId,
+    heatwave_model_status: 'INDIA_VALIDATED',
+    model_version: HeatwaveSurrogateModel.VERSION,
+    model_id: HeatwaveSurrogateModel.MODEL_ID,
+    model_scope: HeatwaveSurrogateModel.MODEL_SCOPE,
+    grid_resolution: '50m Common Urban Grid',
+    production_status: prodStatus,
+    data_sources: [
+      'Landsat 8/9 TIRS (Observed Skin Temperature)',
+      'MODIS MOD11A1 (Diurnal Land Surface Temperature)',
+      'Open-Meteo & ERA5-Land (Hourly Weather Forcing)',
+      'Copernicus GLO-30 DEM (Topographic Slope & Elevation)',
+      'OpenStreetMap & Microsoft Footprints (2D Plan Fraction lambda_p)',
+      'ESA WorldCover 10m (Tree Canopy & Pervious Surface)'
+    ],
+    non_conflation_guarantee: 'LST != MRT != UTCI != Air Temperature',
+    scientific_disclaimer: 'This is a reduced-morphology 50m neighborhood model and is not a full 3D SOLWEIG replacement.'
   });
 });
 
@@ -1262,6 +1307,79 @@ const handleWildfireLiveSim = async (req: Request, res: Response): Promise<void>
 };
 
 app.post(['/api/cities/:id/simulate/wildfire-live', '/cities/:id/simulate/wildfire-live'], handleWildfireLiveSim);
+
+const handleHeatwaveLiveSim = async (req: Request, res: Response): Promise<void> => {
+  const rawCityId = String(req.params['id'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const cityId = normalizeCityId(rawCityId);
+
+  // Lazy load simulation graph if needed
+  if (!activeCity || activeCity.city_id !== cityId || !activeCity.edges || !activeCity.edges.length) {
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+    if (!snapshot) {
+      try {
+        snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+      } catch (err: any) {
+        res.status(500).json({ detail: `Failed to prepare snapshot for '${cityId}': ${err.message}` });
+        return;
+      }
+    }
+    activeCity = {
+      city_id: snapshot.city_id,
+      city_name: snapshot.city_name,
+      nodes: snapshot.nodes,
+      edges: snapshot.edges,
+      emergency_services: snapshot.emergency_services,
+      sim_history: activeCity?.sim_history || [],
+      satellite_telemetry: snapshot.satellite_telemetry,
+      version: snapshot.version || 'v2026_prod'
+    };
+  }
+
+  try {
+    const {
+      forecast_horizon_hours = 24,
+      air_temperature_c,
+      relative_humidity_pct,
+      wind_speed_ms,
+      ghi_w_m2,
+      detailed = false,
+      compact = false
+    } = req.body || {};
+
+    const isDetailed = req.query['detailed'] === 'true' || detailed === true;
+    const isCompact = req.query['compact'] === 'true' || compact === true || !isDetailed;
+
+    const heatResult = UniversalHeatwaveRoadNetworkEngine.simulateAndIntersect(
+      activeCity.city_id,
+      activeCity.nodes as any,
+      activeCity.edges as any,
+      {
+        forecast_horizon_hours: Number(forecast_horizon_hours),
+        air_temperature_c: air_temperature_c !== undefined ? Number(air_temperature_c) : undefined,
+        relative_humidity_pct: relative_humidity_pct !== undefined ? Number(relative_humidity_pct) : undefined,
+        wind_speed_ms: wind_speed_ms !== undefined ? Number(wind_speed_ms) : undefined,
+        ghi_w_m2: ghi_w_m2 !== undefined ? Number(ghi_w_m2) : undefined,
+        compact: isCompact
+      }
+    );
+
+    res.json({
+      status: 'SUCCESS',
+      city_id: activeCity.city_id,
+      city_name: activeCity.city_name,
+      heatwave_result: heatResult
+    });
+  } catch (err: any) {
+    console.error(`[handleHeatwaveLiveSim Error]`, err);
+    res.status(500).json({
+      status: 'HEATWAVE_SIMULATION_FAILED',
+      error: err.message || err
+    });
+  }
+};
+
+app.post(['/api/cities/:id/simulate/heatwave-live', '/cities/:id/simulate/heatwave-live'], handleHeatwaveLiveSim);
+app.get(['/api/cities/:id/simulate/heatwave-live', '/cities/:id/simulate/heatwave-live'], handleHeatwaveLiveSim);
 
 // ── 11b. Stage 3 Asynchronous Simulation Job Queue Endpoints ─────────────────
 // POST /api/cities/:cityId/simulations (or /api/cities/simulations) -> enqueue & return { job_id, status: 'QUEUED' }

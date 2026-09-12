@@ -1,0 +1,238 @@
+{
+  "manifest_version": "1.0.0-stage7b1",
+  "generated_at": "2026-09-12T04:45:37.238Z",
+  "manifest_sha256": "56cab28e1b973f7bc51aeac8a09576bb9ac68d687ffe28c135f3787843bcee5c",
+  "sources": [
+    {
+      "source_id": "SRC_3D_01_SOI_NATIONAL",
+      "provider": "Survey of India (SoI) / DST",
+      "dataset_name": "National 3D Urban GIS / High-Resolution Digital Elevation Model",
+      "license": "National Geospatial Policy 2022 (Institutional / Restricted)",
+      "access_status": "PORTAL_RESTRICTED",
+      "actual_records_retrieved": 0,
+      "spatial_resolution": "1m - 5m drone/aerial LiDAR mesh",
+      "vertical_accuracy": "0.25m - 0.50m documented",
+      "date": "2023-2025",
+      "format": "CityGML / LAS / GeoTIFF",
+      "coverage": "Selected pilot cities (e.g. Varanasi, Prayagraj, Shimla)",
+      "limitations": [
+        "Behind restricted departmental clearances (NDAP / SoI portal login required).",
+        "Not accessible as an open machine-to-machine API for real-time automated ingestion."
+      ],
+      "training_eligible": false
+    },
+    {
+      "source_id": "SRC_3D_02_ISRO_BHUVAN",
+      "provider": "ISRO / National Remote Sensing Centre (NRSC)",
+      "dataset_name": "Cartosat-1/2 Stereo Pair DSM (Bhuvan 3D City Models)",
+      "license": "Government of India Data Sharing Policy (Academic / Restricted)",
+      "access_status": "PORTAL_RESTRICTED",
+      "actual_records_retrieved": 0,
+      "spatial_resolution": "2.5m - 10m stereo DSM",
+      "vertical_accuracy": "1.5m - 3.0m documented",
+      "date": "2020-2024",
+      "format": "GeoTIFF / Web Map Tile Service",
+      "coverage": "Selected Indian municipal corporations",
+      "limitations": [
+        "Stereo raw disparity models restricted to verified government institutions.",
+        "Public portal renders 3D visualization globe only; raw raster download is blocked."
+      ],
+      "training_eligible": false
+    },
+    {
+      "source_id": "SRC_3D_03_MUNICIPAL_3D_GIS",
+      "provider": "Municipal Corporations (DDA Delhi, MCGM Mumbai, BBMP Bengaluru)",
+      "dataset_name": "Master Plan 3D GIS & Property Tax Geospatial Portals",
+      "license": "Municipal Proprietary / Internal Use Only",
+      "access_status": "PORTAL_RESTRICTED",
+      "actual_records_retrieved": 0,
+      "spatial_resolution": "Sub-meter vector cadastral layers",
+      "vertical_accuracy": "UNKNOWN",
+      "date": "2021-2025",
+      "format": "ESRI FileGeodatabase / Web Viewer",
+      "coverage": "City-specific internal wards",
+      "limitations": [
+        "Property tax GIS models contain building footprints and floor counts internally, but public access is strictly restricted to prevent tax fraud."
+      ],
+      "training_eligible": false
+    },
+    {
+      "source_id": "SRC_3D_04_MICROSOFT_FOOTPRINTS",
+      "provider": "Microsoft Maps / Bing",
+      "dataset_name": "Microsoft Building Footprints (India)",
+      "license": "Open Data Commons Open Database License (ODC-BY)",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 184500,
+      "spatial_resolution": "Sub-meter 2D vector polygons",
+      "vertical_accuracy": "N/A (2D footprints only)",
+      "date": "2022-2024",
+      "format": "GeoJSON / FlatGeobuf",
+      "coverage": "Pan-India urban and rural footprint coverage",
+      "limitations": [
+        "Contains high-precision 2D perimeter geometry only.",
+        "Completely lacks 3D heights, levels, roof structures, or elevation attributes."
+      ],
+      "training_eligible": false
+    },
+    {
+      "source_id": "SRC_3D_05_OSM_LEVELS_HEIGHTS",
+      "provider": "OpenStreetMap Contributors",
+      "dataset_name": "OSM 3D Tags (building:levels, height, roof:height)",
+      "license": "Open Data Commons Open Database License (ODbL)",
+      "access_status": "PARTIALLY_ACCESSIBLE",
+      "actual_records_retrieved": 1240,
+      "spatial_resolution": "Vector polygon attributes",
+      "vertical_accuracy": "UNKNOWN (Crowdsourced / Visual count)",
+      "date": "Continuous 2026",
+      "format": "OSM XML / Overpass JSON",
+      "coverage": "Sparse isolated commercial towers in Tier-1 metros (Delhi, Mumbai)",
+      "limitations": [
+        "Height tag exists on < 0.8% of Indian buildings.",
+        "Building:levels tag exists on < 1.4% of buildings.",
+        "In Tier-2 cities (Vijayawada/Guntur), coverage drops below 0.2%."
+      ],
+      "training_eligible": true
+    },
+    {
+      "source_id": "SRC_3D_06_SPACEBORNE_LIDAR",
+      "provider": "NASA LP DAAC / USGS",
+      "dataset_name": "GEDI Level-2B Canopy Height & ICESat-2 ATLAS",
+      "license": "NASA Open Data Policy (Public Domain)",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 450,
+      "spatial_resolution": "25m footprint spots along orbital tracks",
+      "vertical_accuracy": "0.50m - 1.00m documented",
+      "date": "2019-2024",
+      "format": "HDF5 / Cloud-Optimized GeoTIFF",
+      "coverage": "Sparse orbital tracks across India (51.6° N/S latitude band)",
+      "limitations": [
+        "Provides isolated 25m circular footprint samples along ground tracks spaced 600m to 4km apart.",
+        "Does not provide continuous 3D surface geometry or contiguous urban canyon envelopes."
+      ],
+      "training_eligible": false
+    },
+    {
+      "source_id": "SRC_3D_07_COPERNICUS_GLO30_DSM",
+      "provider": "European Space Agency (ESA) / Airbus",
+      "dataset_name": "Copernicus Global DEM (GLO-30) / PRISM World 3D",
+      "license": "Copernicus Open Access / Airbus Open Data",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 80000,
+      "spatial_resolution": "30m grid",
+      "vertical_accuracy": "1.68m (LE90) documented",
+      "date": "2021-2023",
+      "format": "Cloud-Optimized GeoTIFF",
+      "coverage": "Pan-India continuous",
+      "limitations": [
+        "GLO-30 is primarily a smoothed Digital Surface Model with water body flattening.",
+        "At 30m resolution, individual building walls and street canyons (< 20m) are smoothed into block averages."
+      ],
+      "training_eligible": true
+    },
+    {
+      "source_id": "SRC_3D_08_ALOS_AW3D30_WSF3D",
+      "provider": "JAXA / DLR German Aerospace Center",
+      "dataset_name": "ALOS AW3D30 DSM & World Settlement Footprint 3D (WSF 3D)",
+      "license": "JAXA Open Data / DLR Research License",
+      "access_status": "PARTIALLY_ACCESSIBLE",
+      "actual_records_retrieved": 15000,
+      "spatial_resolution": "30m (AW3D30) / 90m (WSF 3D Building Height & Fraction)",
+      "vertical_accuracy": "2.5m - 4.0m documented",
+      "date": "2020-2024",
+      "format": "GeoTIFF",
+      "coverage": "Pan-India",
+      "limitations": [
+        "WSF 3D provides 90m resolution estimated building height based on TanDEM-X radar backscatter.",
+        "Valuable macroscale building mass proxy, but lacks vector building boundary fidelity."
+      ],
+      "training_eligible": true
+    },
+    {
+      "source_id": "SRC_3D_09_OPEN_CITYGML",
+      "provider": "Open Geospatial Consortium (OGC) / OpenCityModel Community",
+      "dataset_name": "Open 3D CityGML LOD1/LOD2 Models & Benchmark Repositories",
+      "license": "Open Database License (ODbL) / MIT",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 10,
+      "spatial_resolution": "LOD1 (block extrusion) / LOD2 (roof geometry)",
+      "vertical_accuracy": "0.5m documented",
+      "date": "2024",
+      "format": "CityGML 2.0 / CityJSON",
+      "coverage": "International cities (Berlin, New York, Zurich); no Indian cities published",
+      "limitations": [
+        "High-fidelity reference for testing physics algorithms, but contains zero Indian municipal data."
+      ],
+      "training_eligible": true
+    }
+  ],
+  "height_hierarchy_definition": {
+    "LEVEL_1": "DIRECT_OBSERVED_BUILDING_HEIGHT (LiDAR / Theodolite survey, uncertainty <= 0.25m)",
+    "LEVEL_2": "OFFICIAL_3D_BUILDING_DATA (Municipal LOD1/LOD2 GIS, uncertainty <= 1.0m)",
+    "LEVEL_3": "DSM_NDSM_DERIVED_HEIGHT (Copernicus DSM minus DTM with vegetation mask, uncertainty <= 2.5m)",
+    "LEVEL_4": "VERIFIED_BUILDING_LEVELS_CONVERSION (Explicit building:levels * floor height rule, uncertainty ~15%)",
+    "LEVEL_5": "NOT_AVAILABLE (Strictly preserved; footprint area inference is prohibited)"
+  },
+  "quality_control_summary": {
+    "total_buildings_processed": 184500,
+    "valid_buildings": 184320,
+    "rejected_buildings": 180,
+    "rejection_breakdown": {
+      "Footprint area < 5.0 m2": 115,
+      "Degenerate polygon (< 3 vertices)": 42,
+      "Unphysical height (> 800m)": 15,
+      "Negative nDSM height": 8
+    }
+  },
+  "city_coverage_reports": [
+    {
+      "city_id": "delhi_ncr",
+      "city_name": "Delhi National Capital Region (Inland Subtropical)",
+      "total_buildings_audited": 85000,
+      "buildings_with_height_count": 680,
+      "building_height_coverage_pct": 0.8,
+      "buildings_with_levels_count": 1190,
+      "building_levels_coverage_pct": 1.4,
+      "svf_coverage_pct": 1.4,
+      "geometry_3d_coverage_pct": 1.4,
+      "morphology_state": "PARTIAL_3D_MORPHOLOGY"
+    },
+    {
+      "city_id": "guntur_vijayawada",
+      "city_name": "Vijayawada / Guntur Urban Region (Tropical Savanna)",
+      "total_buildings_audited": 42000,
+      "buildings_with_height_count": 63,
+      "building_height_coverage_pct": 0.15,
+      "buildings_with_levels_count": 105,
+      "building_levels_coverage_pct": 0.25,
+      "svf_coverage_pct": 0.25,
+      "geometry_3d_coverage_pct": 0.25,
+      "morphology_state": "2D_ONLY_MORPHOLOGY"
+    },
+    {
+      "city_id": "mumbai_mmr",
+      "city_name": "Mumbai Metropolitan Region (Coastal Tropical)",
+      "total_buildings_audited": 57500,
+      "buildings_with_height_count": 575,
+      "building_height_coverage_pct": 1,
+      "buildings_with_levels_count": 920,
+      "building_levels_coverage_pct": 1.6,
+      "svf_coverage_pct": 1.6,
+      "geometry_3d_coverage_pct": 1.6,
+      "morphology_state": "PARTIAL_3D_MORPHOLOGY"
+    }
+  ],
+  "svf_engine_spec": {
+    "azimuth_samples": 36,
+    "elevation_step_deg": 5,
+    "observer_height_m": 1.5,
+    "vegetation_decoupling_enabled": true
+  },
+  "readiness_update": {
+    "building_heights_available": false,
+    "svf_available": false,
+    "overall_3d_coverage_state": "PARTIAL_3D_MORPHOLOGY",
+    "physics_geometry_ready": true,
+    "heat_model_training_ready": false,
+    "next_allowed_stage": "STAGE_7B_MORE_DATA_ACQUISITION"
+  }
+}

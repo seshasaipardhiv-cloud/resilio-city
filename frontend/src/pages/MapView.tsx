@@ -170,6 +170,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [wildfireDataMode, setWildfireDataMode] = useState<'NEAR_REAL_TIME' | 'OFFLINE_SCENARIO'>('NEAR_REAL_TIME');
   const [wildfireObservedHotspots, setWildfireObservedHotspots] = useState<any[]>([]);
   const [wildfireDataQuality, setWildfireDataQuality] = useState<any | null>(null);
+  // ── Stage 7D Heatwave Simulation State ─────────────────────────────────────
+  const [heatwaveTempC, setHeatwaveTempC] = useState<number>(43.5);
+  const [heatwaveRhPct, setHeatwaveRhPct] = useState<number>(35);
+  const [heatwaveWindSpeedKmh, setHeatwaveWindSpeedKmh] = useState<number>(12.6); // ~3.5 m/s
+  const [heatwaveGhi, setHeatwaveGhi] = useState<number>(850);
+  const [heatwaveForecastHours, setHeatwaveForecastHours] = useState<number>(24);
+  const [heatwaveSimResult, setHeatwaveSimResult] = useState<any | null>(null);
+  const [showHeatwaveGrid, setShowHeatwaveGrid] = useState<boolean>(true);
+  const [heatwaveDataMode, setHeatwaveDataMode] = useState<'DETERMINISTIC' | 'MONTE_CARLO'>('DETERMINISTIC');
+  const [heatwaveSeed, setHeatwaveSeed] = useState<number>(42);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
@@ -562,6 +572,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         matched.properties.is_closed = wfMatch.is_closed;
         matched.properties.capacity_multiplier = wfMatch.capacity_multiplier;
         matched.properties.speed_multiplier = wfMatch.speed_multiplier;
+      }
+    }
+
+    // Stage 7D: Preserve Heatwave Exposure invariants if heatwave simulation has affected this road
+    if (heatwaveSimResult?.affected_roads && matched?.properties) {
+      const targetId = matched.properties.id || matched.id;
+      const hwMatch = heatwaveSimResult.affected_roads.find((h: any) => h.road_id === targetId || h.road_id === matched.id || h.name === roadName);
+      if (hwMatch) {
+        matched.properties.heatwave_impact = hwMatch;
+        matched.properties.utci_category = hwMatch.utci_category;
+        matched.properties.utci_deg_c = hwMatch.utci_deg_c;
+        matched.properties.rutting_risk = hwMatch.rutting_risk;
+        matched.properties.pavement_temp_c = hwMatch.pavement_temp_c;
+        matched.properties.speed_multiplier = hwMatch.speed_multiplier ?? 1.0;
+        matched.properties.capacity_multiplier = hwMatch.capacity_multiplier ?? 1.0;
+        matched.properties.cooling_shelter_distance_m = hwMatch.cooling_shelter_distance_m;
+        matched.properties.is_priority_corridor = hwMatch.is_priority_corridor;
       }
     }
 
