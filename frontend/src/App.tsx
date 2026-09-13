@@ -41,15 +41,19 @@ export default function App() {
     const userToken = localStorage.getItem('resilio_token');
     const userStr = localStorage.getItem('resilio_user');
 
-    const params = new URLSearchParams(window.location.search);
-    const cityParam = params.get('city');
-    if (cityParam) {
-      const cleanName = cityParam.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-      setActiveCityId(cityParam);
-      setActiveCityName(cleanName);
-      setPage('map');
-      return () => { cleanupPrewarm(); };
-    }
+    const handleLocationChange = () => {
+      const params = new URLSearchParams(window.location.search);
+      const cityParam = params.get('city');
+      if (cityParam) {
+        const cleanName = cityParam.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+        setActiveCityId(cityParam);
+        setActiveCityName(cleanName);
+        setPage('map');
+      }
+    };
+
+    handleLocationChange();
+    window.addEventListener('popstate', handleLocationChange);
 
     if (adminToken) {
       setAuth({ token: adminToken, user: { username: 'Pardhiv', role: 'admin' }, role: 'admin' });
@@ -63,6 +67,7 @@ export default function App() {
     }
 
     return () => {
+      window.removeEventListener('popstate', handleLocationChange);
       cleanupPrewarm();
     };
   }, []);

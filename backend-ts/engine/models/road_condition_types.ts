@@ -240,6 +240,7 @@ export interface PavementLayer {
   moisture_pct?: number;        // undefined = not available
   damage_state: ConditionRating;
   disaster_effect?: string;     // e.g. "FLOOD: Saturation reduces CBR"
+  damage_evidence?: string;     // e.g. "OBSERVED POTHOLE", "MODELLED MOISTURE EFFECT", "NO_LAYER_SPECIFIC_EVIDENCE"
   confidence: LayerDataConfidence;
   data_source: string;          // e.g. "IRC:37-2018 typical range" or "PMGSY survey" or "UNKNOWN"
 }
