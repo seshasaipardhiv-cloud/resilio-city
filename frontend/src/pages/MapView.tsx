@@ -9,6 +9,8 @@ import { validateAndProcessGISGraph, fitBounds, fitMunicipalCamera, fitMunicipal
 import { getCachedCity, setCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
 import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
+import { MunicipalResilienceDashboard } from '../components/MunicipalResilienceDashboard';
+import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { API } from '../utils/api';
 
 interface Props {
@@ -198,12 +200,20 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [verifiedObservations, setVerifiedObservations] = useState<any[]>([]);
   const [timeline3DState, setTimeline3DState] = useState<'BASELINE' | 'DISASTER' | 'POST_EVENT' | 'REPAIR'>('BASELINE');
 
-  // Stage 8G Automated Test Hooks
+  // Stage 9: Unified Digital Twin & Routing State
+  const [showResilienceDashboard, setShowResilienceDashboard] = useState<boolean>(false);
+  const [showEmergencyRouting, setShowEmergencyRouting] = useState<boolean>(false);
+  const [selectedEmergencyRoute, setSelectedEmergencyRoute] = useState<any>(null);
+  const [showMultiHazardFilters, setShowMultiHazardFilters] = useState<boolean>(false);
+
+  // Stage 8G & Stage 9 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
     (window as any).__resilioSetShowPotholeLayer = setShowPotholeLayer;
     (window as any).__setTimeline3DState = setTimeline3DState;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState]);
+    (window as any).__resilioSetShowResilienceDashboard = setShowResilienceDashboard;
+    (window as any).__resilioSetShowEmergencyRouting = setShowEmergencyRouting;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting]);
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
   useEffect(() => {
@@ -2916,8 +2926,35 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       }
     }
 
+    // STAGE 9: Emergency Route PathLayer (Real topological road network path)
+    if (selectedEmergencyRoute && selectedEmergencyRoute.routeCoordinates && selectedEmergencyRoute.routeCoordinates.length >= 2) {
+      const pathCoordinates = selectedEmergencyRoute.routeCoordinates.map(([lat, lon]: [number, number]) => [lon, lat]);
+      combined.push(new PathLayer({
+        id: 'emergency-route-glow',
+        data: [{ path: pathCoordinates }],
+        getPath: (d: any) => d.path,
+        getColor: selectedEmergencyRoute.routeType === 'FASTEST_ROUTE' ? [245, 158, 11, 230] :
+                  selectedEmergencyRoute.routeType === 'LOWEST_MODELED_RISK_ROUTE' ? [16, 185, 129, 230] : [6, 182, 212, 230],
+        getWidth: 12,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+        pickable: true
+      }));
+      combined.push(new PathLayer({
+        id: 'emergency-route-core',
+        data: [{ path: pathCoordinates }],
+        getPath: (d: any) => d.path,
+        getColor: [255, 255, 255, 255],
+        getWidth: 4,
+        widthUnits: 'pixels',
+        capRounded: true,
+        jointRounded: true,
+      }));
+    }
+
     return combined;
-  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState]);
+  }, [baseRoadLayers, edges.length, selectedRoad, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState, selectedEmergencyRoute]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -3300,6 +3337,49 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         </div>
 
         <div style={{ flex: 1 }} />
+
+        <button
+          id="btn-municipal-dashboard"
+          onClick={() => setShowResilienceDashboard(true)}
+          style={{
+            background: 'linear-gradient(135deg, rgba(16,185,129,0.2) 0%, rgba(0,212,255,0.2) 100%)',
+            border: '1px solid rgba(16,185,129,0.5)',
+            color: '#10b981',
+            padding: '6px 14px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            boxShadow: '0 0 12px rgba(16,185,129,0.25)'
+          }}
+        >
+          <span>🏛️</span> Municipal Twin
+        </button>
+
+        <button
+          id="btn-emergency-routing"
+          onClick={() => setShowEmergencyRouting(s => !s)}
+          style={{
+            background: showEmergencyRouting ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.06)',
+            border: `1px solid ${showEmergencyRouting ? 'rgba(245,158,11,0.6)' : 'rgba(255,255,255,0.12)'}`,
+            color: showEmergencyRouting ? '#f59e0b' : 'rgba(160,200,230,0.7)',
+            padding: '6px 14px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6
+          }}
+        >
+          <span>🚑</span> Emergency Routing
+        </button>
 
         <button
           onClick={() => setShowMultiHazardPanel(true)}
@@ -5023,6 +5103,68 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <span>No current pothole observations for this city</span>
                 </div>
               )}
+            </div>
+
+            {/* STAGE 9: Municipal Resilience Dashboard Toggle Button */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+              <button
+                id="btn-municipal-resilience-dashboard"
+                data-testid="btn-municipal-resilience-dashboard"
+                onClick={() => setShowResilienceDashboard(prev => !prev)}
+                style={{
+                  background: showResilienceDashboard
+                    ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(16, 185, 129, 0.5))'
+                    : 'rgba(5, 12, 24, 0.9)',
+                  border: `1px solid ${showResilienceDashboard ? '#06b6d4' : 'rgba(255, 255, 255, 0.2)'}`,
+                  borderRadius: '12px',
+                  padding: '10px 16px',
+                  color: showResilienceDashboard ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  fontFamily: 'Space Grotesk',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  boxShadow: showResilienceDashboard ? '0 0 20px rgba(6, 182, 212, 0.4), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
+                  backdropFilter: 'blur(16px)',
+                  transition: 'all 0.25s ease',
+                }}
+              >
+                <span style={{ fontSize: 14 }}>🏛️</span>
+                <span>Municipal Resilience Dashboard</span>
+              </button>
+            </div>
+
+            {/* STAGE 9: Emergency Routing Panel Toggle Button */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
+              <button
+                id="btn-emergency-routing-panel"
+                data-testid="btn-emergency-routing-panel"
+                onClick={() => setShowEmergencyRouting(prev => !prev)}
+                style={{
+                  background: showEmergencyRouting
+                    ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.4), rgba(245, 158, 11, 0.5))'
+                    : 'rgba(5, 12, 24, 0.9)',
+                  border: `1px solid ${showEmergencyRouting ? '#ef4444' : 'rgba(255, 255, 255, 0.2)'}`,
+                  borderRadius: '12px',
+                  padding: '10px 16px',
+                  color: showEmergencyRouting ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
+                  cursor: 'pointer',
+                  fontSize: 12,
+                  fontWeight: 800,
+                  fontFamily: 'Space Grotesk',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  boxShadow: showEmergencyRouting ? '0 0 20px rgba(239, 68, 68, 0.4), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
+                  backdropFilter: 'blur(16px)',
+                  transition: 'all 0.25s ease',
+                }}
+              >
+                <span style={{ fontSize: 14 }}>🚨</span>
+                <span>Emergency Routing: {showEmergencyRouting ? 'ON' : 'OFF'}</span>
+              </button>
             </div>
           </div>
 
@@ -6751,6 +6893,36 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
           latestSimulation={simHistory.length ? simHistory[simHistory.length - 1] : null}
         />
+      )}
+
+      {/* ── STAGE 9: MUNICIPAL RESILIENCE DASHBOARD MODAL ── */}
+      {showResilienceDashboard && (
+        <MunicipalResilienceDashboard
+          cityId={cityId}
+          cityName={cityName}
+          backendUrl={API}
+          onClose={() => setShowResilienceDashboard(false)}
+          onCorridorSelect={(corridorId) => {
+            setShowResilienceDashboard(false);
+            const match = edges.find((e: any) => e.id === corridorId || e.name === corridorId);
+            if (match) setSelectedRoad({ properties: match });
+          }}
+        />
+      )}
+
+      {/* ── STAGE 9: EMERGENCY ROUTING FLOATING PANEL ── */}
+      {showEmergencyRouting && (
+        <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
+          <EmergencyRoutingPanel
+            cityId={cityId}
+            backendUrl={API}
+            onClose={() => setShowEmergencyRouting(false)}
+            onRouteSelect={(route) => {
+              setSelectedEmergencyRoute(route);
+              showToast(`🚨 ${route.routeType.replace(/_/g, ' ')} loaded: ${route.totalDistanceKm}km (${route.estimatedDurationMinutes}m)`, 'info');
+            }}
+          />
+        </div>
       )}
 
       {/* ── TOAST ── */}

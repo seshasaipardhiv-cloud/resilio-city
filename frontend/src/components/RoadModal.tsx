@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { PavementCrossSectionPanel } from './PavementCrossSectionPanel';
 import { ScientificStatusBanner } from './ScientificStatusBanner';
+import { RoadEvidenceTimeline } from './RoadEvidenceTimeline';
+import { RoadRiskExplainabilityPanel } from './RoadRiskExplainabilityPanel';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -22,7 +24,7 @@ interface Props {
   latestSimulation?: any;
 }
 
-type ViewMode = 'stations' | 'crosssection' | 'damagefusion' | 'aerial' | 'elevation' | 'emergency';
+type ViewMode = 'stations' | 'crosssection' | 'damagefusion' | 'timeline' | 'explainability' | 'aerial' | 'elevation' | 'emergency';
 
 // ── Canvas helpers ─────────────────────────────────────────────────────────────
 const C = (v: number) => Math.round(v);
@@ -780,6 +782,8 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
     { id: 'stations',     label: '360° 3D Network Node', icon: '🌐' },
     { id: 'damagefusion', label: 'Damage Fusion Engine', icon: '🧬' },
     { id: 'crosssection', label: 'Layer Cross-Section',        icon: '📐' },
+    { id: 'timeline',     label: 'Evidence Timeline',          icon: '⏳' },
+    { id: 'explainability', label: 'Explainability',           icon: '🧠' },
     { id: 'aerial',       label: 'Aerial Satellite',           icon: '🛰️' },
     { id: 'elevation',    label: 'Elevation Profile',          icon: '📈' },
     { id: 'emergency',    label: 'Emergency Unit ETA',         icon: '🚨' },
@@ -1192,6 +1196,58 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 >
                   <span>📐</span>
                   <span>Inspect IRC:37 Pavement Cross-Section</span>
+                </button>
+
+                {/* Stage 9 Evidence Timeline Button */}
+                <button
+                  id="btn-inspect-evidence-timeline"
+                  data-testid="btn-inspect-evidence-timeline"
+                  onClick={() => setView('timeline')}
+                  style={{
+                    width: '100%',
+                    marginTop: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(16, 185, 129, 0.25))',
+                    border: '1px solid #06b6d4',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>⏳</span>
+                  <span>Inspect Evidence Timeline & Freshness</span>
+                </button>
+
+                {/* Stage 9 Risk Explainability Button */}
+                <button
+                  id="btn-inspect-risk-explainability"
+                  data-testid="btn-inspect-risk-explainability"
+                  onClick={() => setView('explainability')}
+                  style={{
+                    width: '100%',
+                    marginTop: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(59, 130, 246, 0.25))',
+                    border: '1px solid #a855f7',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>🧠</span>
+                  <span>Scientific Model Explainability & Provenance</span>
                 </button>
               </div>
             )}
@@ -1925,6 +1981,22 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     />
                   </div>
                 )}
+              </div>
+            ) : view === 'timeline' ? (
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+                <RoadEvidenceTimeline
+                  corridorId={p.corridor_id || p.id || p.osm_id || 'corridor_unknown'}
+                  roadName={p.road_name || p.name || 'Corridor'}
+                  cityId={cityId || 'techno_hyderabad'}
+                />
+              </div>
+            ) : view === 'explainability' ? (
+              <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
+                <RoadRiskExplainabilityPanel
+                  roadId={p.id || p.osm_id || p.corridor_id || 'road_unknown'}
+                  roadName={p.road_name || p.name || 'Corridor'}
+                  cityId={cityId || 'techno_hyderabad'}
+                />
               </div>
             ) : view !== 'emergency' && view !== 'aerial' ? (
               <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '20px 0' }}>
