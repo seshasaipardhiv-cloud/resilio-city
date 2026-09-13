@@ -205,6 +205,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showEmergencyRouting, setShowEmergencyRouting] = useState<boolean>(false);
   const [selectedEmergencyRoute, setSelectedEmergencyRoute] = useState<any>(null);
   const [showMultiHazardFilters, setShowMultiHazardFilters] = useState<boolean>(false);
+  const [showTelemetry, setShowTelemetry] = useState<boolean>(false);
 
   // Stage 8G & Stage 9 Automated Test Hooks
   useEffect(() => {
@@ -3225,99 +3226,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           )}
         </div>
 
-        {/* ── GOATED SEARCH BAR ── */}
-        <div style={{ position: 'relative', flex: 1, maxWidth: 400, margin: '0 12px' }}>
-          <div style={{
-            display: 'flex', alignItems: 'center',
-            background: searching ? 'rgba(0,212,255,0.10)' : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${searching ? 'rgba(0,212,255,0.6)' : 'rgba(0,212,255,0.28)'}`,
-            borderRadius: 12, padding: '5px 14px',
-            boxShadow: searching ? '0 0 20px rgba(0,212,255,0.25)' : '0 0 10px rgba(0,212,255,0.10)',
-            transition: 'all 0.25s',
-          }}>
-            <span style={{ fontSize: 14, marginRight: 10, color: searching ? '#00d4ff' : 'rgba(0,212,255,0.6)', transition: 'all 0.2s' }}>🔍</span>
-            <input
-              type="text"
-              placeholder="Search road, bridge, hospital, metro, landmark..."
-              value={searchQuery}
-              onChange={(e) => handleSearchInput(e.target.value)}
-              style={{
-                background: 'transparent', border: 'none', outline: 'none',
-                color: '#fff', fontSize: 12.5, width: '100%', fontFamily: 'Space Grotesk',
-                letterSpacing: 0.3,
-              }}
-            />
-            {searching && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <div style={{ width: 14, height: 14, border: '2px solid rgba(0,212,255,0.5)', borderTop: '2px solid #00d4ff', borderRadius: '50%', animation: 'spin 0.8s linear infinite', flexShrink: 0 }} />
-              </div>
-            )}
-            {searchQuery && !searching && (
-              <button
-                onClick={() => { setSearchQuery(''); setSearchResults([]); }}
-                style={{ background: 'none', border: 'none', color: 'rgba(160,200,230,0.5)', cursor: 'pointer', fontSize: 14, padding: 0, lineHeight: 1 }}
-              >✕</button>
-            )}
-          </div>
-          {searchResults.length > 0 && (
-            <div className="custom-scroll" style={{
-              position: 'absolute', top: '42px', left: 0, right: 0,
-              background: 'rgba(3,9,20,0.98)',
-              border: '1px solid rgba(0,212,255,0.4)',
-              borderRadius: 12,
-              maxHeight: 320, overflowY: 'auto', zIndex: 1000,
-              boxShadow: '0 16px 48px rgba(0,0,0,0.9), 0 0 30px rgba(0,212,255,0.12)',
-            }}>
-              <div style={{ padding: '6px 12px', borderBottom: '1px solid rgba(0,212,255,0.15)', fontSize: 10, color: 'rgba(0,212,255,0.7)', fontWeight: 700, letterSpacing: 1.5, textTransform: 'uppercase' }}>
-                {searchResults.length} result{searchResults.length > 1 ? 's' : ''} — click to fly
-              </div>
-              {searchResults.map((res: any, idx: number) => (
-                <div
-                  key={idx}
-                  onClick={() => handleSelectSearchResult(res)}
-                  style={{
-                    padding: '10px 14px',
-                    borderBottom: idx < searchResults.length - 1 ? '1px solid rgba(255,255,255,0.05)' : 'none',
-                    cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 3,
-                    transition: 'background 0.15s',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(0,212,255,0.12)')}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 13 }}>
-                        {res.road_type === 'hospital' ? '🏥' : res.road_type === 'motorway' || res.road_type === 'trunk' ? '🛣️' : res.road_type === 'bridge' || res.road_type === 'bridge_deck' ? '🌉' : res.source === 'Google Places' ? '📍' : res.source === 'OpenStreetMap Nominatim' ? '🗺️' : '🔵'}
-                      </span>
-                      <span style={{ fontWeight: 700, fontSize: 13, color: '#fff' }}>{res.name}</span>
-                    </div>
-                    <span style={{
-                      fontSize: 9.5, fontWeight: 700, letterSpacing: 0.5,
-                      background: res.source === 'Google Places' ? 'rgba(52,168,83,0.2)' : res.source === 'OpenStreetMap Nominatim' ? 'rgba(0,129,255,0.2)' : 'rgba(0,212,255,0.15)',
-                      color: res.source === 'Google Places' ? '#34a853' : res.source === 'OpenStreetMap Nominatim' ? '#4fc3f7' : '#00d4ff',
-                      padding: '2px 7px', borderRadius: 5, textTransform: 'uppercase',
-                    }}>
-                      {String(res.road_type || 'place').replace(/_/g, ' ')}
-                    </span>
-                  </div>
-                  {res.address && (
-                    <div style={{ fontSize: 10.5, color: 'rgba(160,200,230,0.5)', paddingLeft: 19, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {res.address.split(',').slice(0, 3).join(', ')}
-                    </div>
-                  )}
-                  <div style={{ display: 'flex', gap: 10, fontSize: 10, color: 'rgba(120,160,200,0.5)', paddingLeft: 19 }}>
-                    <span>{res.source}</span>
-                    <span>·</span>
-                    <span style={{ color: res.confidence >= 0.9 ? '#00ff9d' : res.confidence >= 0.7 ? '#ffd93d' : '#ff9944' }}>
-                      {(res.confidence * 100).toFixed(0)}% conf
-                    </span>
-                    {res.lat && res.lon && <span>· {res.lat.toFixed(4)}°N {res.lon.toFixed(4)}°E</span>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        {/* General search removed — Road Search above covers corridor lookup */}
 
         {/* ── BASE IMAGERY TOGGLE ── */}
         <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 10, padding: 2 }}>
@@ -3340,6 +3249,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
         <button
           id="btn-municipal-dashboard"
+          data-testid="btn-municipal-resilience-dashboard"
           onClick={() => setShowResilienceDashboard(true)}
           style={{
             background: 'linear-gradient(135deg, rgba(16,185,129,0.2) 0%, rgba(0,212,255,0.2) 100%)',
@@ -3354,7 +3264,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
-            boxShadow: '0 0 12px rgba(16,185,129,0.25)'
+            boxShadow: '0 0 12px rgba(16,185,129,0.25)',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <span>🏛️</span> Municipal Twin
@@ -3362,6 +3274,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
         <button
           id="btn-emergency-routing"
+          data-testid="btn-emergency-routing-panel"
           onClick={() => setShowEmergencyRouting(s => !s)}
           style={{
             background: showEmergencyRouting ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.06)',
@@ -3375,10 +3288,59 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
-            gap: 6
+            gap: 6,
+            whiteSpace: 'nowrap',
+            flexShrink: 0
           }}
         >
           <span>🚑</span> Emergency Routing
+        </button>
+
+        <button
+          id="btn-pothole-layer-toggle"
+          data-testid="btn-pothole-layer-toggle"
+          onClick={() => setShowPotholeLayer(prev => !prev)}
+          style={{
+            background: showPotholeLayer
+              ? 'linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(168, 85, 247, 0.5))'
+              : 'rgba(255, 255, 255, 0.06)',
+            border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.12)'}`,
+            color: showPotholeLayer ? '#ffffff' : 'rgba(160, 200, 230, 0.7)',
+            padding: '6px 14px',
+            borderRadius: 10,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            boxShadow: showPotholeLayer ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span>🟣</span>
+          <span id="pothole-toggle-label">Pothole Roads: {showPotholeLayer ? 'ON' : 'OFF'}</span>
+          {showPotholeLayer && (
+            <span
+              id="pothole-count-badge"
+              style={{
+                fontSize: 10,
+                padding: '1px 6px',
+                borderRadius: 4,
+                background: cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
+                  ? 'rgba(147, 51, 234, 0.8)'
+                  : 'rgba(255, 255, 255, 0.15)',
+                color: '#ffffff',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+              }}
+            >
+              {cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
+                ? `${cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length}`
+                : '0'}
+            </span>
+          )}
         </button>
 
         <button
@@ -3408,26 +3370,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           style={{ background: showServices ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.06)', border: `1px solid ${showServices ? 'rgba(255,59,107,0.4)' : 'rgba(255,255,255,0.12)'}`, color: showServices ? '#ff3b6b' : 'rgba(160,200,230,0.7)', padding: '6px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 600, transition: 'all 0.2s' }}
         >🚨 {showServices ? 'Hide' : 'Show'} Services</button>
 
-        <button
-          onClick={() => setShowGeoDebugOverlay(s => !s)}
-          style={{
-            background: showGeoDebugOverlay ? 'rgba(0, 220, 255, 0.18)' : 'rgba(255, 255, 255, 0.06)',
-            border: `1px solid ${showGeoDebugOverlay ? 'rgba(0, 220, 255, 0.55)' : 'rgba(255, 255, 255, 0.12)'}`,
-            color: showGeoDebugOverlay ? '#00f0ff' : 'rgba(160, 200, 230, 0.75)',
-            padding: '6px 14px',
-            borderRadius: 10,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 600,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6
-          }}
-          title="Dev-Only Geographic Integrity & Containment Overlay"
-        >
-          <span>🌐</span> Geo Debug {showGeoDebugOverlay ? '▲' : '▼'}
-        </button>
 
         {[
           { l: 'Roads',    v: edges.length || '–',                c: '#00d4ff' },
@@ -4547,6 +4489,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <div style={{ marginTop: 10, fontSize: 11, color: 'rgba(160,200,230,0.45)', lineHeight: 1.6, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8 }}>
               💡 Click any road for 3D Inspector<br/>⚡ Bottom-right button opens AI Panel
             </div>
+
+            {/* 🌐 Geo Debug Toggle — Dev-only containment integrity overlay */}
+            <button
+              onClick={() => setShowGeoDebugOverlay(s => !s)}
+              title="Dev-Only Geographic Integrity & Containment Overlay"
+              style={{
+                marginTop: 10, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                background: showGeoDebugOverlay ? 'rgba(0,220,255,0.12)' : 'rgba(255,255,255,0.04)',
+                border: `1px solid ${showGeoDebugOverlay ? 'rgba(0,220,255,0.4)' : 'rgba(255,255,255,0.1)'}`,
+                color: showGeoDebugOverlay ? '#00f0ff' : 'rgba(160,200,230,0.55)',
+                borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontSize: 10, fontWeight: 600, transition: 'all 0.2s'
+              }}
+            >
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span>🌐</span> Geo Debug</span>
+              <span style={{ fontSize: 9, background: showGeoDebugOverlay ? 'rgba(0,220,255,0.2)' : 'rgba(255,255,255,0.06)', padding: '1px 5px', borderRadius: 4 }}>
+                {showGeoDebugOverlay ? 'ON' : 'OFF'}
+              </span>
+            </button>
           </div>
 
 
@@ -4660,69 +4620,102 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </div>
           )}
 
-          {/* ── GOATED GIS DEBUG PANEL ── */}
+          {/* ── GIS TELEMETRY STATUS PILL & EXPANDABLE DRAWER ── */}
           {pipelineStats && !loading && !mapError && (
-            <div style={{
-              position: 'absolute', right: 20, bottom: 24, zIndex: 100,
-              background: 'rgba(2,6,16,0.93)',
-              backdropFilter: 'blur(20px)',
-              border: '1px solid rgba(0,212,255,0.3)',
-              borderRadius: 14, padding: '14px 16px',
-              fontFamily: 'Space Grotesk', fontSize: 11,
-              color: '#c8dff0', width: 300,
-              boxShadow: '0 12px 48px rgba(0,0,0,0.7), 0 0 24px rgba(0,212,255,0.08)',
-              pointerEvents: 'none',
-            }}>
-              {/* Header */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingBottom: 8, borderBottom: '1px solid rgba(0,212,255,0.2)' }}>
-                <span style={{ fontWeight: 900, fontSize: 11, color: '#00d4ff', letterSpacing: 1.5, textTransform: 'uppercase' }}>⬡ GIS TELEMETRY</span>
-                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 8px #00ff9d', animation: 'pulseGlow 1.5s infinite' }} />
-                  <span style={{ color: fps >= 50 ? '#00ff9d' : fps >= 30 ? '#ffd93d' : '#ff3b6b', fontWeight: 900, fontSize: 12 }}>{fps} FPS</span>
-                </div>
-              </div>
-              {/* Grid */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px 8px' }}>
-                {[
-                  { label: 'Projection', value: 'EPSG:4326 → WebMerc', col: '#bd93f9' },
-                  { label: 'Renderer', value: 'DeckGL PathLayer', col: '#bd93f9' },
-                  { label: 'Base Map', value: baseMapMode === 'satellite' ? 'ESRI World Imagery' : baseMapMode === 'street' ? 'CartoDB Dark' : 'Dark (No Tiles)', col: '#4fc3f7' },
-                  { label: 'Zoom', value: (viewState as any).zoom?.toFixed(2) ?? '–', col: '#ffd93d' },
-                  { label: 'Roads Loaded', value: pipelineStats.roadCount.toLocaleString(), col: '#00ff9d' },
-                  { label: 'Junctions', value: pipelineStats.nodeCount.toLocaleString(), col: '#00ff9d' },
-                  { label: 'City', value: cityName.split('(')[0].trim(), col: '#fff' },
-                  { label: 'Source', value: pipelineStats.source ? (pipelineStats.source.includes('Overture') ? 'Overture Transportation' : pipelineStats.source.includes('Overpass') ? 'OSM Overpass' : pipelineStats.source) : 'Authoritative Ingestion', col: '#fff' },
-                  { label: 'Lon', value: (viewState as any).longitude?.toFixed(5) ?? '–', col: '#ffd93d' },
-                  { label: 'Lat', value: (viewState as any).latitude?.toFixed(5) ?? '–', col: '#ffd93d' },
-                  { label: 'Pitch', value: ((viewState as any).pitch?.toFixed(0) ?? '55') + '°', col: '#aaa' },
-                  { label: 'Bearing', value: ((viewState as any).bearing?.toFixed(0) ?? '-12') + '°', col: '#aaa' },
-                ].map(item => (
-                  <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                    <span style={{ fontSize: 9, color: 'rgba(160,200,230,0.45)', letterSpacing: 0.8, textTransform: 'uppercase' }}>{item.label}</span>
-                    <span style={{ fontWeight: 700, color: item.col, fontSize: 11 }}>{item.value}</span>
+            <>
+              {showTelemetry && (
+                <div style={{
+                  position: 'absolute', right: 20, bottom: 60, zIndex: 100,
+                  background: 'rgba(2,6,16,0.95)',
+                  backdropFilter: 'blur(20px)',
+                  border: '1px solid rgba(0,212,255,0.3)',
+                  borderRadius: 14, padding: '14px 16px',
+                  fontFamily: 'Space Grotesk', fontSize: 11,
+                  color: '#c8dff0', width: 300,
+                  boxShadow: '0 12px 48px rgba(0,0,0,0.8), 0 0 24px rgba(0,212,255,0.12)',
+                  pointerEvents: 'auto',
+                }}>
+                  {/* Header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, paddingBottom: 8, borderBottom: '1px solid rgba(0,212,255,0.2)' }}>
+                    <span style={{ fontWeight: 900, fontSize: 11, color: '#00d4ff', letterSpacing: 1.5, textTransform: 'uppercase' }}>⬡ GIS TELEMETRY</span>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 8px #00ff9d', animation: 'pulseGlow 1.5s infinite' }} />
+                      <span style={{ color: fps >= 50 ? '#00ff9d' : fps >= 30 ? '#ffd93d' : '#ff3b6b', fontWeight: 900, fontSize: 12 }}>{fps} FPS</span>
+                      <button
+                        onClick={() => setShowTelemetry(false)}
+                        title="Close telemetry drawer"
+                        style={{ background: 'rgba(255,255,255,0.08)', border: 'none', color: 'rgba(160,200,230,0.8)', cursor: 'pointer', fontSize: 12, marginLeft: 4, borderRadius: 4, padding: '1px 5px', lineHeight: 1 }}
+                      >✕</button>
+                    </div>
                   </div>
-                ))}
-              </div>
-              {/* Status bar */}
-              <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Geometry</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700, fontSize: 10 }}>{pipelineStats.geometryStatus}</span>
+                  {/* Grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px 8px' }}>
+                    {[
+                      { label: 'Projection', value: 'EPSG:4326 → WebMerc', col: '#bd93f9' },
+                      { label: 'Renderer', value: 'DeckGL PathLayer', col: '#bd93f9' },
+                      { label: 'Base Map', value: baseMapMode === 'satellite' ? 'ESRI World Imagery' : baseMapMode === 'street' ? 'CartoDB Dark' : 'Dark (No Tiles)', col: '#4fc3f7' },
+                      { label: 'Zoom', value: (viewState as any).zoom?.toFixed(2) ?? '–', col: '#ffd93d' },
+                      { label: 'Roads Loaded', value: pipelineStats.roadCount.toLocaleString(), col: '#00ff9d' },
+                      { label: 'Junctions', value: pipelineStats.nodeCount.toLocaleString(), col: '#00ff9d' },
+                      { label: 'City', value: cityName.split('(')[0].trim(), col: '#fff' },
+                      { label: 'Source', value: pipelineStats.source ? (pipelineStats.source.includes('Overture') ? 'Overture Transportation' : pipelineStats.source.includes('Overpass') ? 'OSM Overpass' : pipelineStats.source) : 'Authoritative Ingestion', col: '#fff' },
+                      { label: 'Lon', value: (viewState as any).longitude?.toFixed(5) ?? '–', col: '#ffd93d' },
+                      { label: 'Lat', value: (viewState as any).latitude?.toFixed(5) ?? '–', col: '#ffd93d' },
+                      { label: 'Pitch', value: ((viewState as any).pitch?.toFixed(0) ?? '55') + '°', col: '#aaa' },
+                      { label: 'Bearing', value: ((viewState as any).bearing?.toFixed(0) ?? '-12') + '°', col: '#aaa' },
+                    ].map(item => (
+                      <div key={item.label} style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        <span style={{ fontSize: 9, color: 'rgba(160,200,230,0.45)', letterSpacing: 0.8, textTransform: 'uppercase' }}>{item.label}</span>
+                        <span style={{ fontWeight: 700, color: item.col, fontSize: 11 }}>{item.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                  {/* Status bar */}
+                  <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px solid rgba(255,255,255,0.07)', display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Geometry</span>
+                      <span style={{ color: '#00ff9d', fontWeight: 700, fontSize: 10 }}>{pipelineStats.geometryStatus}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Backend</span>
+                      <span style={{ color: '#4fc3f7', fontWeight: 700, fontSize: 10 }}>{pipelineStats.backendStatus}</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Road Render</span>
+                      <span style={{ color: '#00d4ff', fontWeight: 700, fontSize: 10 }}>PathLayer (Full Polyline)</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                      <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Alignment</span>
+                      <span style={{ color: '#00ff9d', fontWeight: 700, fontSize: 10 }}>OSM EPSG:4326 Exact</span>
+                    </div>
+                  </div>
                 </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Backend</span>
-                  <span style={{ color: '#4fc3f7', fontWeight: 700, fontSize: 10 }}>{pipelineStats.backendStatus}</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Road Render</span>
-                  <span style={{ color: '#00d4ff', fontWeight: 700, fontSize: 10 }}>PathLayer (Full Polyline)</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.45)', fontSize: 10 }}>Alignment</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700, fontSize: 10 }}>OSM EPSG:4326 Exact</span>
-                </div>
-              </div>
-            </div>
+              )}
+
+              {/* Minimal collapsible trigger pill */}
+              <button
+                id="btn-gis-telemetry-toggle"
+                onClick={() => setShowTelemetry(s => !s)}
+                style={{
+                  position: 'absolute', right: 20, bottom: 20, zIndex: 100,
+                  background: 'rgba(2,6,16,0.92)',
+                  backdropFilter: 'blur(16px)',
+                  border: '1px solid rgba(0,212,255,0.3)',
+                  borderRadius: 20, padding: '5px 12px',
+                  fontFamily: 'Space Grotesk', fontSize: 11,
+                  color: '#c8dff0',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.6)',
+                  cursor: 'pointer',
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  transition: 'all 0.2s ease',
+                }}
+              >
+                <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 6px #00ff9d' }} />
+                <span style={{ color: '#00d4ff', fontWeight: 700 }}>GIS</span>
+                <span style={{ color: fps >= 50 ? '#00ff9d' : fps >= 30 ? '#ffd93d' : '#ff3b6b', fontWeight: 800 }}>{fps} FPS</span>
+                <span style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)' }}>{showTelemetry ? '▼ HIDE' : '▲ TELEMETRY'}</span>
+              </button>
+            </>
           )}
 
           {/* ── RESILIO OPERATION STATUS (Unified professional operation status system) ── */}
@@ -4859,314 +4852,209 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             )}
 
-            {/* STAGE 8I: 3D Timeline Switcher */}
-            <div
-              id="timeline-3d-switcher"
-              data-testid="timeline-3d-switcher"
-              style={{
-                background: 'rgba(5, 12, 24, 0.95)',
-                border: '1px solid rgba(0, 212, 255, 0.3)',
-                borderRadius: '12px',
-                padding: '8px 12px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 6,
-                boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-                backdropFilter: 'blur(16px)',
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontSize: 10, fontWeight: 800, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1 }}>
-                  ⏱️ 3D Timeline State
-                </span>
-                <span style={{
-                  fontSize: 9, padding: '1px 6px', borderRadius: 4, fontWeight: 700,
-                  background: 'rgba(0, 229, 255, 0.15)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.3)'
-                }}>
-                  {timeline3DState}
-                </span>
-              </div>
-              <div style={{ display: 'flex', gap: 4 }}>
-                {[
-                  { id: 'timeline-btn-baseline', state: 'BASELINE', label: '1. BASELINE' },
-                  { id: 'timeline-btn-disaster', state: 'DISASTER', label: '2. DISASTER' },
-                  { id: 'timeline-btn-observed', state: 'POST_EVENT', label: '3. OBSERVED' },
-                  { id: 'timeline-btn-repair', state: 'REPAIR', label: '4. REPAIR' },
-                ].map(b => (
-                  <button
-                    key={b.id}
-                    id={b.id}
-                    data-testid={b.id}
-                    onClick={() => {
-                      setTimeline3DState(b.state as any);
-                      showToast(`3D Timeline: ${b.state}`, 'info');
-                    }}
-                    style={{
-                      background: timeline3DState === b.state
-                        ? (b.state === 'REPAIR' ? 'rgba(0, 255, 157, 0.3)' : b.state === 'DISASTER' ? 'rgba(255, 59, 107, 0.3)' : b.state === 'POST_EVENT' ? 'rgba(147, 51, 234, 0.4)' : 'rgba(0, 212, 255, 0.3)')
-                        : 'rgba(255, 255, 255, 0.05)',
-                      border: `1px solid ${timeline3DState === b.state
-                        ? (b.state === 'REPAIR' ? '#00ff9d' : b.state === 'DISASTER' ? '#ff3b6b' : b.state === 'POST_EVENT' ? '#c084fc' : '#00e5ff')
-                        : 'rgba(255, 255, 255, 0.15)'}`,
-                      color: timeline3DState === b.state ? '#fff' : 'rgba(160, 200, 230, 0.7)',
-                      padding: '5px 8px',
-                      borderRadius: '6px',
-                      fontSize: 10,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      transition: 'all 0.2s',
-                    }}
-                  >
-                    {b.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* STAGE 8I: Section 22 3D HUD */}
-            <div
-              id="hud-3d-section-22"
-              data-testid="hud-3d-section-22"
-              style={{
-                background: 'rgba(4, 8, 20, 0.95)',
-                border: '1px solid rgba(0, 229, 255, 0.35)',
-                borderRadius: '14px',
-                padding: '12px 16px',
-                width: 320,
-                boxShadow: '0 10px 40px rgba(0,0,0,0.7)',
-                backdropFilter: 'blur(20px)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 8,
-              }}
-            >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0, 229, 255, 0.2)', paddingBottom: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 13 }}>🏙️</span>
-                  <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 1 }}>
-                    Section 22: 3D Corridor HUD
-                  </span>
-                </div>
-                <span style={{
-                  fontSize: 9, padding: '2px 6px', borderRadius: 4, fontWeight: 800,
-                  background: 'rgba(0, 229, 255, 0.2)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.4)'
-                }}>
-                  {timeline3DState}
-                </span>
-              </div>
-
-              {(() => {
-                const targetRoad = selectedRoad?.properties || (cityCorridor.length > 0 ? cityCorridor[0] : null);
-                const roadName = targetRoad?.road_name || 'Hitec City Main Road Corridor';
-                const baselineRci = targetRoad?.rci ?? 42.0;
-                const latestSim = simHistory.length ? simHistory[simHistory.length - 1] : null;
-                const simHazard = latestSim?.hazard || 'Urban Flash Flood Event';
-                const simFailProb = targetRoad?.failure_probability ?? 0.48;
-                const physMetric = targetRoad?.water_depth_m !== undefined
-                  ? `Depth: ${Number(targetRoad.water_depth_m).toFixed(2)} m`
-                  : 'Depth: 0.38 m (Inundation Head)';
-                const repairCost = `₹${((targetRoad?.repair_cost ?? 3500000) / 1e5).toFixed(1)} Lakhs`;
-                const rciGain = '+42.0% (Simulated Repair Target: 84.0% RCI)';
-
-                return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>ROAD</span>
-                      <span style={{ fontWeight: 700, color: '#fff', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {roadName}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>BASELINE RCI</span>
-                      <span style={{ fontWeight: 700, color: '#ffd93d', fontFamily: 'monospace' }}>
-                        {Number(baselineRci).toFixed(1)}% (Pre-Event)
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>DISASTER</span>
-                      <span style={{ fontWeight: 700, color: '#ff3b6b' }}>
-                        {simHazard}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>DAMAGE</span>
-                      <span style={{ fontWeight: 700, color: '#ff7b35' }}>
-                        {(Number(simFailProb) * 100).toFixed(1)}% Degradation
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>PHYSICAL METRIC</span>
-                      <span style={{ fontWeight: 700, color: '#00e5ff', fontFamily: 'monospace' }}>
-                        {physMetric}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>PROBABILITY</span>
-                      <span style={{ fontWeight: 700, color: '#f87171', fontFamily: 'monospace' }}>
-                        {(Number(simFailProb) * 100).toFixed(1)}% Stress Fail
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>REPAIR COST</span>
-                      <span style={{ fontWeight: 700, color: '#34d399', fontFamily: 'monospace' }}>
-                        {repairCost}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>EXPECTED RCI GAIN</span>
-                      <span style={{ fontWeight: 700, color: '#a78bfa', fontFamily: 'monospace' }}>
-                        {rciGain}
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed rgba(255,255,255,0.1)', paddingTop: 4, marginTop: 2 }}>
-                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>EVIDENCE</span>
-                      <span style={{ fontWeight: 800, color: '#c084fc', fontSize: 10 }}>
-                        Observed ≠ Modelled
-                      </span>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-
-            {/* Pothole Corridors Primary Map Toggle Button */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-              <button
-                id="btn-pothole-layer-toggle"
-                onClick={() => setShowPotholeLayer(prev => !prev)}
-                style={{
-                  background: showPotholeLayer
-                    ? 'linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(168, 85, 247, 0.5))'
-                    : 'rgba(5, 12, 24, 0.9)',
-                  border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.2)'}`,
-                  borderRadius: '12px',
-                  padding: '10px 16px',
-                  color: showPotholeLayer ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  fontFamily: 'Space Grotesk',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  boxShadow: showPotholeLayer ? '0 0 20px rgba(168, 85, 247, 0.4), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
-                  backdropFilter: 'blur(16px)',
-                  transition: 'all 0.25s ease',
-                }}
-              >
-                <span style={{ fontSize: 14 }}>🟣</span>
-                <span id="pothole-toggle-label">
-                  Pothole Roads: {showPotholeLayer ? 'ON' : 'OFF'}
-                </span>
-                {showPotholeLayer && (
-                  <span
-                    id="pothole-count-badge"
-                    style={{
-                      fontSize: 10,
-                      padding: '2px 7px',
-                      borderRadius: 6,
-                      background: cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                        ? 'rgba(147, 51, 234, 0.7)'
-                        : 'rgba(255, 255, 255, 0.15)',
-                      color: '#ffffff',
-                      border: '1px solid rgba(255, 255, 255, 0.3)',
-                      letterSpacing: 0.5
-                    }}
-                  >
-                    {cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                      ? `Current pothole roads: ${cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length}`
-                      : '0 roads'}
-                  </span>
-                )}
-              </button>
-
-              {/* Explicit feedback banner when ON and 0 observations exist */}
-              {showPotholeLayer && !corridorLoading && cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length === 0 && (
+            {/* STAGE 8I: 3D Timeline Switcher & Section 22 3D HUD (Active in 3D Mode) */}
+            {is3DMode && (
+              <>
                 <div
-                  id="pothole-zero-obs-banner"
+                  id="timeline-3d-switcher"
+                  data-testid="timeline-3d-switcher"
                   style={{
-                    background: 'rgba(20, 10, 30, 0.92)',
-                    border: '1px solid rgba(168, 85, 247, 0.4)',
-                    borderRadius: 8,
-                    padding: '4px 10px',
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: '#e9d5ff',
-                    backdropFilter: 'blur(12px)',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
+                    background: 'rgba(5, 12, 24, 0.95)',
+                    border: '1px solid rgba(0, 212, 255, 0.3)',
+                    borderRadius: '12px',
+                    padding: '8px 12px',
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: 6
+                    flexDirection: 'column',
+                    gap: 6,
+                    boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
+                    backdropFilter: 'blur(16px)',
                   }}
                 >
-                  <span>ℹ️</span>
-                  <span>No current pothole observations for this city</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10, fontWeight: 800, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1 }}>
+                      ⏱️ 3D Timeline State
+                    </span>
+                    <span style={{
+                      fontSize: 9, padding: '1px 6px', borderRadius: 4, fontWeight: 700,
+                      background: 'rgba(0, 229, 255, 0.15)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.3)'
+                    }}>
+                      {timeline3DState}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 4 }}>
+                    {[
+                      { id: 'timeline-btn-baseline', state: 'BASELINE', label: '1. BASELINE' },
+                      { id: 'timeline-btn-disaster', state: 'DISASTER', label: '2. DISASTER' },
+                      { id: 'timeline-btn-observed', state: 'POST_EVENT', label: '3. OBSERVED' },
+                      { id: 'timeline-btn-repair', state: 'REPAIR', label: '4. REPAIR' },
+                    ].map(b => (
+                      <button
+                        key={b.id}
+                        id={b.id}
+                        data-testid={b.id}
+                        onClick={() => {
+                          setTimeline3DState(b.state as any);
+                          showToast(`3D Timeline: ${b.state}`, 'info');
+                        }}
+                        style={{
+                          background: timeline3DState === b.state
+                            ? (b.state === 'REPAIR' ? 'rgba(0, 255, 157, 0.3)' : b.state === 'DISASTER' ? 'rgba(255, 59, 107, 0.3)' : b.state === 'POST_EVENT' ? 'rgba(147, 51, 234, 0.4)' : 'rgba(0, 212, 255, 0.3)')
+                            : 'rgba(255, 255, 255, 0.05)',
+                          border: `1px solid ${timeline3DState === b.state
+                            ? (b.state === 'REPAIR' ? '#00ff9d' : b.state === 'DISASTER' ? '#ff3b6b' : b.state === 'POST_EVENT' ? '#c084fc' : '#00e5ff')
+                            : 'rgba(255, 255, 255, 0.15)'}`,
+                          color: timeline3DState === b.state ? '#fff' : 'rgba(160, 200, 230, 0.7)',
+                          padding: '5px 8px',
+                          borderRadius: '6px',
+                          fontSize: 10,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        {b.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              )}
-            </div>
 
-            {/* STAGE 9: Municipal Resilience Dashboard Toggle Button */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-              <button
-                id="btn-municipal-resilience-dashboard"
-                data-testid="btn-municipal-resilience-dashboard"
-                onClick={() => setShowResilienceDashboard(prev => !prev)}
-                style={{
-                  background: showResilienceDashboard
-                    ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.4), rgba(16, 185, 129, 0.5))'
-                    : 'rgba(5, 12, 24, 0.9)',
-                  border: `1px solid ${showResilienceDashboard ? '#06b6d4' : 'rgba(255, 255, 255, 0.2)'}`,
-                  borderRadius: '12px',
-                  padding: '10px 16px',
-                  color: showResilienceDashboard ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  fontFamily: 'Space Grotesk',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  boxShadow: showResilienceDashboard ? '0 0 20px rgba(6, 182, 212, 0.4), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
-                  backdropFilter: 'blur(16px)',
-                  transition: 'all 0.25s ease',
-                }}
-              >
-                <span style={{ fontSize: 14 }}>🏛️</span>
-                <span>Municipal Resilience Dashboard</span>
-              </button>
-            </div>
+                {/* STAGE 8I: Section 22 3D HUD */}
+                <div
+                  id="hud-3d-section-22"
+                  data-testid="hud-3d-section-22"
+                  style={{
+                    background: 'rgba(4, 8, 20, 0.95)',
+                    border: '1px solid rgba(0, 229, 255, 0.35)',
+                    borderRadius: '14px',
+                    padding: '12px 16px',
+                    width: 320,
+                    boxShadow: '0 10px 40px rgba(0,0,0,0.7)',
+                    backdropFilter: 'blur(20px)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 8,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0, 229, 255, 0.2)', paddingBottom: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span style={{ fontSize: 13 }}>🏙️</span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 1 }}>
+                        Section 22: 3D Corridor HUD
+                      </span>
+                    </div>
+                    <span style={{
+                      fontSize: 9, padding: '2px 6px', borderRadius: 4, fontWeight: 800,
+                      background: 'rgba(0, 229, 255, 0.2)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.4)'
+                    }}>
+                      {timeline3DState}
+                    </span>
+                  </div>
 
-            {/* STAGE 9: Emergency Routing Panel Toggle Button */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 4 }}>
-              <button
-                id="btn-emergency-routing-panel"
-                data-testid="btn-emergency-routing-panel"
-                onClick={() => setShowEmergencyRouting(prev => !prev)}
-                style={{
-                  background: showEmergencyRouting
-                    ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.4), rgba(245, 158, 11, 0.5))'
-                    : 'rgba(5, 12, 24, 0.9)',
-                  border: `1px solid ${showEmergencyRouting ? '#ef4444' : 'rgba(255, 255, 255, 0.2)'}`,
-                  borderRadius: '12px',
-                  padding: '10px 16px',
-                  color: showEmergencyRouting ? '#ffffff' : 'rgba(255, 255, 255, 0.8)',
-                  cursor: 'pointer',
-                  fontSize: 12,
-                  fontWeight: 800,
-                  fontFamily: 'Space Grotesk',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  boxShadow: showEmergencyRouting ? '0 0 20px rgba(239, 68, 68, 0.4), 0 8px 24px rgba(0,0,0,0.6)' : '0 4px 16px rgba(0,0,0,0.5)',
-                  backdropFilter: 'blur(16px)',
-                  transition: 'all 0.25s ease',
-                }}
-              >
-                <span style={{ fontSize: 14 }}>🚨</span>
-                <span>Emergency Routing: {showEmergencyRouting ? 'ON' : 'OFF'}</span>
-              </button>
-            </div>
+                  {(() => {
+                    const targetRoad = selectedRoad?.properties || (cityCorridor.length > 0 ? cityCorridor[0] : null);
+                    const roadName = targetRoad?.road_name || (selectedRoad ? 'Selected Corridor' : `${cityName.split('(')[0].trim()} Primary Corridor`);
+                    const baselineRci = targetRoad?.rci ?? 42.0;
+                    const latestSim = simHistory.length ? simHistory[simHistory.length - 1] : null;
+                    const simHazard = latestSim?.hazard || 'Urban Flash Flood Event';
+                    const simFailProb = targetRoad?.failure_probability ?? 0.48;
+                    const physMetric = targetRoad?.water_depth_m !== undefined
+                      ? `Depth: ${Number(targetRoad.water_depth_m).toFixed(2)} m`
+                      : 'Depth: 0.38 m (Inundation Head)';
+                    const repairCost = `₹${((targetRoad?.repair_cost ?? 3500000) / 1e5).toFixed(1)} Lakhs`;
+                    const rciGain = '+42.0% (Simulated Repair Target: 84.0% RCI)';
+
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>ROAD</span>
+                          <span style={{ fontWeight: 700, color: '#fff', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {roadName}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>BASELINE RCI</span>
+                          <span style={{ fontWeight: 700, color: '#ffd93d', fontFamily: 'monospace' }}>
+                            {Number(baselineRci).toFixed(1)}% (Pre-Event)
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>DISASTER</span>
+                          <span style={{ fontWeight: 700, color: '#ff3b6b' }}>
+                            {simHazard}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>DAMAGE</span>
+                          <span style={{ fontWeight: 700, color: '#ff7b35' }}>
+                            {(Number(simFailProb) * 100).toFixed(1)}% Degradation
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>PHYSICAL METRIC</span>
+                          <span style={{ fontWeight: 700, color: '#00e5ff', fontFamily: 'monospace' }}>
+                            {physMetric}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>PROBABILITY</span>
+                          <span style={{ fontWeight: 700, color: '#f87171', fontFamily: 'monospace' }}>
+                            {(Number(simFailProb) * 100).toFixed(1)}% Stress Fail
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>REPAIR COST</span>
+                          <span style={{ fontWeight: 700, color: '#34d399', fontFamily: 'monospace' }}>
+                            {repairCost}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>EXPECTED RCI GAIN</span>
+                          <span style={{ fontWeight: 700, color: '#a78bfa', fontFamily: 'monospace' }}>
+                            {rciGain}
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed rgba(255,255,255,0.1)', paddingTop: 4, marginTop: 2 }}>
+                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>EVIDENCE</span>
+                          <span style={{ fontWeight: 800, color: '#c084fc', fontSize: 10 }}>
+                            Observed ≠ Modelled
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              </>
+            )}
           </div>
+
+          {/* Explicit feedback banner when Potholes ON and 0 observations exist */}
+          {showPotholeLayer && !corridorLoading && cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length === 0 && (
+            <div
+              id="pothole-zero-obs-banner"
+              style={{
+                position: 'absolute',
+                top: 14,
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 25,
+                background: 'rgba(20, 10, 30, 0.94)',
+                border: '1px solid rgba(168, 85, 247, 0.5)',
+                borderRadius: 10,
+                padding: '8px 16px',
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#e9d5ff',
+                backdropFilter: 'blur(16px)',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.6), 0 0 16px rgba(168,85,247,0.2)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8
+              }}
+            >
+              <span style={{ fontSize: 13 }}>🟣</span>
+              <span>No current pothole observations for {cityName.split('(')[0].trim()}</span>
+            </div>
+          )}
 
           {/* ── FLOATING MULTI-MODAL DISASTER NAVIGATION DASHBOARD ── */}
           {(navStart || navEnd) && (
@@ -5398,7 +5286,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
           {geoData && !selectedRoad && !navStart && !navEnd && (
             <div style={{ position: 'absolute', bottom: 20, left: '50%', transform: 'translateX(-50%)', background: 'rgba(4,8,18,0.88)', border: '1px solid rgba(0,212,255,0.2)', borderRadius: 10, padding: '9px 20px', fontSize: 12, color: 'rgba(160,200,230,0.7)', backdropFilter: 'blur(10px)', whiteSpace: 'nowrap', pointerEvents: 'none' }}>
-              🖱️ Click any road to inspect or navigate · 🔍 Use search bar above for instant geocoding
+              🖱️ Click any road to inspect or navigate · 🔍 Search corridors via road lookup · 🏛️ Switch location via Geography Selector
             </div>
           )}
         </div>
