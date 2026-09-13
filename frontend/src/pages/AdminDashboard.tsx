@@ -28,6 +28,12 @@ export interface Petition {
   state: string;
   country: string;
   district?: string;
+  subdistrict_id?: number;
+  subdistrict_name?: string;
+  latitude?: number;
+  longitude?: number;
+  source_id?: string;
+  source_version?: string;
   canonical_place_id?: string;
   place_type?: string;
   geographical_status?: string;
@@ -384,7 +390,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
                             </div>
                           )}
                           <div style={{ fontSize: 13, color: 'rgba(180,180,200,0.7)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <span>{p.district ? `${p.district}, ` : ''}{p.state}, {p.country}</span>
+                            <span>{p.subdistrict_name ? `${p.subdistrict_name}, ` : ''}{p.district ? `${p.district}, ` : ''}{p.state}, {p.country}</span>
                             {p.canonical_place_id && (
                               <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#00d4ff', background: 'rgba(0,212,255,0.1)', padding: '2px 6px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)' }}>
                                 {p.canonical_place_id}

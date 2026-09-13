@@ -69,6 +69,12 @@ export interface Petition {
   canonical_place_id?: string | undefined;
   place_type?: ('CITY' | 'MUNICIPALITY' | 'TOWN' | 'VILLAGE' | 'DISTRICT' | 'LOCALITY') | undefined;
   district?: string | undefined;
+  subdistrict_id?: number | undefined;
+  subdistrict_name?: string | undefined;
+  source_id?: string | undefined;
+  source_version?: string | undefined;
+  latitude?: number | undefined;
+  longitude?: number | undefined;
   geographical_status?: ('VERIFIED' | 'VALIDATED_COORDINATES_ONLY' | 'BOUNDARY_NOT_AVAILABLE' | 'REVIEW_REQUIRED' | 'NEEDS_CORRECTION' | 'REJECTED') | undefined;
   admin_notes?: string | undefined;
   admin_comment?: string | undefined;
@@ -275,6 +281,12 @@ export function createPetition(data: {
   canonical_place_id?: string | undefined;
   place_type?: ('CITY' | 'MUNICIPALITY' | 'TOWN' | 'VILLAGE' | 'DISTRICT' | 'LOCALITY') | undefined;
   district?: string | undefined;
+  subdistrict_id?: number | undefined;
+  subdistrict_name?: string | undefined;
+  source_id?: string | undefined;
+  source_version?: string | undefined;
+  latitude?: number | undefined;
+  longitude?: number | undefined;
   geographical_status?: ('VERIFIED' | 'VALIDATED_COORDINATES_ONLY' | 'BOUNDARY_NOT_AVAILABLE' | 'REVIEW_REQUIRED' | 'NEEDS_CORRECTION' | 'REJECTED') | undefined;
   boundary_source?: string | undefined;
   admin_notes?: string | undefined;

@@ -3956,6 +3956,12 @@ const handleCreatePetition = async (req: Request, res: Response): Promise<void> 
     reason,
     canonical_place_id: canonicalId,
     place_type: resolvedType,
+    subdistrict_id: resolvedPlace?.subdistrict_id,
+    subdistrict_name: resolvedPlace?.subdistrict_name,
+    source_id: resolvedPlace?.source_id,
+    source_version: resolvedPlace?.source_version,
+    latitude: resolvedPlace?.latitude ?? (req.body.latitude !== undefined ? Number(req.body.latitude) : undefined),
+    longitude: resolvedPlace?.longitude ?? (req.body.longitude !== undefined ? Number(req.body.longitude) : undefined),
     geographical_status: valResult.status,
     boundary_source: resolvedPlace?.boundary_source || 'PENDING_SURVEY'
   });
@@ -4168,20 +4174,68 @@ app.get('/india/states', handleGetStates);
 
 // GET /api/india/districts?state=... — Districts filtered by State
 const handleGetDistricts = (req: Request, res: Response): void => {
-  const state = String(req.query['state'] || req.query['state_code'] || '');
+  const state = String(req.query['state'] || req.query['state_code'] || req.query['state_id'] || '');
   const districts = IndiaLocationService.getDistricts(state || undefined);
   res.json({ success: true, state_filter: state || 'ALL', districts, total: districts.length });
 };
 app.get('/api/india/districts', handleGetDistricts);
 app.get('/india/districts', handleGetDistricts);
 
-// GET /api/india/places?state=...&district=...&type=... — Places filtered by State/District/Type
+// GET /api/india/subdistricts?district_id=...&district=...&state=... — Subdistricts / Mandals / Taluks
+const handleGetSubdistricts = (req: Request, res: Response): void => {
+  const districtId = req.query['district_id'] ? Number(req.query['district_id']) : undefined;
+  const districtName = req.query['district'] ? String(req.query['district']) : undefined;
+  const state = req.query['state'] ? String(req.query['state']) : undefined;
+  let resolvedDistId = districtId;
+  if (!resolvedDistId && districtName) {
+    const d = IndiaLocationService.getDistrict(districtName, state);
+    if (d) resolvedDistId = d.district_id;
+  }
+  if (!resolvedDistId) {
+    res.status(400).json({ success: false, message: 'district_id or valid district name is required' });
+    return;
+  }
+  const subdistricts = IndiaLocationService.getSubdistricts(resolvedDistId);
+  res.json({ success: true, district_id: resolvedDistId, subdistricts, total: subdistricts.length });
+};
+app.get('/api/india/subdistricts', handleGetSubdistricts);
+app.get('/india/subdistricts', handleGetSubdistricts);
+
+// GET /api/india/places?state=...&district=...&subdistrict_id=...&type=...&page=...&page_size=...
 const handleGetPlaces = (req: Request, res: Response): void => {
   const state = req.query['state'] ? String(req.query['state']) : undefined;
+  const stateCode = req.query['state_code'] ? String(req.query['state_code']) : state;
   const district = req.query['district'] ? String(req.query['district']) : undefined;
+  const districtId = req.query['district_id'] ? String(req.query['district_id']) : undefined;
+  const subdistrictId = req.query['subdistrict_id'] ? Number(req.query['subdistrict_id']) : undefined;
   const type = req.query['type'] ? (String(req.query['type']).toUpperCase() as any) : undefined;
+  const page = req.query['page'] ? Number(req.query['page']) : undefined;
+  const pageSize = req.query['page_size'] ? Number(req.query['page_size']) : (req.query['limit'] ? Number(req.query['limit']) : undefined);
+
+  if (page !== undefined || pageSize !== undefined || subdistrictId !== undefined || districtId !== undefined) {
+    const paginated = IndiaLocationService.getPlacesPaginated({
+      state_code: stateCode,
+      district_id: districtId || district,
+      subdistrict_id: subdistrictId,
+      type,
+      page: page || 1,
+      page_size: pageSize || 50
+    });
+    res.json({
+      success: true,
+      places: paginated.results,
+      results: paginated.results,
+      total: paginated.total,
+      page: paginated.page,
+      page_size: paginated.page_size,
+      total_pages: paginated.total_pages,
+      has_more: paginated.has_more
+    });
+    return;
+  }
+
   const places = IndiaLocationService.getPlaces({ state, district, type });
-  res.json({ success: true, places, total: places.length });
+  res.json({ success: true, places, results: places, total: places.length });
 };
 app.get('/api/india/places', handleGetPlaces);
 app.get('/india/places', handleGetPlaces);
@@ -4190,13 +4244,38 @@ app.get('/india/places', handleGetPlaces);
 const handleSearchLocations = (req: Request, res: Response): void => {
   const q = String(req.query['q'] || '');
   const state = req.query['state'] ? String(req.query['state']) : undefined;
+  const stateId = req.query['state_id'] ? String(req.query['state_id']) : state;
   const district = req.query['district'] ? String(req.query['district']) : undefined;
-  const limit = req.query['limit'] ? Number(req.query['limit']) : 25;
-  const results = IndiaLocationService.searchPlaces(q, { state, district, limit });
-  res.json({ success: true, query: q, results, total: results.length });
+  const districtId = req.query['district_id'] ? String(req.query['district_id']) : district;
+  const type = req.query['type'] ? (String(req.query['type']).toUpperCase() as any) : undefined;
+  const page = req.query['page'] ? Number(req.query['page']) : 1;
+  const limit = req.query['page_size'] ? Number(req.query['page_size']) : (req.query['limit'] ? Number(req.query['limit']) : 25);
+
+  const paginated = IndiaLocationService.searchPlacesPaginated({
+    query: q,
+    state_id: stateId,
+    district_id: districtId,
+    type,
+    page,
+    page_size: limit
+  });
+
+  res.json({
+    success: true,
+    query: q,
+    results: paginated.results,
+    places: paginated.results,
+    total: paginated.total,
+    page: paginated.page,
+    page_size: paginated.page_size,
+    total_pages: paginated.total_pages,
+    has_more: paginated.has_more
+  });
 };
 app.get('/api/india/locations/search', handleSearchLocations);
 app.get('/india/locations/search', handleSearchLocations);
+app.get('/api/india/places/search', handleSearchLocations);
+app.get('/india/places/search', handleSearchLocations);
 
 // GET /api/india/locations/:placeId — Single Place Details by Canonical ID or Slug
 const handleGetLocationById = (req: Request, res: Response): void => {
