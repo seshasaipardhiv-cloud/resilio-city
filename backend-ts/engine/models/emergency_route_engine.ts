@@ -81,6 +81,7 @@ export interface EmergencyConnectivitySummary {
   baselineResponseTimeMinutes: number;
   responseTimeDelayPercent: number;
   fragmentationRatio: number;
+  evaluationMethod?: string | undefined;
   evaluatedAt: string;
 }
 
@@ -93,6 +94,7 @@ export interface EmergencyRouteOptions {
 export class EmergencyRouteEngine {
   /**
    * Find routes for all 3 criteria (FASTEST, LOWEST_MODELED_RISK, BALANCED)
+   * Memory optimization: edge risk cache is computed ONCE and shared across all 3 Dijkstra runs.
    */
   public static computeEmergencyRoutes(
     originNodeId: string,
@@ -108,38 +110,39 @@ export class EmergencyRouteEngine {
   } {
     const closedSet = new Set(options?.closedEdgeIds || []);
 
+    // Compute edge risk cache ONCE, shared by all 3 Dijkstra calls.
+    // Previously this was computed 3x (once per criteria), wasting ~3x memory/CPU.
+    const sharedRiskCache = new Map<string, number>();
+    if (riskEngine) {
+      for (const e of edges) {
+        const score = riskEngine.calculateUniversalRoadRisk(e);
+        sharedRiskCache.set(e.id, score.total_road_risk);
+      }
+    } else {
+      for (const e of edges) {
+        const pRisk = Math.min(1.0, ((e as any).pothole_count || 0) * 0.05);
+        const fRisk = e.failure_probability || 0;
+        sharedRiskCache.set(e.id, Math.max(fRisk, pRisk));
+      }
+    }
+
     const fastest = this.dijkstraMultiCriteria(
-      originNodeId,
-      destinationFacility,
-      nodes,
-      edges,
-      'FASTEST_ROUTE',
-      closedSet,
-      riskEngine,
-      options
+      originNodeId, destinationFacility, nodes, edges,
+      'FASTEST_ROUTE', closedSet, options, sharedRiskCache
     );
 
     const lowestRisk = this.dijkstraMultiCriteria(
-      originNodeId,
-      destinationFacility,
-      nodes,
-      edges,
-      'LOWEST_MODELED_RISK_ROUTE',
-      closedSet,
-      riskEngine,
-      options
+      originNodeId, destinationFacility, nodes, edges,
+      'LOWEST_MODELED_RISK_ROUTE', closedSet, options, sharedRiskCache
     );
 
     const balanced = this.dijkstraMultiCriteria(
-      originNodeId,
-      destinationFacility,
-      nodes,
-      edges,
-      'BALANCED_ROUTE',
-      closedSet,
-      riskEngine,
-      options
+      originNodeId, destinationFacility, nodes, edges,
+      'BALANCED_ROUTE', closedSet, options, sharedRiskCache
     );
+
+    // Explicitly release the shared cache after all 3 routes complete
+    sharedRiskCache.clear();
 
     return {
       fastestRoute: fastest,
@@ -149,7 +152,8 @@ export class EmergencyRouteEngine {
   }
 
   /**
-   * Dijkstra search parameterized by optimization objective
+   * Dijkstra search parameterized by optimization objective.
+   * Accepts a pre-computed risk cache to avoid recomputing risks 3x per request.
    */
   private static dijkstraMultiCriteria(
     sourceNodeId: string,
@@ -158,8 +162,8 @@ export class EmergencyRouteEngine {
     edges: GraphEdge[],
     criteria: EmergencyRouteType,
     closedEdgeIds: Set<string>,
-    riskEngine?: UniversalRoadRiskEngine,
-    options?: EmergencyRouteOptions
+    options?: EmergencyRouteOptions,
+    precomputedRiskCache?: Map<string, number>
   ): EmergencyRouteResult {
     const targetNodeId = facility.nodeId;
 
@@ -185,21 +189,16 @@ export class EmergencyRouteEngine {
     const adj = new Map<string, AdjEdge[]>();
     Object.keys(nodes).forEach((n) => adj.set(n, []));
 
-    // Precalculate risk scores for edges if engine provided
-    const edgeRiskCache = new Map<string, number>();
-    if (riskEngine) {
+    // Use pre-computed risk cache if provided; otherwise compute locally (fallback)
+    const edgeRiskCache: Map<string, number> = precomputedRiskCache ?? (() => {
+      const local = new Map<string, number>();
       for (const e of edges) {
-        const score = riskEngine.calculateUniversalRoadRisk(e);
-        edgeRiskCache.set(e.id, score.total_road_risk);
-      }
-    } else {
-      for (const e of edges) {
-        // Fallback calculation using failure probability & potholes
-        const pRisk = Math.min(1.0, (e.pothole_count || 0) * 0.05);
+        const pRisk = Math.min(1.0, ((e as any).pothole_count || 0) * 0.05);
         const fRisk = e.failure_probability || 0;
-        edgeRiskCache.set(e.id, Math.max(fRisk, pRisk));
+        local.set(e.id, Math.max(fRisk, pRisk));
       }
-    }
+      return local;
+    })();
 
     for (const e of edges) {
       const isClosed = closedEdgeIds.has(e.id) || (e as any).is_closed || (e as any).capacity_multiplier === 0;
@@ -279,6 +278,10 @@ export class EmergencyRouteEngine {
     }
 
     if (!dist.has(targetNodeId) || dist.get(targetNodeId) === Infinity) {
+      // Explicitly clear request-local Maps before returning
+      adj.clear();
+      dist.clear();
+      prev.clear();
       return this.buildEmptyRoute(
         criteria,
         sourceNodeId,
@@ -315,14 +318,15 @@ export class EmergencyRouteEngine {
 
     for (let i = 0; i < usedEdges.length; i++) {
       const edge = usedEdges[i];
+      if (!edge) continue;
       const srcNode = nodes[edge.source];
       const tgtNode = nodes[edge.target];
       const length = edge.length_meters || 200;
       const speed = edge.current_speed_kmh || edge.speed_limit_kmh || 50;
       const time = length / ((speed * 1000) / 3600);
       const risk = edgeRiskCache.get(edge.id) ?? 0.1;
-      const potholes = edge.pothole_count || 0;
-      const isDamaged = edge.damage_state !== 'none' && edge.damage_state !== 'intact';
+      const potholes = (edge as any).pothole_count || 0;
+      const isDamaged = edge.damage_state !== 'none';
 
       totalDistMeters += length;
       totalTimeSeconds += time;
@@ -349,7 +353,7 @@ export class EmergencyRouteEngine {
         targetNode: edge.target,
         lengthMeters: length,
         travelTimeSeconds: Math.round(time),
-        damageState: edge.damage_state || 'intact',
+        damageState: edge.damage_state || 'none',
         modeledRiskScore: Number(risk.toFixed(3)),
         potholeCount: potholes,
         isClosed: false,
@@ -366,6 +370,11 @@ export class EmergencyRouteEngine {
       damagedCount,
       facility.name
     );
+
+    // Explicitly clear large Maps to allow GC to reclaim memory (120k+ entries for large cities)
+    adj.clear();
+    dist.clear();
+    prev.clear();
 
     return {
       routeType: criteria,
@@ -525,6 +534,7 @@ export class EmergencyRouteEngine {
 
     for (let i = 0; i < totalNodes; i += sampleStep) {
       const nId = nodeKeys[i];
+      if (!nId) continue;
       samplesEvaluated++;
       const timeMin = minTimeToAnyFacility.get(nId);
       if (timeMin !== undefined && timeMin <= 15) {
@@ -552,6 +562,7 @@ export class EmergencyRouteEngine {
       baselineResponseTimeMinutes: Number(baselineResponse.toFixed(1)),
       responseTimeDelayPercent: Number(delayPercent.toFixed(1)),
       fragmentationRatio: Number((isolated.length / Math.max(1, facilities.length)).toFixed(3)),
+      evaluationMethod: 'APPROXIMATED_CONNECTIVITY',
       evaluatedAt: new Date().toISOString()
     };
   }

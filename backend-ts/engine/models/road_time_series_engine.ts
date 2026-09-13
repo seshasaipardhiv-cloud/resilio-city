@@ -79,8 +79,10 @@ export interface CorridorTimeSeriesResult {
   temporal_states_available: TemporalState[];
   events: TimelineEvent[];
   forecast_status: 'AVAILABLE' | 'INSUFFICIENT_HISTORY';
-  forecasts?: ForecastProjection[];
-  forecast_ineligibility_reason?: string;
+  forecasts?: ForecastProjection[] | undefined;
+  forecast_ineligibility_reason?: string | undefined;
+  freshnessCategory?: ObservationFreshness | undefined;
+  forecastEligibility?: string | undefined;
   summary: string;
 }
 

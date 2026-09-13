@@ -99,7 +99,7 @@ export class CitySnapshotService {
   private static preparingSet: Set<string> = new Set();
   private static failedSet: Map<string, string> = new Map();
 
-  private static readonly MAX_MEMORY_SNAPSHOTS = 2;
+  private static readonly MAX_MEMORY_SNAPSHOTS = Math.max(1, Number(process.env.MAX_MEMORY_SNAPSHOTS) || 1);
   private static memoryCacheOrder: string[] = [];
 
   public static readonly CITY_ALIASES: Record<string, string> = {
@@ -246,6 +246,43 @@ export class CitySnapshotService {
   }
 
   /**
+   * Preflight validation of snapshot size before loading from disk.
+   * Prevents reading/parsing oversized snapshots that would cause V8 heap OOM on low-memory containers.
+   */
+  public static validateSnapshotSize(filePath: string, maxEstimatedHeapMb?: number): {
+    valid: boolean;
+    fileSizeBytes: number;
+    fileSizeMb: number;
+    estimatedHeapMb: number;
+    reason?: string;
+  } {
+    if (!fs.existsSync(filePath)) {
+      return { valid: false, fileSizeBytes: 0, fileSizeMb: 0, estimatedHeapMb: 0, reason: 'File does not exist' };
+    }
+    const stat = fs.statSync(filePath);
+    const sizeMb = stat.size / (1024 * 1024);
+    // Parsing a JSON graph into V8 objects typically incurs ~2.5x heap expansion over raw JSON file size
+    const estimatedHeapMb = sizeMb * 2.5;
+    const maxAllowedHeapMb = maxEstimatedHeapMb ?? (Number(process.env.MAX_SNAPSHOT_HEAP_MB) || (process.env.LOW_MEMORY_MODE === 'false' ? 1200 : 250));
+
+    if (estimatedHeapMb > maxAllowedHeapMb) {
+      return {
+        valid: false,
+        fileSizeBytes: stat.size,
+        fileSizeMb: Number(sizeMb.toFixed(1)),
+        estimatedHeapMb: Number(estimatedHeapMb.toFixed(1)),
+        reason: `Snapshot uncompressed size (${sizeMb.toFixed(1)}MB) exceeds safe memory budget. Estimated heap requirement: ${estimatedHeapMb.toFixed(1)}MB > max allowed ${maxAllowedHeapMb}MB.`
+      };
+    }
+    return {
+      valid: true,
+      fileSizeBytes: stat.size,
+      fileSizeMb: Number(sizeMb.toFixed(1)),
+      estimatedHeapMb: Number(estimatedHeapMb.toFixed(1))
+    };
+  }
+
+  /**
    * Check if a city snapshot is ready in memory or on disk (display or simulation).
    */
   public static isCityReady(cityId: string): boolean {
@@ -359,6 +396,12 @@ export class CitySnapshotService {
     // 3. Persistent Disk Cache check
     if (fs.existsSync(filePath)) {
       try {
+        const validation = CitySnapshotService.validateSnapshotSize(filePath);
+        if (!validation.valid) {
+          console.warn(`[CitySnapshotService] Preflight rejected oversized snapshot for '${cityId}': ${validation.reason}`);
+          CitySnapshotService.failedSet.set(cityId, validation.reason || 'Oversized snapshot');
+          return null;
+        }
         const raw = fs.readFileSync(filePath, 'utf-8');
         const snapshot = JSON.parse(raw) as PreparedCitySnapshot;
         if (snapshot && snapshot.edges && snapshot.edges.length > 0) {

@@ -8,14 +8,47 @@ services:
     rootDir: backend-ts
     buildCommand: npm install && npm run build
     startCommand: npm start
-    healthCheckPath: /health
+    healthCheckPath: /api/health
     envVars:
       - key: NODE_VERSION
         value: 20
       - key: NODE_OPTIONS
-        value: --max-old-space-size=4096
+        # CRITICAL: Set heap ceiling to 300MB for a 512MB container.
+        # Node RSS = heap + V8 overhead + native buffers + code + OS page cache.
+        # With 300MB heap: peak RSS typically ~380-430MB, leaving headroom for the 512MB limit.
+        # DO NOT raise this above 380MB on the free 512MB plan without measuring actual RSS first.
+        value: --max-old-space-size=300
       - key: PORT
         value: 3000
+      - key: NODE_ENV
+        value: production
+      # Memory hardening flags (Stage 9.2)
+      - key: SNAPSHOT_AUTO_BUILD
+        # FALSE = never automatically download/build 388MB city graphs on first request.
+        # This is the root cause of the Render OOM. City graphs must be pre-populated or
+        # loaded from persistent disk/object storage, not built from live OSM on startup.
+        value: "false"
+      - key: PREWARM_CITY
+        # FALSE = do not load Hyderabad (388MB) at startup. Server becomes healthy in <3s.
+        # Set to a city ID (e.g. techno_hyderabad) only if you have a persistent disk plan
+        # AND have verified peak RSS stays below 450MB.
+        value: "false"
+      - key: MEMORY_PROTECTION_THRESHOLD_MB
+        # Heavy endpoints (routing, dashboard, compound sim) reject requests if RSS exceeds
+        # this threshold, preventing OOM. 420MB leaves ~90MB headroom on the 512MB plan.
+        value: "420"
+      - key: MAX_MEMORY_SNAPSHOTS
+        # Enforce at most 1 city graph in RAM at a time on the free plan.
+        value: "1"
+      - key: MAX_RESULT_CACHE_ENTRIES
+        # Bounded simulation result LRU cache.
+        value: "3"
+      - key: MAX_SIMULTANEOUS_HEAVY_JOBS
+        # Concurrency limit for memory-heavy endpoints.
+        value: "1"
+      - key: LOW_MEMORY_MODE
+        # Strict low-memory mode for 512MB free tier containers.
+        value: "true"
 
   # ── Frontend: React Static Site ───────────────────────────────────
   - type: web

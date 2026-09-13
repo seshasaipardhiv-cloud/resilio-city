@@ -98,7 +98,25 @@ let activeCity: {
 // ── In-Memory Performance Caches (Stage 5 Pre-Warming & Acceleration) ─────────
 let cachedGeoJSONFeatures: any[] | null = null;
 let cachedGeoJSONCityId: string | null = null;
+
+/**
+ * Bounded LRU simulation result cache. Max 3 entries to prevent unbounded growth.
+ * Older entries are evicted when the limit is reached.
+ */
+const SIM_CACHE_MAX = Math.max(1, Number(process.env.MAX_RESULT_CACHE_ENTRIES) || 3);
+const SIM_CACHE_KEYS: string[] = [];
 const SIMULATION_RESULT_CACHE = new Map<string, any>();
+function simCachePut(key: string, value: any): void {
+  if (SIMULATION_RESULT_CACHE.has(key)) {
+    // Refresh LRU order
+    SIM_CACHE_KEYS.splice(SIM_CACHE_KEYS.indexOf(key), 1);
+  } else if (SIMULATION_RESULT_CACHE.size >= SIM_CACHE_MAX) {
+    const evict = SIM_CACHE_KEYS.shift();
+    if (evict) SIMULATION_RESULT_CACHE.delete(evict);
+  }
+  SIM_CACHE_KEYS.push(key);
+  SIMULATION_RESULT_CACHE.set(key, value);
+}
 let latestSimulationResult: any = null;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -136,6 +154,32 @@ function damageTypeForHazard(hazard: string, noiseVal: number): string {
 
 const SERVER_START_TIME = Date.now();
 
+// ── Production Memory & Snapshot Configuration ──────────────────────────────
+/**
+ * SNAPSHOT_AUTO_BUILD: When false (default in production), heavy endpoints return 503
+ * if the city snapshot is absent, instead of triggering a live OSM download that can
+ * consume 600-800MB of RSS in a 512MB container.
+ * Set to true only in local development when you want on-demand graph building.
+ */
+const SNAPSHOT_AUTO_BUILD: boolean = (process.env.SNAPSHOT_AUTO_BUILD || 'false').toLowerCase() === 'true';
+const MEMORY_PROTECTION_THRESHOLD_MB: number = Number(process.env.MEMORY_PROTECTION_THRESHOLD_MB) || 420;
+const MAX_SIMULTANEOUS_HEAVY_JOBS: number = Math.max(1, Number(process.env.MAX_SIMULTANEOUS_HEAVY_JOBS) || 1);
+const LOW_MEMORY_MODE: boolean = (process.env.LOW_MEMORY_MODE || 'true').toLowerCase() === 'true';
+
+let activeHeavyJobs = 0;
+function acquireHeavyJobSlot(): boolean {
+  if (activeHeavyJobs >= MAX_SIMULTANEOUS_HEAVY_JOBS) {
+    return false;
+  }
+  activeHeavyJobs++;
+  return true;
+}
+function releaseHeavyJobSlot(): void {
+  activeHeavyJobs = Math.max(0, activeHeavyJobs - 1);
+}
+
+console.log(`[Config] SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD} | MEMORY_PROTECTION_THRESHOLD=${MEMORY_PROTECTION_THRESHOLD_MB}MB | MAX_HEAVY_JOBS=${MAX_SIMULTANEOUS_HEAVY_JOBS} | LOW_MEMORY_MODE=${LOW_MEMORY_MODE}`);
+
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
 app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
   const cacheDiag = WildfireStaticTerrainCache.getDiagnosticsSummary();
@@ -165,6 +209,53 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
       max_concurrency: resourceStatus.max_large_concurrency
     },
     telemetry_counters: cacheDiag.counters
+  });
+});
+
+// ── 1b. Memory & Snapshot Health Endpoint ───────────────────────────────────
+app.get(['/health/memory', '/api/health/memory'], (_req: Request, res: Response): void => {
+  const mem = process.memoryUsage();
+  const rssMb = Math.round(mem.rss / 1024 / 1024);
+  const heapUsedMb = Math.round(mem.heapUsed / 1024 / 1024);
+  const heapTotalMb = Math.round(mem.heapTotal / 1024 / 1024);
+  const externalMb = Math.round(mem.external / 1024 / 1024);
+  const arrayBuffersMb = Math.round(((mem as any).arrayBuffers || 0) / 1024 / 1024);
+
+  const activeSnapshotId = activeCity?.city_id || null;
+  let snapshotSizeMb = 0;
+  if (activeSnapshotId) {
+    try {
+      const p = path.join(process.cwd(), 'city_snapshots', `${activeSnapshotId}.json`);
+      if (fs.existsSync(p)) snapshotSizeMb = Math.round(fs.statSync(p).size / 1024 / 1024);
+    } catch {}
+  }
+
+  res.json({
+    status: 'HEALTHY',
+    service: 'resilio-city-api',
+    uptime_seconds: Math.round(process.uptime()),
+    active_city: activeCity?.city_id || null,
+    active_snapshot: activeSnapshotId,
+    snapshot_source: activeCity ? 'DISK_PERSISTENT' : 'NONE',
+    snapshot_size_mb: snapshotSizeMb,
+    snapshot_loaded: Boolean(activeCity?.edges && activeCity.edges.length > 0),
+    cache_entries: SIMULATION_RESULT_CACHE.size,
+    current_heavy_jobs: activeHeavyJobs,
+    max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
+    low_memory_mode: LOW_MEMORY_MODE,
+    memory: {
+      rss_mb: rssMb,
+      heap_used_mb: heapUsedMb,
+      heap_total_mb: heapTotalMb,
+      external_mb: externalMb,
+      array_buffers_mb: arrayBuffersMb
+    },
+    memory_protection_state: {
+      threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
+      protection_triggered: rssMb > MEMORY_PROTECTION_THRESHOLD_MB,
+      heap_ceiling_mb: 300,
+      safety_headroom_mb: Math.max(0, 512 - rssMb)
+    }
   });
 });
 
@@ -214,6 +305,31 @@ app.get(['/api/admin/metrics', '/admin/metrics'], (_req: Request, res: Response)
     active_city: activeCity?.city_id || null,
     is_large_city: activeCity?.city_id ? DisplaySnapshotService.isLargeCity(activeCity.city_id) : false,
     simulation_edges_loaded: activeCity?.edges?.length || 0,
+    timestamp: Date.now()
+  });
+});
+
+// GET /api/health/memory — Production memory diagnostic (non-sensitive)
+app.get(['/api/health/memory', '/health/memory'], (_req: Request, res: Response): void => {
+  const mem = process.memoryUsage();
+  const activeCityId = activeCity?.city_id || CitySnapshotService.isGraphInMemory('techno_hyderabad') ? 'techno_hyderabad' : null;
+  const activeSnapshotCount = CitySnapshotService['memoryCacheOrder']?.length || 0;
+  res.json({
+    status: 'MEMORY_OK',
+    rss_mb: Math.round(mem.rss / 1024 / 1024),
+    heap_used_mb: Math.round(mem.heapUsed / 1024 / 1024),
+    heap_total_mb: Math.round(mem.heapTotal / 1024 / 1024),
+    external_mb: Math.round(mem.external / 1024 / 1024),
+    array_buffers_mb: Math.round((mem.arrayBuffers || 0) / 1024 / 1024),
+    active_city: activeCity?.city_id || null,
+    active_snapshot_count: activeSnapshotCount,
+    snapshot_auto_build: SNAPSHOT_AUTO_BUILD,
+    memory_protection_threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
+    memory_protection_active: Math.round(mem.rss / 1024 / 1024) > MEMORY_PROTECTION_THRESHOLD_MB,
+    sim_cache_entries: SIMULATION_RESULT_CACHE.size,
+    sim_cache_max: SIM_CACHE_MAX,
+    uptime_s: Math.round(process.uptime()),
+    node_version: process.version,
     timestamp: Date.now()
   });
 });
@@ -2897,12 +3013,13 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
     return facilitiesRaw.map((f, idx) => {
       const fLat = Number(f.lat ?? (f as any).latitude ?? 17.385);
       const fLon = Number(f.lon ?? (f as any).longitude ?? 78.486);
-      let nearestNode = nodeKeys[0];
+      let nearestNode: string = nodeKeys[0]!;
       let minDist = Infinity;
       if (edges && edges.length > 0) {
         const step = Math.max(1, Math.floor(edges.length / 3000));
         for (let i = 0; i < edges.length; i += step) {
           const e = edges[i];
+          if (!e) continue;
           const n = nodes[e.source];
           if (n) {
             const d = Math.hypot(n.lat - fLat, n.lon - fLon);
@@ -2916,6 +3033,7 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
         const step = Math.max(1, Math.floor(nodeKeys.length / 3000));
         for (let i = 0; i < nodeKeys.length; i += step) {
           const nId = nodeKeys[i];
+          if (!nId) continue;
           const n = nodes[nId];
           if (n) {
             const d = Math.hypot(n.lat - fLat, n.lon - fLon);
@@ -2941,7 +3059,7 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
         nodeId: nearestNode,
         lat: fLat,
         lon: fLon,
-        capacity: f.capacity || 100,
+        capacity: (f as any).capacity || 100,
         status: 'OPERATIONAL'
       };
     });
@@ -2951,8 +3069,8 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
   const step = Math.max(1, Math.floor(nodeKeys.length / 5));
   const types: any[] = ['HOSPITAL', 'FIRE_STATION', 'POLICE_STATION', 'SHELTER', 'EMERGENCY_OPERATIONS_CENTER'];
   return types.map((t, idx) => {
-    const nId = nodeKeys[Math.min(nodeKeys.length - 1, (idx + 1) * step)];
-    const node = nodes[nId] || { lat: 17.44, lon: 78.38 };
+    const nId: string = nodeKeys[Math.min(nodeKeys.length - 1, (idx + 1) * step)] ?? nodeKeys[0] ?? '';
+    const node = nodes[nId] ?? { lat: 17.44, lon: 78.38 };
     return {
       id: `fac_${cityId}_${t.toLowerCase()}`,
       name: `City ${t.replace('_', ' ')} Hub`,
@@ -2961,19 +3079,55 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
       lat: node.lat,
       lon: node.lon,
       capacity: 150,
-      status: 'OPERATIONAL'
+      status: 'OPERATIONAL' as const
     };
   });
 }
 
 // 1. GET /api/cities/:cityId/road-risk — Universal Road Risk Profile
+// ENDPOINT CLASSIFICATION: HEAVY (requires city graph)
 app.get(['/api/cities/:cityId/road-risk', '/cities/:cityId/road-risk'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
-  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
-  if (!snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
+  const memBefore = process.memoryUsage();
+  const rssMb = Math.round(memBefore.rss / 1024 / 1024);
+  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Road risk evaluation temporarily unavailable due to memory protection. Current RSS exceeds safety threshold.',
+      current_rss_mb: rssMb,
+      threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
+      protection_type: 'RSS_THRESHOLD_EXCEEDED'
+    });
+    return;
+  }
+
+  if (!acquireHeavyJobSlot()) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Server busy: maximum concurrent heavy operations reached.',
+      active_heavy_jobs: activeHeavyJobs,
+      max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
+      protection_type: 'CONCURRENCY_LIMIT'
+    });
+    return;
+  }
+
+  try {
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+    if (!snapshot && SNAPSHOT_AUTO_BUILD) {
+      snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+    }
+    if (!snapshot?.edges) {
+      res.status(503).json({
+        error: 'SNAPSHOT_UNAVAILABLE',
+        city_id: cityId,
+        message: `City snapshot for '${cityId}' is not available. On production, set SNAPSHOT_AUTO_BUILD=true or pre-populate city_snapshots/.`,
+        city_data_status: 'SNAPSHOT_UNAVAILABLE'
+      });
+      return;
+    }
 
   const limit = Math.min(200, Math.max(1, parseInt(String(req.query.limit || '100'))));
   const minRisk = parseFloat(String(req.query.min_risk || '0'));
@@ -2984,23 +3138,28 @@ app.get(['/api/cities/:cityId/road-risk', '/cities/:cityId/road-risk'], async (r
     const score = riskEngine.calculateUniversalRoadRisk(edge);
     return {
       edge_id: edge.id,
-      road_name: edge.name || `Road ${edge.id}`,
-      road_class: edge.highway || 'primary',
+      road_name_label: edge.name || edge.road_name || `Road ${edge.id}`,
+      road_class: (edge as any).highway || 'primary',
       length_meters: edge.length_meters || 250,
-      pothole_count: edge.pothole_count || 0,
+      pothole_count: (edge as any).pothole_count || 0,
       damage_state: edge.damage_state || 'intact',
-      ...score
+      total_road_risk: score.total_road_risk,
+      road_risk_state: score.road_risk_state,
+      risk_dimensions: score.risk_dimensions,
+      risk_weight_status: score.risk_weight_status,
+      uncertainty: score.uncertainty,
+      why_ranked: score.why_ranked
     };
   });
 
-  // Sort
+  // Sort using risk_dimensions sub-object
   scoredRoads.sort((a, b) => {
-    if (sortBy === 'physical') return b.physical_damage_risk - a.physical_damage_risk;
-    if (sortBy === 'operational') return b.operational_disruption_risk - a.operational_disruption_risk;
-    if (sortBy === 'network') return b.network_connectivity_risk - a.network_connectivity_risk;
-    if (sortBy === 'emergency') return b.emergency_access_risk - a.emergency_access_risk;
-    if (sortBy === 'pavement') return b.pavement_deterioration_risk - a.pavement_deterioration_risk;
-    if (sortBy === 'observed') return b.observed_condition_risk - a.observed_condition_risk;
+    if (sortBy === 'physical') return (b.risk_dimensions.physical_damage_risk) - (a.risk_dimensions.physical_damage_risk);
+    if (sortBy === 'operational') return (b.risk_dimensions.operational_disruption_risk) - (a.risk_dimensions.operational_disruption_risk);
+    if (sortBy === 'network') return (b.risk_dimensions.network_connectivity_risk) - (a.risk_dimensions.network_connectivity_risk);
+    if (sortBy === 'emergency') return (b.risk_dimensions.emergency_access_risk) - (a.risk_dimensions.emergency_access_risk);
+    if (sortBy === 'pavement') return (b.risk_dimensions.pavement_deterioration_risk) - (a.risk_dimensions.pavement_deterioration_risk);
+    if (sortBy === 'observed') return (b.risk_dimensions.observed_condition_risk) - (a.risk_dimensions.observed_condition_risk);
     return b.total_road_risk - a.total_road_risk;
   });
 
@@ -3021,19 +3180,23 @@ app.get(['/api/cities/:cityId/road-risk', '/cities/:cityId/road-risk'], async (r
     weights_transparent: riskEngine.getProvisionalWeights(),
     roads: sliced
   });
+  } finally {
+    releaseHeavyJobSlot();
+  }
 });
 
 // 2. GET /api/cities/:cityId/road-risk/:roadId — Detailed Single Road Risk
+// ENDPOINT CLASSIFICATION: MEDIUM
 app.get(['/api/cities/:cityId/road-risk/:roadId', '/cities/:cityId/road-risk/:roadId'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   const roadId = String(req.params['roadId'] || '');
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   const edge = snapshot?.edges?.find(e => e.id === roadId);
 
   if (!edge) {
-    res.status(404).json({ error: `Road segment '${roadId}' not found in city '${cityId}'.` });
+    res.status(404).json({ error: `Road segment '${roadId}' not found in city '${cityId}'. City data status: ${snapshot ? 'LOADED' : 'SNAPSHOT_UNAVAILABLE'}` });
     return;
   }
 
@@ -3044,8 +3207,8 @@ app.get(['/api/cities/:cityId/road-risk/:roadId', '/cities/:cityId/road-risk/:ro
   res.json({
     city_id: cityId,
     road_id: roadId,
-    road_name: edge.name || `Road ${edge.id}`,
-    road_class: edge.highway || 'primary',
+    road_name: edge.name || edge.road_name || `Road ${edge.id}`,
+    road_class: (edge as any).highway || 'primary',
     length_meters: edge.length_meters || 250,
     score,
     explainability
@@ -3053,6 +3216,7 @@ app.get(['/api/cities/:cityId/road-risk/:roadId', '/cities/:cityId/road-risk/:ro
 });
 
 // 3. GET /api/cities/:cityId/road-timeline/:corridorId — Historical Condition Timeline & Freshness
+// ENDPOINT CLASSIFICATION: LIGHT (uses only provenance catalog, no city graph)
 app.get(['/api/cities/:cityId/road-timeline/:corridorId', '/cities/:cityId/road-timeline/:corridorId'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   const corridorId = String(req.params['corridorId'] || '');
@@ -3067,21 +3231,59 @@ app.get(['/api/cities/:cityId/road-timeline/:corridorId', '/cities/:cityId/road-
   res.json({
     city_id: cityId,
     corridor_id: corridorId,
-    ...timelineResult
+    timeline: timelineResult.events ?? [],
+    freshness_category: (timelineResult as any).freshnessCategory ?? timelineResult.current_freshness ?? 'UNKNOWN',
+    data_gating_status: (timelineResult as any).forecastEligibility ?? (timelineResult.forecast_status === 'AVAILABLE' ? 'ELIGIBLE' : 'INELIGIBLE_INSUFFICIENT_SURVEYS')
   });
 });
 
 // 4. ALL /api/cities/:cityId/emergency-routes — Multi-Criteria Emergency Routing Engine
+// ENDPOINT CLASSIFICATION: HEAVY (requires city graph + Dijkstra over full topology)
 app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-routes'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
+  // Memory protection: guard before loading large city graph
+  const memBefore = process.memoryUsage();
+  const rssMb = Math.round(memBefore.rss / 1024 / 1024);
+  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Emergency routing temporarily unavailable due to memory protection. Current RSS exceeds safety threshold.',
+      current_rss_mb: rssMb,
+      threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
+      protection_type: 'RSS_THRESHOLD_EXCEEDED'
+    });
+    return;
+  }
+
+  if (!acquireHeavyJobSlot()) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Server busy: maximum concurrent heavy operations reached.',
+      active_heavy_jobs: activeHeavyJobs,
+      max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
+      protection_type: 'CONCURRENCY_LIMIT'
+    });
+    return;
+  }
+
+  try {
+
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
-  if (!snapshot?.nodes || !snapshot?.edges) { res.status(404).json({ error: `No road graph available for '${cityId}'.` }); return; }
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot?.nodes || !snapshot?.edges) {
+    res.status(503).json({
+      error: 'SNAPSHOT_UNAVAILABLE',
+      city_id: cityId,
+      message: `City snapshot for '${cityId}' is not available on this deployment.`,
+      city_data_status: 'SNAPSHOT_UNAVAILABLE'
+    });
+    return;
+  }
 
   const queryOrBody = { ...req.query, ...req.body };
-  const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes, snapshot.edges);
+  const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes as Record<string, GraphNode>, snapshot.edges as any);
 
   if (facilities.length === 0) {
     res.status(500).json({ error: 'No emergency facilities available in city network topology' });
@@ -3089,7 +3291,7 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
   }
 
   // Determine target facility first so origin can be resolved intelligently
-  let targetFacility: EmergencyFacility = facilities[0];
+  let targetFacility: EmergencyFacility = facilities[0]!;
   const requestedFacId = String(queryOrBody.facility_id || queryOrBody.destinationFacilityId || '');
   const requestedFacType = String(queryOrBody.facility_type || queryOrBody.facilityType || '').toUpperCase();
 
@@ -3111,6 +3313,7 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     const step = Math.max(1, Math.floor(snapshot.edges.length / 2000));
     for (let i = 0; i < snapshot.edges.length; i += step) {
       const edge = snapshot.edges[i];
+      if (!edge) continue;
       const n = snapshot.nodes[edge.source];
       if (n && edge.source !== targetFacility.nodeId) {
         const d = Math.hypot(n.lat - rawOriginLat, n.lon - rawOriginLon);
@@ -3125,11 +3328,13 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
   if (!originNodeId || !snapshot.nodes[originNodeId] || originNodeId === targetFacility.nodeId) {
     const targetNode = snapshot.nodes[targetFacility.nodeId];
     if (targetNode) {
-      let bestNode = snapshot.edges[Math.floor(snapshot.edges.length * 0.2)]?.source || Object.keys(snapshot.nodes)[0];
+      const candidateEdge = snapshot.edges[Math.floor(snapshot.edges.length * 0.2)];
+      let bestNode: string = (candidateEdge ? candidateEdge.source : undefined) ?? (Object.keys(snapshot.nodes)[0] ?? '');
       let bestDistDiff = Infinity;
       const step = Math.max(1, Math.floor(snapshot.edges.length / 500));
       for (let i = 0; i < snapshot.edges.length; i += step) {
         const edge = snapshot.edges[i];
+        if (!edge) continue;
         const n = snapshot.nodes[edge.source];
         if (n && edge.source !== targetFacility.nodeId) {
           const dKm = Math.hypot(n.lat - targetNode.lat, n.lon - targetNode.lon) * 111;
@@ -3141,7 +3346,8 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
       }
       originNodeId = bestNode;
     } else {
-      originNodeId = snapshot.edges[10]?.source || Object.keys(snapshot.nodes)[0];
+      const fallbackEdge = snapshot.edges[10];
+      originNodeId = (fallbackEdge ? fallbackEdge.source : undefined) ?? (Object.keys(snapshot.nodes)[0] ?? '');
     }
   }
 
@@ -3158,17 +3364,18 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
   const routes = EmergencyRouteEngine.computeEmergencyRoutes(
     originNodeId,
     targetFacility,
-    snapshot.nodes,
-    snapshot.edges,
+    snapshot.nodes as Record<string, GraphNode>,
+    snapshot.edges as GraphEdge[],
     riskEngine,
     { closedEdgeIds: closedRoadIds }
   );
 
+  // Connectivity evaluation is APPROXIMATED for large networks (sampled reachability)
   const connectivitySummary = EmergencyRouteEngine.evaluateEmergencyConnectivity(
     cityId,
     facilities,
-    snapshot.nodes,
-    snapshot.edges,
+    snapshot.nodes as Record<string, GraphNode>,
+    snapshot.edges as GraphEdge[],
     closedRoadIds
   );
 
@@ -3180,21 +3387,75 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     closed_roads_simulated: closedRoadIds,
     routes,
     connectivity_summary: connectivitySummary,
-    terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical graph optimization.'
+    connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
+    terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical graph optimization. Connectivity metrics are approximated for large networks.'
   });
+  } finally {
+    releaseHeavyJobSlot();
+  }
 });
 
 // 5. GET /api/cities/:cityId/resilience-dashboard — Unified 9-Panel Municipal Dashboard
+// ENDPOINT CLASSIFICATION: HEAVY (requires city graph)
 app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience-dashboard'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
+  // Memory protection guard
+  const memBefore = process.memoryUsage();
+  const rssMb = Math.round(memBefore.rss / 1024 / 1024);
+  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Dashboard temporarily unavailable due to memory protection.',
+      current_rss_mb: rssMb,
+      threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
+      protection_type: 'RSS_THRESHOLD_EXCEEDED'
+    });
+    return;
+  }
+
+  if (!acquireHeavyJobSlot()) {
+    res.status(503).json({
+      error: 'RESOURCE_PROTECTION',
+      message: 'Server busy: maximum concurrent heavy operations reached.',
+      active_heavy_jobs: activeHeavyJobs,
+      max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
+      protection_type: 'CONCURRENCY_LIMIT'
+    });
+    return;
+  }
+
+  try {
+
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
-  if (!snapshot?.nodes || !snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot?.nodes || !snapshot?.edges) {
+    res.status(503).json({
+      error: 'SNAPSHOT_UNAVAILABLE',
+      city_id: cityId,
+      message: `City snapshot for '${cityId}' is not available on this deployment.`,
+      city_data_status: 'SNAPSHOT_UNAVAILABLE'
+    });
+    return;
+  }
 
   const riskEngine = new UniversalRoadRiskEngine();
-  const scoredRoads = snapshot.edges.map(e => riskEngine.calculateUniversalRoadRisk(e));
+  // Compute risk scores ONCE for all panels — prevents double allocation
+  const scoredRoads = snapshot.edges.map(e => {
+    const score = riskEngine.calculateUniversalRoadRisk(e);
+    return {
+      id: e.id,
+      name: e.name || e.road_name || `Corridor ${e.id}`,
+      highway: (e as any).highway || 'primary',
+      length_meters: e.length_meters || 200,
+      pothole_count: (e as any).pothole_count || 0,
+      damage_state: e.damage_state || 'intact',
+      total_road_risk: score.total_road_risk,
+      risk_dimensions: score.risk_dimensions,
+      risk_risk_state: score.road_risk_state
+    };
+  });
 
   // Panel 1: Universal Road Risk Profile
   const meanRisk = scoredRoads.reduce((acc, r) => acc + r.total_road_risk, 0) / Math.max(1, scoredRoads.length);
@@ -3205,25 +3466,26 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
   const coordinator = new CompoundHazardCoordinator();
   const compoundScenarios = coordinator.listScenarios();
 
-  // Panel 3: Emergency Route Readiness
-  const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes, snapshot.edges);
+  // Panel 3: Emergency Route Readiness (APPROXIMATED_CONNECTIVITY for large networks)
+  const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes as Record<string, GraphNode>, snapshot.edges as GraphEdge[]);
   const connMetrics = EmergencyRouteEngine.evaluateEmergencyConnectivity(
     cityId,
     facilities,
-    snapshot.nodes,
-    snapshot.edges
+    snapshot.nodes as Record<string, GraphNode>,
+    snapshot.edges as GraphEdge[]
   );
 
-  // Panel 4: Pavement Deterioration vs Physical Damage
-  const avgPavementRisk = scoredRoads.reduce((acc, r) => acc + (r.risk_dimensions?.pavement_deterioration_risk || r.dimensions?.pavement_deterioration_risk || 0), 0) / Math.max(1, scoredRoads.length);
-  const avgPhysicalRisk = scoredRoads.reduce((acc, r) => acc + (r.risk_dimensions?.physical_damage_risk || r.dimensions?.physical_damage_risk || 0), 0) / Math.max(1, scoredRoads.length);
-  const avgObservedRisk = scoredRoads.reduce((acc, r) => acc + (r.risk_dimensions?.observed_condition_risk || r.dimensions?.observed_condition_risk || 0), 0) / Math.max(1, scoredRoads.length);
+  // Panel 4: Pavement Deterioration vs Physical Damage (reuse scoredRoads — no second map)
+  const avgPavementRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.pavement_deterioration_risk, 0) / Math.max(1, scoredRoads.length);
+  const avgPhysicalRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.physical_damage_risk, 0) / Math.max(1, scoredRoads.length);
+  const avgObservedRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.observed_condition_risk, 0) / Math.max(1, scoredRoads.length);
 
   // Panel 5: Data Freshness & Expiry Summary
   const verifiedObs = getProductionVerifiedObservationsForCity(cityId);
   let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
   for (const obs of verifiedObs) {
-    const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.survey_date || obs.timestamp);
+    // Use observed_at — the correct field on RoadObservationProvenanceRecord
+    const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
     if (f.freshnessCategory === 'CURRENT') freshCount++;
     else if (f.freshnessCategory === 'RECENT') recentCount++;
     else if (f.freshnessCategory === 'STALE') staleCount++;
@@ -3239,26 +3501,23 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
     { hazard: 'Compound (Flood + Heatwave)', calibration_status: 'PARTIALLY_VALIDATED', confidence: 'MEDIUM', note: 'Subgrade moisture-weakening compound model' }
   ];
 
-  // Panel 7: Critical Road Corridor Rankings
-  const topCorridors = snapshot.edges
-    .map(e => {
-      const score = riskEngine.calculateUniversalRoadRisk(e);
-      return {
-        id: e.id,
-        name: e.name || `Corridor ${e.id}`,
-        class: e.highway || 'primary',
-        length_meters: e.length_meters || 200,
-        potholes: e.pothole_count || 0,
-        risk: score.total_road_risk,
-        damage_state: e.damage_state || 'intact',
-        dimensions: score.dimensions
-      };
-    })
-    .sort((a, b) => b.risk - a.risk)
-    .slice(0, 10);
+  // Panel 7: Critical Road Corridor Rankings — reuse scoredRoads (no second full map)
+  const topCorridors = scoredRoads
+    .sort((a, b) => b.total_road_risk - a.total_road_risk)
+    .slice(0, 10)
+    .map(r => ({
+      id: r.id,
+      name: r.name,
+      class: r.highway,
+      length_meters: r.length_meters,
+      potholes: r.pothole_count,
+      risk: r.total_road_risk,
+      damage_state: r.damage_state,
+      dimensions: r.risk_dimensions
+    }));
 
-  // Panel 8: Network Connectivity & Fragmentation
-  const graphAnalytics = GraphAnalyticsEngine.analyzeConnectivity(snapshot.nodes, snapshot.edges);
+  // Panel 8: Network Connectivity & Fragmentation (APPROXIMATED for large networks)
+  const graphAnalytics = GraphAnalyticsEngine.analyzeConnectivity(snapshot.nodes as any, snapshot.edges as any);
 
   // Panel 9: Municipal Resilience Index (PROVISIONAL)
   // Transparent components: 1.0 - (0.35 * MeanRoadRisk + 0.25 * (1 - Reachability) + 0.20 * Fragmentation + 0.20 * (1 - FreshnessRatio))
@@ -3276,6 +3535,7 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
     city_id: cityId,
     timestamp: new Date().toISOString(),
     provisional_index: true,
+    connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
     provisional_notice: 'MUNICIPAL RESILIENCE INDEX IS PROVISIONAL. Individual components are explicitly exposed for engineering review.',
     panel1_universal_risk: {
       mean_risk: Number(meanRisk.toFixed(3)),
@@ -3320,6 +3580,7 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
       corridors: topCorridors
     },
     panel8_network_fragmentation: {
+      evaluation_method: 'APPROXIMATED_CONNECTIVITY',
       component_count: graphAnalytics.componentCount,
       fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
       isolated_hospitals: graphAnalytics.isolatedHospitals
@@ -3337,6 +3598,9 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
       provisional_index: true
     }
   });
+  } finally {
+    releaseHeavyJobSlot();
+  }
 });
 
 function freshRatio(fresh: number, total: number): number {
@@ -3344,6 +3608,7 @@ function freshRatio(fresh: number, total: number): number {
 }
 
 // 6. POST /api/cities/:cityId/compound-simulation — Compound Multi-Hazard Coordinator
+// ENDPOINT CLASSIFICATION: MEDIUM (no city graph required for compound probability computation)
 app.post(['/api/cities/:cityId/compound-simulation', '/cities/:cityId/compound-simulation'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   const body = req.body || {};
@@ -3388,16 +3653,17 @@ app.post(['/api/cities/:cityId/compound-simulation', '/cities/:cityId/compound-s
 });
 
 // 7. GET /api/cities/:cityId/risk-explainability/:roadId — Scientific Model Explainability
+// ENDPOINT CLASSIFICATION: MEDIUM
 app.get(['/api/cities/:cityId/risk-explainability/:roadId', '/cities/:cityId/risk-explainability/:roadId'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   const roadId = String(req.params['roadId'] || '');
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   const edge = snapshot?.edges?.find(e => e.id === roadId);
 
   if (!edge) {
-    res.status(404).json({ error: `Road segment '${roadId}' not found.` });
+    res.status(404).json({ error: `Road segment '${roadId}' not found. City data status: ${snapshot ? 'LOADED' : 'SNAPSHOT_UNAVAILABLE'}` });
     return;
   }
 
@@ -3408,7 +3674,7 @@ app.get(['/api/cities/:cityId/risk-explainability/:roadId', '/cities/:cityId/ris
   res.json({
     city_id: cityId,
     road_id: roadId,
-    ...report
+    explainability_report: report
   });
 });
 
@@ -3776,28 +4042,49 @@ app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`   • Dynamic resolver active — ANY Indian municipality supported`);
   console.log(`   • Geographic Intelligence Engine ready`);
   console.log(`   • Auth & Petition system active`);
+  console.log(`   • SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD} (set env SNAPSHOT_AUTO_BUILD=true to enable on-demand city graph building)`);
+  console.log(`   • MEMORY_PROTECTION_THRESHOLD=${MEMORY_PROTECTION_THRESHOLD_MB}MB`);
+  console.log(`   • Server healthy at /api/health — no city graph loaded at startup`);
 
-  // Production Pre-Warming: Preload primary city snapshot into memory in background (<500ms)
-  setTimeout(() => {
-    try {
-      console.log(`[PRE-WARM] Background preloading primary city (techno_hyderabad)...`);
-      const snap = CitySnapshotService.getSnapshot('techno_hyderabad');
-      if (snap && snap.edges && snap.edges.length > 0) {
-        activeCity = {
-          city_id: snap.city_id,
-          city_name: snap.city_name,
-          nodes: snap.nodes,
-          edges: snap.edges,
-          emergency_services: snap.emergency_services || [],
-          sim_history: [],
-          satellite_telemetry: snap.satellite_telemetry,
-          version: snap.version || 'v2026_prod',
-        };
-        console.log(`[PRE-WARM COMPLETE] 'techno_hyderabad' snapshot preloaded into RAM (${snap.edges.length} roads, ${Object.keys(snap.nodes || {}).length} nodes, source: ${snap.road_source || snap.source}, version: ${snap.version}). Instant readiness.`);
+  // Startup Render Contract:
+  // 1. Server binds and listens FIRST (above)
+  // 2. /api/health is immediately available
+  // 3. City data loaded ONLY when first request requires it
+  // Pre-warm is OPT-IN via PREWARM_CITY env var. Default: disabled.
+  const prewarmCity = process.env.PREWARM_CITY;
+  if (prewarmCity && prewarmCity.toLowerCase() !== 'false' && prewarmCity.toLowerCase() !== '0') {
+    const cityToWarm = prewarmCity === 'true' ? 'techno_hyderabad' : prewarmCity;
+    setTimeout(() => {
+      try {
+        const currentRss = Math.round(process.memoryUsage().rss / 1024 / 1024);
+        if (currentRss > MEMORY_PROTECTION_THRESHOLD_MB - 150) {
+          console.warn(`[PRE-WARM SKIPPED] RSS already ${currentRss}MB. Skipping pre-warm to protect memory budget.`);
+          return;
+        }
+        console.log(`[PRE-WARM] Opt-in pre-loading city '${cityToWarm}' (PREWARM_CITY env set)...`);
+        const snap = CitySnapshotService.getSnapshot(cityToWarm);
+        if (snap && snap.edges && snap.edges.length > 0) {
+          activeCity = {
+            city_id: snap.city_id,
+            city_name: snap.city_name,
+            nodes: snap.nodes,
+            edges: snap.edges,
+            emergency_services: snap.emergency_services || [],
+            sim_history: [],
+            satellite_telemetry: snap.satellite_telemetry,
+            version: snap.version || 'v2026_prod',
+          };
+          const afterRss = Math.round(process.memoryUsage().rss / 1024 / 1024);
+          console.log(`[PRE-WARM COMPLETE] '${cityToWarm}' loaded (${snap.edges.length} roads). RSS: ${afterRss}MB`);
+          if (afterRss > MEMORY_PROTECTION_THRESHOLD_MB) {
+            console.warn(`[PRE-WARM WARNING] RSS ${afterRss}MB exceeds protection threshold ${MEMORY_PROTECTION_THRESHOLD_MB}MB. Consider disabling PREWARM_CITY on this plan.`);
+          }
+        } else {
+          console.warn(`[PRE-WARM] Snapshot for '${cityToWarm}' not found on disk. Skipping. (SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD})`);
+        }
+      } catch (e: any) {
+        console.warn(`[PRE-WARM Notice] ${e.message} — city will be loaded on first request.`);
       }
-    } catch (e: any) {
-      console.warn(`[PRE-WARM Notice] ${e.message}`);
-    }
-  }, 100);
+    }, 500);
+  }
 });
-

@@ -48,31 +48,31 @@ export interface RiskDimensionWeights {
 
 export interface UniversalRoadRiskInput {
   road_id: string;
-  road_name?: string;
-  road_class?: string;
-  baseline_rci?: number;               // [0, 100], 100 = perfect, 0 = failed
-  pothole_count?: number;             // Authentic observed count
-  cracking_severity?: string;         // 'NONE' | 'LOW' | 'MODERATE' | 'SEVERE'
-  rutting_depth_mm?: number;          // Field or modeled rutting
-  waterlogging_susceptibility?: string;// 'LOW' | 'MODERATE' | 'HIGH'
-  failure_probability?: number;       // [0, 1] from disaster simulation
-  is_closed?: boolean;
-  capacity_multiplier?: number;       // [0, 1]
-  speed_multiplier?: number;          // [0, 1]
-  physical_metric_value?: number;     // e.g. Inundation depth (m), wind speed (km/h)
-  physical_metric_name?: string;      // e.g. 'inundation_depth_m'
-  pavement_structural_stress?: number;// [0, 1] from IRC:37 layer model
-  pavement_moisture_pct?: number;     // Subgrade/base moisture
-  network_criticality?: number;       // [0, 1] graph betweenness / flow
-  hospital_distance_m?: number;
-  fire_station_distance_m?: number;
-  shelter_distance_m?: number;
-  is_emergency_corridor?: boolean;
-  data_freshness?: 'CURRENT' | 'RECENT' | 'STALE' | 'UNKNOWN';
-  calibration_status?: HazardCalibrationStatus;
-  active_hazard?: string;
-  uncertainty?: number;               // [0, 1]
-  evidence_sources?: string[];
+  road_name?: string | undefined;
+  road_class?: string | undefined;
+  baseline_rci?: number | undefined;               // [0, 100], 100 = perfect, 0 = failed
+  pothole_count?: number | undefined;             // Authentic observed count
+  cracking_severity?: string | undefined;         // 'NONE' | 'LOW' | 'MODERATE' | 'SEVERE'
+  rutting_depth_mm?: number | undefined;          // Field or modeled rutting
+  waterlogging_susceptibility?: string | undefined;// 'LOW' | 'MODERATE' | 'HIGH'
+  failure_probability?: number | undefined;       // [0, 1] from disaster simulation
+  is_closed?: boolean | undefined;
+  capacity_multiplier?: number | undefined;       // [0, 1]
+  speed_multiplier?: number | undefined;          // [0, 1]
+  physical_metric_value?: number | undefined;     // e.g. Inundation depth (m), wind speed (km/h)
+  physical_metric_name?: string | undefined;      // e.g. 'inundation_depth_m'
+  pavement_structural_stress?: number | undefined;// [0, 1] from IRC:37 layer model
+  pavement_moisture_pct?: number | undefined;     // Subgrade/base moisture
+  network_criticality?: number | undefined;       // [0, 1] graph betweenness / flow
+  hospital_distance_m?: number | undefined;
+  fire_station_distance_m?: number | undefined;
+  shelter_distance_m?: number | undefined;
+  is_emergency_corridor?: boolean | undefined;
+  data_freshness?: ('CURRENT' | 'RECENT' | 'STALE' | 'UNKNOWN') | undefined;
+  calibration_status?: HazardCalibrationStatus | undefined;
+  active_hazard?: string | undefined;
+  uncertainty?: number | undefined;               // [0, 1]
+  evidence_sources?: string[] | undefined;
 }
 
 export interface UniversalRoadRiskResult {
