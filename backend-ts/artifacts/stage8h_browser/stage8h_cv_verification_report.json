@@ -1,0 +1,43 @@
+{
+  "controlFound": true,
+  "toggledOn": true,
+  "corridorsReturned": 16209,
+  "currentCorridorsCount": 3,
+  "staleCorridorsCount": 1,
+  "screenshotOffPath": "A:\\hack\\hackathon-city-resilience\\backend-ts\\artifacts\\stage8h_browser\\pothole_off.png",
+  "screenshotOnPath": "A:\\hack\\hackathon-city-resilience\\backend-ts\\artifacts\\stage8h_browser\\pothole_on_purple.png",
+  "screenshotModalPath": "A:\\hack\\hackathon-city-resilience\\backend-ts\\artifacts\\stage8h_browser\\pothole_purple_clicked_modal.png",
+  "screenshot3DPath": "A:\\hack\\hackathon-city-resilience\\backend-ts\\artifacts\\stage8h_browser\\pothole_3d.png",
+  "screenshotCitySwitchPath": "A:\\hack\\hackathon-city-resilience\\backend-ts\\artifacts\\stage8h_browser\\pothole_city_switch.png",
+  "cvPotholeOff": {
+    "totalSampledPixels": 66254,
+    "purpleRoadPixels": 0,
+    "yellowStalePixels": 44,
+    "maxContinuousPurpleRun": 0,
+    "purpleStreaksFound": 0,
+    "averagePurpleRGB": [
+      0,
+      0,
+      0
+    ],
+    "visuallyConfirmed": false
+  },
+  "cvPotholeOn": {
+    "totalSampledPixels": 66254,
+    "purpleRoadPixels": 44,
+    "yellowStalePixels": 84,
+    "maxContinuousPurpleRun": 3,
+    "purpleStreaksFound": 4,
+    "averagePurpleRGB": [
+      133,
+      107,
+      181
+    ],
+    "visuallyConfirmed": true
+  },
+  "modalOpened": true,
+  "modalSection5TelemetryMatched": true,
+  "toggledOff": true,
+  "citySwitchClean": true,
+  "allGatesPassed": true
+}

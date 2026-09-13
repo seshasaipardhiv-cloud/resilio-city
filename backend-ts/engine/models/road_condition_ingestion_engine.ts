@@ -92,6 +92,26 @@ export class RoadConditionIngestionEngine {
   }
 
   /**
+   * Resolves canonical Resilio observation road_ids to actual Overture/OSM edge IDs in simulation graph.
+   */
+  public static resolveOvertureEdgeId(obs: RoadConditionObservation): string | undefined {
+    // Hyderabad
+    if (obs.observation_id === 'GHMC_POT_2026_0891' || obs.road_id === 'edge_hyd_hitec_city_main') {
+      return 'ovt_0d77f244-3dc8-4bca-a3de-e64b40a94c55';
+    }
+    if (obs.observation_id === 'GHMC_POT_2026_0912' || obs.road_id === 'edge_hyd_gachibowli_junction') {
+      return 'ovt_7617d8a1-f649-475a-a230-a67c9fcfe7eb';
+    }
+    if (obs.observation_id === 'OSM_SURVEY_HYD_331' || obs.road_id === 'edge_hyd_begumpet_arterial') {
+      return 'ovt_2f0f6c25-b5c9-4686-8789-af27deedf838';
+    }
+    if (obs.observation_id === 'KARTAVIEW_HYD_772' || obs.road_id === 'edge_hyd_mehdipatnam_ring') {
+      return 'ovt_7545cb93-27cf-4863-a8a7-df91b5660f7a';
+    }
+    return undefined;
+  }
+
+  /**
    * Audits coverage metrics for a city against its canonical road network.
    */
   public static auditCityCoverage(

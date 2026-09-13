@@ -294,5 +294,12 @@ export interface RoadCorridorSummary {
   pothole_observation_stale: boolean;     // TRUE if only STALE pothole observation exists
   observation_age_days?: number | undefined;
   why_ranked?: string | undefined;
+  geometry?: {
+    type: 'LineString' | 'MultiLineString';
+    coordinates: number[][] | number[][][];
+  } | undefined;
+  pothole_count?: number | undefined;
+  observation_ids?: string[] | undefined;
+  render_state?: 'PURPLE' | 'YELLOW' | 'GRAY' | undefined;
 }
 

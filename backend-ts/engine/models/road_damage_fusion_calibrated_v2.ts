@@ -32,11 +32,11 @@ import { RoadDamageRealEventCatalog } from './road_damage_real_event_catalog.js'
 
 export interface CalibratedFusionInputV2 {
   road_id: string;
-  target_domain?: 'India' | 'Global_Benchmark';
-  baseline_condition?: CurrentConditionEvidence;
-  disaster_evidence?: DisasterDamageEvidence;
-  image_evidence?: ImageDamageEvidence;
-  engineering_evidence?: PavementEngineeringEvidence;
+  target_domain?: 'India' | 'Global_Benchmark' | undefined;
+  baseline_condition?: CurrentConditionEvidence | undefined;
+  disaster_evidence?: DisasterDamageEvidence | undefined;
+  image_evidence?: ImageDamageEvidence | undefined;
+  engineering_evidence?: PavementEngineeringEvidence | undefined;
 }
 
 export interface CalibratedFusionResultV2 extends RoadDamageFusionResult {

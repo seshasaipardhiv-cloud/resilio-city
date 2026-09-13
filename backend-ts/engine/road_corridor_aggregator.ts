@@ -50,6 +50,7 @@ interface EdgeNode {
   targetLat: number;
   targetLon: number;
   length_m?: number;
+  geometry?: number[][];
 }
 
 // Per-city corridor cache
@@ -107,6 +108,9 @@ export class RoadCorridorAggregator {
         }
         const coords = this.extractEndpoints(e, nodesMap);
         if (!coords) continue;
+        const geomCoords: number[][] = (e.geometry && Array.isArray(e.geometry.coordinates) && e.geometry.coordinates.length >= 2)
+          ? e.geometry.coordinates
+          : [[coords.sourceLon, coords.sourceLat], [coords.targetLon, coords.targetLat]];
         edgeNodes.push({
           id: e.id || String(i),
           name: rawName,
@@ -116,6 +120,7 @@ export class RoadCorridorAggregator {
           targetLat: coords.targetLat,
           targetLon: coords.targetLon,
           length_m: e.length || e.length_m || this.haversineM(coords.sourceLat, coords.sourceLon, coords.targetLat, coords.targetLon),
+          geometry: geomCoords,
         });
       }
     }
@@ -147,11 +152,19 @@ export class RoadCorridorAggregator {
         const highwayClass: string = component[0]?.highway ?? 'unclassified';
 
         // Gather observations for this corridor
-        const allObs: any[] = [];
+        const allObsMap = new Map<string, any>();
         for (const e of component) {
           const obs = observationsByRoadId.get(e.id) || [];
-          allObs.push(...obs);
+          for (const o of obs) allObsMap.set(o.observation_id || o.road_id, o);
         }
+        if (observationsByRoadId.has(corridorId)) {
+          for (const o of observationsByRoadId.get(corridorId)!) allObsMap.set(o.observation_id || o.road_id, o);
+        }
+        const normCorridor = RoadNameResolver.normalizeName(displayName);
+        if (observationsByRoadId.has(normCorridor)) {
+          for (const o of observationsByRoadId.get(normCorridor)!) allObsMap.set(o.observation_id || o.road_id, o);
+        }
+        const allObs = Array.from(allObsMap.values());
 
         const potholeObs = allObs.filter(o => (o.pothole_count ?? 0) > 0);
         const now = Date.now();
@@ -188,9 +201,15 @@ export class RoadCorridorAggregator {
             confidence: latest.confidence ?? 0.8,
           };
 
+          const componentGeoms: number[][][] = component
+            .map(e => e.geometry)
+            .filter((g): g is number[][] => Array.isArray(g) && g.length >= 2);
+
           const ageDisplay = Math.round(ageDays);
           const conditionSummary = this.worstConditionAcrossObs(allObs);
           const freshness = this.freshnessFromObs(allObs);
+          const obsIds = allObs.map(o => o.observation_id || o.id || o.road_id).filter(Boolean);
+          const renderState: 'PURPLE' | 'YELLOW' | 'GRAY' = hasPotholeObservation ? 'PURPLE' : (potholeObservationStale ? 'YELLOW' : 'GRAY');
 
           corridors.push({
             corridor_id: corridorId,
@@ -207,9 +226,19 @@ export class RoadCorridorAggregator {
             has_pothole_observation: hasPotholeObservation,
             pothole_observation_stale: potholeObservationStale,
             observation_age_days: ageDisplay,
+            geometry: {
+              type: 'MultiLineString',
+              coordinates: componentGeoms
+            },
+            pothole_count: totalCount,
+            observation_ids: obsIds,
+            render_state: renderState
           });
         } else {
           // No pothole observations for this corridor
+          const componentGeoms: number[][][] = component
+            .map(e => e.geometry)
+            .filter((g): g is number[][] => Array.isArray(g) && g.length >= 2);
           const conditionSummary = this.worstConditionAcrossObs(allObs);
           const freshness = this.freshnessFromObs(allObs);
           corridors.push({
@@ -225,6 +254,13 @@ export class RoadCorridorAggregator {
             freshness,
             has_pothole_observation: false,
             pothole_observation_stale: false,
+            geometry: {
+              type: 'MultiLineString',
+              coordinates: componentGeoms
+            },
+            pothole_count: 0,
+            observation_ids: allObs.map(o => o.observation_id || o.id || o.road_id).filter(Boolean),
+            render_state: 'GRAY'
           });
         }
       });

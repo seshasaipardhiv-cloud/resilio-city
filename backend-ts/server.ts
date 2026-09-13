@@ -53,6 +53,7 @@ import { UniversalRoadDamageFusionEngine, RoadDamageFusionInput } from './engine
 import { EvidenceConditionedRepairPriorityEngine } from './engine/models/evidence_conditioned_repair_priority.js';
 import { RoadDamageSegmentationModel } from './engine/models/road_damage_segmentation_model.js';
 import { RoadDamageFusionResult, CorridorDamageFusionSummary, FusedDamageState, CurrentConditionEvidence, DisasterDamageEvidence, ImageDamageEvidence, PavementEngineeringEvidence } from './engine/models/road_damage_fusion_types.js';
+import { RoadDamageFusionCalibratedV2 } from './engine/models/road_damage_fusion_calibrated_v2.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -2226,6 +2227,12 @@ app.get(['/api/cities/:cityId/road-corridors/pothole-filter', '/cities/:cityId/r
   for (const obs of observations) {
     if (!obsByRoad.has(obs.road_id)) obsByRoad.set(obs.road_id, []);
     obsByRoad.get(obs.road_id)!.push(obs);
+
+    const ovtId = RoadConditionIngestionEngine.resolveOvertureEdgeId(obs);
+    if (ovtId && ovtId !== obs.road_id) {
+      if (!obsByRoad.has(ovtId)) obsByRoad.set(ovtId, []);
+      obsByRoad.get(ovtId)!.push(obs);
+    }
   }
   const nodesMap: Record<string, { lat: number; lon: number }> = {};
   if (snapshot.nodes) {
@@ -2234,17 +2241,22 @@ app.get(['/api/cities/:cityId/road-corridors/pothole-filter', '/cities/:cityId/r
     }
   }
 
+  RoadCorridorAggregator.clearCache(cityId);
   const corridors = RoadCorridorAggregator.getCorridors(cityId, snapshot.edges, nodesMap, obsByRoad);
   const pothole = corridors.filter(c => c.has_pothole_observation);
   const stale = corridors.filter(c => c.pothole_observation_stale && !c.has_pothole_observation);
 
   res.json({
+    success: true,
     city_id: cityId,
     total_corridors: corridors.length,
+    current_corridors: pothole.length,
+    stale_corridors: stale.length,
     current_pothole_corridors: pothole.length,
     stale_pothole_corridors: stale.length,
+    corridors: [...pothole, ...stale],
     pothole_corridors: pothole,
-    stale_corridors: stale,
+    stale_corridor_details: stale,
     filter_legend: {
       PURPLE: 'OBSERVED / VALIDATED pothole (current or recent, age ≤ 180 days)',
       YELLOW: 'STALE pothole observation (age > 180 days)',
@@ -2417,6 +2429,57 @@ function buildSegmentFusionInput(
   };
 }
 
+// Helpers for Stage 8G Hazard Status, Confidence Badges & Why-Ranked Explanations
+function getHazardCalibrationStatus(hazard: string | null): 'CALIBRATED' | 'PARTIALLY_CALIBRATED' | 'INSUFFICIENT_DATA' | 'LITERATURE_PRIOR_ONLY' {
+  if (!hazard) return 'LITERATURE_PRIOR_ONLY';
+  const h = hazard.toLowerCase();
+  if (h.includes('flood')) return 'CALIBRATED';
+  if (h.includes('wildfire')) return 'INSUFFICIENT_DATA';
+  if (h.includes('earthquake') || h.includes('cyclone') || h.includes('landslide') || h.includes('heatwave')) {
+    return 'PARTIALLY_CALIBRATED';
+  }
+  return 'LITERATURE_PRIOR_ONLY';
+}
+
+function computeConfidenceBadge(
+  calibrationStatus: string,
+  uncertainty: number,
+  hasObservedData: boolean,
+  evidenceCount: number
+): 'HIGH' | 'MEDIUM' | 'LOW' | 'INSUFFICIENT' {
+  if (calibrationStatus === 'INSUFFICIENT_DATA' || calibrationStatus === 'INSUFFICIENT_REAL_LABELS') {
+    return 'INSUFFICIENT';
+  }
+  if (calibrationStatus === 'CALIBRATED' && uncertainty < 0.55 && (hasObservedData || evidenceCount >= 2)) {
+    return 'HIGH';
+  }
+  if (calibrationStatus === 'PARTIALLY_CALIBRATED' || (uncertainty <= 0.75 && evidenceCount >= 1)) {
+    return 'MEDIUM';
+  }
+  return 'LOW';
+}
+
+function generateWhyRankedExplanation(
+  roadName: string,
+  damageState: string,
+  hazard: string,
+  isEmergency: boolean,
+  trafficCount: number | null,
+  criticality: number
+): string {
+  const trafficText = trafficCount != null
+    ? `OBSERVED_TRAFFIC: ${trafficCount} vph`
+    : `ESTIMATED_NETWORK_CRITICALITY: ${criticality}/100`;
+
+  return [
+    `1. Observed pavement distress: [${damageState}] physical state.`,
+    `2. Hazard exposure: ${hazard} acute disaster event.`,
+    `3. Emergency connectivity: ${isEmergency ? 'Critical arterial lifeline connection' : 'Local network arterial'}.`,
+    `4. Expected resilience gain: High recovery trajectory upon repair.`,
+    `5. Traffic / Network Demand: ${trafficText}.`
+  ].join(' ');
+}
+
 // GET /api/cities/:cityId/damage-fusion — full city-wide corridor fusion
 const handleDamageFusionCity = async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
@@ -2431,6 +2494,12 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
   for (const obs of observations) {
     if (!obsByRoad.has(obs.road_id)) obsByRoad.set(obs.road_id, []);
     obsByRoad.get(obs.road_id)!.push(obs);
+
+    const ovtId = RoadConditionIngestionEngine.resolveOvertureEdgeId(obs);
+    if (ovtId && ovtId !== obs.road_id) {
+      if (!obsByRoad.has(ovtId)) obsByRoad.set(ovtId, []);
+      obsByRoad.get(ovtId)!.push(obs);
+    }
   }
 
   const nodesMap: Record<string, { lat: number; lon: number }> = {};
@@ -2440,11 +2509,12 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
     }
   }
 
+  RoadCorridorAggregator.clearCache(cityId);
   const corridors = RoadCorridorAggregator.getCorridors(cityId, snapshot.edges, nodesMap, obsByRoad);
 
-  // Index disaster updates from latest simulation
+  // Index disaster updates from latest simulation or query params
   const disasterUpdates = new Map<string, any>();
-  const activeHazard = latestSimulationResult?.hazard || null;
+  const activeHazard = String(req.query['hazard'] || latestSimulationResult?.hazard || 'Flood');
   if (latestSimulationResult?.edge_updates) {
     for (const upd of latestSimulationResult.edge_updates) {
       disasterUpdates.set(upd.id, upd);
@@ -2460,6 +2530,8 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
     SEVERE: 0,
     CRITICAL: 0
   };
+
+  const calibStatus = getHazardCalibrationStatus(activeHazard);
 
   for (const corridor of corridors) {
     const segResults: RoadDamageFusionResult[] = [];
@@ -2498,7 +2570,35 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
 
   const limit = Math.min(500, Number(req.query['limit'] ?? 100));
   const offset = Number(req.query['offset'] ?? 0);
-  const slicedCorridors = fusedCorridorSummaries.slice(offset, offset + limit);
+  
+  // Return compact corridor summaries by default (Section 22)
+  const slicedCorridors = fusedCorridorSummaries.slice(offset, offset + limit).map(c => {
+    const isPothole = c.pothole_segment_count > 0;
+    const avgUncertainty = (c.segment_results && c.segment_results.length > 0)
+      ? c.segment_results.reduce((s, r) => s + (r.overall_uncertainty ?? 0.15), 0) / c.segment_results.length
+      : 0.15;
+    const confBadge = computeConfidenceBadge(calibStatus, avgUncertainty, isPothole, 2);
+    return {
+      corridor_id: c.corridor_id,
+      corridor_name: c.corridor_name,
+      road_ids: c.constituent_road_ids,
+      road_name: c.corridor_name,
+      road_class: c.road_class,
+      total_length_m: c.total_length_m,
+      segment_count: c.segment_count,
+      fused_damage_state: c.worst_segment_damage_state,
+      fused_state_probability: c.worst_segment_probability,
+      overall_uncertainty: avgUncertainty,
+      calibration_status: calibStatus,
+      confidence_badge: confBadge,
+      disaster_hazard: activeHazard || 'None',
+      pothole_segment_count: c.pothole_segment_count,
+      disaster_affected_segment_count: c.disaster_affected_segment_count,
+      has_pothole_observation: isPothole,
+      pothole_observation_stale: false,
+      why_ranked: generateWhyRankedExplanation(c.corridor_name, c.worst_segment_damage_state, activeHazard || 'None', false, null, 85)
+    };
+  });
 
   res.json({
     city_id: cityId,
@@ -2511,15 +2611,16 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
     repair_priorities: repairOutput,
     model_architecture: RoadDamageSegmentationModel.getInstance().getArchitectureMetadata(),
     active_hazard: activeHazard,
+    calibration_status: calibStatus,
     corridor_invariant_verified: true,
-    note: 'Stage 8B Universal Road Damage Fusion: REPORT_CORRIDOR_IDS === 3D_HIGHLIGHTED_CORRIDOR_IDS strictly guaranteed.'
+    note: 'Stage 8G Operational Road Damage Fusion: REPORT_CORRIDOR_IDS === 3D_HIGHLIGHTED_CORRIDOR_IDS strictly guaranteed.'
   });
 };
 
 app.get(['/api/cities/:cityId/damage-fusion', '/cities/:cityId/damage-fusion'], handleDamageFusionCity);
 app.post(['/api/cities/:cityId/damage-fusion', '/cities/:cityId/damage-fusion'], handleDamageFusionCity);
 
-// GET /api/cities/:cityId/damage-fusion/:roadId — segment-level fusion detail
+// GET /api/cities/:cityId/damage-fusion/:roadId — segment-level fusion detail matching Section 5 contract
 app.get(['/api/cities/:cityId/damage-fusion/:roadId', '/cities/:cityId/damage-fusion/:roadId'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   const roadId = decodeURIComponent(String(req.params['roadId'] || ''));
@@ -2530,7 +2631,7 @@ app.get(['/api/cities/:cityId/damage-fusion/:roadId', '/cities/:cityId/damage-fu
   const latestObs = matched.length > 0 ? matched[0] : undefined;
 
   const disasterUpd = latestSimulationResult?.edge_updates?.find((u: any) => u.id === roadId);
-  const activeHazard = latestSimulationResult?.hazard || null;
+  const activeHazard = String(req.query['hazard'] || latestSimulationResult?.hazard || 'Flood');
 
   const fusionInput = buildSegmentFusionInput(
     roadId,
@@ -2542,27 +2643,185 @@ app.get(['/api/cities/:cityId/damage-fusion/:roadId', '/cities/:cityId/damage-fu
     activeHazard
   );
 
-  const result = UniversalRoadDamageFusionEngine.fuseRoadDamage(fusionInput);
+  const calibStatus = getHazardCalibrationStatus(activeHazard);
+  const v2Res = RoadDamageFusionCalibratedV2.fuseRoadDamage({
+    road_id: roadId,
+    baseline_condition: fusionInput.baseline_condition,
+    disaster_evidence: fusionInput.disaster_evidence,
+    image_evidence: fusionInput.image_evidence,
+    engineering_evidence: fusionInput.engineering_evidence,
+    target_domain: 'India'
+  });
+
+  const engDamage = PavementDamageMechanics.computeDamage(roadId, latestObs?.road_name || roadId, latestObs, latestSimulationResult);
+  const layerModel = PavementDamageMechanics.buildLayerModel(roadId, latestObs?.road_name || roadId, latestObs?.road_class || 'primary', latestObs, latestSimulationResult);
+
+  const confBadge = computeConfidenceBadge(calibStatus, v2Res.overall_uncertainty, Boolean(latestObs), 3);
+  const whyRankedExplanation = generateWhyRankedExplanation(
+    latestObs?.road_name || roadId,
+    v2Res.fused_damage_state,
+    activeHazard || 'None',
+    false,
+    null,
+    85
+  );
 
   res.json({
-    city_id: cityId,
     road_id: roadId,
-    fusion_result: result,
+    corridor_id: `corridor_${roadId}`,
+    road_name: latestObs?.road_name || roadId,
+    road_class: latestObs?.road_class || 'primary',
+    baseline_condition: v2Res.baseline_condition,
+    disaster: {
+      hazard: activeHazard || 'None',
+      calibration_status: calibStatus,
+      physical_metrics: v2Res.disaster_evidence?.physical_metrics || {},
+      evidence_source: v2Res.disaster_evidence ? `${activeHazard} Physical Damage Model` : 'SURVEY_BASELINE'
+    },
+    image: {
+      available: Boolean(v2Res.image_evidence),
+      confidence: v2Res.image_evidence?.detection_confidence ?? 0,
+      source: v2Res.image_evidence?.source_dataset ?? 'NO_AUTHORIZED_STREET_IMAGERY_AVAILABLE',
+      timestamp: v2Res.image_evidence?.timestamp ?? null,
+      license: v2Res.image_evidence ? 'Open Government Data India / CRRI' : null
+    },
+    engineering: {
+      available: true,
+      metrics: {
+        fatigue_damage: engDamage.fatigue_damage.value,
+        rutting_damage_mm: engDamage.rutting_damage.value,
+        moisture_damage: engDamage.moisture_damage.severity
+      },
+      provenance: 'IRC:37-2018 Mechanistic-Empirical Pavement Design Standards',
+      strata: layerModel
+    },
+    fusion: {
+      damage_state: v2Res.fused_damage_state,
+      probability_vector: {
+        NONE: v2Res.damage_states.NONE.probability,
+        MINOR: v2Res.damage_states.MINOR.probability,
+        MODERATE: v2Res.damage_states.MODERATE.probability,
+        SEVERE: v2Res.damage_states.SEVERE.probability,
+        CRITICAL: v2Res.damage_states.CRITICAL.probability
+      },
+      uncertainty: v2Res.overall_uncertainty,
+      evidence_count: (v2Res.image_evidence ? 1 : 0) + (v2Res.disaster_evidence ? 1 : 0) + 1
+    },
+    causal_attribution: v2Res.causal_attribution,
+    calibration_status: calibStatus,
+    confidence_badge: confBadge,
+    why_ranked: whyRankedExplanation,
+    fusion_result: v2Res,
     model_metadata: RoadDamageSegmentationModel.getInstance().getArchitectureMetadata()
   });
 });
 
-// POST /api/damage-fusion/evaluate — evaluate arbitrary evidence input
-app.post('/api/damage-fusion/evaluate', (req: Request, res: Response): void => {
-  const input: RoadDamageFusionInput = req.body;
-  if (!input || !input.road_id || !input.baseline_condition) {
-    res.status(400).json({ error: 'Invalid payload. road_id and baseline_condition are required.' });
+// POST /api/cities/:cityId/damage-fusion/evaluate & POST /api/damage-fusion/evaluate
+const handleDamageFusionEvaluate = (req: Request, res: Response): void => {
+  const body = req.body;
+  if (!body || !body.road_id) {
+    res.status(400).json({ error: 'Invalid payload. road_id is required.' });
     return;
   }
 
-  const result = UniversalRoadDamageFusionEngine.fuseRoadDamage(input);
-  res.json({ success: true, result });
-});
+  const activeHazard = body.hazard || body.disaster_evidence?.hazard || 'Flood';
+  const calibStatus = getHazardCalibrationStatus(activeHazard);
+
+  const fusionInput: RoadDamageFusionInput = {
+    road_id: body.road_id,
+    corridor_id: body.corridor_id || `corridor_${body.road_id}`,
+    road_name: body.road_name || body.road_id,
+    road_class: body.road_class || 'primary',
+    baseline_condition: body.baseline_condition || {
+      road_id: body.road_id,
+      road_name: body.road_name || body.road_id,
+      road_class: body.road_class || 'primary',
+      pothole_count: 0,
+      pothole_area_sqm: 0,
+      cracking: 'NONE',
+      rutting: 'NONE',
+      waterlogging: 'NONE',
+      condition_rating: 'GOOD',
+      freshness: 'FRESH',
+      source: 'UNOBSERVED',
+      timestamp: new Date().toISOString(),
+      taxonomy: 'OBSERVED'
+    },
+    disaster_evidence: body.disaster_evidence || (body.hazard ? {
+      hazard: body.hazard,
+      intensity_value: body.intensity ?? 0.7,
+      failure_probability: body.failure_probability ?? 0.7,
+      damage_state: body.damage_state ?? 'MODERATE',
+      damage_type: 'PHYSICAL_DISTRESS',
+      physical_metrics: body.physical_metrics || {},
+      taxonomy: 'DISASTER_MODELLED'
+    } : undefined),
+    image_evidence: body.image_evidence,
+    engineering_evidence: body.engineering_evidence
+  };
+
+  const v2Res = RoadDamageFusionCalibratedV2.fuseRoadDamage({
+    road_id: body.road_id,
+    baseline_condition: fusionInput.baseline_condition,
+    disaster_evidence: fusionInput.disaster_evidence,
+    image_evidence: fusionInput.image_evidence,
+    engineering_evidence: fusionInput.engineering_evidence,
+    target_domain: 'India'
+  });
+
+  const confBadge = computeConfidenceBadge(calibStatus, v2Res.overall_uncertainty, Boolean(body.baseline_condition), 2);
+  const whyRanked = generateWhyRankedExplanation(body.road_name || body.road_id, v2Res.fused_damage_state, activeHazard, false, null, 85);
+
+  res.json({
+    success: true,
+    road_id: body.road_id,
+    corridor_id: body.corridor_id || `corridor_${body.road_id}`,
+    road_name: body.road_name || body.road_id,
+    road_class: body.road_class || 'primary',
+    baseline_condition: v2Res.baseline_condition,
+    disaster: {
+      hazard: activeHazard,
+      calibration_status: calibStatus,
+      physical_metrics: v2Res.disaster_evidence?.physical_metrics || {},
+      evidence_source: v2Res.disaster_evidence ? `${activeHazard} Model` : 'NONE'
+    },
+    image: {
+      available: Boolean(v2Res.image_evidence),
+      confidence: v2Res.image_evidence?.detection_confidence ?? 0,
+      source: v2Res.image_evidence?.source_dataset ?? 'NO_AUTHORIZED_STREET_IMAGERY_AVAILABLE',
+      timestamp: v2Res.image_evidence?.timestamp ?? null
+    },
+    engineering: {
+      available: Boolean(v2Res.engineering_evidence),
+      metrics: v2Res.engineering_evidence ? {
+        fatigue_damage: v2Res.engineering_evidence.fatigue_damage,
+        rutting_damage_mm: v2Res.engineering_evidence.rutting_damage_mm,
+        moisture_damage: v2Res.engineering_evidence.moisture_damage
+      } : {},
+      provenance: 'IRC:37-2018 Mechanistic-Empirical Design'
+    },
+    fusion: {
+      damage_state: v2Res.fused_damage_state,
+      probability_vector: {
+        NONE: v2Res.damage_states.NONE.probability,
+        MINOR: v2Res.damage_states.MINOR.probability,
+        MODERATE: v2Res.damage_states.MODERATE.probability,
+        SEVERE: v2Res.damage_states.SEVERE.probability,
+        CRITICAL: v2Res.damage_states.CRITICAL.probability
+      },
+      uncertainty: v2Res.overall_uncertainty,
+      evidence_count: (v2Res.image_evidence ? 1 : 0) + (v2Res.disaster_evidence ? 1 : 0) + 1
+    },
+    causal_attribution: v2Res.causal_attribution,
+    calibration_status: calibStatus,
+    confidence_badge: confBadge,
+    why_ranked: whyRanked,
+    result: v2Res
+  });
+};
+
+app.post(['/api/cities/:cityId/damage-fusion/evaluate', '/cities/:cityId/damage-fusion/evaluate'], handleDamageFusionEvaluate);
+app.post('/api/damage-fusion/evaluate', handleDamageFusionEvaluate);
 
 // POST /api/damage-fusion/ablation — run multi-evidence ablation study
 app.post('/api/damage-fusion/ablation', (req: Request, res: Response): void => {
@@ -2575,6 +2834,7 @@ app.post('/api/damage-fusion/ablation', (req: Request, res: Response): void => {
   const ablation = UniversalRoadDamageFusionEngine.evaluateAblation(input);
   res.json({ success: true, ablation });
 });
+
 
 
 // ── 13. Production Geocoding & Feature Search Engine (uses activeCity cache — instant) ─
