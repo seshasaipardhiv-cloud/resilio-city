@@ -27,6 +27,11 @@ export interface Petition {
   city_name: string;
   state: string;
   country: string;
+  district?: string;
+  canonical_place_id?: string;
+  place_type?: string;
+  geographical_status?: string;
+  admin_notes?: string;
   reason: string;
   status: PetitionStatusType;
   admin_comment?: string;
@@ -55,7 +60,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'SUBMITTED' | 'PROVISIONING' | 'READY' | 'REVIEW_REQUIRED' | 'rejected'>('all');
   const [actionPetition, setActionPetition] = useState<Petition | null>(null);
-  const [actionType, setActionType] = useState<'accept' | 'reject' | null>(null);
+  const [actionType, setActionType] = useState<'accept' | 'reject' | 'approve-geography' | 'request-correction' | null>(null);
   const [adminComment, setAdminComment] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [actionMsg, setActionMsg] = useState('');
@@ -115,7 +120,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
       if (data.success) {
         setActionMsg(data.message);
         
-        // Optimistically update local state to PROVISIONING if accepting
+        // Optimistically update local state
         if (actionType === 'accept') {
           setPetitions(prev => prev.map(p => {
             if (p.id === actionPetition.id) {
@@ -128,6 +133,29 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
                 boundary_status: 'ACQUIRING',
                 road_network_status: 'PENDING',
                 city_readiness: 'PROVISIONING'
+              };
+            }
+            return p;
+          }));
+        } else if (actionType === 'approve-geography') {
+          setPetitions(prev => prev.map(p => {
+            if (p.id === actionPetition.id) {
+              return {
+                ...p,
+                geographical_status: 'VERIFIED',
+                admin_comment: adminComment || p.admin_comment
+              };
+            }
+            return p;
+          }));
+        } else if (actionType === 'request-correction') {
+          setPetitions(prev => prev.map(p => {
+            if (p.id === actionPetition.id) {
+              return {
+                ...p,
+                geographical_status: 'NEEDS_CORRECTION',
+                status: 'pending',
+                admin_comment: adminComment
               };
             }
             return p;
@@ -355,8 +383,28 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
                               🏛️ {p.municipality_name}
                             </div>
                           )}
-                          <div style={{ fontSize: 13, color: 'rgba(180,180,200,0.7)' }}>
-                            {p.state}, {p.country}
+                          <div style={{ fontSize: 13, color: 'rgba(180,180,200,0.7)', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span>{p.district ? `${p.district}, ` : ''}{p.state}, {p.country}</span>
+                            {p.canonical_place_id && (
+                              <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#00d4ff', background: 'rgba(0,212,255,0.1)', padding: '2px 6px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)' }}>
+                                {p.canonical_place_id}
+                              </span>
+                            )}
+                            {p.place_type && (
+                              <span style={{ fontSize: 10, fontWeight: 800, color: '#38bdf8', background: 'rgba(56,189,248,0.12)', padding: '1px 6px', borderRadius: 4 }}>
+                                {p.place_type}
+                              </span>
+                            )}
+                            {p.geographical_status && (
+                              <span style={{
+                                fontSize: 10, fontWeight: 800, padding: '1px 6px', borderRadius: 4,
+                                background: p.geographical_status === 'VERIFIED' ? 'rgba(0,255,157,0.15)' : 'rgba(255,145,0,0.15)',
+                                color: p.geographical_status === 'VERIFIED' ? '#00ff9d' : '#ff9100',
+                                border: `1px solid ${p.geographical_status === 'VERIFIED' ? '#00ff9d' : '#ff9100'}`
+                              }}>
+                                GEO: {p.geographical_status}
+                              </span>
+                            )}
                           </div>
                           <div style={{
                             background: badge.bg, border: `1px solid ${badge.border}`,
@@ -448,12 +496,55 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
                         )}
 
                         {reviewReq && (
-                          <div style={{
-                            background: 'rgba(255,145,0,0.12)', border: '1px solid rgba(255,145,0,0.35)',
-                            borderRadius: 10, padding: '10px 16px', color: '#ff9100',
-                            fontSize: 12, fontWeight: 700
-                          }}>
-                            ⚠️ Geographic Review Required
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                            <div style={{
+                              background: 'rgba(255,145,0,0.15)', border: '1px solid rgba(255,145,0,0.4)',
+                              borderRadius: 8, padding: '6px 10px', color: '#ff9100',
+                              fontSize: 11, fontWeight: 800
+                            }}>
+                              ⚠️ Review Required
+                            </div>
+                            <button
+                              id={`approve-geo-btn-${p.id}`}
+                              onClick={() => { setActionPetition(p); setActionType('approve-geography'); setAdminComment('Geographical hierarchy and sovereign Indian coordinates verified by administrator.'); }}
+                              style={{
+                                background: 'rgba(0,255,157,0.15)', border: '1px solid rgba(0,255,157,0.5)',
+                                borderRadius: 8, padding: '8px 14px', color: '#00ff9d',
+                                fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 12, cursor: 'pointer',
+                                transition: 'all 0.2s', boxShadow: '0 0 10px rgba(0,255,157,0.15)'
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.background = 'rgba(0,255,157,0.25)'}
+                              onMouseLeave={e => e.currentTarget.style.background = 'rgba(0,255,157,0.15)'}
+                            >
+                              ✓ Approve Geography
+                            </button>
+                            <button
+                              id={`request-correction-btn-${p.id}`}
+                              onClick={() => { setActionPetition(p); setActionType('request-correction'); setAdminComment(''); }}
+                              style={{
+                                background: 'rgba(255,140,0,0.15)', border: '1px solid rgba(255,140,0,0.5)',
+                                borderRadius: 8, padding: '8px 14px', color: '#ffa726',
+                                fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 12, cursor: 'pointer',
+                                transition: 'all 0.2s'
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,140,0,0.25)'}
+                              onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,140,0,0.15)'}
+                            >
+                              💬 Request Correction
+                            </button>
+                            <button
+                              id={`reject-geo-btn-${p.id}`}
+                              onClick={() => { setActionPetition(p); setActionType('reject'); setAdminComment(''); }}
+                              style={{
+                                background: 'rgba(255,59,107,0.1)', border: '1px solid rgba(255,59,107,0.3)',
+                                borderRadius: 8, padding: '8px 12px', color: '#ff6b8a',
+                                fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 12, cursor: 'pointer'
+                              }}
+                              onMouseEnter={e => e.currentTarget.style.background = 'rgba(255,59,107,0.2)'}
+                              onMouseLeave={e => e.currentTarget.style.background = 'rgba(255,59,107,0.1)'}
+                            >
+                              ❌ Reject
+                            </button>
                           </div>
                         )}
 
@@ -590,26 +681,43 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
           display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20
         }}>
           <div style={{
-            background: 'rgba(8,14,28,0.99)', border: `1px solid ${actionType === 'accept' ? 'rgba(0,255,157,0.4)' : 'rgba(255,59,107,0.4)'}`,
+            background: 'rgba(8,14,28,0.99)',
+            border: `1px solid ${actionType === 'accept' || actionType === 'approve-geography' ? 'rgba(0,255,157,0.4)' : actionType === 'request-correction' ? 'rgba(255,145,0,0.4)' : 'rgba(255,59,107,0.4)'}`,
             borderRadius: 20, padding: '32px', maxWidth: 500, width: '100%',
-            boxShadow: `0 0 60px ${actionType === 'accept' ? 'rgba(0,255,100,0.15)' : 'rgba(255,59,107,0.15)'}`
+            boxShadow: `0 0 60px ${actionType === 'accept' || actionType === 'approve-geography' ? 'rgba(0,255,100,0.15)' : actionType === 'request-correction' ? 'rgba(255,145,0,0.15)' : 'rgba(255,59,107,0.15)'}`
           }}>
-            <div style={{ fontWeight: 900, fontSize: 22, color: actionType === 'accept' ? '#00ff9d' : '#ff6b8a', marginBottom: 8 }}>
-              {actionType === 'accept' ? '✅ Accept & Provision City' : '❌ Reject Petition'}
+            <div style={{
+              fontWeight: 900, fontSize: 22,
+              color: actionType === 'accept' || actionType === 'approve-geography' ? '#00ff9d' : actionType === 'request-correction' ? '#ffa726' : '#ff6b8a',
+              marginBottom: 8
+            }}>
+              {actionType === 'accept' ? '✅ Accept & Provision City' :
+               actionType === 'approve-geography' ? '✓ Approve Geographical Review' :
+               actionType === 'request-correction' ? '💬 Request Geographical Correction' :
+               '❌ Reject Petition'}
             </div>
             <div style={{ fontSize: 14, color: 'rgba(180,190,210,0.8)', marginBottom: 20, lineHeight: 1.5 }}>
               {actionType === 'accept'
                 ? `Accepting will initiate the autonomous City Provisioning Pipeline for "${actionPetition.city_name}" (${actionPetition.state}, ${actionPetition.country}). It will resolve the authoritative municipal boundary, ingest the road network, validate containment, and compile the city package.`
+                : actionType === 'approve-geography'
+                ? `Approving geography will verify "${actionPetition.city_name}" (${actionPetition.canonical_place_id || 'India'}) as an official sovereign Indian administrative entity and mark its geographical status as VERIFIED.`
+                : actionType === 'request-correction'
+                ? `Requesting correction will notify ${actionPetition.user_email} to re-check the administrative hierarchy, district, or place name in the Resilio City portal.`
                 : `Rejecting will notify ${actionPetition.user_email} that this petition was not approved.`}
             </div>
 
             <div style={{ marginBottom: 20 }}>
               <label style={{ display: 'block', fontSize: 11, fontWeight: 700, color: 'rgba(180,190,210,0.7)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8 }}>
-                Admin Note (Optional)
+                Admin Note {actionType === 'request-correction' ? '(Required)' : '(Optional)'}
               </label>
               <textarea
                 value={adminComment} onChange={e => setAdminComment(e.target.value)}
-                rows={3} placeholder="Add an administrative resolution comment..."
+                rows={3}
+                placeholder={
+                  actionType === 'request-correction'
+                    ? "Explain what needs correction (e.g. 'Please select the correct district under Maharashtra')..."
+                    : "Add an administrative resolution comment..."
+                }
                 style={{
                   width: '100%', background: 'rgba(10,20,40,0.8)',
                   border: '1px solid rgba(255,140,0,0.25)', borderRadius: 10,
@@ -635,17 +743,24 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
               <button
                 id="confirm-action-btn"
                 onClick={handleAction}
-                disabled={actionLoading}
+                disabled={actionLoading || (actionType === 'request-correction' && !adminComment.trim())}
                 style={{
                   flex: 1, padding: '14px',
-                  background: actionType === 'accept' ? 'rgba(0,255,157,0.15)' : 'rgba(255,59,107,0.15)',
-                  border: `1px solid ${actionType === 'accept' ? 'rgba(0,255,157,0.5)' : 'rgba(255,59,107,0.5)'}`,
-                  borderRadius: 12, color: actionType === 'accept' ? '#00ff9d' : '#ff6b8a',
-                  fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 14, cursor: actionLoading ? 'not-allowed' : 'pointer',
+                  background: actionType === 'accept' || actionType === 'approve-geography' ? 'rgba(0,255,157,0.15)' : actionType === 'request-correction' ? 'rgba(255,140,0,0.15)' : 'rgba(255,59,107,0.15)',
+                  border: `1px solid ${actionType === 'accept' || actionType === 'approve-geography' ? 'rgba(0,255,157,0.5)' : actionType === 'request-correction' ? 'rgba(255,140,0,0.5)' : 'rgba(255,59,107,0.5)'}`,
+                  borderRadius: 12,
+                  color: actionType === 'accept' || actionType === 'approve-geography' ? '#00ff9d' : actionType === 'request-correction' ? '#ffa726' : '#ff6b8a',
+                  fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 14,
+                  cursor: (actionLoading || (actionType === 'request-correction' && !adminComment.trim())) ? 'not-allowed' : 'pointer',
+                  opacity: (actionType === 'request-correction' && !adminComment.trim()) ? 0.6 : 1,
                   transition: 'all 0.2s'
                 }}
               >
-                {actionLoading ? '⏳ Initiating Pipeline...' : actionType === 'accept' ? '✅ Confirm & Provision' : '❌ Confirm Reject'}
+                {actionLoading ? '⏳ Transmitting Action...' :
+                 actionType === 'accept' ? '✅ Confirm & Provision' :
+                 actionType === 'approve-geography' ? '✓ Confirm Approve Geography' :
+                 actionType === 'request-correction' ? '💬 Submit Correction Request' :
+                 '❌ Confirm Reject'}
               </button>
               <button
                 onClick={() => { setActionPetition(null); setActionType(null); setAdminComment(''); setActionMsg(''); }}

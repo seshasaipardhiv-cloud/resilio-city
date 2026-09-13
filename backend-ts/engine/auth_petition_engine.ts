@@ -53,7 +53,8 @@ export type PetitionStatus =
   | 'REVIEW_REQUIRED'
   | 'rejected'
   | 'failed'
-  | 'FAILED';
+  | 'FAILED'
+  | 'NEEDS_CORRECTION';
 
 export interface Petition {
   id: string;
@@ -65,6 +66,11 @@ export interface Petition {
   country: string;
   reason: string;
   status: PetitionStatus;
+  canonical_place_id?: string | undefined;
+  place_type?: ('CITY' | 'MUNICIPALITY' | 'TOWN' | 'VILLAGE' | 'DISTRICT' | 'LOCALITY') | undefined;
+  district?: string | undefined;
+  geographical_status?: ('VERIFIED' | 'VALIDATED_COORDINATES_ONLY' | 'BOUNDARY_NOT_AVAILABLE' | 'REVIEW_REQUIRED' | 'NEEDS_CORRECTION' | 'REJECTED') | undefined;
+  admin_notes?: string | undefined;
   admin_comment?: string | undefined;
   created_at: string;
   resolved_at?: string | undefined;
@@ -258,7 +264,21 @@ export function getTokenFromHeader(authHeader: string | undefined): string | nul
 }
 
 // ── Petition Functions ────────────────────────────────────────────────────────
-export function createPetition(data: { user_name: string; user_email: string; user_phone: string; city_name: string; state: string; country: string; reason: string }): Petition {
+export function createPetition(data: {
+  user_name: string;
+  user_email: string;
+  user_phone: string;
+  city_name: string;
+  state: string;
+  country: string;
+  reason: string;
+  canonical_place_id?: string | undefined;
+  place_type?: ('CITY' | 'MUNICIPALITY' | 'TOWN' | 'VILLAGE' | 'DISTRICT' | 'LOCALITY') | undefined;
+  district?: string | undefined;
+  geographical_status?: ('VERIFIED' | 'VALIDATED_COORDINATES_ONLY' | 'BOUNDARY_NOT_AVAILABLE' | 'REVIEW_REQUIRED' | 'NEEDS_CORRECTION' | 'REJECTED') | undefined;
+  boundary_source?: string | undefined;
+  admin_notes?: string | undefined;
+}): Petition {
   const petitions = readPetitions();
   const id = `petition_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
   const petition: Petition = {
@@ -399,4 +419,46 @@ export async function rejectPetition(id: string, adminComment?: string): Promise
 
   console.log(`[Admin] Petition REJECTED for city: ${petition.city_name}`);
   return { success: true, message: 'Petition rejected and user notified' };
+}
+
+export async function approvePetitionGeography(id: string, adminComment?: string): Promise<{ success: boolean; message: string; petition?: Petition }> {
+  const petitions = readPetitions();
+  const idx = petitions.findIndex(p => p.id === id);
+  if (idx === -1) return { success: false, message: 'Petition not found' };
+
+  const petition = petitions[idx]!;
+  petition.geographical_status = 'VERIFIED';
+  if (adminComment !== undefined) {
+    petition.admin_comment = adminComment;
+    petition.admin_notes = adminComment;
+  }
+  petitions[idx] = petition;
+  writePetitions(petitions);
+
+  console.log(`[Admin] Geography APPROVED for petition: ${petition.id} (${petition.city_name}). Status set to VERIFIED.`);
+  return { success: true, message: `Geographical review approved for ${petition.city_name}.`, petition };
+}
+
+export async function requestPetitionCorrection(id: string, adminComment: string): Promise<{ success: boolean; message: string; petition?: Petition }> {
+  const petitions = readPetitions();
+  const idx = petitions.findIndex(p => p.id === id);
+  if (idx === -1) return { success: false, message: 'Petition not found' };
+
+  const petition = petitions[idx]!;
+  petition.geographical_status = 'NEEDS_CORRECTION';
+  petition.status = 'NEEDS_CORRECTION';
+  petition.admin_comment = adminComment;
+  petition.admin_notes = adminComment;
+  petitions[idx] = petition;
+  writePetitions(petitions);
+
+  // Send notification email to user
+  await sendEmail(
+    petition.user_email,
+    `Action Required: Geographical Correction Needed for ${petition.city_name} - Resilio City`,
+    `<p>Dear ${petition.user_name},</p><p>Our administrators reviewed your petition for <strong>${petition.city_name}</strong> and requested a correction:</p><blockquote>${adminComment}</blockquote><p>Please update your petition location details via the Resilio City portal.</p>`
+  );
+
+  console.log(`[Admin] Correction REQUESTED for petition: ${petition.id} (${petition.city_name}).`);
+  return { success: true, message: `Correction requested for ${petition.city_name}.`, petition };
 }

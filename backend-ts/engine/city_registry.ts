@@ -10,6 +10,7 @@ const __dirname = path.dirname(__filename);
 
 import { CityCoverageStatus } from './geospatial_providers.js';
 import { CityPackageService } from './canonical_city_package.js';
+import { IndiaLocationService } from './india_location_service.js';
 
 export type BoundarySourceType =
   | 'OFFICIAL_GOVERNMENT_SURVEY'
@@ -51,6 +52,7 @@ export interface CityRegistryEntry {
   theme?: string;
   emoji?: string;
   subtitle?: string;
+  canonical_place_id?: string | undefined;
 }
 
 export class CityRegistry {
@@ -286,6 +288,7 @@ export class CityRegistry {
         theme: curated.theme || '#4fc3f7',
         emoji: curated.emoji || '🏙️',
         subtitle: curated.subtitle || `${muni.state || 'India'} Municipal Grid`,
+        canonical_place_id: IndiaLocationService.resolveCanonicalPlaceId(id),
       };
 
       CityRegistry.registry.set(id, entry);
@@ -343,7 +346,8 @@ export class CityRegistry {
           validation_notes: `Universal city package loaded for ${pkg.official_name}. Area: ${pkg.boundary_area} km², Roads: ${pkg.road_feature_count}.`,
           theme: pkg.theme || '#00d4ff',
           emoji: pkg.emoji || '🏙️',
-          subtitle: pkg.subtitle || `${pkg.state || 'India'} Municipal Grid`
+          subtitle: pkg.subtitle || `${pkg.state || 'India'} Municipal Grid`,
+          canonical_place_id: IndiaLocationService.resolveCanonicalPlaceId(pkg.city_id)
         };
         CityRegistry.registry.set(pkg.city_id, newEntry);
         return newEntry;
@@ -352,6 +356,19 @@ export class CityRegistry {
       // ignore
     }
 
+    return null;
+  }
+
+  public static getCityByCanonicalPlaceId(canonicalPlaceId: string): CityRegistryEntry | null {
+    CityRegistry.initializeRegistry();
+    const cleanId = String(canonicalPlaceId || '').trim().toUpperCase();
+    for (const entry of CityRegistry.registry.values()) {
+      if (entry.canonical_place_id && entry.canonical_place_id.toUpperCase() === cleanId) {
+        return entry;
+      }
+    }
+    const simId = IndiaLocationService.getSimulationCityId(cleanId);
+    if (simId) return CityRegistry.getCity(simId);
     return null;
   }
 

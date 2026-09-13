@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import IndianLocationSelector, { type SelectedPlace } from '../components/IndianLocationSelector';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -12,9 +13,7 @@ export default function PetitionPage({ onBack, prefilledFromUser }: Props) {
   const [name, setName] = useState(prefilledFromUser?.name || '');
   const [email, setEmail] = useState(prefilledFromUser?.email || '');
   const [phone, setPhone] = useState(prefilledFromUser?.phone || '');
-  const [cityName, setCityName] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [country, setCountry] = useState('India');
+  const [selectedPlace, setSelectedPlace] = useState<SelectedPlace | null>(null);
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -23,11 +22,25 @@ export default function PetitionPage({ onBack, prefilledFromUser }: Props) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!selectedPlace) {
+      setError('Please select a verified Indian city, town, municipality, or village from the structured selector.');
+      return;
+    }
     setError(''); setLoading(true);
     try {
       const { data } = await axios.post(`${API}/petitions`, {
-        user_name: name, user_email: email, user_phone: phone,
-        city_name: cityName, state: stateName, country, reason
+        user_name: name,
+        user_email: email,
+        user_phone: phone,
+        city_name: selectedPlace.place_name,
+        state: selectedPlace.state_name,
+        district: selectedPlace.district_name,
+        country: 'India',
+        canonical_place_id: selectedPlace.canonical_place_id,
+        place_type: selectedPlace.place_type,
+        latitude: selectedPlace.latitude,
+        longitude: selectedPlace.longitude,
+        reason
       });
       if (data.success) {
         setPetitionId(data.petition_id);
@@ -71,7 +84,7 @@ export default function PetitionPage({ onBack, prefilledFromUser }: Props) {
           <div style={{ fontSize: 72, marginBottom: 24 }}>✅</div>
           <div style={{ fontWeight: 900, fontSize: 26, color: '#00ff9d', marginBottom: 12 }}>Petition Submitted!</div>
           <div style={{ fontSize: 15, color: 'rgba(180,220,180,0.8)', lineHeight: 1.6, marginBottom: 24 }}>
-            Your petition for <strong style={{ color: '#ffd700' }}>{cityName}</strong> has been submitted successfully.
+            Your petition for <strong style={{ color: '#ffd700' }}>{selectedPlace?.place_name}</strong> ({selectedPlace?.state_name}) has been submitted successfully.
             Our admin team will review it and notify you at <strong style={{ color: '#ffa040' }}>{email}</strong>.
           </div>
           <div style={{ fontSize: 12, color: 'rgba(150,180,150,0.5)', marginBottom: 32, background: 'rgba(0,255,157,0.05)', border: '1px solid rgba(0,255,157,0.1)', borderRadius: 8, padding: '8px 14px' }}>
@@ -185,37 +198,11 @@ export default function PetitionPage({ onBack, prefilledFromUser }: Props) {
           </div>
 
           {/* Location section */}
-          <div style={{ fontSize: 12, fontWeight: 800, color: 'rgba(255,140,0,0.8)', textTransform: 'uppercase', letterSpacing: 2, paddingBottom: 8, borderBottom: '1px solid rgba(255,140,0,0.1)', marginTop: 4 }}>
-            🗺️ Location Details
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'rgba(0,212,255,0.9)', textTransform: 'uppercase', letterSpacing: 2, paddingBottom: 8, borderBottom: '1px solid rgba(0,212,255,0.2)', marginTop: 4 }}>
+            🗺️ Sovereign Indian Location Selection & Verification
           </div>
 
-          <div>
-            <label style={labelStyle}>City / Village / Town Name *</label>
-            <input type="text" required value={cityName} onChange={e => setCityName(e.target.value)}
-              placeholder="e.g. Warangal, Shimla, Aizawl..." style={inputStyle}
-              onFocus={e => e.target.style.borderColor = 'rgba(255,140,0,0.6)'}
-              onBlur={e => e.target.style.borderColor = 'rgba(255,140,0,0.25)'}
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-            <div>
-              <label style={labelStyle}>State</label>
-              <input type="text" value={stateName} onChange={e => setStateName(e.target.value)}
-                placeholder="e.g. Telangana" style={inputStyle}
-                onFocus={e => e.target.style.borderColor = 'rgba(255,140,0,0.6)'}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,140,0,0.25)'}
-              />
-            </div>
-            <div>
-              <label style={labelStyle}>Country</label>
-              <input type="text" value={country} onChange={e => setCountry(e.target.value)}
-                placeholder="India" style={inputStyle}
-                onFocus={e => e.target.style.borderColor = 'rgba(255,140,0,0.6)'}
-                onBlur={e => e.target.style.borderColor = 'rgba(255,140,0,0.25)'}
-              />
-            </div>
-          </div>
+          <IndianLocationSelector onLocationSelect={setSelectedPlace} />
 
           {/* Reason section */}
           <div style={{ fontSize: 12, fontWeight: 800, color: 'rgba(255,140,0,0.8)', textTransform: 'uppercase', letterSpacing: 2, paddingBottom: 8, borderBottom: '1px solid rgba(255,140,0,0.1)', marginTop: 4 }}>

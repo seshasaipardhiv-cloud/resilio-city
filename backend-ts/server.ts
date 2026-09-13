@@ -16,8 +16,10 @@ import { GeographicIntelligenceEngine } from './engine/geographic_intelligence.j
 import { CascadeSimulationEngine } from './engine/cascade_engine.js';
 import {
   registerUser, loginUser, loginAdmin, verifyToken, getTokenFromHeader,
-  createPetition, getAllPetitions, getPetitionById, getPetitionStatus, acceptPetition, rejectPetition, updatePetitionProvisioning
+  createPetition, getAllPetitions, getPetitionById, getPetitionStatus, acceptPetition, rejectPetition, updatePetitionProvisioning,
+  approvePetitionGeography, requestPetitionCorrection
 } from './engine/auth_petition_engine.js';
+import { IndiaLocationService } from './engine/india_location_service.js';
 import { CityProvisioningPipeline } from './engine/city_provisioning_pipeline.js';
 import { resolveDynamicMunicipality as _resolveDynamic } from './engine/municipal_boundaries.js';
 import { CitySnapshotService } from './engine/city_snapshot_service.js';
@@ -3881,31 +3883,112 @@ app.get('/auth/me', (req: Request, res: Response): void => {
   res.json({ success: true, user: payload });
 });
 
-// ── PETITION ROUTES ──────────────────────────────────────────────────────────
+// ── PETITION ROUTES (STAGE 9.3: INDIA-ONLY LOCATION & VALIDATION) ───────────
 
-// POST /petitions — create a new petition (public, no auth required)
-app.post('/petitions', async (req: Request, res: Response): Promise<void> => {
-  const { user_name, user_email, user_phone, city_name, state, country, reason } = req.body;
+// Handler for creating petition with strict Indian location verification
+const handleCreatePetition = async (req: Request, res: Response): Promise<void> => {
+  const {
+    user_name,
+    user_email,
+    user_phone,
+    city_name,
+    state,
+    district,
+    country,
+    canonical_place_id,
+    place_type,
+    latitude,
+    longitude,
+    reason
+  } = req.body;
+
   if (!user_name || !user_email || !city_name || !reason) {
-    res.status(400).json({ success: false, message: 'Name, email, city name, and reason are required' });
+    res.status(400).json({ success: false, message: 'Name, email, place name, and reason are required' });
     return;
   }
-  const petition = createPetition({ user_name, user_email, user_phone: user_phone || '', city_name, state: state || '', country: country || 'India', reason });
-  console.log(`[Petition] New petition for city '${city_name}' from ${user_name} <${user_email}>`);
-  res.json({ success: true, message: 'Petition submitted successfully', petition_id: petition.id });
-});
 
-// GET /petitions — list all petitions (admin only)
-app.get('/petitions', (req: Request, res: Response): void => {
+  // Strict India Country Check - No arbitrary non-Indian geography permitted
+  const effectiveCountry = String(country || 'India').trim();
+  if (effectiveCountry.toLowerCase() !== 'india' && effectiveCountry.toUpperCase() !== 'IN') {
+    res.status(400).json({
+      success: false,
+      validation_code: 'LOCATION_NOT_IN_INDIA',
+      message: `Geographical Error: Resilio City is strictly sovereign to India. Location '${city_name}' in country '${effectiveCountry}' is outside sovereign boundaries.`
+    });
+    return;
+  }
+
+  // Run automated geographical validation (India BBox, hierarchy, canonical match)
+  const valResult = IndiaLocationService.validateGeography({
+    country: effectiveCountry,
+    state: state || '',
+    district: district || undefined,
+    place_name: city_name,
+    canonical_place_id: canonical_place_id || undefined,
+    latitude: latitude !== undefined ? Number(latitude) : undefined,
+    longitude: longitude !== undefined ? Number(longitude) : undefined
+  });
+
+  if (!valResult.valid) {
+    res.status(400).json({
+      success: false,
+      validation_code: valResult.validation_code,
+      message: valResult.message,
+      validation_details: valResult.details
+    });
+    return;
+  }
+
+  const resolvedPlace = valResult.place;
+  const canonicalId = valResult.canonical_place_id || (resolvedPlace ? resolvedPlace.canonical_place_id : undefined);
+  const resolvedState = resolvedPlace ? resolvedPlace.state_name : (state || 'India');
+  const resolvedDistrict = resolvedPlace ? resolvedPlace.district_name : (district || undefined);
+  const resolvedType = resolvedPlace ? resolvedPlace.place_type : (place_type || 'CITY');
+
+  const petition = createPetition({
+    user_name,
+    user_email,
+    user_phone: user_phone || '',
+    city_name: resolvedPlace ? resolvedPlace.place_name : city_name,
+    state: resolvedState,
+    district: resolvedDistrict,
+    country: 'India',
+    reason,
+    canonical_place_id: canonicalId,
+    place_type: resolvedType,
+    geographical_status: valResult.status,
+    boundary_source: resolvedPlace?.boundary_source || 'PENDING_SURVEY'
+  });
+
+  console.log(`[Petition] New verified petition for place '${petition.city_name}' (${canonicalId}) [${valResult.status}] from ${user_name} <${user_email}>`);
+
+  res.json({
+    success: true,
+    message: 'Petition submitted successfully with verified Indian geography',
+    petition_id: petition.id,
+    canonical_place_id: canonicalId,
+    geographical_status: valResult.status,
+    place_type: resolvedType,
+    validation_report: valResult
+  });
+};
+
+app.post('/petitions', handleCreatePetition);
+app.post('/api/petitions', handleCreatePetition);
+
+// GET /petitions & GET /api/petitions — list all petitions (admin only)
+const handleGetPetitions = (req: Request, res: Response): void => {
   const token = getTokenFromHeader(req.headers.authorization);
   const payload = token ? verifyToken(token) : null;
   if (!payload || payload.role !== 'admin') { res.status(403).json({ success: false, message: 'Admin access required' }); return; }
   const petitions = getAllPetitions();
   res.json({ success: true, petitions, total: petitions.length });
-});
+};
+app.get('/petitions', handleGetPetitions);
+app.get('/api/petitions', handleGetPetitions);
 
 // POST /petitions/:id/accept — admin accept a petition
-app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<void> => {
+const handleAcceptPetition = async (req: Request, res: Response): Promise<void> => {
   const token = getTokenFromHeader(req.headers.authorization);
   const payload = token ? verifyToken(token) : null;
   if (!payload || payload.role !== 'admin') { res.status(403).json({ success: false, message: 'Admin access required' }); return; }
@@ -4001,10 +4084,13 @@ app.post('/petitions/:id/accept', async (req: Request, res: Response): Promise<v
     }
   }
   res.status(result.success ? 200 : 400).json(result);
-});
+};
 
-// GET /petitions/:id/status — get petition status and real-time provisioning progress
-app.get('/petitions/:id/status', (req: Request, res: Response): void => {
+app.post('/petitions/:id/accept', handleAcceptPetition);
+app.post('/api/petitions/:id/accept', handleAcceptPetition);
+
+// GET /petitions/:id/status & /api/petitions/:id/status — get petition status and real-time provisioning progress
+const handleGetPetitionStatus = (req: Request, res: Response): void => {
   const petitionId = String(req.params['id'] || '');
   const petition = getPetitionStatus(petitionId);
   if (!petition) {
@@ -4012,10 +4098,42 @@ app.get('/petitions/:id/status', (req: Request, res: Response): void => {
     return;
   }
   res.json({ success: true, petition });
-});
+};
+app.get('/petitions/:id/status', handleGetPetitionStatus);
+app.get('/api/petitions/:id/status', handleGetPetitionStatus);
+
+// POST /petitions/:id/approve-geography — admin approves geography review
+const handleApproveGeography = async (req: Request, res: Response): Promise<void> => {
+  const token = getTokenFromHeader(req.headers.authorization);
+  const payload = token ? verifyToken(token) : null;
+  if (!payload || payload.role !== 'admin') { res.status(403).json({ success: false, message: 'Admin access required' }); return; }
+  const { admin_comment } = req.body;
+  const petitionId = String(req.params['id'] || '');
+  const result = await approvePetitionGeography(petitionId, admin_comment);
+  res.status(result.success ? 200 : 404).json(result);
+};
+app.post('/petitions/:id/approve-geography', handleApproveGeography);
+app.post('/api/petitions/:id/approve-geography', handleApproveGeography);
+
+// POST /petitions/:id/request-correction — admin requests user to correct geographical info
+const handleRequestCorrection = async (req: Request, res: Response): Promise<void> => {
+  const token = getTokenFromHeader(req.headers.authorization);
+  const payload = token ? verifyToken(token) : null;
+  if (!payload || payload.role !== 'admin') { res.status(403).json({ success: false, message: 'Admin access required' }); return; }
+  const { admin_comment } = req.body;
+  if (!admin_comment) {
+    res.status(400).json({ success: false, message: 'admin_comment is required when requesting correction' });
+    return;
+  }
+  const petitionId = String(req.params['id'] || '');
+  const result = await requestPetitionCorrection(petitionId, admin_comment);
+  res.status(result.success ? 200 : 404).json(result);
+};
+app.post('/petitions/:id/request-correction', handleRequestCorrection);
+app.post('/api/petitions/:id/request-correction', handleRequestCorrection);
 
 // POST /petitions/:id/reject — admin reject a petition
-app.post('/petitions/:id/reject', async (req: Request, res: Response): Promise<void> => {
+const handleRejectPetition = async (req: Request, res: Response): Promise<void> => {
   const token = getTokenFromHeader(req.headers.authorization);
   const payload = token ? verifyToken(token) : null;
   if (!payload || payload.role !== 'admin') { res.status(403).json({ success: false, message: 'Admin access required' }); return; }
@@ -4023,16 +4141,92 @@ app.post('/petitions/:id/reject', async (req: Request, res: Response): Promise<v
   const petitionId = String(req.params['id'] || '');
   const result = await rejectPetition(petitionId, admin_comment);
   res.status(result.success ? 200 : 404).json(result);
-});
+};
+app.post('/petitions/:id/reject', handleRejectPetition);
+app.post('/api/petitions/:id/reject', handleRejectPetition);
 
 // GET /petitions/my — get user's own petitions
-app.get('/petitions/my', (req: Request, res: Response): void => {
+const handleGetMyPetitions = (req: Request, res: Response): void => {
   const token = getTokenFromHeader(req.headers.authorization);
   const payload = token ? verifyToken(token) : null;
   if (!payload) { res.status(401).json({ success: false, message: 'Authentication required' }); return; }
   const petitions = getAllPetitions().filter(p => p.user_email === payload.email);
   res.json({ success: true, petitions });
-});
+};
+app.get('/petitions/my', handleGetMyPetitions);
+app.get('/api/petitions/my', handleGetMyPetitions);
+
+// ── STAGE 9.3: INDIA-ONLY LOCATION & AUTOMATED GEOGRAPHICAL VALIDATION APIS ──
+
+// GET /api/india/states — 36 States & Union Territories (ISO 3166-2:IN)
+const handleGetStates = (_req: Request, res: Response): void => {
+  const states = IndiaLocationService.getStates();
+  res.json({ success: true, country: 'India', country_code: 'IN', states, total: states.length });
+};
+app.get('/api/india/states', handleGetStates);
+app.get('/india/states', handleGetStates);
+
+// GET /api/india/districts?state=... — Districts filtered by State
+const handleGetDistricts = (req: Request, res: Response): void => {
+  const state = String(req.query['state'] || req.query['state_code'] || '');
+  const districts = IndiaLocationService.getDistricts(state || undefined);
+  res.json({ success: true, state_filter: state || 'ALL', districts, total: districts.length });
+};
+app.get('/api/india/districts', handleGetDistricts);
+app.get('/india/districts', handleGetDistricts);
+
+// GET /api/india/places?state=...&district=...&type=... — Places filtered by State/District/Type
+const handleGetPlaces = (req: Request, res: Response): void => {
+  const state = req.query['state'] ? String(req.query['state']) : undefined;
+  const district = req.query['district'] ? String(req.query['district']) : undefined;
+  const type = req.query['type'] ? (String(req.query['type']).toUpperCase() as any) : undefined;
+  const places = IndiaLocationService.getPlaces({ state, district, type });
+  res.json({ success: true, places, total: places.length });
+};
+app.get('/api/india/places', handleGetPlaces);
+app.get('/india/places', handleGetPlaces);
+
+// GET /api/india/locations/search?q=...&state=...&district=...&limit=... — Ranked Autocomplete Search
+const handleSearchLocations = (req: Request, res: Response): void => {
+  const q = String(req.query['q'] || '');
+  const state = req.query['state'] ? String(req.query['state']) : undefined;
+  const district = req.query['district'] ? String(req.query['district']) : undefined;
+  const limit = req.query['limit'] ? Number(req.query['limit']) : 25;
+  const results = IndiaLocationService.searchPlaces(q, { state, district, limit });
+  res.json({ success: true, query: q, results, total: results.length });
+};
+app.get('/api/india/locations/search', handleSearchLocations);
+app.get('/india/locations/search', handleSearchLocations);
+
+// GET /api/india/locations/:placeId — Single Place Details by Canonical ID or Slug
+const handleGetLocationById = (req: Request, res: Response): void => {
+  const placeId = String(req.params['placeId'] || '');
+  const place = IndiaLocationService.getPlaceById(placeId);
+  if (!place) {
+    res.status(404).json({ success: false, message: `Place not found with ID '${placeId}'` });
+    return;
+  }
+  res.json({ success: true, place });
+};
+app.get('/api/india/locations/:placeId', handleGetLocationById);
+app.get('/india/locations/:placeId', handleGetLocationById);
+
+// POST /api/india/validate — Automated Geographical Validation
+const handleValidateLocation = (req: Request, res: Response): void => {
+  const { country, state, district, place_name, canonical_place_id, latitude, longitude } = req.body;
+  const valResult = IndiaLocationService.validateGeography({
+    country: country || 'India',
+    state: state || '',
+    district: district || undefined,
+    place_name: place_name || '',
+    canonical_place_id: canonical_place_id || undefined,
+    latitude: latitude !== undefined ? Number(latitude) : undefined,
+    longitude: longitude !== undefined ? Number(longitude) : undefined
+  });
+  res.status(valResult.valid ? 200 : 400).json(valResult);
+};
+app.post('/api/india/validate', handleValidateLocation);
+app.post('/india/validate', handleValidateLocation);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;

@@ -43,6 +43,12 @@ export default function App() {
 
     const handleLocationChange = () => {
       const params = new URLSearchParams(window.location.search);
+      const pageParam = params.get('page');
+      if (pageParam === 'petition') {
+        setPage('petition');
+      } else if (pageParam === 'admin') {
+        setPage('admin');
+      }
       const cityParam = params.get('city');
       if (cityParam) {
         const cleanName = cityParam.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
@@ -154,12 +160,21 @@ export default function App() {
     );
   }
 
-  if (page === 'admin' && auth?.role === 'admin') {
+  if (page === 'admin') {
+    const adminToken = (auth?.role === 'admin' ? auth.token : '') || localStorage.getItem('resilio_admin_token') || '';
+    if (adminToken) {
+      return (
+        <AdminDashboard
+          token={adminToken}
+          onLogout={handleLogout}
+          onGoToCity={handleSelectCity}
+        />
+      );
+    }
     return (
-      <AdminDashboard
-        token={auth.token}
-        onLogout={handleLogout}
-        onGoToCity={handleSelectCity}
+      <AuthPage
+        onSuccess={handleAuthSuccess}
+        onBack={() => setPage('entry')}
       />
     );
   }
