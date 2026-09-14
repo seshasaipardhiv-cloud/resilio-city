@@ -1,0 +1,480 @@
+[
+  {
+    "output_id": "OUT_EQ_PGA",
+    "output_name": "Peak Ground Acceleration (PGA in g)",
+    "hazard_or_domain": "Earthquake",
+    "ui_component": "MapView.tsx (Seismic Layer), RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalEarthquakeModel.computeGMPE_PGA",
+    "input_parameters": [
+      "scenario.magnitude (or normalizedIntensity slider proxy: Mw = 4.80 + 3.20 * intensity)",
+      "scenario.epicenter (lat, lon, depth_km; default municipal centroid)",
+      "road location (lat, lon)",
+      "vs30 (heuristic proxy craton baseline 540 m/s discounted by river distance)"
+    ],
+    "dataset_name": "Boore-Atkinson (2008) NGA-West1 GMPE (Unspecified fault mechanism subset)",
+    "source_provider": "Literature (Earthquake Spectra 2008)",
+    "source_hash_or_version": "BA08-2008-PGA-T0",
+    "provenance_chain": "MapView (slider) -> /api/simulation/run -> SimulationWorkerPool -> UniversalEarthquakeModel.computeGMPE_PGA -> BA08 closed-form equation",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Joyner-Boore distance approximated as epicentral Haversine distance",
+      "Vs30 is regional craton proxy, not measured borehole/geotechnical survey",
+      "Fault mechanism terms omitted"
+    ]
+  },
+  {
+    "output_id": "OUT_EQ_FAILURE_PROB",
+    "output_name": "Earthquake Road Failure Probability & Closure",
+    "hazard_or_domain": "Earthquake",
+    "ui_component": "RoadModal.tsx, MunicipalResilienceDashboard.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalEarthquakeModel.evaluateRoadExposureAndImpact",
+    "input_parameters": [
+      "PGA (g)",
+      "road highway class",
+      "is_bridge flag",
+      "effective road age (observed or hierarchy estimated 2002-2018)"
+    ],
+    "dataset_name": "HAZUS-MH MR4 Chapter 7 Lifeline Fragility Curves",
+    "source_provider": "FEMA (2003)",
+    "source_hash_or_version": "HAZUS-MH-MR4-CH7",
+    "provenance_chain": "UI -> SimulationWorkerPool -> UniversalEarthquakeModel.evaluateRoadExposureAndImpact -> Lognormal CDF Phi(ln(PGA/theta)/beta)",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Bridge structural details (multi-span vs simple span) unavailable from OSM",
+      "Road construction age defaulted by highway hierarchy"
+    ]
+  },
+  {
+    "output_id": "OUT_FLD_WATER_DEPTH",
+    "output_name": "Flood Inundation Depth (m) & Overland Velocity (m/s)",
+    "hazard_or_domain": "Flood",
+    "ui_component": "MapView.tsx (Flood Layer), RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalFloodModel.evaluateInundationAndRunoff",
+    "input_parameters": [
+      "scenario rainfall (mm)",
+      "node elevation (m)",
+      "soil infiltration rate (mm/hr)",
+      "Manning roughness n (0.035)"
+    ],
+    "dataset_name": "Empirical Rainfall-Runoff & Manning Overland Flow Proxy",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_flood_v2",
+    "provenance_chain": "UI -> SimulationWorkerPool -> UniversalFloodModel.evaluateInundationAndRunoff",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Node elevation is silently defaulted to 210m when missing in simulation_worker_pool.ts:247",
+      "No 2D hydrodynamic solver (HEC-RAS / LISFLOOD); empirical sink accumulation proxy"
+    ]
+  },
+  {
+    "output_id": "OUT_FLD_SPEED_REDUCTION",
+    "output_name": "Flood Speed Multiplier & Navigability State",
+    "hazard_or_domain": "Flood",
+    "ui_component": "RoadModal.tsx, ResilientRoutingEngine.ts",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalFloodModel.computeSpeedMultiplier",
+    "input_parameters": [
+      "water_depth_m",
+      "flow_velocity_ms",
+      "free_flow_speed"
+    ],
+    "dataset_name": "Pregnolato et al. (2017) & Shand (2011) Vehicle Instability",
+    "source_provider": "Natural Hazards and Earth System Sciences",
+    "source_hash_or_version": "DOI:10.5194/nhess-17-1277-2017",
+    "provenance_chain": "UniversalFloodModel -> Pregnolato exponential speed curve -> Shand stability threshold (d*v >= 0.45)",
+    "provenance_status": "FULL",
+    "missing_links": []
+  },
+  {
+    "output_id": "OUT_CYC_WIND_SPEED",
+    "output_name": "Cyclone Wind Velocity (km/h)",
+    "hazard_or_domain": "Cyclone",
+    "ui_component": "MapView.tsx, RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalCycloneModel.evaluateHollandWindProfile",
+    "input_parameters": [
+      "scenario central pressure Pc (hPa)",
+      "ambient pressure Pn (1010 hPa)",
+      "radius to maximum winds Rmax (km)",
+      "distance to cyclone eye (km)"
+    ],
+    "dataset_name": "Holland (1980) Parametric Radial Wind Model",
+    "source_provider": "Monthly Weather Review",
+    "source_hash_or_version": "Holland-1980-Vortex",
+    "provenance_chain": "UI slider -> Scenario parameters -> UniversalCycloneModel.evaluateHollandWindProfile",
+    "provenance_status": "FULL",
+    "missing_links": [
+      "Inputs parameterized by scenario sliders rather than live IMD cyclone radar feeds"
+    ]
+  },
+  {
+    "output_id": "OUT_CYC_STORM_SURGE",
+    "output_name": "Storm Surge Height (m)",
+    "hazard_or_domain": "Cyclone",
+    "ui_component": "RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalCycloneModel.computeStormSurgeAttenuation",
+    "input_parameters": [
+      "coastal distance (km)",
+      "peak surge at coastline (m)",
+      "inland decay length (km)"
+    ],
+    "dataset_name": "Parametric Exponential Inland Surge Decay",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_surge_decay_v1",
+    "provenance_chain": "UniversalCycloneModel -> distance to coast calculation -> exponential decay formula",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Bathymetry and hydrodynamic surge modeling (SLOSH/ADCIRC) are omitted"
+    ]
+  },
+  {
+    "output_id": "OUT_LND_FOS",
+    "output_name": "Landslide Factor of Safety & Susceptibility",
+    "hazard_or_domain": "Landslide",
+    "ui_component": "RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalLandslideModel.PriorScoreBaseline",
+    "input_parameters": [
+      "slope angle (deg)",
+      "relief (m)",
+      "vegetation index (NDVI proxy)"
+    ],
+    "dataset_name": "Linear Weighted Topographic Index",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_lnd_prior_v1",
+    "provenance_chain": "UniversalLandslideModel -> PriorScoreBaseline (0.55*slope + 0.30*relief + 0.15*ndvi)",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "GCN ML model uninstantiated due to lack of >= 100 CSV labels; falls back to linear index"
+    ]
+  },
+  {
+    "output_id": "OUT_LND_DISPLACEMENT",
+    "output_name": "Newmark Permanent Ground Displacement (Dn in cm)",
+    "hazard_or_domain": "Landslide",
+    "ui_component": "RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalLandslideDisplacementModel.computeNewmarkDisplacement",
+    "input_parameters": [
+      "PGA (g)",
+      "critical acceleration ac (g)",
+      "arias intensity Ia (m/s)"
+    ],
+    "dataset_name": "Jibson (2007) Empirical Newmark Regression",
+    "source_provider": "Engineering Geology",
+    "source_hash_or_version": "DOI:10.1016/j.enggeo.2007.01.013",
+    "provenance_chain": "UniversalLandslideDisplacementModel -> Jibson 2007 formula",
+    "provenance_status": "FULL",
+    "missing_links": []
+  },
+  {
+    "output_id": "OUT_WLD_THERMAL_FLUX",
+    "output_name": "Wildfire Radiant Heat Flux (kW/m2) & Arrival Time",
+    "hazard_or_domain": "Wildfire",
+    "ui_component": "RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "UniversalWildfireRoadNetworkEngine.evaluateFireImpact",
+    "input_parameters": [
+      "fuel model type",
+      "distance to flame front (m)",
+      "flame length (m)",
+      "ambient wind speed (m/s)"
+    ],
+    "dataset_name": "Rothermel (1972) Surface Fire & Stefan-Boltzmann Radiation",
+    "source_provider": "USDA Forest Service / Standard Heat Transfer",
+    "source_hash_or_version": "Rothermel-1972-CA-375m",
+    "provenance_chain": "UniversalWildfireRoadNetworkEngine -> 375m CA grid propagation -> point-to-line radiant flux integration",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Fuel moisture and fuel models use fixed INDIAN_CA_WEIGHTS rather than live telemetry"
+    ]
+  },
+  {
+    "output_id": "OUT_HET_SURFACE_TEMP",
+    "output_name": "Pavement Surface Temperature (Tsurf in °C)",
+    "hazard_or_domain": "Heatwave",
+    "ui_component": "RoadModal.tsx, PavementCrossSectionPanel.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "HeatwaveSurrogateModel.predict",
+    "input_parameters": [
+      "air temperature Ta (°C)",
+      "solar irradiance GHI (W/m2)",
+      "surface albedo",
+      "wind speed (m/s)",
+      "tree canopy fraction"
+    ],
+    "dataset_name": "Synthetic PRNG Dataset (labeled as Landsat LST via prng() > 0.3)",
+    "source_provider": "Internal Synthetic Script (generateMultiCityDataset)",
+    "source_hash_or_version": "resilio_heat_surrogate_v1",
+    "provenance_chain": "HeatwaveSurrogateModel.predict -> linear surrogate regression fitted on PRNG synthetic samples",
+    "provenance_status": "MISSING",
+    "missing_links": [
+      "Landsat 8/9 LST observations are fabricated via PRNG in generateMultiCityDataset",
+      "No actual satellite GeoTIFF or atmospheric correction pipeline ingested"
+    ]
+  },
+  {
+    "output_id": "OUT_HET_UTCI",
+    "output_name": "Universal Thermal Climate Index (UTCI in °C)",
+    "hazard_or_domain": "Heatwave",
+    "ui_component": "RoadModal.tsx",
+    "api_endpoint": "/api/simulation/run",
+    "model_function": "HeatwaveSurrogateModel.predict",
+    "input_parameters": [
+      "air temperature Ta (°C)",
+      "mean radiant temperature Tmrt (°C)",
+      "wind speed (m/s)",
+      "relative humidity (%)"
+    ],
+    "dataset_name": "Linear Regression Proxy for ISO 15743",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "utci_linear_proxy_v1",
+    "provenance_chain": "HeatwaveSurrogateModel -> linear formula proxy",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Full Fiala 6th-order polynomial omitted in favor of 4-term linear approximation"
+    ]
+  },
+  {
+    "output_id": "OUT_ROA_RCI",
+    "output_name": "Road Condition Index (0-100)",
+    "hazard_or_domain": "Road Condition",
+    "ui_component": "MapView.tsx, RoadModal.tsx",
+    "api_endpoint": "/api/roads/:id/condition",
+    "model_function": "RoadConditionIndexEngine.calculateConditionScore",
+    "input_parameters": [
+      "pothole count & area",
+      "cracking severity",
+      "rutting severity",
+      "roughness IRI"
+    ],
+    "dataset_name": "Deductive Condition Index Engine",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "rci_engine_v1",
+    "provenance_chain": "RoadConditionIndexEngine.calculateConditionScore -> deduction from 100",
+    "provenance_status": "MISSING",
+    "missing_links": [
+      "When no field observation exists (>99.9% of roads), RCI is hardcoded to 78, 88, 82, or 85",
+      "Only 4 roads in Hyderabad have observation records; all other cities default to hardcoded constants"
+    ]
+  },
+  {
+    "output_id": "OUT_POT_INVENTORY",
+    "output_name": "Pothole Coordinates & Crater Area",
+    "hazard_or_domain": "Potholes",
+    "ui_component": "MapView.tsx (Potholes 3D Layer)",
+    "api_endpoint": "/api/potholes",
+    "model_function": "RoadObservationProvenance (PRODUCTION_VERIFIED_CATALOG)",
+    "input_parameters": [],
+    "dataset_name": "Hardcoded Demonstration Catalog (4 records in Hyderabad)",
+    "source_provider": "Internal TypeScript Object",
+    "source_hash_or_version": "techno_hyderabad.json",
+    "provenance_chain": "backend-ts/road_observation_provenance.ts -> PRODUCTION_VERIFIED_CATALOG",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Grievance URLs (e.g. grievance.ghmc.gov.in/records/88219) are mock format",
+      "Only 4 records exist; empty for other cities"
+    ]
+  },
+  {
+    "output_id": "OUT_POT_DEPTH",
+    "output_name": "Pothole Measured 3D Depth (mm)",
+    "hazard_or_domain": "Potholes",
+    "ui_component": "PavementCrossSectionPanel.tsx",
+    "api_endpoint": "/api/potholes",
+    "model_function": "RoadObservationProvenance",
+    "input_parameters": [],
+    "dataset_name": "None",
+    "source_provider": "None",
+    "source_hash_or_version": "UNAVAILABLE",
+    "provenance_chain": "Explicitly set to depth_measured_mm: undefined, depth_status: 'UNAVAILABLE'",
+    "provenance_status": "MISSING",
+    "missing_links": [
+      "Depth is never measured in field or camera; completely unavailable"
+    ]
+  },
+  {
+    "output_id": "OUT_PAV_STRATA",
+    "output_name": "Mechanistic-Empirical Cross-Section Strata",
+    "hazard_or_domain": "Pavement Engineering",
+    "ui_component": "PavementCrossSectionPanel.tsx",
+    "api_endpoint": "/api/roads/:id/layer-model",
+    "model_function": "PavementDamageMechanics.buildLayerModel",
+    "input_parameters": [
+      "road highway class",
+      "surface observation defect strings",
+      "disaster impact state"
+    ],
+    "dataset_name": "IRC:37-2018 Standard Archetypes",
+    "source_provider": "Indian Roads Congress",
+    "source_hash_or_version": "IRC:37-2018",
+    "provenance_chain": "PavementDamageMechanics.buildLayerModel -> static IRC layer names (BC, DBM, GSB, Subgrade)",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Layer thicknesses are omitted as unknown",
+      "Sub-surface distress is qualitatively inferred from surface cracking strings, not structural strain analysis"
+    ]
+  },
+  {
+    "output_id": "OUT_EMG_DISTANCE",
+    "output_name": "Emergency Route Distance (km)",
+    "hazard_or_domain": "Emergency Routing",
+    "ui_component": "EmergencyRoutingPanel.tsx",
+    "api_endpoint": "/api/emergency/resilient-routes",
+    "model_function": "ResilioFallbackRouteProvider.getRoute",
+    "input_parameters": [
+      "origin road coordinates",
+      "destination facility coordinates"
+    ],
+    "dataset_name": "Haversine Euclidean Chord with 1.28 Detour Multiplier",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_fallback_route_v1",
+    "provenance_chain": "ResilioFallbackRouteProvider -> Haversine * 1.28",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "In fallback mode, does not traverse OSM road graph edges; uses straight-line chord * 1.28",
+      "Polyline geometry is omitted"
+    ]
+  },
+  {
+    "output_id": "OUT_EMG_ETA",
+    "output_name": "Emergency Dispatch ETA (Minutes/Seconds)",
+    "hazard_or_domain": "Emergency Routing",
+    "ui_component": "EmergencyRoutingPanel.tsx",
+    "api_endpoint": "/api/emergency/resilient-routes",
+    "model_function": "ResilioFallbackRouteProvider.getRoute",
+    "input_parameters": [
+      "urban route km",
+      "facility speed_kmh",
+      "green_channel_ready flag",
+      "congestion factor"
+    ],
+    "dataset_name": "Static Speed Heuristic + 75s Buffer",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_eta_heuristic_v1",
+    "provenance_chain": "urbanRouteKm / effectiveSpeed * 3600 + 75 seconds",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Does not ingest real-time traffic speeds in fallback mode; uses static facility speed (35-75 km/h)"
+    ]
+  },
+  {
+    "output_id": "OUT_EMG_FACILITIES",
+    "output_name": "Hospital Bed Capacities, Ambulances, Ratings",
+    "hazard_or_domain": "Emergency Routing",
+    "ui_component": "EmergencyRoutingPanel.tsx",
+    "api_endpoint": "/api/emergency/facilities",
+    "model_function": "GOOGLE_MAPS_EMERGENCY_REGISTRY",
+    "input_parameters": [
+      "city_id"
+    ],
+    "dataset_name": "Static In-Memory TypeScript Facility Dictionary",
+    "source_provider": "Manual Curation",
+    "source_hash_or_version": "emergency_intelligence.ts",
+    "provenance_chain": "GOOGLE_MAPS_EMERGENCY_REGISTRY lookup by city_id",
+    "provenance_status": "PARTIAL",
+    "missing_links": [
+      "Ambulances (e.g. 16), beds (750), ratings ('4.7 ⭐') are hardcoded strings, not live CAD dispatch feeds",
+      "Missing cities fallback to generic defaults (8 ambulances, 150 beds)"
+    ]
+  },
+  {
+    "output_id": "OUT_BDG_REPAIR_COST",
+    "output_name": "Road Segment Repair Cost (INR)",
+    "hazard_or_domain": "Budget Recommendation",
+    "ui_component": "MunicipalResilienceDashboard.tsx",
+    "api_endpoint": "/api/budget/recommendations",
+    "model_function": "BudgetRecommendationEngine.evaluateAllCorridors",
+    "input_parameters": [
+      "highway class"
+    ],
+    "dataset_name": "Flat Base Cost Heuristic (₹75,000 * multiplier)",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "resilio_budget_v1",
+    "provenance_chain": "DEFAULT_BASE_REPAIR_COST_INR (75,000) * costMultiplier (0.75 - 2.0)",
+    "provenance_status": "MISSING",
+    "missing_links": [
+      "Cost does not vary with segment length in meters, road width, or treatment type (patching vs reconstruction)",
+      "Not connected to official CPWD / state PWD Schedule of Rates (SOR)"
+    ]
+  },
+  {
+    "output_id": "OUT_BDG_OPTIMAL_KNEE",
+    "output_name": "Diminishing Returns Knee Point (₹ Crore)",
+    "hazard_or_domain": "Budget Recommendation",
+    "ui_component": "MunicipalResilienceDashboard.tsx",
+    "api_endpoint": "/api/budget/recommendations",
+    "model_function": "BudgetRecommendationEngine.computeBudgetFrontier",
+    "input_parameters": [
+      "evaluated corridor priority scores",
+      "repair costs"
+    ],
+    "dataset_name": "Marginal Risk Drop Derivative Solver",
+    "source_provider": "Internal Algorithm",
+    "source_hash_or_version": "resilio_knee_solver_v1",
+    "provenance_chain": "BudgetRecommendationEngine.computeBudgetFrontier -> inflection detection (drop1 > 0.05, drop2 <= 0.02)",
+    "provenance_status": "FULL",
+    "missing_links": []
+  },
+  {
+    "output_id": "OUT_MLH_JOINT_PF",
+    "output_name": "Multi-Hazard Joint Failure Probability",
+    "hazard_or_domain": "Multi-Hazard",
+    "ui_component": "MultiHazardAnalysisPanel.tsx",
+    "api_endpoint": "/api/multi-hazard/analyze",
+    "model_function": "MultiHazardEngine.runMultiHazardAnalysis",
+    "input_parameters": [
+      "individual scenario failure probabilities (Pf_i)"
+    ],
+    "dataset_name": "Conditional Independence Product Union",
+    "source_provider": "Probability Theory",
+    "source_hash_or_version": "P_joint = 1 - prod(1 - Pf_i)",
+    "provenance_chain": "MultiHazardEngine.runMultiHazardAnalysis -> independent survival product",
+    "provenance_status": "FULL",
+    "missing_links": [
+      "Cascading / correlated physical disaster triggers omitted"
+    ]
+  },
+  {
+    "output_id": "OUT_MLH_CCI",
+    "output_name": "Composite Criticality Index (CCI)",
+    "hazard_or_domain": "Multi-Hazard",
+    "ui_component": "MultiHazardAnalysisPanel.tsx",
+    "api_endpoint": "/api/multi-hazard/analyze",
+    "model_function": "MultiHazardEngine.runMultiHazardAnalysis",
+    "input_parameters": [
+      "hazard coverage ratio",
+      "network consequence score",
+      "emergency significance score"
+    ],
+    "dataset_name": "Linear Weighted Multi-Hazard Scoring",
+    "source_provider": "Internal Engineering Heuristic",
+    "source_hash_or_version": "CCI = 0.40*cov + 0.30*net + 0.30*emg",
+    "provenance_chain": "MultiHazardEngine -> CCI linear combination",
+    "provenance_status": "FULL",
+    "missing_links": []
+  },
+  {
+    "output_id": "OUT_GEO_LGD_PLACES",
+    "output_name": "Administrative Boundaries & Gazetteers",
+    "hazard_or_domain": "Geographic Intelligence",
+    "ui_component": "IndianLocationSelector.tsx, AdminDashboard.tsx",
+    "api_endpoint": "/api/india/places/search",
+    "model_function": "IndiaPlaceIngestionEngine.queryPlaces",
+    "input_parameters": [
+      "search query text",
+      "state_code",
+      "district_code"
+    ],
+    "dataset_name": "Local Government Directory (LGD) State, District, Subdistrict, Village CSVs",
+    "source_provider": "Ministry of Panchayati Raj, Government of India",
+    "source_hash_or_version": "backend-ts/data/source_lgd/ (LGD-2024)",
+    "provenance_chain": "IndiaPlaceIngestionEngine -> backend-ts/data/india_gazetteer.db SQLite FTS5 -> LGD CSVs",
+    "provenance_status": "FULL",
+    "missing_links": []
+  }
+]
