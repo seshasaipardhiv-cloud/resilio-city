@@ -8,4 +8,5 @@ build/
 .env
 .cache/
 osm_municipal_cache/
-data/
+data/*
+!data/calibration/

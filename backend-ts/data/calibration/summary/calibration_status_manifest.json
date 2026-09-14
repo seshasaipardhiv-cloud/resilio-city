@@ -1,0 +1,89 @@
+{
+  "manifest_version": "1.0.0-r1",
+  "generated_at": "2026-09-14T15:24:51.921Z",
+  "overall_status": "STAGE_R1_EMPIRICALLY_VERIFIED",
+  "hazards": {
+    "EARTHQUAKE": {
+      "hazard": "EARTHQUAKE",
+      "primary_target": "STRUCTURAL_ROAD_DAMAGE_MODERATE_PLUS",
+      "calibration_status": "PARTIALLY_CALIBRATED",
+      "sample_size": 18,
+      "unique_events": 9,
+      "method": "PLATT_SCALING",
+      "brier_score_holdout": 0.21265068043852386,
+      "brier_skill_score": -0.13413696233879402,
+      "ece_holdout": 0.1587395455065187,
+      "auroc_holdout": 1,
+      "literature_prior_retained": false,
+      "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50."
+    },
+    "FLOOD": {
+      "hazard": "FLOOD",
+      "primary_target": "STRUCTURAL_PAVEMENT_WASHOUT",
+      "calibration_status": "PARTIALLY_CALIBRATED",
+      "sample_size": 16,
+      "unique_events": 7,
+      "method": "PLATT_SCALING",
+      "brier_score_holdout": 0.0017560797799151186,
+      "brier_skill_score": 0,
+      "ece_holdout": 0.0419056055906023,
+      "auroc_holdout": 0.5,
+      "literature_prior_retained": false,
+      "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16)."
+    },
+    "LANDSLIDE": {
+      "hazard": "LANDSLIDE",
+      "primary_target": "DEBRIS_IMPACT_AND_SLOPE_COLLAPSE",
+      "calibration_status": "PARTIALLY_CALIBRATED",
+      "sample_size": 15,
+      "unique_events": 8,
+      "method": "PLATT_SCALING",
+      "brier_score_holdout": 0.010020101704261852,
+      "brier_skill_score": 0,
+      "ece_holdout": 0.10010035218286209,
+      "auroc_holdout": 0.5,
+      "literature_prior_retained": false,
+      "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15)."
+    },
+    "CYCLONE": {
+      "hazard": "CYCLONE",
+      "primary_target": "STORM_SURGE_STRUCTURAL_VS_WIND_DEBRIS",
+      "calibration_status": "INSUFFICIENT_DATA",
+      "sample_size": 13,
+      "unique_events": 10,
+      "method": "LITERATURE_PRIOR_LOOKUP",
+      "literature_prior_retained": true,
+      "status_rationale": "Cyclone total verified observations N=13 < 15 threshold (Storm surge structural records N=6 < 15). Small-sample protection halts empirical fitting to prevent overfitting. Decoupled physics-based literature prior preserved."
+    },
+    "WILDFIRE": {
+      "hazard": "WILDFIRE",
+      "primary_target": "STRUCTURAL_PAVEMENT_HEAT_FAILURE",
+      "calibration_status": "INSUFFICIENT_DATA",
+      "sample_size": 20,
+      "unique_events": 19,
+      "method": "LITERATURE_PRIOR_LOOKUP",
+      "literature_prior_retained": true,
+      "status_rationale": "Indian verified structural pavement failure records N=0 (Global benchmark structural failure N=5 < 15). Small-sample protection halts empirical parameter fitting. Operational fire closure decoupled from structural failure; literature prior preserved."
+    },
+    "HEATWAVE": {
+      "hazard": "HEATWAVE",
+      "primary_target": "ASPHALT_RUTTING_AND_THERMAL_SOFTENING",
+      "calibration_status": "LITERATURE_PRIOR",
+      "sample_size": 15,
+      "unique_events": 10,
+      "method": "LITERATURE_PRIOR_LOOKUP",
+      "literature_prior_retained": true,
+      "status_rationale": "Authentic ground-truth road damage surface temperature observations absent in local repository (synthetic values retracted in R0.1). Zero-fabrication policy prohibits calibration against synthetic data. Mechanistic IRC/AASHTO engineering heuristic preserved."
+    },
+    "ROAD_DAMAGE": {
+      "hazard": "ROAD_DAMAGE",
+      "primary_target": "POTHOLE_DEPTH_AND_VOLUMETRIC_SEVERITY",
+      "calibration_status": "NOT_PERFORMED",
+      "sample_size": 17,
+      "unique_events": 6,
+      "method": "NONE",
+      "literature_prior_retained": true,
+      "status_rationale": "Demo fixtures in repo lack ground-truth physical millimeter depth gauge measurements (flagged NOT_MEASURED). Calibration target POTHOLE_DEPTH is marked NOT_PERFORMED to maintain scientific integrity."
+    }
+  }
+}

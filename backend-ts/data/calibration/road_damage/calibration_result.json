@@ -1,0 +1,18 @@
+{
+  "hazard": "ROAD_DAMAGE",
+  "target": "POTHOLE_DEPTH_AND_VOLUMETRIC_SEVERITY",
+  "calibration_status": "NOT_PERFORMED",
+  "algorithm": "NONE",
+  "sample_size_total": 17,
+  "events_total": 6,
+  "sample_size_train": 0,
+  "sample_size_val": 0,
+  "sample_size_holdout": 0,
+  "events_train": [],
+  "events_val": [],
+  "events_holdout": [],
+  "fit_timestamp": "2026-09-14T15:24:51.921Z",
+  "dataset_version": "v1.0-r1",
+  "dataset_provenance_hash": "sha256-unmeasured-fixtures",
+  "status_rationale": "Demo fixtures in repo lack ground-truth physical millimeter depth gauge measurements (flagged NOT_MEASURED). Calibration target POTHOLE_DEPTH is marked NOT_PERFORMED to maintain scientific integrity."
+}

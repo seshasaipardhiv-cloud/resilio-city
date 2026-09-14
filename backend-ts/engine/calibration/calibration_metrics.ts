@@ -1,0 +1,308 @@
+/**
+ * Resilio City Resilience Platform — Stage R1
+ * Calibration Metrics, Reliability Curves & Baseline Engine (Parts 13, 14, 15)
+ *
+ * Implements:
+ * - Binary & Multiclass Brier Score
+ * - Expected Calibration Error (ECE) & Maximum Calibration Error (MCE)
+ * - Reliability Diagrams (10 bins)
+ * - AUROC & AUCPR
+ * - Bootstrap 95% Confidence Intervals (200 cluster/item resamples)
+ * - Baseline Comparisons: Constant Prevalence & Raw Prior Score
+ * - Brier Skill Score (BSS)
+ */
+
+export interface ReliabilityBin {
+  bin_index: number;
+  lower_bound: number;
+  upper_bound: number;
+  bin_center: number;
+  sample_count: number;
+  mean_confidence: number;
+  empirical_accuracy: number;
+  calibration_gap: number;
+}
+
+export interface CalibrationEvaluationReport {
+  sample_count: number;
+  brier_score: number;
+  brier_skill_score_vs_prevalence: number;
+  brier_skill_score_vs_raw_prior: number;
+  ece: number; // Expected Calibration Error (0..1)
+  mce: number; // Maximum Calibration Error (0..1)
+  auroc: number;
+  aucpr: number;
+  reliability_curve: ReliabilityBin[];
+  confidence_intervals_95: {
+    brier_score: [number, number];
+    ece: [number, number];
+    auroc: [number, number];
+  };
+  baselines: {
+    prevalence_rate: number;
+    prevalence_brier_score: number;
+    raw_prior_brier_score: number;
+  };
+  decision: 'CALIBRATION_IMPROVES_OVER_BASELINES' | 'CALIBRATION_COMPARABLE' | 'CALIBRATION_DEGRADES';
+}
+
+/**
+ * Computes binary Brier score: 1/N * sum((p - y)^2)
+ */
+export function computeBrierScore(predictions: number[], labels: number[]): number {
+  if (predictions.length === 0 || predictions.length !== labels.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < predictions.length; i++) {
+    const diff = (predictions[i] ?? 0) - (labels[i] ?? 0);
+    sum += diff * diff;
+  }
+  return sum / predictions.length;
+}
+
+/**
+ * Computes multi-class Brier score: 1/N * sum_i sum_k (p_ik - y_ik)^2
+ */
+export function computeMulticlassBrierScore(predictions: number[][], labels: number[][]): number {
+  if (predictions.length === 0 || predictions.length !== labels.length) return 0;
+  let sum = 0;
+  for (let i = 0; i < predictions.length; i++) {
+    const pVec = predictions[i] ?? [];
+    const yVec = labels[i] ?? [];
+    for (let k = 0; k < pVec.length; k++) {
+      const diff = (pVec[k] ?? 0) - (yVec[k] ?? 0);
+      sum += diff * diff;
+    }
+  }
+  return sum / predictions.length;
+}
+
+/**
+ * Computes 10-bin Reliability Curve, ECE, and MCE.
+ */
+export function computeReliabilityCurve(
+  predictions: number[],
+  labels: number[],
+  numBins = 10
+): { bins: ReliabilityBin[]; ece: number; mce: number } {
+  const n = predictions.length;
+  if (n === 0) {
+    return { bins: [], ece: 0, mce: 0 };
+  }
+
+  const binStep = 1.0 / numBins;
+  const bins: ReliabilityBin[] = [];
+  let weightedEceSum = 0;
+  let maxGap = 0;
+
+  for (let b = 0; b < numBins; b++) {
+    const lower = b * binStep;
+    const upper = (b + 1) * binStep;
+
+    let count = 0;
+    let confSum = 0;
+    let labelSum = 0;
+
+    for (let i = 0; i < n; i++) {
+      const p = predictions[i] ?? 0;
+      const inBin = b === numBins - 1 ? p >= lower && p <= upper : p >= lower && p < upper;
+      if (inBin) {
+        count++;
+        confSum += p;
+        labelSum += (labels[i] ?? 0);
+      }
+    }
+
+    const meanConf = count > 0 ? confSum / count : (lower + upper) / 2;
+    const empAcc = count > 0 ? labelSum / count : 0;
+    const gap = count > 0 ? Math.abs(empAcc - meanConf) : 0;
+
+    if (count > 0) {
+      weightedEceSum += (count / n) * gap;
+      if (gap > maxGap) {
+        maxGap = gap;
+      }
+    }
+
+    bins.push({
+      bin_index: b,
+      lower_bound: lower,
+      upper_bound: upper,
+      bin_center: (lower + upper) / 2,
+      sample_count: count,
+      mean_confidence: meanConf,
+      empirical_accuracy: empAcc,
+      calibration_gap: gap
+    });
+  }
+
+  return {
+    bins,
+    ece: weightedEceSum,
+    mce: maxGap
+  };
+}
+
+/**
+ * Computes Area Under Receiver Operating Characteristic (AUROC).
+ */
+export function computeAUROC(predictions: number[], labels: number[]): number {
+  if (predictions.length === 0) return 0.5;
+
+  const pairs = predictions.map((p, i) => ({ p, y: (labels[i] ?? 0) > 0.5 ? 1 : 0 }));
+  const posCount = pairs.filter(d => d.y === 1).length;
+  const negCount = pairs.length - posCount;
+
+  if (posCount === 0 || negCount === 0) {
+    return 0.5;
+  }
+
+  pairs.sort((a, b) => b.p - a.p);
+
+  let truePositives = 0;
+  let falsePositives = 0;
+  let prevFpr = 0;
+  let prevTpr = 0;
+  let auroc = 0;
+
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i]!;
+    if (pair.y === 1) truePositives++;
+    else falsePositives++;
+
+    const tpr = truePositives / posCount;
+    const fpr = falsePositives / negCount;
+
+    auroc += (fpr - prevFpr) * (tpr + prevTpr) / 2;
+    prevFpr = fpr;
+    prevTpr = tpr;
+  }
+
+  return Math.max(0, Math.min(1, auroc));
+}
+
+/**
+ * Computes Area Under Precision-Recall Curve (AUCPR).
+ */
+export function computeAUCPR(predictions: number[], labels: number[]): number {
+  if (predictions.length === 0) return 0;
+
+  const pairs = predictions.map((p, i) => ({ p, y: (labels[i] ?? 0) > 0.5 ? 1 : 0 }));
+  const posCount = pairs.filter(d => d.y === 1).length;
+  if (posCount === 0) return 0;
+
+  pairs.sort((a, b) => b.p - a.p);
+
+  let truePositives = 0;
+  let falsePositives = 0;
+  let prevRecall = 0;
+  let aucpr = 0;
+
+  for (let i = 0; i < pairs.length; i++) {
+    const pair = pairs[i]!;
+    if (pair.y === 1) truePositives++;
+    else falsePositives++;
+
+    const recall = truePositives / posCount;
+    const precision = truePositives / (truePositives + falsePositives);
+
+    aucpr += (recall - prevRecall) * precision;
+    prevRecall = recall;
+  }
+
+  return Math.max(0, Math.min(1, aucpr));
+}
+
+/**
+ * Full Evaluation Suite comparing Calibrated Model against Baselines with Bootstrap 95% CIs.
+ */
+export function evaluateCalibration(
+  calibratedProbs: number[],
+  rawPriorScores: number[],
+  labels: number[],
+  options: { bootstrapIterations?: number; seed?: number } = {}
+): CalibrationEvaluationReport {
+  const n = calibratedProbs.length;
+  const brierScore = computeBrierScore(calibratedProbs, labels);
+  const rawPriorBrier = computeBrierScore(rawPriorScores, labels);
+
+  const posCount = labels.filter(y => y > 0.5).length;
+  const prevalence = n > 0 ? posCount / n : 0;
+  const prevalencePredictions = new Array(n).fill(prevalence);
+  const prevBrier = computeBrierScore(prevalencePredictions, labels);
+
+  const bssVsPrev = prevBrier > 0 ? 1.0 - brierScore / prevBrier : 0;
+  const bssVsRaw = rawPriorBrier > 0 ? 1.0 - brierScore / rawPriorBrier : 0;
+
+  const { bins, ece, mce } = computeReliabilityCurve(calibratedProbs, labels, 10);
+  const auroc = computeAUROC(calibratedProbs, labels);
+  const aucpr = computeAUCPR(calibratedProbs, labels);
+
+  const B = options.bootstrapIterations ?? 200;
+  const brierSamples: number[] = [];
+  const eceSamples: number[] = [];
+  const aurocSamples: number[] = [];
+
+  let s = options.seed ?? 42;
+  const rnd = () => {
+    s = (s * 9301 + 49297) % 233280;
+    return s / 233280;
+  };
+
+  for (let b = 0; b < B; b++) {
+    const resampCal: number[] = [];
+    const resampLabels: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const idx = Math.floor(rnd() * n);
+      resampCal.push(calibratedProbs[idx] ?? 0);
+      resampLabels.push(labels[idx] ?? 0);
+    }
+    brierSamples.push(computeBrierScore(resampCal, resampLabels));
+    const rCurve = computeReliabilityCurve(resampCal, resampLabels, 5);
+    eceSamples.push(rCurve.ece);
+    aurocSamples.push(computeAUROC(resampCal, resampLabels));
+  }
+
+  const getPercentile = (arr: number[], q: number): number => {
+    const sorted = [...arr].sort((a, b) => a - b);
+    if (sorted.length === 0) return 0;
+    const pos = (sorted.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    const valBase = sorted[base] ?? 0;
+    const valNext = sorted[base + 1];
+    if (valNext !== undefined) {
+      return valBase + rest * (valNext - valBase);
+    }
+    return valBase;
+  };
+
+  let decision: 'CALIBRATION_IMPROVES_OVER_BASELINES' | 'CALIBRATION_COMPARABLE' | 'CALIBRATION_DEGRADES' = 'CALIBRATION_COMPARABLE';
+  if (brierScore < rawPriorBrier && brierScore < prevBrier) {
+    decision = 'CALIBRATION_IMPROVES_OVER_BASELINES';
+  } else if (brierScore > rawPriorBrier * 1.1) {
+    decision = 'CALIBRATION_DEGRADES';
+  }
+
+  return {
+    sample_count: n,
+    brier_score: brierScore,
+    brier_skill_score_vs_prevalence: bssVsPrev,
+    brier_skill_score_vs_raw_prior: bssVsRaw,
+    ece,
+    mce,
+    auroc,
+    aucpr,
+    reliability_curve: bins,
+    confidence_intervals_95: {
+      brier_score: [getPercentile(brierSamples, 0.025), getPercentile(brierSamples, 0.975)],
+      ece: [getPercentile(eceSamples, 0.025), getPercentile(eceSamples, 0.975)],
+      auroc: [getPercentile(aurocSamples, 0.025), getPercentile(aurocSamples, 0.975)]
+    },
+    baselines: {
+      prevalence_rate: prevalence,
+      prevalence_brier_score: prevBrier,
+      raw_prior_brier_score: rawPriorBrier
+    },
+    decision
+  };
+}

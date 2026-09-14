@@ -62,6 +62,7 @@ import { RoadRiskExplainabilityEngine } from './engine/models/road_risk_explaina
 import { CompoundHazardCoordinator } from './engine/models/compound_event_analysis.js';
 import { RoadTimeSeriesEngine } from './engine/models/road_time_series_engine.js';
 import { EmergencyRouteEngine, EmergencyFacility } from './engine/models/emergency_route_engine.js';
+import { HazardEmpiricalCalibratorEngine } from './engine/calibration/hazard_empirical_calibrator_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -4306,6 +4307,36 @@ const handleValidateLocation = (req: Request, res: Response): void => {
 };
 app.post('/api/india/validate', handleValidateLocation);
 app.post('/india/validate', handleValidateLocation);
+
+// ── Stage R1 Scientific Calibration Status & Endpoints ─────────────────────────
+const handleCalibrationStatus = (_req: Request, res: Response) => {
+  try {
+    const engine = HazardEmpiricalCalibratorEngine.getInstance();
+    res.json(engine.getManifest());
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to retrieve calibration status', detail: err.message });
+  }
+};
+
+app.get('/api/scientific/calibration-status', handleCalibrationStatus);
+app.get('/scientific/calibration-status', handleCalibrationStatus);
+
+const handleHazardCalibration = (req: Request, res: Response) => {
+  try {
+    const hazardParam = String(req.params.hazard || '').toUpperCase();
+    const engine = HazardEmpiricalCalibratorEngine.getInstance();
+    const artifact = engine.getArtifact(hazardParam as any);
+    if (!artifact) {
+      return res.status(404).json({ error: `Hazard '${req.params.hazard}' not found in calibration registry.` });
+    }
+    res.json(artifact);
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to retrieve hazard calibration', detail: err.message });
+  }
+};
+
+app.get('/api/scientific/calibration/:hazard', handleHazardCalibration);
+app.get('/scientific/calibration/:hazard', handleHazardCalibration);
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
