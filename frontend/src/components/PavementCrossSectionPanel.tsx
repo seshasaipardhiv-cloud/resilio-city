@@ -103,7 +103,7 @@ export const PavementCrossSectionPanel: React.FC<Props> = ({
         <div style={{ fontSize: 20, marginBottom: 6 }}>📐</div>
         <div>No engineering cross-section telemetry available for this alignment.</div>
         <div style={{ fontSize: 10, marginTop: 4, color: 'rgba(255,255,255,0.4)' }}>
-          Zero synthetic fabrication: sub-surface strata are only rendered with model provenance.
+          Sub-surface strata are rendered according to standardized IRC:37 engineering profiles when available.
         </div>
       </div>
     );

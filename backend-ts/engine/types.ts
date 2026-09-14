@@ -78,6 +78,11 @@ export interface GraphEdge {
   debris_extent_m?: number | undefined;
   blockage_probability?: number | undefined;
   is_blocked_by_debris?: boolean | undefined;
+  elevation_m?: number | undefined;
+  elevation_status?: 'OBSERVED' | 'DERIVED' | 'IMPUTED' | 'UNKNOWN' | undefined;
+  rci_status?: 'OBSERVED' | 'DERIVED' | 'MODELLED' | 'UNOBSERVED_DEFAULT' | 'UNKNOWN' | undefined;
+  rci_observed?: boolean | undefined;
+  rci_derived?: boolean | undefined;
 }
 
 export interface EnvironmentalTelemetry {

@@ -39,6 +39,8 @@ export type LikelihoodOriginClassification =
 export type HazardCalibrationStatus =
   | 'CALIBRATED'               // >= 15 independent real records with full event holdouts
   | 'PARTIALLY_CALIBRATED'     // Real observations available, but limited event holdouts
+  | 'LITERATURE_PRIOR'         // Literature prior fragility lookup; empirical parameter fitting deferred
+  | 'ENGINEERING_HEURISTIC'    // Engineering heuristic lookup table; empirical parameter fitting deferred
   | 'INSUFFICIENT_REAL_LABELS' // < 15 real records; calibration aborted to protect against overfitting
   | 'INSUFFICIENT_DATA'        // Explicitly defined in Stage 8D for data-deficient hazards
   | 'UNCALIBRATED';

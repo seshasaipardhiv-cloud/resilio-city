@@ -74,9 +74,9 @@ async function runStage7cTests() {
   assert(dataset.total_samples === 2500, 'Dataset contains 2,500 structured samples', `Got ${dataset.total_samples}`);
   const sample1 = dataset.train_samples[0];
   assert(
-    sample1.provenance.surface_temp_source === 'OBSERVED_LANDSAT_LST' ||
+    sample1.provenance.surface_temp_source === 'SYNTHETIC_GENERATED' ||
       sample1.provenance.surface_temp_source === 'SIMULATED_PHYSICS_REFERENCE',
-    'Surface temperature provenance explicitly tracked'
+    'Surface temperature provenance explicitly tracked as SYNTHETIC_GENERATED or SIMULATED_PHYSICS_REFERENCE'
   );
   assert(sample1.provenance.tmrt_source === 'SIMULATED_PHYSICS_REFERENCE', 'Tmrt strictly tagged as SIMULATED_PHYSICS_REFERENCE');
 

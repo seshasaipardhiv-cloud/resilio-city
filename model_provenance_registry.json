@@ -290,11 +290,11 @@
     "input_parameters": [],
     "dataset_name": "None",
     "source_provider": "None",
-    "source_hash_or_version": "UNAVAILABLE",
-    "provenance_chain": "Explicitly set to depth_measured_mm: undefined, depth_status: 'UNAVAILABLE'",
+    "source_hash_or_version": "NOT_MEASURED",
+    "provenance_chain": "Explicitly set to depth_measured_mm: undefined, depth_status: 'NOT_MEASURED'",
     "provenance_status": "MISSING",
     "missing_links": [
-      "Depth is never measured in field or camera; completely unavailable"
+      "Depth is not measured in field or camera (depth_status = NOT_MEASURED); physically unmeasured"
     ]
   },
   {

@@ -25,7 +25,12 @@
       "EROSION",
       "OTHER_VISIBLE_DAMAGE"
     ],
-    "checksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "model_available": false,
+    "weights_available": false,
+    "inference_ready": false,
+    "deployment_status": "MODEL_INTERFACE_ONLY",
+    "checksum_sha256": "UNAVAILABLE (Model binary not present on disk; empty hash e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 retracted)",
+    "status_note": "Model binary unavailable on disk; interface schema only. Inference is not available.",
     "runtime_budget": {
       "max_peak_heap_ram_mb": 38.5,
       "render_free_tier_safe": true,

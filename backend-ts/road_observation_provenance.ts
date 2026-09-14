@@ -45,7 +45,7 @@ export interface RoadObservationProvenanceRecord {
   pothole_count: number;
   pothole_area_sqm?: number | undefined;
   depth_measured_mm?: number | undefined;
-  depth_status: 'MEASURED' | 'UNAVAILABLE';
+  depth_status: 'MEASURED' | 'NOT_MEASURED' | 'UNAVAILABLE';
   confidence: number;
   verification_notes?: string | undefined;
 }
@@ -151,7 +151,7 @@ const PRODUCTION_VERIFIED_CATALOG: Record<string, RoadObservationProvenanceRecor
       pothole_count: 4,
       pothole_area_sqm: 2.8,
       depth_measured_mm: undefined, // Field measurement unavailable
-      depth_status: 'UNAVAILABLE',
+      depth_status: 'NOT_MEASURED',
       confidence: 0.94,
       verification_notes: 'Audited against GHMC municipal grievance database public export.'
     },
@@ -177,7 +177,7 @@ const PRODUCTION_VERIFIED_CATALOG: Record<string, RoadObservationProvenanceRecor
       pothole_count: 7,
       pothole_area_sqm: 5.4,
       depth_measured_mm: undefined, // Field measurement unavailable
-      depth_status: 'UNAVAILABLE',
+      depth_status: 'NOT_MEASURED',
       confidence: 0.96,
       verification_notes: 'Physical field inspection verified with GPS survey log.'
     },
@@ -203,7 +203,7 @@ const PRODUCTION_VERIFIED_CATALOG: Record<string, RoadObservationProvenanceRecor
       pothole_count: 1,
       pothole_area_sqm: 0.5,
       depth_measured_mm: undefined, // Field measurement unavailable
-      depth_status: 'UNAVAILABLE',
+      depth_status: 'NOT_MEASURED',
       confidence: 0.91,
       verification_notes: 'Verified against OSM Planet physical smoothness changeset tags.'
     },
@@ -229,7 +229,7 @@ const PRODUCTION_VERIFIED_CATALOG: Record<string, RoadObservationProvenanceRecor
       pothole_count: 3,
       pothole_area_sqm: 2.1,
       depth_measured_mm: undefined, // Field measurement unavailable
-      depth_status: 'UNAVAILABLE',
+      depth_status: 'NOT_MEASURED',
       confidence: 0.88,
       verification_notes: 'Street-level image classification verified from KartaView sequence archive.'
     }
@@ -281,7 +281,7 @@ export function createTestFixture(data: Partial<RoadObservationProvenanceRecord>
     source_verification_status: 'UNVERIFIED',
     is_test_fixture: true, // MUST BE TRUE
     pothole_count: data.pothole_count ?? 1,
-    depth_status: 'UNAVAILABLE',
+    depth_status: 'NOT_MEASURED',
     confidence: 0.5
   };
   fixture.provenance_hash = computeProvenanceHash(fixture);

@@ -33,6 +33,8 @@ export interface RouteProviderResponse {
   durationSeconds: number;
   staticDurationSeconds: number;
   trafficState: 'NORMAL_TRAFFIC' | 'MODERATE_TRAFFIC' | 'HEAVY_TRAFFIC' | 'Modeled Flow';
+  traffic_mode?: 'LIVE_TRAFFIC' | 'STATIC_OR_MODELED' | undefined;
+  routing_mode?: 'ROAD_NETWORK_ROUTING' | 'GEODESIC_APPROXIMATION' | undefined;
   polyline?: string | undefined;
   decodedCoordinates?: [number, number][] | undefined; // [lat, lon][]
   cachedAt?: string | null | undefined;
@@ -83,6 +85,8 @@ export interface ResilientCandidateRoute {
   is_live: boolean;
   is_cached: boolean;
   is_fallback: boolean;
+  traffic_mode: 'LIVE_TRAFFIC' | 'STATIC_OR_MODELED';
+  routing_mode: 'ROAD_NETWORK_ROUTING' | 'GEODESIC_APPROXIMATION';
   distanceKm: string;
   rawDistanceKm: number;
   estimatedDuration: string;
@@ -244,6 +248,8 @@ export class GoogleLiveRouteProvider implements RouteProvider {
         is_live: true,
         is_cached: false,
         is_fallback: false,
+        traffic_mode: 'LIVE_TRAFFIC',
+        routing_mode: 'ROAD_NETWORK_ROUTING',
         distanceMeters,
         durationSeconds,
         staticDurationSeconds,
@@ -263,14 +269,15 @@ export class GoogleLiveRouteProvider implements RouteProvider {
       });
 
       return result;
-    } catch {
+    } catch (err: any) {
+      console.warn(`[LiveGoogleRoute] API call failed: ${err.message}. Falling back.`);
       return null;
     }
   }
 }
 
 /**
- * 2. Cached Google Routes Provider
+ * 2. Cached Google Route Provider
  */
 export class CachedRouteProvider implements RouteProvider {
   name = 'Google Routes API (Cached)';
@@ -279,14 +286,16 @@ export class CachedRouteProvider implements RouteProvider {
     originLat: number,
     originLon: number,
     destLat: number,
-    destLon: number
+    destLon: number,
+    facility?: GoogleMapsEmergencyFacility | undefined
   ): Promise<RouteProviderResponse | null> {
     const key = getRouteKey(originLat, originLon, destLat, destLon);
     const cached = inMemoryRouteCache.get(key);
+
     if (!cached) return null;
 
-    const now = Date.now();
-    const isGeometryValid = (now - cached.geometryCachedAt) < GEOMETRY_CACHE_TTL_MS;
+    // Check if geometry cache is valid
+    const isGeometryValid = Date.now() - cached.geometryCachedAt < GEOMETRY_CACHE_TTL_MS;
     if (!isGeometryValid) return null;
 
     return {
@@ -330,6 +339,8 @@ export class ResilioFallbackRouteProvider implements RouteProvider {
       is_live: false,
       is_cached: false,
       is_fallback: true,
+      traffic_mode: 'STATIC_OR_MODELED',
+      routing_mode: 'GEODESIC_APPROXIMATION',
       distanceMeters: Math.round(urbanRouteKm * 1000),
       durationSeconds: travelSeconds,
       staticDurationSeconds: Math.round((urbanRouteKm / facility.speed_kmh) * 3600),
@@ -739,6 +750,8 @@ export async function analyzeResilientEmergencyRoutes(params: {
         is_live: routeData.is_live,
         is_cached: routeData.is_cached,
         is_fallback: routeData.is_fallback,
+        traffic_mode: routeData.traffic_mode ?? (routeData.is_live ? 'LIVE_TRAFFIC' : 'STATIC_OR_MODELED'),
+        routing_mode: routeData.routing_mode ?? (routeData.is_fallback ? 'GEODESIC_APPROXIMATION' : 'ROAD_NETWORK_ROUTING'),
         distanceKm: `${urbanKm.toFixed(2)} km`,
         rawDistanceKm: urbanKm,
         estimatedDuration: etaStr,

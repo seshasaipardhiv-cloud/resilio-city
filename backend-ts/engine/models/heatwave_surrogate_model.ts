@@ -66,7 +66,7 @@ export interface TrainingSample {
   features: InputFeatureVector;
   targets: MultiTaskTargetVector;
   provenance: {
-    surface_temp_source: 'OBSERVED_LANDSAT_LST' | 'SIMULATED_PHYSICS_REFERENCE';
+    surface_temp_source: 'SYNTHETIC_GENERATED' | 'SIMULATED_PHYSICS_REFERENCE';
     tmrt_source: 'SIMULATED_PHYSICS_REFERENCE';
     utci_source: 'SIMULATED_PHYSICS_REFERENCE';
     lcz_archetype?: string;
@@ -293,7 +293,7 @@ export class HeatwaveSurrogateModel {
           pavement_thermal_hazard: hazard,
         },
         provenance: {
-          surface_temp_source: prng() > 0.3 ? 'OBSERVED_LANDSAT_LST' : 'SIMULATED_PHYSICS_REFERENCE',
+          surface_temp_source: 'SYNTHETIC_GENERATED',
           tmrt_source: 'SIMULATED_PHYSICS_REFERENCE',
           utci_source: 'SIMULATED_PHYSICS_REFERENCE',
           lcz_archetype: `LCZ_${Math.floor(prng() * 10) + 1}`,

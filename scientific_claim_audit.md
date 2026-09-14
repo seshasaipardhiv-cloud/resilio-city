@@ -1,10 +1,12 @@
-# Scientific Claim Audit & Technical Truth Report — Stage R0
+# Scientific Claim Audit & Technical Truth Report — Stage R0.1 Closure
 
 **System**: Resilio City Resilience Platform  
-**Stage**: R0 — Scientific Claim Freeze & Truth Registry  
-**Audit Status**: COMPLETE TRUTH REGISTRY ESTABLISHED  
+**Stage**: R0.1 — Scientific Truth Registry Closure & Proven False Claim Rectification  
+**R0 SCIENTIFIC FREEZE**: CLOSED  
+**R0.1**: CLOSED  
+**Audit Status**: FULLY RECONCILED & SCIENTIFICALLY FROZEN  
 **Target Repository**: `seshasaipardhiv-cloud/resilio-city` (`a:\hack\hackathon-city-resilience`)  
-**Audit Standard**: Zero-Hype Empirical Verification against Executable Code & Data  
+**Audit Standard**: Zero-Hype Empirical Verification against Executable Code & Data Assets  
 
 ---
 
@@ -339,30 +341,74 @@ Previous stages introduced rich user interfaces, intricate hazard pipelines, 3D 
 
 ---
 
-# Summary Table
+# Summary Table (Deterministically Reconciled from scientific_claim_registry.json)
 
-| Domain | Claims Audited | Proven | Overstated | False | Unverified | Implemented but Unvalidated |
-|:---|---:|---:|---:|---:|---:|---:|
-| **Earthquake Hazard** | 4 | 0 | 1 | 0 | 0 | 3 |
-| **Flood Hazard** | 3 | 1 | 0 | 1 | 0 | 1 |
-| **Cyclone Hazard** | 2 | 0 | 1 | 0 | 0 | 1 |
-| **Landslide Hazard** | 2 | 0 | 1 | 0 | 0 | 1 |
-| **Wildfire Hazard** | 2 | 1 | 0 | 0 | 0 | 1 |
-| **Heatwave Hazard** | 2 | 0 | 1 | 1 | 0 | 0 |
-| **Road Damage Fusion** | 3 | 1 | 1 | 0 | 0 | 1 |
-| **Hazard Calibration** | 2 | 0 | 0 | 1 | 0 | 1 |
-| **Computer Vision (Segmentation)** | 2 | 0 | 0 | 1 | 0 | 1 |
-| **Road Condition & RCI** | 2 | 0 | 0 | 1 | 0 | 1 |
-| **Pothole Pipeline** | 2 | 0 | 0 | 1 | 1 | 0 |
-| **Pavement Mechanics** | 1 | 0 | 1 | 0 | 0 | 0 |
-| **Emergency Routing** | 2 | 0 | 1 | 1 | 0 | 0 |
-| **Budget Recommendation** | 3 | 1 | 1 | 0 | 0 | 1 |
-| **Multi-Hazard Integration** | 2 | 1 | 0 | 0 | 0 | 1 |
-| **Geographic Intelligence** | 1 | 1 | 0 | 0 | 0 | 0 |
-| **Dataset Ingestion** | 2 | 0 | 1 | 1 | 0 | 0 |
-| **Testing & QA** | 1 | 0 | 0 | 1 | 0 | 0 |
-| **Frontend UI Claims** | 4 | 1 | 1 | 2 | 0 | 0 |
-| **TOTAL** | **40** | **9** | **10** | **11** | **1** | **13** |
+| Domain | Claims Audited | Implemented | Partial | Not Implemented | Supported | Overstated | False | Software Verified | Literature Prior |
+|:---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **Earthquake Hazard** | 4 | 1 | 2 | 1 | 0 | 3 | 1 | 3 | 2 |
+| **Flood Hazard** | 3 | 1 | 1 | 1 | 1 | 1 | 1 | 2 | 1 |
+| **Cyclone Hazard** | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 2 | 1 |
+| **Landslide Hazard** | 2 | 1 | 1 | 0 | 1 | 1 | 0 | 2 | 1 |
+| **Wildfire Hazard** | 2 | 2 | 0 | 0 | 2 | 0 | 0 | 1 | 2 |
+| **Heatwave Hazard** | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 1 | 1 |
+| **Road Damage Fusion** | 3 | 2 | 1 | 0 | 2 | 1 | 0 | 3 | 0 |
+| **Hazard Damage Calibrators** | 2 | 1 | 0 | 1 | 1 | 0 | 1 | 1 | 0 |
+| **Road Damage Computer Vision** | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 1 | 0 |
+| **Road Condition & Pavement** | 2 | 1 | 0 | 1 | 1 | 0 | 1 | 1 | 0 |
+| **Pothole Pipeline** | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 0 | 0 |
+| **Pavement Engineering** | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 | 0 |
+| **Emergency Routing** | 2 | 0 | 1 | 1 | 0 | 1 | 1 | 1 | 0 |
+| **Budget Recommendation Engine** | 3 | 2 | 1 | 0 | 2 | 1 | 0 | 3 | 0 |
+| **Multi-Hazard Engine** | 2 | 2 | 0 | 0 | 2 | 0 | 0 | 2 | 0 |
+| **Geographic Intelligence** | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
+| **Dataset Ingestion** | 2 | 0 | 0 | 2 | 0 | 0 | 2 | 0 | 0 |
+| **Testing & QA** | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 |
+| **Frontend UI** | 4 | 1 | 1 | 2 | 1 | 0 | 3 | 2 | 0 |
+| **TOTAL** | **42** | **16** | **13** | **13** | **15** | **13** | **14** | **26** | **8** |
+
+### Separated Status Dimensions Breakdown (Part B & C Closure)
+
+| Dimension | Category | Count | Definition & Implementation Reality |
+|---|---|---:|---|
+| **Implementation Status** | `IMPLEMENTED` | 16 | Full functional code executes the specified mathematical/engineering algorithm |
+| | `PARTIAL` | 13 | Core components execute, but key equations, mechanisms, or inputs are simplified/omitted |
+| | `NOT_IMPLEMENTED` | 13 | Feature is absent on disk (missing binary, mock/constant return, or synthetic placeholder) |
+| **Data Evidence Status** | `SIMULATED` | 26 | Algorithm operates on simulated physical hazard or heuristic state variables |
+| | `SYNTHETIC` | 6 | Data is generated via PRNG or injected hardcoded fallback defaults |
+| | `NOT_AVAILABLE` | 6 | Data required for claim does not exist in local repository |
+| | `TEST_FIXTURE` | 3 | Minimal static sample fixture on disk (e.g. 3-4 demo complaint records) |
+| | `OFFICIAL_SOURCE` | 1 | Genuine official Government of India source data (LGD administrative gazetteer) |
+| **Calibration Status** | `ENGINEERING_HEURISTIC` | 17 | Static engineering lookup thresholds and rules authorially selected |
+| | `NOT_APPLICABLE` | 12 | Calibration is not mathematically relevant to this feature or algorithmic step |
+| | `LITERATURE_PRIOR` | 8 | Literature coefficients and published fragility/attenuation parameters preserved |
+| | `NOT_PERFORMED` | 5 | Empirical parameter fitting was claimed but never executed |
+| **Scientific Validation Status** | `SOFTWARE_VERIFIED` | 26 | Software logic, bounds, and invariants pass automated assertions |
+| | `NOT_EVALUATED` | 12 | No empirical holdout evaluation against external ground truth has occurred |
+| | `INSUFFICIENT_DATA` | 3 | Insufficient sample size or records to evaluate predictive validity |
+| | `NOT_APPLICABLE` | 1 | Administrative reference data (LGD Gazetteer); not a predictive model |
+| **User Claim Status** | `SUPPORTED` | 15 | Claim accurately reflects codebase implementation and data reality |
+| | `FALSE` | 14 | Claim is contradicted by actual repository implementation or data assets |
+| | `OVERSTATED` | 13 | Claim claims greater rigor, fidelity, or autonomy than implementation supports |
+
+### Local Road Condition Disk Records Inventory (Physical Files)
+
+| City Identifier | JSON File Path | Records on Disk | Source Provider | Source Status | Depth Measured |
+|---|---|---:|---|---|---|
+| **techno_hyderabad** | `backend-ts/data/road_conditions/techno_hyderabad.json` | 4 | GHMC Grievance / OSM / KartaView | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **cyber_bangalore** | `backend-ts/data/road_conditions/cyber_bangalore.json` | 3 | BBMP Sahaaya Demo Records | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **nova_delhi** | `backend-ts/data/road_conditions/nova_delhi.json` | 3 | MCD 311 Demo Records | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **coastal_mumbai** | `backend-ts/data/road_conditions/coastal_mumbai.json` | 3 | BMC Disaster Management Demo | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **guntur** | `backend-ts/data/road_conditions/guntur.json` | 2 | AP CRDA / DMA Grievance Export | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **kakinada** | `backend-ts/data/road_conditions/kakinada.json` | 2 | AP DMA Grievance Export | `TEST_FIXTURE` | `NOT_MEASURED` |
+| **ahmedabad** | `backend-ts/data/road_conditions/ahmedabad.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **chandigarh** | `backend-ts/data/road_conditions/chandigarh.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **guwahati** | `backend-ts/data/road_conditions/guwahati.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **madurai** | `backend-ts/data/road_conditions/madurai.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **pune** | `backend-ts/data/road_conditions/pune.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **test_search_city** | `backend-ts/data/road_conditions/test_search_city.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **varanasi** | `backend-ts/data/road_conditions/varanasi.json` | 0 | N/A (Empty array `[]`) | `UNAVAILABLE` | `NOT_MEASURED` |
+| **TOTAL** | **13 Physical Files** | **17** | **6 Municipalities** | **Audited Disk Inventory** | **0 with Depth** |
+
 
 ---
 

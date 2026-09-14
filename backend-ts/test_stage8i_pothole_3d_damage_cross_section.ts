@@ -198,7 +198,7 @@ async function runStage8ITestSuite() {
   );
 
   // Gate 22: UNMEASURED_DEPTH_HONESTY_GUARANTEE
-  const depthHonest = verifiedObs.every(o => o.depth_mm === undefined || o.depth_mm === null || o.depth_status === 'UNAVAILABLE');
+  const depthHonest = verifiedObs.every(o => o.depth_mm === undefined || o.depth_mm === null || o.depth_status === 'UNAVAILABLE' || o.depth_status === 'NOT_MEASURED');
   record(
     22,
     'UNMEASURED_DEPTH_HONESTY_GUARANTEE',

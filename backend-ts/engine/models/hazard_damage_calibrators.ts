@@ -74,11 +74,11 @@ export class HazardDamageCalibrators {
 
     return {
       hazard: 'Earthquake',
-      status: 'CALIBRATED',
+      status: 'LITERATURE_PRIOR',
       sample_size: eqRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: calib,
-      notes: 'Empirically calibrated across real post-earthquake highway observations (Bhuj, Gorkha).'
+      notes: 'Literature prior threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 
@@ -111,11 +111,11 @@ export class HazardDamageCalibrators {
 
     return {
       hazard: 'Flood',
-      status: 'CALIBRATED',
+      status: 'LITERATURE_PRIOR',
       sample_size: fldRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: this.getFloodCalibratedVector(depth, hydraulicPower, scour),
-      notes: 'Full empirical calibration decoupling inundation from structural road breach.'
+      notes: 'Literature prior threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 
@@ -151,16 +151,16 @@ export class HazardDamageCalibrators {
     }
 
     const status: HazardCalibrationStatus = cycRecords.length >= this.MIN_RECORDS_FOR_CALIBRATION
-      ? 'CALIBRATED'
+      ? 'LITERATURE_PRIOR'
       : 'PARTIALLY_CALIBRATED';
 
     return {
       hazard: 'Cyclone',
       status,
       sample_size: cycRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: calib,
-      notes: 'Calibrated with strict wind-debris vs storm-surge hydraulic decoupling.'
+      notes: 'Literature prior threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 
@@ -189,16 +189,16 @@ export class HazardDamageCalibrators {
     }
 
     const status: HazardCalibrationStatus = lsRecords.length >= this.MIN_RECORDS_FOR_CALIBRATION
-      ? 'CALIBRATED'
+      ? 'LITERATURE_PRIOR'
       : 'PARTIALLY_CALIBRATED';
 
     return {
       hazard: 'Landslide',
       status,
       sample_size: lsRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: calib,
-      notes: 'Calibrated against Himalayan landslide debris flow inventories (GSI / Himachal 2023).'
+      notes: 'Literature prior threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 
@@ -254,11 +254,11 @@ export class HazardDamageCalibrators {
 
     return {
       hazard: 'Wildfire',
-      status: 'CALIBRATED',
+      status: 'LITERATURE_PRIOR',
       sample_size: wfRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: { NONE: 0.1, MINOR: 0.3, MODERATE: 0.4, SEVERE: 0.15, CRITICAL: 0.05 },
-      notes: 'Empirically calibrated.'
+      notes: 'Literature prior threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 
@@ -286,16 +286,16 @@ export class HazardDamageCalibrators {
     }
 
     const status: HazardCalibrationStatus = hwRecords.length >= this.MIN_RECORDS_FOR_CALIBRATION
-      ? 'CALIBRATED'
+      ? 'ENGINEERING_HEURISTIC'
       : 'PARTIALLY_CALIBRATED';
 
     return {
       hazard: 'Heatwave',
       status,
       sample_size: hwRecords.length,
-      literature_prior_retained: false,
+      literature_prior_retained: true,
       calibrated_likelihood: calib,
-      notes: 'Empirically calibrated on high-temperature plastic deformation and binder bleeding field records.'
+      notes: 'Engineering heuristic threshold lookup table; empirical parameter fitting deferred.'
     };
   }
 

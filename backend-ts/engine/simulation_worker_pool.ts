@@ -40,6 +40,9 @@ export interface SimulatedEdgeUpdate {
   debris_extent_m?: number | undefined;
   blockage_probability?: number | undefined;
   is_blocked_by_debris?: boolean | undefined;
+  elevation_m?: number | undefined;
+  elevation_status?: ('OBSERVED' | 'DERIVED' | 'IMPUTED' | 'UNKNOWN') | undefined;
+  rci_status?: ('OBSERVED' | 'DERIVED' | 'MODELLED' | 'UNOBSERVED_DEFAULT' | 'UNKNOWN') | undefined;
 }
 
 export interface BatchProcessingResult {
@@ -219,13 +222,23 @@ export class SimulationWorkerPool {
     for (const edge of batchEdges) {
       // If target roads specified and edge not in target set, keep pristine
       if (targetSet && !targetSet.has(edge.id) && !(edge.road_name && targetSet.has(edge.road_name))) {
-        simulatedEdges.push({ ...edge });
+        const u0 = nodes[edge.source];
+        const v0 = nodes[edge.target];
+        const elevStatus0: 'OBSERVED' | 'IMPUTED' = (u0?.elevation_m !== undefined && v0?.elevation_m !== undefined) ? 'OBSERVED' : 'IMPUTED';
+        const rciStatus0: 'OBSERVED' | 'DERIVED' | 'UNOBSERVED_DEFAULT' = edge.rci_observed ? 'OBSERVED' : (edge.rci_derived ? 'DERIVED' : 'UNOBSERVED_DEFAULT');
+        simulatedEdges.push({
+          ...edge,
+          elevation_status: elevStatus0,
+          rci_status: rciStatus0
+        });
         updates.push({
           id: edge.id,
           failure_probability: edge.failure_probability || 0.04,
           damage_type: 'none',
           damage_state: 'none',
           rci: edge.rci || 85,
+          elevation_status: elevStatus0,
+          rci_status: rciStatus0,
           current_speed_kmh: edge.speed_limit_kmh,
           is_affected: false,
           is_closed: false,
@@ -244,9 +257,14 @@ export class SimulationWorkerPool {
       const v = nodes[edge.target];
       const latU = u?.lat ?? (edge.polyline?.[0]?.[1] ?? 0);
       const lonU = u?.lon ?? (edge.polyline?.[0]?.[0] ?? 0);
-      const elevationU = u?.elevation_m !== undefined ? u.elevation_m : 210;
-      const elevationV = v?.elevation_m !== undefined ? v.elevation_m : 210;
+      const hasObservedElevU = typeof u?.elevation_m === 'number';
+      const hasObservedElevV = typeof v?.elevation_m === 'number';
+      const elevationU: number = hasObservedElevU ? (u!.elevation_m as number) : 210;
+      const elevationV: number = hasObservedElevV ? (v!.elevation_m as number) : 210;
       const meanElevation = (elevationU + elevationV) / 2.0;
+      const elevationStatus: 'OBSERVED' | 'IMPUTED' = (hasObservedElevU && hasObservedElevV) ? 'OBSERVED' : 'IMPUTED';
+      const rciStatus: 'OBSERVED' | 'DERIVED' | 'MODELLED' | 'UNOBSERVED_DEFAULT' =
+        edge.rci_observed ? 'OBSERVED' : (edge.rci_derived ? 'DERIVED' : 'UNOBSERVED_DEFAULT');
 
       const riverCheck = DisasterPhysicsEngine.calculateRiverProximityMeters(latU, lonU);
       const isBridge = Boolean(edge.is_bridge || edge.type === 'bridge_deck' || edge.type === 'flyover');
@@ -596,7 +614,10 @@ export class SimulationWorkerPool {
         speed_multiplier: speedMultVal,
         debris_extent_m: debrisExtentVal,
         blockage_probability: blockageProbVal,
-        is_blocked_by_debris: isBlockedVal
+        is_blocked_by_debris: isBlockedVal,
+        elevation_m: meanElevation,
+        elevation_status: elevationStatus,
+        rci_status: rciStatus
       };
       simulatedEdges.push(simulatedEdge);
 
@@ -606,6 +627,9 @@ export class SimulationWorkerPool {
         damage_type: damageType,
         damage_state: damageState,
         rci: newRci,
+        elevation_m: meanElevation,
+        elevation_status: elevationStatus,
+        rci_status: rciStatus,
         current_speed_kmh: currentSpeed,
         is_affected: hazardTriggered,
         pga_g: pgaVal,

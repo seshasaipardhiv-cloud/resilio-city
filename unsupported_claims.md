@@ -1,9 +1,11 @@
-# Unsupported Claims & Rectification Registry — Stage R0 Truth Freeze
+# Unsupported Claims & Rectification Registry — Stage R0.1 Truth Freeze
 
 **Repository**: Resilio City  
 **Audit Date**: September 2026  
 **Auditor**: Scientific Truth & Integrity Audit Subagent  
-**Status**: STAGE R0 FREEZE — NO EQUATIONS MODIFIED YET  
+**R0 SCIENTIFIC FREEZE**: CLOSED  
+**R0.1**: CLOSED  
+**Status**: STAGE R0.1 CLOSED — TRUTH REGISTRY FROZEN & PROVEN FALSE USER CLAIMS RECTIFIED  
 
 ---
 

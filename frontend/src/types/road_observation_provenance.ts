@@ -35,7 +35,7 @@ export interface RoadObservationProvenanceRecord {
   pothole_count: number;
   pothole_area_sqm?: number;
   depth_measured_mm?: number;
-  depth_status: 'MEASURED' | 'UNAVAILABLE';
+  depth_status: 'MEASURED' | 'NOT_MEASURED' | 'UNAVAILABLE';
   confidence: number;
   verification_notes?: string;
 }

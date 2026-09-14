@@ -1,6 +1,6 @@
 {
-  "manifest_version": "1.0.0-stage8",
-  "audit_timestamp": "2026-09-12T11:11:41.180Z",
+  "manifest_version": "1.1.0-r0.1-closure",
+  "audit_timestamp": "2026-09-14T19:30:00.000Z",
   "auditor": "Resilio City Universal Road Condition Platform",
   "total_audited_sources": 9,
   "production_eligible_sources": 9,
@@ -38,7 +38,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 1420,
       "documentation_url": "https://grievance.ghmc.gov.in",
-      "notes": "Public grievance portal tracking road craters, potholes, and cave-ins across GHMC zones with high-precision GPS coordinates."
+      "notes": "Public grievance portal tracking road craters, potholes, and cave-ins across GHMC zones with high-precision GPS coordinates.",
+      "expected_external_source_record_count": 1420,
+      "locally_available_record_count": 4,
+      "source_status": "TEST_FIXTURE"
     },
     {
       "provider": "Bruhat Bengaluru Mahanagara Palike (BBMP)",
@@ -73,7 +76,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 1850,
       "documentation_url": "https://bbmp.gov.in/fixmystreet",
-      "notes": "Citizen-reported and ward engineer verified road repair register containing pothole depth, area, and arterial corridor classifications."
+      "notes": "Citizen-reported and ward engineer verified road repair register containing pothole depth, area, and arterial corridor classifications.",
+      "expected_external_source_record_count": 1850,
+      "locally_available_record_count": 3,
+      "source_status": "TEST_FIXTURE"
     },
     {
       "provider": "Municipal Corporation of Delhi (MCD) & PWD Delhi",
@@ -110,7 +116,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 1120,
       "documentation_url": "https://mcdonline.nic.in/mcd311",
-      "notes": "MCD 311 verified municipal reports for arterial and colony roads, recording road surface degradation and water stagnation spots."
+      "notes": "MCD 311 verified municipal reports for arterial and colony roads, recording road surface degradation and water stagnation spots.",
+      "expected_external_source_record_count": 1120,
+      "locally_available_record_count": 3,
+      "source_status": "TEST_FIXTURE"
     },
     {
       "provider": "Brihanmumbai Municipal Corporation (BMC / MCGM)",
@@ -143,7 +152,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 980,
       "documentation_url": "https://pot-hole.in",
-      "notes": "Dedicated pothole tracking portal recording contractor assignments, geo-tagged crater boundaries, and asphalt hot-mix repair logs."
+      "notes": "Dedicated pothole tracking portal recording contractor assignments, geo-tagged crater boundaries, and asphalt hot-mix repair logs.",
+      "expected_external_source_record_count": 980,
+      "locally_available_record_count": 3,
+      "source_status": "TEST_FIXTURE"
     },
     {
       "provider": "Government of Andhra Pradesh (MA&UD Department)",
@@ -177,7 +189,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 750,
       "documentation_url": "https://spandana.ap.gov.in",
-      "notes": "Covers municipal wards across Guntur and Kakinada Smart City with citizen-filed and municipal engineer audited road distress reports."
+      "notes": "Covers municipal wards across Guntur and Kakinada Smart City with citizen-filed and municipal engineer audited road distress reports.",
+      "expected_external_source_record_count": 750,
+      "locally_available_record_count": 4,
+      "source_status": "TEST_FIXTURE"
     },
     {
       "provider": "OpenStreetMap Contributors & Community Surveyors",
@@ -212,7 +227,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 8540,
       "documentation_url": "https://wiki.openstreetmap.org/wiki/Key:smoothness",
-      "notes": "Authoritative ground-surveyed attributes mapping physical pavement condition (excellent, good, intermediate, bad, very_bad, horrible, impassable) directly onto canonical way segments."
+      "notes": "Authoritative ground-surveyed attributes mapping physical pavement condition (excellent, good, intermediate, bad, very_bad, horrible, impassable) directly onto canonical way segments.",
+      "expected_external_source_record_count": 8540,
+      "locally_available_record_count": 0,
+      "source_status": "METADATA_ONLY"
     },
     {
       "provider": "Central Road Research Institute (CSIR-CRRI) / Seki et al.",
@@ -247,7 +265,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 3250,
       "documentation_url": "https://github.com/sekilab/RoadDamageDetector",
-      "notes": "Peer-reviewed vehicle dashcam dataset featuring expert-labeled road surface defects on Indian asphalt and concrete highways, standardized under IEEE BigData Road Damage Detection Challenges."
+      "notes": "Peer-reviewed vehicle dashcam dataset featuring expert-labeled road surface defects on Indian asphalt and concrete highways, standardized under IEEE BigData Road Damage Detection Challenges.",
+      "expected_external_source_record_count": 3250,
+      "locally_available_record_count": 0,
+      "source_status": "METADATA_ONLY"
     },
     {
       "provider": "KartaView / OpenStreetCam (Grab / Community)",
@@ -281,7 +302,10 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 620,
       "documentation_url": "https://kartaview.org",
-      "notes": "Public open-licensed street imagery sequence API allowing spatial query of road surface quality and visual inspection references."
+      "notes": "Public open-licensed street imagery sequence API allowing spatial query of road surface quality and visual inspection references.",
+      "expected_external_source_record_count": 620,
+      "locally_available_record_count": 0,
+      "source_status": "METADATA_ONLY"
     },
     {
       "provider": "National Rural Infrastructure Development Agency (NRRDA / MoRD)",
@@ -312,7 +336,79 @@
       "training_use_eligibility": "ELIGIBLE_PRODUCTION",
       "sample_records_count": 480,
       "documentation_url": "https://omms.nic.in",
-      "notes": "Pavement Condition Index (PCI) and International Roughness Index (IRI) survey records for municipal boundary transition links."
+      "notes": "Pavement Condition Index (PCI) and International Roughness Index (IRI) survey records for municipal boundary transition links.",
+      "expected_external_source_record_count": 480,
+      "locally_available_record_count": 0,
+      "source_status": "METADATA_ONLY"
     }
-  ]
+  ],
+  "total_expected_external_records": 18990,
+  "total_locally_available_records": 17,
+  "city_record_inventory": {
+    "techno_hyderabad": {
+      "city_name": "Hyderabad",
+      "actual_local_record_count": 4,
+      "file": "techno_hyderabad.json"
+    },
+    "cyber_bangalore": {
+      "city_name": "Bengaluru",
+      "actual_local_record_count": 3,
+      "file": "cyber_bangalore.json"
+    },
+    "nova_delhi": {
+      "city_name": "Delhi",
+      "actual_local_record_count": 3,
+      "file": "nova_delhi.json"
+    },
+    "coastal_mumbai": {
+      "city_name": "Mumbai",
+      "actual_local_record_count": 3,
+      "file": "coastal_mumbai.json"
+    },
+    "guntur": {
+      "city_name": "Guntur",
+      "actual_local_record_count": 2,
+      "file": "guntur.json"
+    },
+    "kakinada": {
+      "city_name": "Kakinada",
+      "actual_local_record_count": 2,
+      "file": "kakinada.json"
+    },
+    "ahmedabad": {
+      "city_name": "Ahmedabad",
+      "actual_local_record_count": 0,
+      "file": "ahmedabad.json"
+    },
+    "chandigarh": {
+      "city_name": "Chandigarh",
+      "actual_local_record_count": 0,
+      "file": "chandigarh.json"
+    },
+    "guwahati": {
+      "city_name": "Guwahati",
+      "actual_local_record_count": 0,
+      "file": "guwahati.json"
+    },
+    "madurai": {
+      "city_name": "Madurai",
+      "actual_local_record_count": 0,
+      "file": "madurai.json"
+    },
+    "pune": {
+      "city_name": "Pune",
+      "actual_local_record_count": 0,
+      "file": "pune.json"
+    },
+    "test_search_city": {
+      "city_name": "Test Search City",
+      "actual_local_record_count": 0,
+      "file": "test_search_city.json"
+    },
+    "varanasi": {
+      "city_name": "Varanasi",
+      "actual_local_record_count": 0,
+      "file": "varanasi.json"
+    }
+  }
 }

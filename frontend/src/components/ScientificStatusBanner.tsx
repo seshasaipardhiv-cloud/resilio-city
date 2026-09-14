@@ -9,11 +9,11 @@ export const ScientificStatusBanner: React.FC<ScientificStatusBannerProps> = ({ 
   const [expanded, setExpanded] = useState<boolean>(false);
 
   const hazardStatuses = [
-    { hazard: 'Flood', status: 'CALIBRATED', color: '#10b981', badge: 'CALIBRATED', desc: 'Empirically calibrated against primary-source Indian flood events.' },
-    { hazard: 'Earthquake', status: 'PARTIALLY_CALIBRATED', color: '#f59e0b', badge: 'PARTIALLY CALIBRATED', desc: 'Calibrated with event holdouts; ongoing empirical validation.' },
-    { hazard: 'Cyclone', status: 'PARTIALLY_CALIBRATED', color: '#f59e0b', badge: 'PARTIALLY CALIBRATED', desc: 'Calibrated with event holdouts; ongoing empirical validation.' },
-    { hazard: 'Landslide', status: 'PARTIALLY_CALIBRATED', color: '#f59e0b', badge: 'PARTIALLY CALIBRATED', desc: 'Calibrated with event holdouts; ongoing empirical validation.' },
-    { hazard: 'Heatwave', status: 'PARTIALLY_CALIBRATED', color: '#f59e0b', badge: 'PARTIALLY CALIBRATED', desc: 'Calibrated with event holdouts; ongoing empirical validation.' },
+    { hazard: 'Flood', status: 'LITERATURE_PRIOR', color: '#38bdf8', badge: 'LITERATURE PRIOR', desc: 'Baseline lookup thresholds derived from literature priors; empirical parameter fitting deferred.' },
+    { hazard: 'Earthquake', status: 'LITERATURE_PRIOR', color: '#38bdf8', badge: 'LITERATURE PRIOR', desc: 'Literature prior fragility curves; ongoing empirical parameter fitting.' },
+    { hazard: 'Cyclone', status: 'LITERATURE_PRIOR', color: '#38bdf8', badge: 'LITERATURE PRIOR', desc: 'Literature prior wind and surge decay; ongoing empirical parameter fitting.' },
+    { hazard: 'Landslide', status: 'LITERATURE_PRIOR', color: '#38bdf8', badge: 'LITERATURE PRIOR', desc: 'Limit equilibrium heuristics; ongoing empirical parameter fitting.' },
+    { hazard: 'Heatwave', status: 'ENGINEERING_HEURISTIC', color: '#38bdf8', badge: 'ENGINEERING HEURISTIC', desc: 'Engineering physics approximation; empirical Landsat fitting deferred.' },
     { hazard: 'Wildfire', status: 'INSUFFICIENT_DATA', color: '#ef4444', badge: 'INSUFFICIENT DATA', desc: 'Safety fallback: structural road fragility uncalibrated (N=0 verified Indian structural records).' },
   ];
 

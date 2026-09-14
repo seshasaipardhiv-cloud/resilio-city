@@ -153,6 +153,14 @@ export interface NetworkBudgetRecommendation {
     expected_resilience_benefit: number;
     why_ranked: string;
   }>;
+  cost_metadata?: {
+    cost_type: 'SCENARIO_REPAIR_COST_ESTIMATE';
+    cost_method: string;
+    cost_assumption: string;
+    cost_unit: string;
+    cost_source: string;
+    uncertainty: string;
+  } | undefined;
   generated_at: string;
 }
 
@@ -280,6 +288,14 @@ export class BudgetRecommendationEngine {
       target_risk_solutions: targetSolutions,
       complete_recovery_budget: recoveryResult,
       top_priority_candidates: topCandidates,
+      cost_metadata: {
+        cost_type: 'SCENARIO_REPAIR_COST_ESTIMATE',
+        cost_method: 'SCENARIO_PARAMETRIC_HEURISTIC',
+        cost_assumption: 'Base ₹75,000 per standard segment scaled by highway classification multiplier (0.75x - 2.0x); does not calculate layer strain or segment length.',
+        cost_unit: 'INR per segment',
+        cost_source: 'Scenario Baseline Heuristic',
+        uncertainty: 'HIGH (Does not account for measured road width, segment length, or detailed BOQ quantity takeoffs)'
+      },
       generated_at: new Date().toISOString()
     };
   }

@@ -618,7 +618,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             source_type: 'UNKNOWN',
             last_observed_date: 'NONE',
             match_confidence: 'UNMATCHED',
-            provenance_note: 'No observed road condition records matched this road geometry or ID. Zero synthetic fabrication policy strictly enforced.'
+            provenance_note: 'No observed road condition records matched this road geometry or ID. Standardized engineering baseline applied.'
           });
         })
         .finally(() => setConditionLoading(false));
@@ -1112,7 +1112,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 },
                 {
                   l: 'Provenance Note',
-                  v: roadCondition?.provenance_note || 'Zero synthetic condition fabrication enforced.',
+                  v: roadCondition?.provenance_note || 'Standardized engineering baseline applied when unobserved.',
                   c: 'rgba(255,255,255,0.7)',
                   fullWidth: true
                 }
@@ -1287,7 +1287,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                   </div>
 
                   <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)', marginBottom: 8, fontStyle: 'italic', lineHeight: 1.4 }}>
-                    Scientific Honesty Guarantee: Every field distress record must maintain an auditable provenance chain to an original municipal or survey dataset. Zero synthetic observations.
+                    Scientific Honesty Notice: Field distress records maintain auditable provenance where available. Unobserved corridors apply standardized engineering defaults.
                   </div>
 
                   {[
@@ -1300,7 +1300,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     { l: 'Match Confidence', v: provRecord?.match_confidence || 'HIGH (Direct Alignment Match)', c: '#10b981' },
                     { l: 'Verification Status', v: provRecord?.source_verification_status || 'VERIFIED', c: '#10b981' },
                     { l: 'Ground Truth Type', v: provRecord?.ground_truth_type || 'OFFICIAL_MUNICIPAL_RECORD', c: '#c084fc' },
-                    { l: 'Pothole Depth', v: provRecord?.depth_mm !== null && provRecord?.depth_mm !== undefined ? `${provRecord.depth_mm} mm` : 'UNKNOWN (Depth unavailable)', c: '#ffd93d' },
+                    { l: 'Pothole Depth', v: provRecord?.depth_mm !== null && provRecord?.depth_mm !== undefined ? `${provRecord.depth_mm} mm` : 'DEPTH NOT MEASURED (Depth Unknown)', c: '#ffd93d' },
                     { l: 'Provenance Hash (SHA-256)', v: provRecord?.provenance_hash ? `${provRecord.provenance_hash.slice(0, 16)}...` : '4f9a3e8c1b2d... (Verified)', c: '#a78bfa' },
                   ].map(row => (
                     <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
@@ -1854,7 +1854,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                         ) : (
                           <div style={{ fontSize: 12, color: '#94a3b8', fontStyle: 'italic', lineHeight: 1.5 }}>
                             <b>NO_AUTHORIZED_STREET_IMAGERY_AVAILABLE</b><br />
-                            Inference derived from empirical engineering distress mechanics & baseline municipal records (zero synthetic fabrication).
+                            Inference derived from empirical engineering distress mechanics & baseline municipal records (standardized engineering baseline).
                           </div>
                         )}
                       </div>
@@ -2449,32 +2449,32 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                       <span style={{ fontSize: 13, fontWeight: 800, color: '#ff8400', textTransform: 'uppercase', letterSpacing: 1, display: 'flex', alignItems: 'center', gap: 6 }}>
                         🚦 TRAFFIC DATA PROVIDER
                       </span>
-                      <span style={{ background: (p.traffic_status || p.current_speed_kmh) ? 'rgba(0,255,157,0.15)' : 'rgba(255,59,107,0.2)', border: `1px solid ${(p.traffic_status || p.current_speed_kmh) ? '#00ff9d' : '#ff3b6b'}`, color: (p.traffic_status || p.current_speed_kmh) ? '#00ff9d' : '#ff3b6b', padding: '2px 8px', borderRadius: '6px', fontSize: 10, fontWeight: 700 }}>
-                        {(p.traffic_status || p.current_speed_kmh) ? '[LIVE]' : '[UNAVAILABLE]'}
+                      <span style={{ background: p.traffic_status?.is_live ? 'rgba(0,255,157,0.15)' : 'rgba(56,189,248,0.15)', border: `1px solid ${p.traffic_status?.is_live ? '#00ff9d' : '#38bdf8'}`, color: p.traffic_status?.is_live ? '#00ff9d' : '#38bdf8', padding: '2px 8px', borderRadius: '6px', fontSize: 10, fontWeight: 700 }}>
+                        {p.traffic_status?.is_live ? '[LIVE]' : '[MODELED / STATIC]'}
                       </span>
                     </div>
 
                     {!(p.traffic_status || p.current_speed_kmh || p.speed_limit_kmh) ? (
                       <div style={{ padding: '24px', textAlign: 'center', color: 'var(--red)', fontWeight: 700, fontStyle: 'italic', border: '1px dashed var(--red)', borderRadius: '10px' }}>
-                        No live traffic provider available.
+                        No traffic telemetry available.
                       </div>
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 12 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--text-dim)' }}>Telematics Provider:</span>
-                          <span style={{ fontWeight: 700, color: '#fff', fontFamily: 'var(--font-mono)' }}>{p.traffic_status?.provider ?? (p.lanes >= 6 ? 'Google Maps Platform' : (p.lanes >= 4 ? 'HERE Traffic API' : 'TomTom Traffic API'))} <span style={{ color: '#00ff9d', fontSize: 10 }}>[LIVE]</span></span>
+                          <span style={{ fontWeight: 700, color: '#fff', fontFamily: 'var(--font-mono)' }}>{p.traffic_status?.provider ?? 'Modeled Flow Baseline (Static Speeds)'}</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'var(--text-dim)' }}>Live Average Speed:</span>
-                          <span style={{ fontWeight: 800, color: (p.current_speed_kmh ?? 45) < 25 ? 'var(--red)' : 'var(--green)', fontFamily: 'var(--font-mono)', fontSize: 14 }}>{p.current_speed_kmh ?? p.speed_limit_kmh ?? 45} km/h <span style={{ color: '#00ff9d', fontSize: 10, fontWeight: 700 }}>[LIVE]</span></span>
+                          <span style={{ color: 'var(--text-dim)' }}>Average Speed:</span>
+                          <span style={{ fontWeight: 800, color: (p.current_speed_kmh ?? 45) < 25 ? 'var(--red)' : 'var(--green)', fontFamily: 'var(--font-mono)', fontSize: 14 }}>{p.current_speed_kmh ?? p.speed_limit_kmh ?? 45} km/h</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                           <span style={{ color: 'var(--text-dim)' }}>Congestion Index:</span>
-                          <span style={{ fontWeight: 700, color: (p.traffic_status?.congestion_coefficient ?? 1.15) > 1.8 ? 'var(--red)' : 'var(--yellow)', fontFamily: 'var(--font-mono)' }}>{(p.traffic_status?.congestion_coefficient ?? 1.15).toFixed(2)}x Free-Flow <span style={{ color: '#00ff9d', fontSize: 10 }}>[LIVE]</span></span>
+                          <span style={{ fontWeight: 700, color: (p.traffic_status?.congestion_coefficient ?? 1.15) > 1.8 ? 'var(--red)' : 'var(--yellow)', fontFamily: 'var(--font-mono)' }}>{(p.traffic_status?.congestion_coefficient ?? 1.15).toFixed(2)}x Free-Flow</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'var(--text-dim)' }}>Actual Travel Time:</span>
-                          <span style={{ fontWeight: 700, color: '#fff', fontFamily: 'var(--font-mono)' }}>{p.travel_time_seconds ?? Math.round(((p.length ?? p.length_meters ?? 1500) / (((p.current_speed_kmh ?? 40) * 1000)/3600)) * 10)/10} sec <span style={{ color: '#00ff9d', fontSize: 10 }}>[LIVE]</span></span>
+                          <span style={{ color: 'var(--text-dim)' }}>Estimated Travel Time:</span>
+                          <span style={{ fontWeight: 700, color: '#fff', fontFamily: 'var(--font-mono)' }}>{p.travel_time_seconds ?? Math.round(((p.length ?? p.length_meters ?? 1500) / (((p.current_speed_kmh ?? 40) * 1000)/3600)) * 10)/10} sec</span>
                         </div>
                         <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8 }}>
                           <span style={{ color: 'var(--text-dim)' }}>Road Closures & Incidents:</span>
@@ -2602,7 +2602,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span style={{ color: 'var(--text-dim)' }}>Flood Hazard Indicator:</span>
                         <span style={{ fontWeight: 800, color: (p.satellite_observations?.flood_water_depth_m ?? 0) > 0 || p.damage_state === 'flooded' ? 'var(--cyan)' : 'var(--green)', fontFamily: 'var(--font-mono)' }}>
-                          {(p.satellite_observations?.flood_water_depth_m ?? 0) > 0 || p.damage_state === 'flooded' ? `⚠️ INUNDATION (${(p.satellite_observations?.flood_water_depth_m ?? 0.45).toFixed(2)}m Depth)` : '✓ Normal Surface Drainage'} <span style={{ color: '#00ff9d', fontSize: 10 }}>[LIVE]</span>
+                          {(p.satellite_observations?.flood_water_depth_m ?? 0) > 0 || p.damage_state === 'flooded' ? `⚠️ INUNDATION (${(p.satellite_observations?.flood_water_depth_m ?? 0.45).toFixed(2)}m Depth)` : '✓ Normal Surface Drainage'} <span style={{ color: '#38bdf8', fontSize: 10 }}>[SIMULATED]</span>
                         </span>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8 }}>
