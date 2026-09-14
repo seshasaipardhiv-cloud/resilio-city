@@ -1,6 +1,6 @@
 {
   "manifest_version": "1.0.0-r1",
-  "generated_at": "2026-09-14T15:24:51.921Z",
+  "generated_at": "2026-09-14T19:56:40.970Z",
   "overall_status": "STAGE_R1_EMPIRICALLY_VERIFIED",
   "hazards": {
     "EARTHQUAKE": {
@@ -14,6 +14,10 @@
       "brier_skill_score": -0.13413696233879402,
       "ece_holdout": 0.1587395455065187,
       "auroc_holdout": 1,
+      "auroc_interpretability": "INTERPRETABLE",
+      "single_class_holdout": false,
+      "small_holdout_warning": true,
+      "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
       "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50."
     },
@@ -27,7 +31,11 @@
       "brier_score_holdout": 0.0017560797799151186,
       "brier_skill_score": 0,
       "ece_holdout": 0.0419056055906023,
-      "auroc_holdout": 0.5,
+      "auroc_holdout": null,
+      "auroc_interpretability": "NOT_INTERPRETABLE",
+      "single_class_holdout": true,
+      "small_holdout_warning": true,
+      "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
       "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16)."
     },
@@ -41,7 +49,11 @@
       "brier_score_holdout": 0.010020101704261852,
       "brier_skill_score": 0,
       "ece_holdout": 0.10010035218286209,
-      "auroc_holdout": 0.5,
+      "auroc_holdout": null,
+      "auroc_interpretability": "NOT_INTERPRETABLE",
+      "single_class_holdout": true,
+      "small_holdout_warning": true,
+      "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
       "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15)."
     },
@@ -52,6 +64,9 @@
       "sample_size": 13,
       "unique_events": 10,
       "method": "LITERATURE_PRIOR_LOOKUP",
+      "single_class_holdout": false,
+      "small_holdout_warning": false,
+      "ci_status": "STABLE",
       "literature_prior_retained": true,
       "status_rationale": "Cyclone total verified observations N=13 < 15 threshold (Storm surge structural records N=6 < 15). Small-sample protection halts empirical fitting to prevent overfitting. Decoupled physics-based literature prior preserved."
     },
@@ -62,6 +77,9 @@
       "sample_size": 20,
       "unique_events": 19,
       "method": "LITERATURE_PRIOR_LOOKUP",
+      "single_class_holdout": false,
+      "small_holdout_warning": false,
+      "ci_status": "STABLE",
       "literature_prior_retained": true,
       "status_rationale": "Indian verified structural pavement failure records N=0 (Global benchmark structural failure N=5 < 15). Small-sample protection halts empirical parameter fitting. Operational fire closure decoupled from structural failure; literature prior preserved."
     },
@@ -72,6 +90,9 @@
       "sample_size": 15,
       "unique_events": 10,
       "method": "LITERATURE_PRIOR_LOOKUP",
+      "single_class_holdout": false,
+      "small_holdout_warning": false,
+      "ci_status": "STABLE",
       "literature_prior_retained": true,
       "status_rationale": "Authentic ground-truth road damage surface temperature observations absent in local repository (synthetic values retracted in R0.1). Zero-fabrication policy prohibits calibration against synthetic data. Mechanistic IRC/AASHTO engineering heuristic preserved."
     },
@@ -82,6 +103,9 @@
       "sample_size": 17,
       "unique_events": 6,
       "method": "NONE",
+      "single_class_holdout": false,
+      "small_holdout_warning": false,
+      "ci_status": "STABLE",
       "literature_prior_retained": true,
       "status_rationale": "Demo fixtures in repo lack ground-truth physical millimeter depth gauge measurements (flagged NOT_MEASURED). Calibration target POTHOLE_DEPTH is marked NOT_PERFORMED to maintain scientific integrity."
     }

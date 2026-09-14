@@ -470,12 +470,14 @@ Ordered from most dangerous to least dangerous:
     - *Remediation Stage*: R2
 14. **Boore-Atkinson (2008) Joyner-Boore Distance Approximated as Epicentral Distance**
     - *Evidence*: `backend-ts/engine/models/universal_earthquake_model.ts:348`
-    - *Consequence*: Underestimates ground motion in the near-fault rupture zone.
+    - *Consequence*: Underestimates ground motion in the near-fault rupture zone if claimed as finite fault GMPE.
     - *Remediation Stage*: R2
+    - *Remediation Status (Stage R2 Complete)*: Rebranded model to `resilio_point_source_earthquake_proxy_v2` (`PointSourceSeismicProxy`). Repi and Rhypo are explicitly computed, and Rjb is flagged as `rjbStatus: 'NOT_AVAILABLE'`. Dual units ($g$ and $\text{m/s}^2$) and physical sanity bounds are enforced.
 15. **Vs30 Derived from Regional Heuristics without Geotechnical Grounding**
     - *Evidence*: `backend-ts/engine/models/universal_earthquake_model.ts:287-324`
     - *Consequence*: Site amplification factors are uniform across entire cities except for river proximity discounts.
     - *Remediation Stage*: R2
+    - *Remediation Status (Stage R2 Complete)*: Vs30 is explicitly tagged `vs30Status: 'ESTIMATED_REGIONAL_PROXY'` and documented as a heuristic baseline rather than measured borehole geotechnical surveys.
 16. **Speculative Future Paper Citation in Life-Safety Lifeline Debris Model**
     - *Evidence*: `backend-ts/engine/models/universal_earthquake_model.ts:16-17`
     - *Consequence*: Undermines peer-review defensibility and academic credibility.

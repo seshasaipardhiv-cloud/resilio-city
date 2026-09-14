@@ -38,7 +38,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load facilities and initial routes
+  // Load facilities and routes
   const fetchRoutes = (facId?: string, simulateClosed: boolean = false) => {
     setLoading(true);
     setError(null);
@@ -48,7 +48,6 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
     };
 
     if (simulateClosed) {
-      // Simulate closure of high-volume primary corridor
       payload.closed_roads = ['ovt_559994dc-c325-40a1-87e5-5c90c7517ea5', 'HYD_PVNR_01'];
     }
 
@@ -72,7 +71,6 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
         setConnectivitySummary(data.connectivity_summary);
         setLoading(false);
 
-        // Notify parent of selected route
         const currentRoute =
           activeCriteria === 'FASTEST_ROUTE'
             ? data.routes?.fastestRoute
@@ -100,9 +98,9 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   };
 
   const handleClosureToggle = () => {
-    const nextVal = !simulatedClosure;
-    setSimulatedClosure(nextVal);
-    fetchRoutes(selectedFacilityId, nextVal);
+    const nextState = !simulatedClosure;
+    setSimulatedClosure(nextState);
+    fetchRoutes(selectedFacilityId, nextState);
   };
 
   const currentRoute =
@@ -112,207 +110,591 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
       ? routes?.lowestModeledRiskRoute
       : routes?.balancedRoute;
 
+  const selectedFacility = facilities.find((f) => f.id === selectedFacilityId);
+
   return (
     <div
       id="emergency-routing-panel"
-      className="bg-slate-900/95 border border-slate-700/80 rounded-xl p-5 shadow-2xl backdrop-blur-md text-slate-100 max-w-lg w-full"
+      style={{
+        position: 'fixed',
+        top: 64,
+        right: 20,
+        width: 440,
+        maxHeight: 'calc(100vh - 84px)',
+        backgroundColor: 'rgba(6, 14, 28, 0.95)',
+        backdropFilter: 'blur(24px)',
+        WebkitBackdropFilter: 'blur(24px)',
+        border: '1px solid rgba(0, 212, 255, 0.3)',
+        borderRadius: 18,
+        boxShadow: '0 0 50px rgba(0, 0, 0, 0.75), 0 0 20px rgba(0, 212, 255, 0.15)',
+        color: '#dceeff',
+        display: 'flex',
+        flexDirection: 'column',
+        zIndex: 2000,
+        overflow: 'hidden',
+        fontFamily: "'Inter', sans-serif"
+      }}
     >
+      {/* Top Accent Line */}
+      <div
+        style={{
+          height: 3,
+          width: '100%',
+          background: 'linear-gradient(90deg, #f43f5e 0%, #f59e0b 50%, #06b6d4 100%)'
+        }}
+      />
+
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-700/60 mb-4">
+      <div
+        style={{
+          padding: '14px 18px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          backgroundColor: 'rgba(255, 255, 255, 0.02)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between'
+        }}
+      >
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-red-400 text-base">🚨</span>
-            <h3 className="text-base font-bold text-slate-100">Multi-Criteria Emergency Routing</h3>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 18 }}>🚑</span>
+            <h3 style={{ fontSize: 14, fontWeight: 900, color: '#ffffff', letterSpacing: '0.04em' }}>
+              EMERGENCY ROUTING HUD
+            </h3>
+            <span
+              style={{
+                fontSize: 9,
+                fontWeight: 800,
+                color: '#38bdf8',
+                backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                border: '1px solid rgba(6, 182, 212, 0.4)',
+                padding: '2px 6px',
+                borderRadius: 4
+              }}
+            >
+              TOPOLOGICAL EOC
+            </span>
           </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Grounded topological pathfinding &bull; <span className="text-cyan-400">Zero straight lines</span>
+          <p style={{ fontSize: 11, color: 'rgba(160, 200, 230, 0.65)', marginTop: 3 }}>
+            Grounded Dijkstra network pathfinding • Zero straight-line approximations
           </p>
         </div>
+
         {onClose && (
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors"
+            title="Close Emergency HUD"
+            style={{
+              background: 'rgba(255, 255, 255, 0.06)',
+              border: '1px solid rgba(255, 255, 255, 0.12)',
+              color: 'rgba(220, 238, 255, 0.7)',
+              width: 28,
+              height: 28,
+              borderRadius: '50%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              fontSize: 14,
+              transition: 'all 0.2s'
+            }}
           >
             ✕
           </button>
         )}
       </div>
 
-      {/* Facility Selector */}
-      <div className="space-y-3">
-        <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1">
-            Destination Emergency Facility:
-          </label>
+      {/* Scrollable Content */}
+      <div
+        style={{
+          padding: 16,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 14,
+          overflowY: 'auto'
+        }}
+      >
+        {/* Destination Facility Selector */}
+        <div
+          style={{
+            backgroundColor: 'rgba(10, 20, 38, 0.75)',
+            border: '1px solid rgba(0, 212, 255, 0.2)',
+            borderRadius: 12,
+            padding: 12,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <label style={{ fontSize: 11, fontWeight: 800, color: '#dceeff', display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span>🏥</span> Target Hospital / Emergency Facility:
+            </label>
+            {selectedFacility && (
+              <span
+                style={{
+                  fontSize: 10,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  padding: '2px 8px',
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                  color: '#38bdf8',
+                  border: '1px solid rgba(0, 212, 255, 0.3)'
+                }}
+              >
+                {selectedFacility.type}
+              </span>
+            )}
+          </div>
           <select
             value={selectedFacilityId}
             onChange={handleFacilityChange}
-            className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-cyan-400 font-medium"
+            style={{
+              width: '100%',
+              backgroundColor: '#050a14',
+              border: '1px solid rgba(0, 212, 255, 0.3)',
+              borderRadius: 8,
+              padding: '8px 10px',
+              fontSize: 12,
+              color: '#ffffff',
+              outline: 'none',
+              cursor: 'pointer'
+            }}
           >
             {facilities.map((fac) => (
-              <option key={fac.id} value={fac.id}>
-                {fac.name} ({fac.type})
+              <option key={fac.id} value={fac.id} style={{ background: '#081020', color: '#fff' }}>
+                {fac.name} • {fac.type} {fac.capacity ? `(${fac.capacity} beds)` : ''}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Route Criteria Tabs */}
+        {/* Route Criteria Selector */}
         <div>
-          <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-            Optimization Objective:
+          <label style={{ display: 'block', fontSize: 11, fontWeight: 800, color: 'rgba(220, 238, 255, 0.8)', marginBottom: 6 }}>
+            Path Optimization Objective:
           </label>
-          <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-800/80 rounded-lg border border-slate-700/60 text-xs">
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(3, 1fr)',
+              gap: 8,
+              padding: 6,
+              backgroundColor: 'rgba(10, 20, 38, 0.75)',
+              borderRadius: 12,
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+          >
             <button
               id="btn-route-fastest"
               onClick={() => {
                 setActiveCriteria('FASTEST_ROUTE');
                 if (routes?.fastestRoute && onRouteSelect) onRouteSelect(routes.fastestRoute);
               }}
-              className={`py-1.5 px-2 rounded font-semibold text-center transition-all ${
-                activeCriteria === 'FASTEST_ROUTE'
-                  ? 'bg-amber-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              style={{
+                padding: '8px 6px',
+                borderRadius: 8,
+                fontWeight: 800,
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+                background:
+                  activeCriteria === 'FASTEST_ROUTE'
+                    ? 'linear-gradient(135deg, rgba(245, 158, 11, 0.3) 0%, rgba(234, 88, 12, 0.3) 100%)'
+                    : 'transparent',
+                border:
+                  activeCriteria === 'FASTEST_ROUTE'
+                    ? '1px solid rgba(245, 158, 11, 0.8)'
+                    : '1px solid transparent',
+                color: activeCriteria === 'FASTEST_ROUTE' ? '#fde68a' : 'rgba(160, 200, 230, 0.65)'
+              }}
             >
-              FASTEST
+              <span style={{ fontSize: 11, fontWeight: 900 }}>⚡ FASTEST</span>
+              <span style={{ fontSize: 9, fontFamily: "'JetBrains Mono', monospace", opacity: 0.8 }}>Min Travel Time</span>
             </button>
+
             <button
               id="btn-route-lowest-risk"
               onClick={() => {
                 setActiveCriteria('LOWEST_MODELED_RISK_ROUTE');
                 if (routes?.lowestModeledRiskRoute && onRouteSelect) onRouteSelect(routes.lowestModeledRiskRoute);
               }}
-              className={`py-1.5 px-2 rounded font-semibold text-center transition-all ${
-                activeCriteria === 'LOWEST_MODELED_RISK_ROUTE'
-                  ? 'bg-emerald-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              style={{
+                padding: '8px 6px',
+                borderRadius: 8,
+                fontWeight: 800,
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+                background:
+                  activeCriteria === 'LOWEST_MODELED_RISK_ROUTE'
+                    ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.3) 0%, rgba(13, 148, 136, 0.3) 100%)'
+                    : 'transparent',
+                border:
+                  activeCriteria === 'LOWEST_MODELED_RISK_ROUTE'
+                    ? '1px solid rgba(16, 185, 129, 0.8)'
+                    : '1px solid transparent',
+                color: activeCriteria === 'LOWEST_MODELED_RISK_ROUTE' ? '#a7f3d0' : 'rgba(160, 200, 230, 0.65)'
+              }}
             >
-              LOWEST RISK
+              <span style={{ fontSize: 11, fontWeight: 900 }}>🛡️ LOW RISK</span>
+              <span style={{ fontSize: 9, fontFamily: "'JetBrains Mono', monospace", opacity: 0.8 }}>Hazard Avoidance</span>
             </button>
+
             <button
               id="btn-route-balanced"
               onClick={() => {
                 setActiveCriteria('BALANCED_ROUTE');
                 if (routes?.balancedRoute && onRouteSelect) onRouteSelect(routes.balancedRoute);
               }}
-              className={`py-1.5 px-2 rounded font-semibold text-center transition-all ${
-                activeCriteria === 'BALANCED_ROUTE'
-                  ? 'bg-cyan-600 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
-              }`}
+              style={{
+                padding: '8px 6px',
+                borderRadius: 8,
+                fontWeight: 800,
+                textAlign: 'center',
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: 2,
+                background:
+                  activeCriteria === 'BALANCED_ROUTE'
+                    ? 'linear-gradient(135deg, rgba(6, 182, 212, 0.3) 0%, rgba(37, 99, 235, 0.3) 100%)'
+                    : 'transparent',
+                border:
+                  activeCriteria === 'BALANCED_ROUTE'
+                    ? '1px solid rgba(6, 182, 212, 0.8)'
+                    : '1px solid transparent',
+                color: activeCriteria === 'BALANCED_ROUTE' ? '#bae6fd' : 'rgba(160, 200, 230, 0.65)'
+              }}
             >
-              BALANCED
+              <span style={{ fontSize: 11, fontWeight: 900 }}>⚖️ BALANCED</span>
+              <span style={{ fontSize: 9, fontFamily: "'JetBrains Mono', monospace", opacity: 0.8 }}>Time + Risk</span>
             </button>
           </div>
         </div>
 
         {/* Road Closure Simulation Toggle */}
-        <div className="flex items-center justify-between p-2.5 bg-slate-800/60 border border-slate-700/50 rounded-lg text-xs">
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: 12,
+            borderRadius: 12,
+            border: simulatedClosure
+              ? '1px solid rgba(244, 63, 94, 0.6)'
+              : '1px solid rgba(255, 255, 255, 0.08)',
+            backgroundColor: simulatedClosure
+              ? 'rgba(244, 63, 94, 0.12)'
+              : 'rgba(10, 20, 38, 0.6)',
+            boxShadow: simulatedClosure ? '0 0 20px rgba(244, 63, 94, 0.2)' : 'none',
+            transition: 'all 0.2s'
+          }}
+        >
           <div>
-            <span className="font-semibold text-slate-200">Simulate Road Failure / Closure</span>
-            <p className="text-[11px] text-slate-400">Forces real-time topological detour calculation</p>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 14 }}>{simulatedClosure ? '🚨' : '🚧'}</span>
+              <span style={{ fontWeight: 800, fontSize: 12, color: '#ffffff' }}>
+                Simulate Critical Corridor Failure
+              </span>
+            </div>
+            <p style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', marginTop: 2 }}>
+              Forces real-time topological detour calculation
+            </p>
           </div>
           <button
             id="btn-toggle-closure-sim"
             onClick={handleClosureToggle}
-            className={`px-3 py-1 rounded text-xs font-bold transition-all ${
-              simulatedClosure
-                ? 'bg-red-600 text-white shadow-lg'
-                : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-            }`}
+            style={{
+              padding: '6px 14px',
+              borderRadius: 8,
+              fontSize: 11,
+              fontWeight: 900,
+              letterSpacing: '0.04em',
+              cursor: 'pointer',
+              transition: 'all 0.2s',
+              background: simulatedClosure
+                ? 'linear-gradient(135deg, #f43f5e 0%, #e11d48 100%)'
+                : 'rgba(255, 255, 255, 0.08)',
+              border: simulatedClosure
+                ? '1px solid rgba(244, 63, 94, 0.8)'
+                : '1px solid rgba(255, 255, 255, 0.15)',
+              color: '#ffffff',
+              boxShadow: simulatedClosure ? '0 0 15px rgba(244, 63, 94, 0.4)' : 'none'
+            }}
           >
-            {simulatedClosure ? 'CLOSURE ACTIVE' : 'SIMULATE'}
+            {simulatedClosure ? 'DETOUR ACTIVE' : 'TEST DETOUR'}
           </button>
         </div>
 
+        {/* Loading Indicator */}
         {loading && (
-          <div className="py-6 flex items-center justify-center text-xs text-slate-400 gap-2 font-mono">
-            <div className="w-4 h-4 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin"></div>
-            Computing multi-criteria Dijkstra paths...
+          <div
+            style={{
+              padding: '24px 0',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              fontSize: 11,
+              color: '#38bdf8',
+              fontFamily: "'JetBrains Mono', monospace"
+            }}
+          >
+            <span>⚡ Evaluating multi-criteria Dijkstra topology paths...</span>
           </div>
         )}
 
+        {/* Error Alert */}
         {error && (
-          <div className="p-2.5 bg-red-950/60 border border-red-500/50 rounded-lg text-red-300 text-xs">
-            {error}
+          <div
+            style={{
+              padding: 12,
+              backgroundColor: 'rgba(244, 63, 94, 0.15)',
+              border: '1px solid rgba(244, 63, 94, 0.5)',
+              borderRadius: 12,
+              color: '#fda4af',
+              fontSize: 11,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8
+            }}
+          >
+            <span>⚠️</span>
+            <span>{error}</span>
           </div>
         )}
 
-        {/* Active Route Summary Card */}
+        {/* Active Route Telemetry HUD */}
         {currentRoute && !loading && (
-          <div className="bg-slate-800/90 border border-slate-700/80 rounded-xl p-3.5 space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-400 border border-cyan-500/40">
+          <div
+            style={{
+              backgroundColor: 'rgba(10, 20, 38, 0.85)',
+              border: '1px solid rgba(0, 212, 255, 0.25)',
+              borderRadius: 14,
+              padding: 14,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 900,
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: 'rgba(6, 182, 212, 0.15)',
+                  color: '#38bdf8',
+                  border: '1px solid rgba(6, 182, 212, 0.4)',
+                  fontFamily: "'JetBrains Mono', monospace"
+                }}
+              >
                 {currentRoute.routeType}
               </span>
-              <span className="text-xs font-mono text-emerald-400 font-bold">
-                {currentRoute.isViable ? '✓ VIABLE TOPOLOGICAL PATH' : '✗ BLOCKED'}
+              <span
+                style={{
+                  fontSize: 11,
+                  fontFamily: "'JetBrains Mono', monospace",
+                  fontWeight: 800,
+                  color: '#34d399',
+                  backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                  padding: '2px 8px',
+                  borderRadius: 12,
+                  border: '1px solid rgba(16, 185, 129, 0.4)'
+                }}
+              >
+                ● {currentRoute.isViable ? 'VIABLE TOPOLOGICAL PATH' : 'BLOCKED'}
               </span>
             </div>
 
-            {/* Metrics Grid */}
-            <div className="grid grid-cols-4 gap-2 text-center">
-              <div className="p-2 bg-slate-900/60 rounded border border-slate-700/40">
-                <span className="block text-[10px] text-slate-400 uppercase">Est. Time</span>
-                <strong className="text-sm font-bold text-slate-100">{currentRoute.estimatedDurationMinutes}m</strong>
+            {/* Metrics HUD 4-Grid */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+              <div
+                style={{
+                  padding: 8,
+                  backgroundColor: 'rgba(5, 10, 20, 0.8)',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  textAlign: 'center'
+                }}
+              >
+                <span style={{ display: 'block', fontSize: 9, color: 'rgba(160, 200, 230, 0.6)', textTransform: 'uppercase' }}>
+                  Est. Time
+                </span>
+                <strong style={{ fontSize: 15, fontWeight: 900, color: '#ffffff', fontFamily: "'JetBrains Mono', monospace" }}>
+                  {currentRoute.estimatedDurationMinutes}
+                  <span style={{ fontSize: 10, fontWeight: 400, color: 'rgba(160, 200, 230, 0.6)' }}>m</span>
+                </strong>
               </div>
-              <div className="p-2 bg-slate-900/60 rounded border border-slate-700/40">
-                <span className="block text-[10px] text-slate-400 uppercase">Distance</span>
-                <strong className="text-sm font-bold text-slate-100">{currentRoute.totalDistanceKm} km</strong>
+
+              <div
+                style={{
+                  padding: 8,
+                  backgroundColor: 'rgba(5, 10, 20, 0.8)',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  textAlign: 'center'
+                }}
+              >
+                <span style={{ display: 'block', fontSize: 9, color: 'rgba(160, 200, 230, 0.6)', textTransform: 'uppercase' }}>
+                  Distance
+                </span>
+                <strong style={{ fontSize: 15, fontWeight: 900, color: '#ffffff', fontFamily: "'JetBrains Mono', monospace" }}>
+                  {currentRoute.totalDistanceKm}
+                  <span style={{ fontSize: 10, fontWeight: 400, color: 'rgba(160, 200, 230, 0.6)' }}>km</span>
+                </strong>
               </div>
-              <div className="p-2 bg-slate-900/60 rounded border border-slate-700/40">
-                <span className="block text-[10px] text-slate-400 uppercase">Corridor Risk</span>
-                <strong className="text-sm font-bold text-amber-400">{currentRoute.averageSegmentRisk.toFixed(2)}</strong>
+
+              <div
+                style={{
+                  padding: 8,
+                  backgroundColor: 'rgba(5, 10, 20, 0.8)',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  textAlign: 'center'
+                }}
+              >
+                <span style={{ display: 'block', fontSize: 9, color: 'rgba(160, 200, 230, 0.6)', textTransform: 'uppercase' }}>
+                  Mean Risk
+                </span>
+                <strong style={{ fontSize: 15, fontWeight: 900, color: '#fbbf24', fontFamily: "'JetBrains Mono', monospace" }}>
+                  {currentRoute.averageSegmentRisk.toFixed(2)}
+                </strong>
               </div>
-              <div className="p-2 bg-slate-900/60 rounded border border-slate-700/40">
-                <span className="block text-[10px] text-slate-400 uppercase">Potholes</span>
-                <strong className="text-sm font-bold text-purple-400">{currentRoute.potholeCountOnRoute}</strong>
+
+              <div
+                style={{
+                  padding: 8,
+                  backgroundColor: 'rgba(5, 10, 20, 0.8)',
+                  borderRadius: 8,
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  textAlign: 'center'
+                }}
+              >
+                <span style={{ display: 'block', fontSize: 9, color: 'rgba(160, 200, 230, 0.6)', textTransform: 'uppercase' }}>
+                  Potholes
+                </span>
+                <strong style={{ fontSize: 15, fontWeight: 900, color: '#c084fc', fontFamily: "'JetBrains Mono', monospace" }}>
+                  {currentRoute.potholeCountOnRoute}
+                </strong>
               </div>
             </div>
 
             {/* Why This Route Explanation */}
-            <div className="p-2.5 bg-slate-900/80 rounded-lg border border-slate-700/50 text-xs">
-              <strong className="text-cyan-400 block mb-0.5">Why this route:</strong>
-              <p className="text-slate-300 text-[11px] leading-relaxed">{currentRoute.whyThisRoute}</p>
+            <div
+              style={{
+                padding: 10,
+                backgroundColor: 'rgba(5, 10, 20, 0.8)',
+                borderRadius: 10,
+                border: '1px solid rgba(0, 212, 255, 0.2)',
+                fontSize: 11
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#38bdf8', fontWeight: 800, marginBottom: 4 }}>
+                <span>💡</span>
+                <span style={{ fontSize: 10, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Topological Rationale:
+                </span>
+              </div>
+              <p style={{ color: 'rgba(220, 238, 255, 0.85)', fontSize: 11, fontStyle: 'italic', lineHeight: 1.5, margin: 0, paddingLeft: 6, borderLeft: '2px solid rgba(6, 182, 212, 0.5)' }}>
+                "{currentRoute.whyThisRoute}"
+              </p>
             </div>
 
-            {/* Segments count & Nodes summary */}
-            <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-700/40">
-              <span>Road Segments: <strong className="text-slate-200">{currentRoute.segments.length}</strong></span>
-              <span>Damaged Links: <strong className="text-red-400">{currentRoute.damagedSegmentsCount}</strong></span>
-              <span>Weighting: <strong className="text-amber-400">PROVISIONAL</strong></span>
+            {/* Segments count & details */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                fontSize: 10,
+                color: 'rgba(160, 200, 230, 0.6)',
+                paddingTop: 8,
+                borderTop: '1px solid rgba(255, 255, 255, 0.08)',
+                fontFamily: "'JetBrains Mono', monospace"
+              }}
+            >
+              <span>Segments: <strong style={{ color: '#fff' }}>{currentRoute.segments.length}</strong></span>
+              <span>
+                Damaged: <strong style={{ color: currentRoute.damagedSegmentsCount > 0 ? '#f43f5e' : '#fff' }}>{currentRoute.damagedSegmentsCount}</strong>
+              </span>
+              <span>Weighting: <strong style={{ color: '#f59e0b' }}>PROVISIONAL</strong></span>
             </div>
           </div>
         )}
 
         {/* Emergency Connectivity Summary */}
         {connectivitySummary && (
-          <div className="p-3 bg-slate-800/50 border border-slate-700/40 rounded-lg text-xs space-y-1">
-            <div className="flex items-center justify-between text-slate-300 font-semibold">
-              <span>Emergency Golden Window (15m):</span>
-              <span className="text-emerald-400 font-mono font-bold">
-                {(connectivitySummary.emergencyReachabilityRatio * 100).toFixed(0)}% nodes
+          <div
+            style={{
+              padding: 12,
+              backgroundColor: 'rgba(10, 20, 38, 0.6)',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: 12,
+              fontSize: 11,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: '#dceeff', fontWeight: 800 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span>⏱️</span> Golden 15-Minute Window Reachability:
+              </span>
+              <span style={{ color: '#34d399', fontFamily: "'JetBrains Mono', monospace", fontWeight: 900, fontSize: 13 }}>
+                {(connectivitySummary.emergencyReachabilityRatio * 100).toFixed(0)}%
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-400 text-[11px]">
-              <span>Avg Emergency Response:</span>
-              <span className="font-mono text-slate-200">{connectivitySummary.averageResponseTimeMinutes} mins</span>
+
+            {/* Progress track */}
+            <div style={{ width: '100%', height: 6, backgroundColor: '#050a14', borderRadius: 6, overflow: 'hidden', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+              <div
+                style={{
+                  height: '100%',
+                  background: 'linear-gradient(90deg, #06b6d4 0%, #10b981 100%)',
+                  width: `${Math.min(100, connectivitySummary.emergencyReachabilityRatio * 100)}%`,
+                  transition: 'width 0.4s'
+                }}
+              />
             </div>
-            <div className="flex items-center justify-between text-slate-400 text-[11px]">
-              <span>Post-Disaster Response Delay:</span>
-              <span className="font-mono text-amber-400">+{connectivitySummary.responseTimeDelayPercent}%</span>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: 10, color: 'rgba(160, 200, 230, 0.6)' }}>
+              <div>
+                <span>Avg Transit: </span>
+                <strong style={{ color: '#fff', fontFamily: "'JetBrains Mono', monospace" }}>
+                  {connectivitySummary.averageResponseTimeMinutes}m
+                </strong>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <span>Disaster Delay: </span>
+                <strong style={{ color: '#f59e0b', fontFamily: "'JetBrains Mono', monospace" }}>
+                  +{connectivitySummary.responseTimeDelayPercent}%
+                </strong>
+              </div>
             </div>
           </div>
         )}
 
-        {/* Mandatory Terminology Notice */}
-        <p className="text-[10px] text-slate-500 italic text-center">
-          Terminology Note: Routes are designated FASTEST, LOWEST_MODELED_RISK, and BALANCED based on mathematical graph optimization. "Safest" is never claimed without an empirically validated risk model.
+        {/* Terminology Notice */}
+        <p style={{ fontSize: 9.5, color: 'rgba(160, 200, 230, 0.45)', fontStyle: 'italic', textAlign: 'center', margin: 0 }}>
+          Topological Assurance: Routes optimize modeled Dijkstra transit costs. "Safest" is never claimed without an empirically validated risk model.
         </p>
       </div>
     </div>
   );
 };
+
 export default EmergencyRoutingPanel;

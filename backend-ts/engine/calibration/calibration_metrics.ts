@@ -30,13 +30,19 @@ export interface CalibrationEvaluationReport {
   brier_skill_score_vs_raw_prior: number;
   ece: number; // Expected Calibration Error (0..1)
   mce: number; // Maximum Calibration Error (0..1)
-  auroc: number;
+  auroc: number | null;
+  auroc_interpretability?: 'INTERPRETABLE' | 'NOT_INTERPRETABLE' | undefined;
+  single_class_holdout?: boolean | undefined;
+  small_holdout_warning?: boolean | undefined;
+  small_holdout_message?: string | undefined;
   aucpr: number;
+  aucpr_interpretability_note?: string | undefined;
+  ci_status?: 'STABLE' | 'CI_UNSTABLE' | undefined;
   reliability_curve: ReliabilityBin[];
   confidence_intervals_95: {
     brier_score: [number, number];
     ece: [number, number];
-    auroc: [number, number];
+    auroc: [number | null, number | null];
   };
   baselines: {
     prevalence_rate: number;
@@ -144,16 +150,17 @@ export function computeReliabilityCurve(
 
 /**
  * Computes Area Under Receiver Operating Characteristic (AUROC).
+ * Returns null if the dataset is single-class (all positive or all negative).
  */
-export function computeAUROC(predictions: number[], labels: number[]): number {
-  if (predictions.length === 0) return 0.5;
+export function computeAUROC(predictions: number[], labels: number[]): number | null {
+  if (predictions.length === 0) return null;
 
   const pairs = predictions.map((p, i) => ({ p, y: (labels[i] ?? 0) > 0.5 ? 1 : 0 }));
   const posCount = pairs.filter(d => d.y === 1).length;
   const negCount = pairs.length - posCount;
 
   if (posCount === 0 || negCount === 0) {
-    return 0.5;
+    return null; // Mathematically undefined when one class is absent
   }
 
   pairs.sort((a, b) => b.p - a.p);
@@ -226,6 +233,9 @@ export function evaluateCalibration(
   const rawPriorBrier = computeBrierScore(rawPriorScores, labels);
 
   const posCount = labels.filter(y => y > 0.5).length;
+  const negCount = n - posCount;
+  const singleClassHoldout = (posCount === 0 || negCount === 0);
+
   const prevalence = n > 0 ? posCount / n : 0;
   const prevalencePredictions = new Array(n).fill(prevalence);
   const prevBrier = computeBrierScore(prevalencePredictions, labels);
@@ -234,13 +244,13 @@ export function evaluateCalibration(
   const bssVsRaw = rawPriorBrier > 0 ? 1.0 - brierScore / rawPriorBrier : 0;
 
   const { bins, ece, mce } = computeReliabilityCurve(calibratedProbs, labels, 10);
-  const auroc = computeAUROC(calibratedProbs, labels);
+  const auroc = singleClassHoldout ? null : computeAUROC(calibratedProbs, labels);
   const aucpr = computeAUCPR(calibratedProbs, labels);
 
   const B = options.bootstrapIterations ?? 200;
   const brierSamples: number[] = [];
   const eceSamples: number[] = [];
-  const aurocSamples: number[] = [];
+  const aurocSamples: (number | null)[] = [];
 
   let s = options.seed ?? 42;
   const rnd = () => {
@@ -276,6 +286,11 @@ export function evaluateCalibration(
     return valBase;
   };
 
+  const validAurocs = aurocSamples.filter((v): v is number => v !== null);
+  const brierLow = getPercentile(brierSamples, 0.025);
+  const brierHigh = getPercentile(brierSamples, 0.975);
+  const ciStatus: 'STABLE' | 'CI_UNSTABLE' = (n < 10 || (brierHigh - brierLow) > 0.35) ? 'CI_UNSTABLE' : 'STABLE';
+
   let decision: 'CALIBRATION_IMPROVES_OVER_BASELINES' | 'CALIBRATION_COMPARABLE' | 'CALIBRATION_DEGRADES' = 'CALIBRATION_COMPARABLE';
   if (brierScore < rawPriorBrier && brierScore < prevBrier) {
     decision = 'CALIBRATION_IMPROVES_OVER_BASELINES';
@@ -291,12 +306,18 @@ export function evaluateCalibration(
     ece,
     mce,
     auroc,
+    auroc_interpretability: singleClassHoldout ? 'NOT_INTERPRETABLE' : 'INTERPRETABLE',
+    single_class_holdout: singleClassHoldout,
+    small_holdout_warning: n < 10,
+    small_holdout_message: n < 10 ? `SMALL_HOLDOUT_WARNING: Sample size N=${n} < 10; holdout metrics have high variance.` : undefined,
     aucpr,
+    aucpr_interpretability_note: singleClassHoldout ? 'Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.' : undefined,
+    ci_status: ciStatus,
     reliability_curve: bins,
     confidence_intervals_95: {
-      brier_score: [getPercentile(brierSamples, 0.025), getPercentile(brierSamples, 0.975)],
+      brier_score: [brierLow, brierHigh],
       ece: [getPercentile(eceSamples, 0.025), getPercentile(eceSamples, 0.975)],
-      auroc: [getPercentile(aurocSamples, 0.025), getPercentile(aurocSamples, 0.975)]
+      auroc: validAurocs.length > 0 ? [getPercentile(validAurocs, 0.025), getPercentile(validAurocs, 0.975)] : [null, null]
     },
     baselines: {
       prevalence_rate: prevalence,

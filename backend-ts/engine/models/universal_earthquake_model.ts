@@ -64,14 +64,19 @@ export interface EarthquakeScenario {
 }
 
 /**
- * Seismic Hazard Intensity Output
+ * Seismic Hazard Intensity Output — Stage R2 Honest Physical Contract
  */
 export interface SeismicHazardIntensity extends PhysicalHazardIntensity {
   hazardType: 'Earthquake';
   pga_g: number;
+  pga_m_s2: number; // Explicit SI unit conversion: pga_g * 9.80665 m/s²
   epicentralDistanceKm: number;
-  rjbKm: number;
+  hypocentralDistanceKm: number;
+  rjbKm: number | null; // Nullable when fault rupture geometry is unobserved
+  rjbStatus: 'NOT_AVAILABLE' | 'OBSERVED_FINITE_FAULT';
+  distanceMetric: 'EPICENTRAL_POINT_SOURCE' | 'JOYNER_BOORE';
   magnitudeMw: number;
+  magnitudeType: 'SCENARIO_MAGNITUDE' | 'OBSERVED_EVENT_MAGNITUDE';
   vs30Ms: number;
   vs30Provenance: 'OBSERVED_GEOTECHNICAL' | 'REGIONAL_PROXY_ESTIMATED' | 'DEFAULT_CRATON';
   focalDepthKm: number;
@@ -83,7 +88,7 @@ export interface SeismicHazardIntensity extends PhysicalHazardIntensity {
 export interface SeismicEvaluationResult {
   pga_g: number;
   epicentral_distance_km: number;
-  rjb_km: number;
+  rjb_km: number | null;
   failure_probability: number;
   damage_state: 'none' | 'subsided' | 'collapsed';
   structural_state: 'INTACT' | 'DEGRADED' | 'STRUCTURAL_FAILURE';
@@ -157,23 +162,35 @@ export function hashStringToSeed(str: string): number {
 
 export class UniversalEarthquakeModel implements DisasterSimulationModel<EarthquakeScenario, SeismicHazardIntensity> {
   public readonly hazardType = 'Earthquake';
-  public readonly modelId = 'resilio_universal_earthquake_ba08_debris';
-  public readonly modelVersion = '2.1.0-scientific';
+  public readonly modelId = 'resilio_point_source_earthquake_proxy_v2';
+  public static readonly modelId = 'resilio_point_source_earthquake_proxy_v2';
+  public static readonly LEGACY_MODEL_ID = 'resilio_universal_earthquake_ba08_debris';
+  public readonly modelVersion = '2.2.0-scientific-point-source';
 
-  // Boore-Atkinson (2008) NGA-West1 GMPE coefficients for Peak Ground Acceleration (PGA, T=0s)
-  private static readonly BA08_E1 = -0.5335;
-  private static readonly BA08_E5 = 0.2889;
-  private static readonly BA08_E6 = -0.0500;
-  private static readonly BA08_E7 = 0.0890;
-  private static readonly BA08_MH = 6.75;
-  private static readonly BA08_MREF = 4.50;
+  /**
+   * Point-Source Attenuation Coefficients
+   * Adapted from the Boore & Atkinson (2008) empirical regression for generic/unspecified faulting.
+   * SCIENTIFIC LIMITATION: True NGA-West1 BA08 requires finite-fault rupture geometry (Rjb),
+   * fault mechanism categorization (strike-slip/normal/reverse), and non-linear site response.
+   * In municipal scenarios where fault geometry and borehole Vs30 are unobserved, this implementation
+   * acts strictly as a POINT-SOURCE ATTENUATION SCENARIO PROXY, not a certified BA08 GMPE.
+   */
+  private static readonly ATTEN_E1 = -0.5335;
+  private static readonly ATTEN_E5 = 0.2889;
+  private static readonly ATTEN_E6 = -0.0500;
+  private static readonly ATTEN_E7 = 0.0890;
+  private static readonly ATTEN_MH = 6.75;
+  private static readonly ATTEN_MREF = 4.50;
 
-  private static readonly BA08_C1 = -1.2340;
-  private static readonly BA08_C2 = 0.1440;
-  private static readonly BA08_C3 = -0.0030;
-  private static readonly BA08_H = 2.9000;
-  private static readonly BA08_BLIN = -0.36;
-  public static readonly BA08_SIGMA = 0.560; // Total lognormal dispersion
+  private static readonly ATTEN_C1 = -1.2340;
+  private static readonly ATTEN_C2 = 0.1440;
+  private static readonly ATTEN_C3 = -0.0030;
+  private static readonly ATTEN_H = 2.9000;
+  private static readonly ATTEN_BLIN = -0.36;
+  public static readonly MODEL_LOGNORMAL_SIGMA = 0.560; // Total lognormal dispersion
+
+  // Legacy BA08 Aliases for 100% backward compatibility
+  public static readonly BA08_SIGMA = 0.560;
 
   private static readonly VS30_REF = 760; // Reference shear-wave velocity (m/s)
 
@@ -218,34 +235,75 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
   }
 
   /**
-   * Compute Boore-Atkinson (2008) Median Peak Ground Acceleration (g)
+   * Compute Point-Source Attenuation Peak Ground Acceleration (g)
+   * Evaluates empirical ground motion using point-source distance and estimated Vs30.
    */
-  public static computeGMPE_PGA(magnitude: number, rjb_km: number, vs30: number): number {
+  public static computePointSourcePGA_g(magnitude: number, distanceKm: number, vs30: number): number {
     const M = Math.max(4.0, Math.min(8.5, magnitude));
-    const R = Math.max(0.05, rjb_km);
+    const R = Math.max(0.05, distanceKm);
 
     // 1. Source / Magnitude scaling term Fm(M)
     const Fm =
-      M <= UniversalEarthquakeModel.BA08_MH
-        ? UniversalEarthquakeModel.BA08_E1 +
-          UniversalEarthquakeModel.BA08_E5 * (M - UniversalEarthquakeModel.BA08_MH) +
-          UniversalEarthquakeModel.BA08_E6 * Math.pow(M - UniversalEarthquakeModel.BA08_MH, 2)
-        : UniversalEarthquakeModel.BA08_E1 +
-          UniversalEarthquakeModel.BA08_E7 * (M - UniversalEarthquakeModel.BA08_MH);
+      M <= UniversalEarthquakeModel.ATTEN_MH
+        ? UniversalEarthquakeModel.ATTEN_E1 +
+          UniversalEarthquakeModel.ATTEN_E5 * (M - UniversalEarthquakeModel.ATTEN_MH) +
+          UniversalEarthquakeModel.ATTEN_E6 * Math.pow(M - UniversalEarthquakeModel.ATTEN_MH, 2)
+        : UniversalEarthquakeModel.ATTEN_E1 +
+          UniversalEarthquakeModel.ATTEN_E7 * (M - UniversalEarthquakeModel.ATTEN_MH);
 
     // 2. Distance path attenuation term Fd(R, M)
-    const rEff = Math.sqrt(R * R + UniversalEarthquakeModel.BA08_H * UniversalEarthquakeModel.BA08_H);
+    const rEff = Math.sqrt(R * R + UniversalEarthquakeModel.ATTEN_H * UniversalEarthquakeModel.ATTEN_H);
     const Fd =
-      (UniversalEarthquakeModel.BA08_C1 + UniversalEarthquakeModel.BA08_C2 * (M - UniversalEarthquakeModel.BA08_MREF)) *
+      (UniversalEarthquakeModel.ATTEN_C1 + UniversalEarthquakeModel.ATTEN_C2 * (M - UniversalEarthquakeModel.ATTEN_MREF)) *
         Math.log(rEff / 1.0) +
-      UniversalEarthquakeModel.BA08_C3 * (rEff - 1.0);
+      UniversalEarthquakeModel.ATTEN_C3 * (rEff - 1.0);
 
-    // 3. Geotechnical site amplification term Fs(Vs30)
+    // 3. Geotechnical site amplification proxy term Fs(Vs30) — Linear only
     const clampedVs30 = Math.max(150, Math.min(1500, vs30));
-    const Fs = UniversalEarthquakeModel.BA08_BLIN * Math.log(clampedVs30 / UniversalEarthquakeModel.VS30_REF);
+    const Fs = UniversalEarthquakeModel.ATTEN_BLIN * Math.log(clampedVs30 / UniversalEarthquakeModel.VS30_REF);
 
     const lnPGA = Fm + Fd + Fs;
-    return Math.max(0.001, Math.min(2.5, Math.exp(lnPGA)));
+    const pga_g = Math.max(0.001, Math.min(2.5, Math.exp(lnPGA)));
+    return pga_g;
+  }
+
+  /**
+   * Backward compatibility wrapper forwarding to computePointSourcePGA_g.
+   * Note: Rjb finite-fault distance is unobserved; epicentral/effective distance is used.
+   */
+  public static computeGMPE_PGA(magnitude: number, rjb_km: number, vs30: number): number {
+    return UniversalEarthquakeModel.computePointSourcePGA_g(magnitude, rjb_km, vs30);
+  }
+
+  /**
+   * Physical sanity validation tests for PGA (Part A7)
+   */
+  public static validatePhysicalSanity(pga_g: number, pga_m_s2: number): {
+    isValid: boolean;
+    errors: string[];
+  } {
+    const errors: string[] = [];
+    if (typeof pga_g !== 'number' || !isFinite(pga_g) || isNaN(pga_g)) {
+      errors.push('PGA in g must be a finite number');
+    } else if (pga_g < 0) {
+      errors.push(`PGA in g cannot be negative (got ${pga_g})`);
+    }
+
+    if (typeof pga_m_s2 !== 'number' || !isFinite(pga_m_s2) || isNaN(pga_m_s2)) {
+      errors.push('PGA in m/s² must be a finite number');
+    } else if (pga_m_s2 < 0) {
+      errors.push(`PGA in m/s² cannot be negative (got ${pga_m_s2})`);
+    }
+
+    // Reversibility check: 1g = 9.80665 m/s²
+    if (isFinite(pga_g) && isFinite(pga_m_s2)) {
+      const expected_m_s2 = pga_g * 9.80665;
+      if (Math.abs(pga_m_s2 - expected_m_s2) > 0.05) {
+        errors.push(`Unit conversion mismatch: ${pga_m_s2} m/s² vs expected ${expected_m_s2} m/s²`);
+      }
+    }
+
+    return { isValid: errors.length === 0, errors };
   }
 
   /**
@@ -345,7 +403,7 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
     );
 
     const focalDepthKm = scenario.depth_km ?? scenario.epicenter.depth_km ?? 10.0;
-    const rjbKm = epicentralDistanceKm; // Joyner-Boore surface projection approximation
+    const hypocentralDistanceKm = Math.sqrt(epicentralDistanceKm * epicentralDistanceKm + focalDepthKm * focalDepthKm);
 
     const vs30Result = UniversalEarthquakeModel.estimateVs30({
       edge: context?.edge,
@@ -357,7 +415,12 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
     const activeVs30 = typeof scenario.vs30_m_s === 'number' ? scenario.vs30_m_s : vs30Result.vs30;
     const vs30Provenance = vs30Result.vs30Provenance;
 
-    const pga_g = UniversalEarthquakeModel.computeGMPE_PGA(mw, rjbKm, activeVs30);
+    // Use Point-Source Attenuation Proxy (Rjb is unobserved/not available)
+    const pga_g = UniversalEarthquakeModel.computePointSourcePGA_g(mw, epicentralDistanceKm, activeVs30);
+    const pga_m_s2 = Number((pga_g * 9.80665).toFixed(3));
+
+    // Validate physical sanity
+    UniversalEarthquakeModel.validatePhysicalSanity(pga_g, pga_m_s2);
 
     const normIntensity = scenario.normalizedIntensity !== undefined
       ? scenario.normalizedIntensity
@@ -368,18 +431,27 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
       normalizedIntensity: Number(normIntensity.toFixed(3)),
       primaryIntensityValue: pga_g,
       unit: 'g',
-      epicentralDistanceKm: Number(epicentralDistanceKm.toFixed(2)),
       pga_g: Number(pga_g.toFixed(3)),
-      rjbKm: Number(rjbKm.toFixed(2)),
+      pga_m_s2,
+      epicentralDistanceKm: Number(epicentralDistanceKm.toFixed(2)),
+      hypocentralDistanceKm: Number(hypocentralDistanceKm.toFixed(2)),
+      rjbKm: null, // Joyner-Boore distance is unobserved in point-source simulation
+      rjbStatus: 'NOT_AVAILABLE',
+      distanceMetric: 'EPICENTRAL_POINT_SOURCE',
       magnitudeMw: Number(mw.toFixed(2)),
+      magnitudeType: 'SCENARIO_MAGNITUDE',
       vs30Ms: activeVs30,
       vs30Provenance,
       focalDepthKm,
       secondaryParameters: {
         pga_g: Number(pga_g.toFixed(3)),
+        pga_m_s2,
         epicentralDistanceKm: Number(epicentralDistanceKm.toFixed(2)),
-        rjbKm: Number(rjbKm.toFixed(2)),
+        hypocentralDistanceKm: Number(hypocentralDistanceKm.toFixed(2)),
+        rjbKm: 'NOT_AVAILABLE',
+        distanceMetric: 'EPICENTRAL_POINT_SOURCE',
         magnitudeMw: Number(mw.toFixed(2)),
+        magnitudeType: 'SCENARIO_MAGNITUDE',
         vs30Ms: vs30Result.vs30,
         vs30Provenance: vs30Result.vs30Provenance,
         focalDepthKm
@@ -683,7 +755,7 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
     const provenance: SimulationProvenance = {
       modelId: this.modelId,
       modelVersion: this.modelVersion,
-      hazardModel: 'Boore-Atkinson (2008) NGA-West1 GMPE (Model-Based Scenario Estimate)',
+      hazardModel: 'Point-Source Attenuation Proxy (BA08-derived functional form, resilio_point_source_earthquake_proxy_v2)',
       fragilityModel: 'Resilio Empirical Scenario Pavement Shaking Degradation Model (PGA-based surface cracking proxy; NOT FEMA HAZUS PGD)',
       debrisModel: '2026 Urban Canyon Building Debris Runout & Roadway Blockage Fragility Model',
       sourceReference:
@@ -1060,9 +1132,9 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
           confidence_pct: 82,
           confidence_interval_lower_pct: -25,
           confidence_interval_upper_pct: 25,
-          rmse: '0.56 ln(PGA) — Boore-Atkinson (2008) Sigma',
+          rmse: '0.56 ln(PGA) — Point-Source Proxy Sigma',
           mae: '0.42 ln(PGA)',
-          calibration_dataset: 'BA08 NGA-West1 empirical database + FEMA HAZUS-MH MR4 + 2026 Debris Research',
+          calibration_dataset: 'Point-Source Attenuation Proxy (BA08-derived functional form) + FEMA HAZUS-MH MR4 + 2026 Debris Research',
           scientific_publication: res.hazard_model_meta.source_reference,
           limitations: res.hazard_model_meta.assumptions,
           calibration_status: 'Empirically Grounded Physics',

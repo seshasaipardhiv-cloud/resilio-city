@@ -86,10 +86,14 @@ export interface CalibrationManifestSummary {
       sample_size: number;
       unique_events: number;
       method: string;
-      brier_score_holdout?: number;
-      brier_skill_score?: number;
-      ece_holdout?: number;
-      auroc_holdout?: number;
+      brier_score_holdout?: number | undefined;
+      brier_skill_score?: number | undefined;
+      ece_holdout?: number | undefined;
+      auroc_holdout?: number | null | undefined;
+      auroc_interpretability?: string | undefined;
+      single_class_holdout?: boolean | undefined;
+      small_holdout_warning?: boolean | undefined;
+      ci_status?: string | undefined;
       literature_prior_retained: boolean;
       status_rationale: string;
     }
@@ -124,6 +128,11 @@ export class HazardEmpiricalCalibratorEngine {
     if (!HazardEmpiricalCalibratorEngine.instance) {
       HazardEmpiricalCalibratorEngine.instance = new HazardEmpiricalCalibratorEngine();
     }
+    return HazardEmpiricalCalibratorEngine.instance;
+  }
+
+  public static resetInstance(): HazardEmpiricalCalibratorEngine {
+    HazardEmpiricalCalibratorEngine.instance = new HazardEmpiricalCalibratorEngine();
     return HazardEmpiricalCalibratorEngine.instance;
   }
 
@@ -540,6 +549,10 @@ export class HazardEmpiricalCalibratorEngine {
         brier_skill_score: art.holdout_evaluation?.brier_skill_score_vs_prevalence,
         ece_holdout: art.holdout_evaluation?.ece,
         auroc_holdout: art.holdout_evaluation?.auroc,
+        auroc_interpretability: art.holdout_evaluation?.auroc_interpretability,
+        single_class_holdout: art.holdout_evaluation?.single_class_holdout ?? false,
+        small_holdout_warning: art.holdout_evaluation?.small_holdout_warning ?? false,
+        ci_status: art.holdout_evaluation?.ci_status ?? 'STABLE',
         literature_prior_retained: art.calibration_status !== 'PARTIALLY_CALIBRATED' && art.calibration_status !== 'CALIBRATED',
         status_rationale: art.status_rationale
       };

@@ -11,7 +11,7 @@
   "events_train": [],
   "events_val": [],
   "events_holdout": [],
-  "fit_timestamp": "2026-09-14T15:24:51.921Z",
+  "fit_timestamp": "2026-09-14T19:56:40.970Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "187a145795afa8e39607f309c5326ab05635aa8d4eadf2444666271a084bd635",
   "status_rationale": "Authentic ground-truth road damage surface temperature observations absent in local repository (synthetic values retracted in R0.1). Zero-fabrication policy prohibits calibration against synthetic data. Mechanistic IRC/AASHTO engineering heuristic preserved."

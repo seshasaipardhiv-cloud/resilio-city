@@ -85,8 +85,14 @@
     "brier_skill_score_vs_raw_prior": 0,
     "ece": 0.0419056055906023,
     "mce": 0.0419056055906023,
-    "auroc": 0.5,
+    "auroc": null,
+    "auroc_interpretability": "NOT_INTERPRETABLE",
+    "single_class_holdout": true,
+    "small_holdout_warning": true,
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=3 < 10; holdout metrics have high variance.",
     "aucpr": 1,
+    "aucpr_interpretability_note": "Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.",
+    "ci_status": "CI_UNSTABLE",
     "reliability_curve": [
       {
         "bin_index": 0,
@@ -199,8 +205,8 @@
         0.0419056055906023
       ],
       "auroc": [
-        0.5,
-        0.5
+        null,
+        null
       ]
     },
     "baselines": {
@@ -210,7 +216,7 @@
     },
     "decision": "CALIBRATION_DEGRADES"
   },
-  "fit_timestamp": "2026-09-14T15:24:51.919Z",
+  "fit_timestamp": "2026-09-14T19:56:40.969Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "b80b4cdcc4ee4796a8dd3a3a765502a792ad0f239d3e94ad7e20c0060bf89e5e",
   "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16).",

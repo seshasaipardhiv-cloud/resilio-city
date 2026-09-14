@@ -86,8 +86,14 @@
     "brier_skill_score_vs_raw_prior": 0.8819958858117566,
     "ece": 0.10010035218286209,
     "mce": 0.10018656194142828,
-    "auroc": 0.5,
+    "auroc": null,
+    "auroc_interpretability": "NOT_INTERPRETABLE",
+    "single_class_holdout": true,
+    "small_holdout_warning": true,
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=5 < 10; holdout metrics have high variance.",
     "aucpr": 1,
+    "aucpr_interpretability_note": "Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.",
+    "ci_status": "CI_UNSTABLE",
     "reliability_curve": [
       {
         "bin_index": 0,
@@ -200,8 +206,8 @@
         0.1002275383781649
       ],
       "auroc": [
-        0.5,
-        0.5
+        null,
+        null
       ]
     },
     "baselines": {
@@ -211,7 +217,7 @@
     },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-14T15:24:51.920Z",
+  "fit_timestamp": "2026-09-14T19:56:40.970Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "e17c5446e413b0047d953231269482f58b7654c34fae05229b1d4b2199be0c5b",
   "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15).",

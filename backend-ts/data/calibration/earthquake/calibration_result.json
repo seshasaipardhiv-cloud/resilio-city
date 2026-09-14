@@ -93,7 +93,12 @@
     "ece": 0.1587395455065187,
     "mce": 0.1587395455065187,
     "auroc": 1,
+    "auroc_interpretability": "INTERPRETABLE",
+    "single_class_holdout": false,
+    "small_holdout_warning": true,
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=4 < 10; holdout metrics have high variance.",
     "aucpr": 1,
+    "ci_status": "CI_UNSTABLE",
     "reliability_curve": [
       {
         "bin_index": 0,
@@ -206,7 +211,7 @@
         0.6586913196852133
       ],
       "auroc": [
-        0.5,
+        1,
         1
       ]
     },
@@ -217,7 +222,7 @@
     },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-14T15:24:51.917Z",
+  "fit_timestamp": "2026-09-14T19:56:40.968Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "5f1ad0e9bb97a6b398467f810a06ff494ea990fe137177b47de1e43064fb2562",
   "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50.",

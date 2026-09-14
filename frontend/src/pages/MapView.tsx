@@ -2241,7 +2241,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   cracking_severity: 'MODERATE',
                   rutting_depth_mm: 15,
                   waterlogging_susceptibility: 'HIGH',
-                  provenance_note: `Validated pothole corridor: ${corridor.road_name}. Constituent segments: ${corridor.segment_count || 1}. Zero fabrication verified.`
+                  provenance_note: `Validated pothole corridor: ${corridor.road_name}. Constituent segments: ${corridor.segment_count || 1}. Provenance-verified observations.`
                 }
               },
               geometry: {
@@ -3252,24 +3252,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           data-testid="btn-municipal-resilience-dashboard"
           onClick={() => setShowResilienceDashboard(true)}
           style={{
-            background: 'linear-gradient(135deg, rgba(16,185,129,0.2) 0%, rgba(0,212,255,0.2) 100%)',
-            border: '1px solid rgba(16,185,129,0.5)',
-            color: '#10b981',
-            padding: '6px 14px',
-            borderRadius: 10,
+            background: 'linear-gradient(135deg, rgba(6,182,212,0.22) 0%, rgba(16,185,129,0.25) 100%)',
+            border: '1px solid rgba(6,182,212,0.6)',
+            color: '#38bdf8',
+            padding: '7px 15px',
+            borderRadius: 12,
             cursor: 'pointer',
             fontSize: 12,
             fontWeight: 800,
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
-            boxShadow: '0 0 12px rgba(16,185,129,0.25)',
+            gap: 7,
+            boxShadow: '0 0 16px rgba(6,182,212,0.3)',
             whiteSpace: 'nowrap',
             flexShrink: 0
           }}
         >
-          <span>🏛️</span> Municipal Twin
+          <span style={{ filter: 'drop-shadow(0 0 6px rgba(6,182,212,0.6))' }}>🏛️</span> Municipal Twin
         </button>
 
         <button
@@ -3277,23 +3277,28 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           data-testid="btn-emergency-routing-panel"
           onClick={() => setShowEmergencyRouting(s => !s)}
           style={{
-            background: showEmergencyRouting ? 'rgba(245,158,11,0.25)' : 'rgba(255,255,255,0.06)',
-            border: `1px solid ${showEmergencyRouting ? 'rgba(245,158,11,0.6)' : 'rgba(255,255,255,0.12)'}`,
-            color: showEmergencyRouting ? '#f59e0b' : 'rgba(160,200,230,0.7)',
-            padding: '6px 14px',
-            borderRadius: 10,
+            background: showEmergencyRouting
+              ? 'linear-gradient(135deg, rgba(244,63,94,0.25) 0%, rgba(245,158,11,0.25) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showEmergencyRouting
+              ? '1px solid rgba(244,63,94,0.7)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showEmergencyRouting ? '#fda4af' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
             cursor: 'pointer',
             fontSize: 12,
-            fontWeight: 700,
+            fontWeight: 800,
             transition: 'all 0.2s',
             display: 'flex',
             alignItems: 'center',
-            gap: 6,
+            gap: 7,
+            boxShadow: showEmergencyRouting ? '0 0 18px rgba(244,63,94,0.35)' : 'none',
             whiteSpace: 'nowrap',
             flexShrink: 0
           }}
         >
-          <span>🚑</span> Emergency Routing
+          <span style={{ filter: showEmergencyRouting ? 'drop-shadow(0 0 6px rgba(244,63,94,0.8))' : 'none' }}>🚑</span> Emergency Routing
         </button>
 
         <button
@@ -3455,7 +3460,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   </span>
                 </div>
                 <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
-                  Boore-Atkinson (2008) GMPE + 2026 Building Debris & Roadway Blockage Model
+                  Point-Source Attenuation Proxy + Building Debris Blockage
                 </div>
 
                 {/* Mode Selector */}
@@ -5144,7 +5149,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'rgba(160,200,230,0.6)' }}>Data Integrity</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>Zero Fabrication</span>
+                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>Observation Grounded</span>
                 </div>
                 <div style={{ marginTop: 6, background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.35)', padding: '7px', borderRadius: '8px', fontSize: 10, textAlign: 'center', color: '#00e5ff', fontWeight: 700, letterSpacing: 0.5 }}>
                   ✓ {geoProfile ? `GeoAI Verified (${geoProfile.data_sources?.length || 4} National APIs)` : 'Verified Municipal OSM & Place IDs'}

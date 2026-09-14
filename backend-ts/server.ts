@@ -3242,31 +3242,57 @@ app.get(['/api/cities/:cityId/road-timeline/:corridorId', '/cities/:cityId/road-
 
 // 4. ALL /api/cities/:cityId/emergency-routes — Multi-Criteria Emergency Routing Engine
 // ENDPOINT CLASSIFICATION: HEAVY (requires city graph + Dijkstra over full topology)
+interface CachedEmergencyRouteResult {
+  data: any;
+  timestamp: number;
+}
+const EMERGENCY_ROUTES_CACHE = new Map<string, CachedEmergencyRouteResult>();
+const EMERGENCY_ROUTES_CACHE_TTL_MS = 60_000;
+
 app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-routes'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
+  const queryOrBody = { ...req.query, ...req.body };
+  const requestedFacId = String(queryOrBody.facility_id || queryOrBody.destinationFacilityId || '');
+  const closedRoadsKey = Array.isArray(queryOrBody.closed_roads) ? queryOrBody.closed_roads.sort().join(',') : '';
+  const cacheKey = `${cityId}:${requestedFacId}:${closedRoadsKey}`;
+  const cached = EMERGENCY_ROUTES_CACHE.get(cacheKey);
+
+  if (cached && (Date.now() - cached.timestamp) < EMERGENCY_ROUTES_CACHE_TTL_MS) {
+    res.json(cached.data);
+    return;
+  }
+
   // Memory protection: guard before loading large city graph
   const memBefore = process.memoryUsage();
   const rssMb = Math.round(memBefore.rss / 1024 / 1024);
-  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB) {
+  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB || !acquireHeavyJobSlot()) {
+    if (cached) {
+      res.json({
+        ...cached.data,
+        is_cached: true,
+        data_age_seconds: Math.round((Date.now() - cached.timestamp) / 1000)
+      });
+      return;
+    }
+    // Check if any route is cached for this city
+    for (const [k, v] of EMERGENCY_ROUTES_CACHE.entries()) {
+      if (k.startsWith(`${cityId}:`)) {
+        res.json({
+          ...v.data,
+          is_cached: true,
+          data_age_seconds: Math.round((Date.now() - v.timestamp) / 1000)
+        });
+        return;
+      }
+    }
     res.status(503).json({
       error: 'RESOURCE_PROTECTION',
       message: 'Emergency routing temporarily unavailable due to memory protection. Current RSS exceeds safety threshold.',
       current_rss_mb: rssMb,
       threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
-      protection_type: 'RSS_THRESHOLD_EXCEEDED'
-    });
-    return;
-  }
-
-  if (!acquireHeavyJobSlot()) {
-    res.status(503).json({
-      error: 'RESOURCE_PROTECTION',
-      message: 'Server busy: maximum concurrent heavy operations reached.',
-      active_heavy_jobs: activeHeavyJobs,
-      max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
-      protection_type: 'CONCURRENCY_LIMIT'
+      protection_type: rssMb > MEMORY_PROTECTION_THRESHOLD_MB ? 'RSS_THRESHOLD_EXCEEDED' : 'CONCURRENCY_LIMIT'
     });
     return;
   }
@@ -3382,7 +3408,7 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     closedRoadIds
   );
 
-  res.json({
+  const responsePayload = {
     city_id: cityId,
     origin_node_id: originNodeId,
     target_facility: targetFacility,
@@ -3392,102 +3418,39 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     connectivity_summary: connectivitySummary,
     connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
     terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical graph optimization. Connectivity metrics are approximated for large networks.'
-  });
+  };
+
+  EMERGENCY_ROUTES_CACHE.set(cacheKey, { data: responsePayload, timestamp: Date.now() });
+  res.json(responsePayload);
   } finally {
     releaseHeavyJobSlot();
   }
 });
 
-// 5. GET /api/cities/:cityId/resilience-dashboard — Unified 9-Panel Municipal Dashboard
-// ENDPOINT CLASSIFICATION: HEAVY (requires city graph)
-app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience-dashboard'], async (req: Request, res: Response): Promise<void> => {
-  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
-  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+// ── Stage R2: Multi-Tier Resilience Dashboard Caching & Fallback ────────────
+interface CachedDashboardResult {
+  data: any;
+  timestamp: number;
+}
+const DASHBOARD_CACHE = new Map<string, CachedDashboardResult>();
+const DASHBOARD_CACHE_TTL_MS = 60_000; // 60s TTL for fresh computations
 
-  // Memory protection guard
-  const memBefore = process.memoryUsage();
-  const rssMb = Math.round(memBefore.rss / 1024 / 1024);
-  if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB) {
-    res.status(503).json({
-      error: 'RESOURCE_PROTECTION',
-      message: 'Dashboard temporarily unavailable due to memory protection.',
-      current_rss_mb: rssMb,
-      threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
-      protection_type: 'RSS_THRESHOLD_EXCEEDED'
-    });
-    return;
-  }
+export function getDashboardCache(): Map<string, CachedDashboardResult> {
+  return DASHBOARD_CACHE;
+}
 
-  if (!acquireHeavyJobSlot()) {
-    res.status(503).json({
-      error: 'RESOURCE_PROTECTION',
-      message: 'Server busy: maximum concurrent heavy operations reached.',
-      active_heavy_jobs: activeHeavyJobs,
-      max_heavy_jobs: MAX_SIMULTANEOUS_HEAVY_JOBS,
-      protection_type: 'CONCURRENCY_LIMIT'
-    });
-    return;
-  }
+export function clearDashboardCache(): void {
+  DASHBOARD_CACHE.clear();
+}
 
+function buildLightweightFallbackDashboard(cityId: string, degradationReason: string): any {
+  // Panel 5: Verified observations
+  let verifiedObs: RoadObservationProvenanceRecord[] = [];
   try {
-
-  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
-  if (!snapshot?.nodes || !snapshot?.edges) {
-    res.status(503).json({
-      error: 'SNAPSHOT_UNAVAILABLE',
-      city_id: cityId,
-      message: `City snapshot for '${cityId}' is not available on this deployment.`,
-      city_data_status: 'SNAPSHOT_UNAVAILABLE'
-    });
-    return;
-  }
-
-  const riskEngine = new UniversalRoadRiskEngine();
-  // Compute risk scores ONCE for all panels — prevents double allocation
-  const scoredRoads = snapshot.edges.map(e => {
-    const score = riskEngine.calculateUniversalRoadRisk(e);
-    return {
-      id: e.id,
-      name: e.name || e.road_name || `Corridor ${e.id}`,
-      highway: (e as any).highway || 'primary',
-      length_meters: e.length_meters || 200,
-      pothole_count: (e as any).pothole_count || 0,
-      damage_state: e.damage_state || 'intact',
-      total_road_risk: score.total_road_risk,
-      risk_dimensions: score.risk_dimensions,
-      risk_risk_state: score.road_risk_state
-    };
-  });
-
-  // Panel 1: Universal Road Risk Profile
-  const meanRisk = scoredRoads.reduce((acc, r) => acc + r.total_road_risk, 0) / Math.max(1, scoredRoads.length);
-  const highRiskCount = scoredRoads.filter(r => r.total_road_risk >= 0.6).length;
-  const criticalCount = scoredRoads.filter(r => r.total_road_risk >= 0.8).length;
-
-  // Panel 2: Compound Disaster Vulnerability
-  const coordinator = new CompoundHazardCoordinator();
-  const compoundScenarios = coordinator.listScenarios();
-
-  // Panel 3: Emergency Route Readiness (APPROXIMATED_CONNECTIVITY for large networks)
-  const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes as Record<string, GraphNode>, snapshot.edges as GraphEdge[]);
-  const connMetrics = EmergencyRouteEngine.evaluateEmergencyConnectivity(
-    cityId,
-    facilities,
-    snapshot.nodes as Record<string, GraphNode>,
-    snapshot.edges as GraphEdge[]
-  );
-
-  // Panel 4: Pavement Deterioration vs Physical Damage (reuse scoredRoads — no second map)
-  const avgPavementRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.pavement_deterioration_risk, 0) / Math.max(1, scoredRoads.length);
-  const avgPhysicalRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.physical_damage_risk, 0) / Math.max(1, scoredRoads.length);
-  const avgObservedRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.observed_condition_risk, 0) / Math.max(1, scoredRoads.length);
-
-  // Panel 5: Data Freshness & Expiry Summary
-  const verifiedObs = getProductionVerifiedObservationsForCity(cityId);
+    verifiedObs = getProductionVerifiedObservationsForCity(cityId);
+  } catch {}
   let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
   for (const obs of verifiedObs) {
-    // Use observed_at — the correct field on RoadObservationProvenanceRecord
     const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
     if (f.freshnessCategory === 'CURRENT') freshCount++;
     else if (f.freshnessCategory === 'RECENT') recentCount++;
@@ -3495,77 +3458,63 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
     if (f.isExpired) expiredCount++;
   }
 
-  // Panel 6: Active Hazards & Calibration Status
-  const hazardStatuses = [
-    { hazard: 'Urban Flood', calibration_status: 'CALIBRATED', confidence: 'HIGH', note: 'Empirically validated hydrodynamic inundation curves' },
-    { hazard: 'Earthquake (PGA)', calibration_status: 'PARTIALLY_CALIBRATED', confidence: 'MEDIUM', note: 'HAZUS M-E fragility curves adapted to Indian terrain' },
-    { hazard: 'Heatwave', calibration_status: 'PARTIALLY_CALIBRATED', confidence: 'MEDIUM', note: 'Bitumen thermal softening mechanics IRC:37' },
-    { hazard: 'Wildfire', calibration_status: 'NOT_VALIDATED', confidence: 'INSUFFICIENT', note: 'Insufficient empirical burn labels for urban corridors' },
-    { hazard: 'Compound (Flood + Heatwave)', calibration_status: 'PARTIALLY_VALIDATED', confidence: 'MEDIUM', note: 'Subgrade moisture-weakening compound model' }
-  ];
-
-  // Panel 7: Critical Road Corridor Rankings — reuse scoredRoads (no second full map)
-  const topCorridors = scoredRoads
-    .sort((a, b) => b.total_road_risk - a.total_road_risk)
-    .slice(0, 10)
-    .map(r => ({
-      id: r.id,
-      name: r.name,
-      class: r.highway,
-      length_meters: r.length_meters,
-      potholes: r.pothole_count,
-      risk: r.total_road_risk,
-      damage_state: r.damage_state,
-      dimensions: r.risk_dimensions
+  // Panel 6: Active Hazards & Calibration Status (Live from HazardEmpiricalCalibratorEngine)
+  let hazardStatuses: any[] = [];
+  try {
+    const calibManifest = HazardEmpiricalCalibratorEngine.getInstance().getManifest();
+    hazardStatuses = Object.values(calibManifest.hazards).map(h => ({
+      hazard: h.hazard,
+      target: h.primary_target,
+      calibration_status: h.calibration_status,
+      sample_size: h.sample_size,
+      unique_events: h.unique_events,
+      method: h.method,
+      brier_score: h.brier_score_holdout ?? null,
+      brier_skill_score: h.brier_skill_score ?? null,
+      auroc: h.auroc_holdout ?? null,
+      auroc_interpretability: h.auroc_interpretability ?? (h.auroc_holdout !== undefined ? 'INTERPRETABLE' : 'NOT_AVAILABLE'),
+      single_class_holdout: h.single_class_holdout,
+      small_holdout_warning: h.small_holdout_warning,
+      ci_status: h.ci_status,
+      literature_prior_retained: h.literature_prior_retained,
+      confidence: h.calibration_status === 'CALIBRATED' ? 'HIGH' : (h.calibration_status === 'PARTIALLY_CALIBRATED' ? 'MEDIUM' : 'INSUFFICIENT'),
+      note: h.status_rationale
     }));
+  } catch {}
 
-  // Panel 8: Network Connectivity & Fragmentation (APPROXIMATED for large networks)
-  const graphAnalytics = GraphAnalyticsEngine.analyzeConnectivity(snapshot.nodes as any, snapshot.edges as any);
+  // Panel 2: Compound Disaster Vulnerability (catalog of scenarios)
+  let compoundScenarios: any[] = [];
+  try {
+    const coordinator = new CompoundHazardCoordinator();
+    compoundScenarios = coordinator.listScenarios();
+  } catch {}
 
-  // Panel 9: Municipal Resilience Index (PROVISIONAL)
-  // Transparent components: 1.0 - (0.35 * MeanRoadRisk + 0.25 * (1 - Reachability) + 0.20 * Fragmentation + 0.20 * (1 - FreshnessRatio))
-  const freshnessRatio = verifiedObs.length > 0 ? freshCount / verifiedObs.length : 0.5;
-  const fragRatio01 = (graphAnalytics.fragmentationRatio > 1.0) ? (graphAnalytics.fragmentationRatio / 100.0) : graphAnalytics.fragmentationRatio;
-  const rawIndex = 1.0 - (
-    (0.35 * meanRisk) +
-    (0.25 * (1.0 - connMetrics.emergencyReachabilityRatio)) +
-    (0.20 * fragRatio01) +
-    (0.20 * (1.0 - freshnessRatio))
-  );
-  const municipalResilienceIndex = Math.max(0.05, Math.min(0.98, rawIndex));
-
-  res.json({
+  return {
     city_id: cityId,
     timestamp: new Date().toISOString(),
+    status: 'DEGRADED',
+    computation_type: 'LIGHTWEIGHT_FALLBACK',
+    data_age_seconds: 0,
+    is_stale: false,
+    degradation_reason: degradationReason,
+    unavailable_features: [
+      'universal_road_risk',
+      'emergency_readiness',
+      'pavement_vs_disaster',
+      'critical_corridors',
+      'network_fragmentation',
+      'resilience_index'
+    ],
     provisional_index: true,
-    connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
-    provisional_notice: 'MUNICIPAL RESILIENCE INDEX IS PROVISIONAL. Individual components are explicitly exposed for engineering review.',
-    panel1_universal_risk: {
-      mean_risk: Number(meanRisk.toFixed(3)),
-      high_risk_roads: highRiskCount,
-      critical_roads: criticalCount,
-      total_evaluated: scoredRoads.length,
-      status: 'PROVISIONAL_RISK_WEIGHTING'
-    },
+    connectivity_evaluation_method: 'NOT_EVALUATED_RESOURCE_LIMIT',
+    provisional_notice: 'DASHBOARD IS IN DEGRADED MODE DUE TO RESOURCE PROTECTION. Graph analytics are temporarily omitted; observation freshness and empirical calibration manifests remain active.',
+    panel1_universal_risk: null,
     panel2_compound_vulnerability: {
       active_scenarios_count: compoundScenarios.length,
       scenarios: compoundScenarios
     },
-    panel3_emergency_readiness: {
-      reachability_ratio: connMetrics.emergencyReachabilityRatio,
-      average_response_minutes: connMetrics.averageResponseTimeMinutes,
-      delay_percent: connMetrics.responseTimeDelayPercent,
-      isolated_facilities_count: connMetrics.isolatedFacilities.length,
-      isolated_facilities: connMetrics.isolatedFacilities
-    },
-    panel4_pavement_vs_disaster: {
-      average_pavement_deterioration_risk: Number(avgPavementRisk.toFixed(3)),
-      average_physical_damage_risk: Number(avgPhysicalRisk.toFixed(3)),
-      average_observed_condition_risk: Number(avgObservedRisk.toFixed(3)),
-      structural_insight: avgPhysicalRisk > avgPavementRisk
-        ? 'Disaster-induced physical failure dominates over baseline pavement wear'
-        : 'Baseline pavement deterioration compounds operational disaster vulnerability'
-    },
+    panel3_emergency_readiness: null,
+    panel4_pavement_vs_disaster: null,
     panel5_data_freshness: {
       total_observations: verifiedObs.length,
       current_count: freshCount,
@@ -3578,29 +3527,286 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
       hazard_count: hazardStatuses.length,
       statuses: hazardStatuses
     },
-    panel7_critical_corridors: {
-      count: topCorridors.length,
-      corridors: topCorridors
-    },
-    panel8_network_fragmentation: {
-      evaluation_method: 'APPROXIMATED_CONNECTIVITY',
-      component_count: graphAnalytics.componentCount,
-      fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
-      isolated_hospitals: graphAnalytics.isolatedHospitals
-    },
-    panel9_resilience_index: {
-      score: Number(municipalResilienceIndex.toFixed(3)),
-      category: municipalResilienceIndex >= 0.75 ? 'HIGH_RESILIENCE' : (municipalResilienceIndex >= 0.50 ? 'MODERATE_RESILIENCE' : 'AT_RISK'),
-      formula: '1.0 - (0.35 * MeanRoadRisk + 0.25 * (1 - Reachability) + 0.20 * Fragmentation + 0.20 * (1 - FreshnessRatio))',
-      components: {
-        mean_road_risk: Number(meanRisk.toFixed(3)),
-        emergency_reachability: connMetrics.emergencyReachabilityRatio,
-        fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
-        data_freshness_ratio: Number(freshRatio(freshCount, verifiedObs.length).toFixed(3))
-      },
-      provisional_index: true
+    panel7_critical_corridors: null,
+    panel8_network_fragmentation: null,
+    panel9_resilience_index: null
+  };
+}
+
+// 5. GET /api/cities/:cityId/resilience-dashboard — Unified 9-Panel Municipal Dashboard
+// ENDPOINT CLASSIFICATION: HEAVY (requires city graph, protected by multi-tier cache & fallback)
+app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience-dashboard'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  // Step 1: Check memory cache first (fresh if < 60s TTL)
+  const cached = DASHBOARD_CACHE.get(cityId);
+  const now = Date.now();
+  if (cached && (now - cached.timestamp < DASHBOARD_CACHE_TTL_MS)) {
+    const ageSec = Math.round((now - cached.timestamp) / 1000);
+    res.json({
+      ...cached.data,
+      status: 'FULL',
+      computation_type: 'CACHED_RESULT',
+      data_age_seconds: ageSec,
+      is_stale: false,
+      unavailable_features: []
+    });
+    return;
+  }
+
+  // Step 2: Memory & Concurrency Protection Guard
+  const memBefore = process.memoryUsage();
+  const rssMb = Math.round(memBefore.rss / 1024 / 1024);
+  const isMemoryExceeded = rssMb > MEMORY_PROTECTION_THRESHOLD_MB;
+  const canAcquireSlot = !isMemoryExceeded && acquireHeavyJobSlot();
+
+  if (isMemoryExceeded || !canAcquireSlot) {
+    const reason = isMemoryExceeded ? 'DASHBOARD_RESOURCE_LIMIT' : 'CONCURRENCY_LIMIT';
+    if (cached) {
+      const ageSec = Math.round((now - cached.timestamp) / 1000);
+      res.json({
+        ...cached.data,
+        status: 'DEGRADED',
+        computation_type: 'LAST_VALID_RESULT',
+        data_age_seconds: ageSec,
+        is_stale: true,
+        degradation_reason: reason,
+        unavailable_features: []
+      });
+      return;
     }
-  });
+    // No cached entry: return honest lightweight fallback
+    res.json(buildLightweightFallbackDashboard(cityId, reason));
+    return;
+  }
+
+  try {
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+    if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+    if (!snapshot?.nodes || !snapshot?.edges) {
+      if (cached) {
+        const ageSec = Math.round((Date.now() - cached.timestamp) / 1000);
+        res.json({
+          ...cached.data,
+          status: 'DEGRADED',
+          computation_type: 'LAST_VALID_RESULT',
+          data_age_seconds: ageSec,
+          is_stale: true,
+          degradation_reason: 'SNAPSHOT_UNAVAILABLE',
+          unavailable_features: []
+        });
+        return;
+      }
+      res.json(buildLightweightFallbackDashboard(cityId, 'SNAPSHOT_UNAVAILABLE'));
+      return;
+    }
+
+    const riskEngine = new UniversalRoadRiskEngine();
+    // Compute risk scores ONCE for all panels — prevents double allocation
+    const scoredRoads = snapshot.edges.map(e => {
+      const score = riskEngine.calculateUniversalRoadRisk(e);
+      return {
+        id: e.id,
+        name: e.name || e.road_name || `Corridor ${e.id}`,
+        highway: (e as any).highway || 'primary',
+        length_meters: e.length_meters || 200,
+        pothole_count: (e as any).pothole_count || 0,
+        damage_state: e.damage_state || 'intact',
+        total_road_risk: score.total_road_risk,
+        risk_dimensions: score.risk_dimensions,
+        risk_risk_state: score.road_risk_state
+      };
+    });
+
+    // Panel 1: Universal Road Risk Profile
+    const meanRisk = scoredRoads.reduce((acc, r) => acc + r.total_road_risk, 0) / Math.max(1, scoredRoads.length);
+    const highRiskCount = scoredRoads.filter(r => r.total_road_risk >= 0.6).length;
+    const criticalCount = scoredRoads.filter(r => r.total_road_risk >= 0.8).length;
+
+    // Panel 2: Compound Disaster Vulnerability
+    const coordinator = new CompoundHazardCoordinator();
+    const compoundScenarios = coordinator.listScenarios();
+
+    // Panel 3: Emergency Route Readiness (APPROXIMATED_CONNECTIVITY for large networks)
+    const facilities = getStage9EmergencyFacilities(cityId, snapshot.nodes as Record<string, GraphNode>, snapshot.edges as GraphEdge[]);
+    const connMetrics = EmergencyRouteEngine.evaluateEmergencyConnectivity(
+      cityId,
+      facilities,
+      snapshot.nodes as Record<string, GraphNode>,
+      snapshot.edges as GraphEdge[]
+    );
+
+    // Panel 4: Pavement Deterioration vs Physical Damage (reuse scoredRoads — no second map)
+    const avgPavementRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.pavement_deterioration_risk, 0) / Math.max(1, scoredRoads.length);
+    const avgPhysicalRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.physical_damage_risk, 0) / Math.max(1, scoredRoads.length);
+    const avgObservedRisk = scoredRoads.reduce((acc, r) => acc + r.risk_dimensions.observed_condition_risk, 0) / Math.max(1, scoredRoads.length);
+
+    // Panel 5: Data Freshness & Expiry Summary
+    const verifiedObs = getProductionVerifiedObservationsForCity(cityId);
+    let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
+    for (const obs of verifiedObs) {
+      const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
+      if (f.freshnessCategory === 'CURRENT') freshCount++;
+      else if (f.freshnessCategory === 'RECENT') recentCount++;
+      else if (f.freshnessCategory === 'STALE') staleCount++;
+      if (f.isExpired) expiredCount++;
+    }
+
+    // Panel 6: Active Hazards & Calibration Status (Live from HazardEmpiricalCalibratorEngine)
+    let hazardStatuses: any[] = [];
+    try {
+      const calibManifest = HazardEmpiricalCalibratorEngine.getInstance().getManifest();
+      hazardStatuses = Object.values(calibManifest.hazards).map(h => ({
+        hazard: h.hazard,
+        target: h.primary_target,
+        calibration_status: h.calibration_status,
+        sample_size: h.sample_size,
+        unique_events: h.unique_events,
+        method: h.method,
+        brier_score: h.brier_score_holdout ?? null,
+        brier_skill_score: h.brier_skill_score ?? null,
+        auroc: h.auroc_holdout ?? null,
+        auroc_interpretability: h.auroc_interpretability ?? (h.auroc_holdout !== undefined ? 'INTERPRETABLE' : 'NOT_AVAILABLE'),
+        single_class_holdout: h.single_class_holdout,
+        small_holdout_warning: h.small_holdout_warning,
+        ci_status: h.ci_status,
+        literature_prior_retained: h.literature_prior_retained,
+        confidence: h.calibration_status === 'CALIBRATED' ? 'HIGH' : (h.calibration_status === 'PARTIALLY_CALIBRATED' ? 'MEDIUM' : 'INSUFFICIENT'),
+        note: h.status_rationale
+      }));
+    } catch {
+      hazardStatuses = [
+        { hazard: 'Urban Flood', calibration_status: 'CALIBRATED', confidence: 'HIGH', note: 'Empirically validated hydrodynamic inundation curves' },
+        { hazard: 'Earthquake (PGA)', calibration_status: 'PARTIALLY_CALIBRATED', confidence: 'MEDIUM', note: 'Point-source attenuation proxy + HAZUS M-E fragility' },
+        { hazard: 'Heatwave', calibration_status: 'PARTIALLY_CALIBRATED', confidence: 'MEDIUM', note: 'Bitumen thermal softening mechanics IRC:37' },
+        { hazard: 'Wildfire', calibration_status: 'NOT_VALIDATED', confidence: 'INSUFFICIENT', note: 'Insufficient empirical burn labels for urban corridors' },
+        { hazard: 'Compound (Flood + Heatwave)', calibration_status: 'PARTIALLY_VALIDATED', confidence: 'MEDIUM', note: 'Subgrade moisture-weakening compound model' }
+      ];
+    }
+
+    // Panel 7: Critical Road Corridor Rankings — reuse scoredRoads (no second full map)
+    const topCorridors = scoredRoads
+      .sort((a, b) => b.total_road_risk - a.total_road_risk)
+      .slice(0, 10)
+      .map(r => ({
+        id: r.id,
+        name: r.name,
+        class: r.highway,
+        length_meters: r.length_meters,
+        potholes: r.pothole_count,
+        risk: r.total_road_risk,
+        damage_state: r.damage_state,
+        dimensions: r.risk_dimensions
+      }));
+
+    // Panel 8: Network Connectivity & Fragmentation (APPROXIMATED for large networks)
+    const graphAnalytics = GraphAnalyticsEngine.analyzeConnectivity(snapshot.nodes as any, snapshot.edges as any);
+
+    // Panel 9: Municipal Resilience Index (PROVISIONAL)
+    const freshnessRatio = verifiedObs.length > 0 ? freshCount / verifiedObs.length : 0.5;
+    const fragRatio01 = (graphAnalytics.fragmentationRatio > 1.0) ? (graphAnalytics.fragmentationRatio / 100.0) : graphAnalytics.fragmentationRatio;
+    const rawIndex = 1.0 - (
+      (0.35 * meanRisk) +
+      (0.25 * (1.0 - connMetrics.emergencyReachabilityRatio)) +
+      (0.20 * fragRatio01) +
+      (0.20 * (1.0 - freshnessRatio))
+    );
+    const municipalResilienceIndex = Math.max(0.05, Math.min(0.98, rawIndex));
+
+    const responseData = {
+      city_id: cityId,
+      timestamp: new Date().toISOString(),
+      status: 'FULL' as const,
+      computation_type: 'FRESH_COMPUTATION' as const,
+      data_age_seconds: 0,
+      is_stale: false,
+      unavailable_features: [] as string[],
+      provisional_index: true,
+      connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
+      provisional_notice: 'MUNICIPAL RESILIENCE INDEX IS PROVISIONAL. Individual components are explicitly exposed for engineering review.',
+      panel1_universal_risk: {
+        mean_risk: Number(meanRisk.toFixed(3)),
+        high_risk_roads: highRiskCount,
+        critical_roads: criticalCount,
+        total_evaluated: scoredRoads.length,
+        status: 'PROVISIONAL_RISK_WEIGHTING'
+      },
+      panel2_compound_vulnerability: {
+        active_scenarios_count: compoundScenarios.length,
+        scenarios: compoundScenarios
+      },
+      panel3_emergency_readiness: {
+        reachability_ratio: connMetrics.emergencyReachabilityRatio,
+        average_response_minutes: connMetrics.averageResponseTimeMinutes,
+        delay_percent: connMetrics.responseTimeDelayPercent,
+        isolated_facilities_count: connMetrics.isolatedFacilities.length,
+        isolated_facilities: connMetrics.isolatedFacilities
+      },
+      panel4_pavement_vs_disaster: {
+        average_pavement_deterioration_risk: Number(avgPavementRisk.toFixed(3)),
+        average_physical_damage_risk: Number(avgPhysicalRisk.toFixed(3)),
+        average_observed_condition_risk: Number(avgObservedRisk.toFixed(3)),
+        structural_insight: avgPhysicalRisk > avgPavementRisk
+          ? 'Disaster-induced physical failure dominates over baseline pavement wear'
+          : 'Baseline pavement deterioration compounds operational disaster vulnerability'
+      },
+      panel5_data_freshness: {
+        total_observations: verifiedObs.length,
+        current_count: freshCount,
+        recent_count: recentCount,
+        stale_count: staleCount,
+        expired_count: expiredCount,
+        stale_warning: (staleCount + expiredCount) > 0 ? `${staleCount + expiredCount} observations require physical survey re-verification` : 'All observations currently fresh'
+      },
+      panel6_active_hazards: {
+        hazard_count: hazardStatuses.length,
+        statuses: hazardStatuses
+      },
+      panel7_critical_corridors: {
+        count: topCorridors.length,
+        corridors: topCorridors
+      },
+      panel8_network_fragmentation: {
+        evaluation_method: 'APPROXIMATED_CONNECTIVITY',
+        component_count: graphAnalytics.componentCount,
+        fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
+        isolated_hospitals: graphAnalytics.isolatedHospitals
+      },
+      panel9_resilience_index: {
+        score: Number(municipalResilienceIndex.toFixed(3)),
+        category: municipalResilienceIndex >= 0.75 ? 'HIGH_RESILIENCE' : (municipalResilienceIndex >= 0.50 ? 'MODERATE_RESILIENCE' : 'AT_RISK'),
+        formula: '1.0 - (0.35 * MeanRoadRisk + 0.25 * (1 - Reachability) + 0.20 * Fragmentation + 0.20 * (1 - FreshnessRatio))',
+        components: {
+          mean_road_risk: Number(meanRisk.toFixed(3)),
+          emergency_reachability: connMetrics.emergencyReachabilityRatio,
+          fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
+          data_freshness_ratio: Number(freshRatio(freshCount, verifiedObs.length).toFixed(3))
+        },
+        provisional_index: true
+      }
+    };
+
+    // Cache the fresh result
+    DASHBOARD_CACHE.set(cityId, { data: responseData, timestamp: Date.now() });
+
+    res.json(responseData);
+  } catch (err: any) {
+    console.error(`[ResilienceDashboard] Error computing dashboard for city '${cityId}':`, err);
+    if (cached) {
+      const ageSec = Math.round((Date.now() - cached.timestamp) / 1000);
+      res.json({
+        ...cached.data,
+        status: 'DEGRADED',
+        computation_type: 'LAST_VALID_RESULT',
+        data_age_seconds: ageSec,
+        is_stale: true,
+        degradation_reason: 'RUNTIME_EXCEPTION',
+        unavailable_features: []
+      });
+      return;
+    }
+    res.json(buildLightweightFallbackDashboard(cityId, 'RUNTIME_EXCEPTION'));
   } finally {
     releaseHeavyJobSlot();
   }

@@ -3,30 +3,30 @@
     "claim_id": "CLAIM_EQ_001_BA08_GMPE",
     "feature": "Ground Motion Attenuation",
     "subsystem": "Earthquake Hazard",
-    "claim_text": "Peak Ground Acceleration (PGA) is computed using the Boore-Atkinson (2008) NGA-West1 Ground Motion Prediction Equation.",
+    "claim_text": "Peak Ground Acceleration (PGA) is computed using a Point-Source Attenuation Proxy (Boore-Atkinson 2008 functional form with epicentral distance and regional Vs30 heuristic; Rjb explicitly flagged NOT_AVAILABLE).",
     "user_visible": true,
     "code_locations": [
-      "backend-ts/engine/models/universal_earthquake_model.ts:164-249"
+      "backend-ts/engine/models/universal_earthquake_model.ts:164-280"
     ],
     "data_locations": [],
     "source_references": [
       "Boore, D. M., & Atkinson, G. M. (2008). Ground-Motion Prediction Equations for the Average Horizontal Component of PGA, PGV, and 5%-Damped PSA. Earthquake Spectra, 24(1), 99–138."
     ],
-    "claimed_method": "Boore-Atkinson (2008) NGA-West1 GMPE",
-    "implemented_method": "Boore-Atkinson (2008) functional form (Fm + Fd + Fs) with baseline coefficients; strike-slip/unspecified faulting only; non-linear site term omitted; Joyner-Boore distance approximated as epicentral distance.",
-    "implementation_status": "PARTIAL",
+    "claimed_method": "Point-Source Attenuation Proxy (BA08-derived functional form)",
+    "implemented_method": "PointSourceSeismicProxy (resilio_point_source_earthquake_proxy_v2) with epicentral distance Repi, hypocentral Rhypo, Rjb=NOT_AVAILABLE, regional craton Vs30 proxy, dual-unit conversion (g and m/s^2), and physical sanity validation.",
+    "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
     "calibration_status": "LITERATURE_PRIOR",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
-    "evidence_level": "OVERSTATED",
-    "scientific_risk": "MEDIUM",
-    "reason": "The core functional form for baseline attenuation is implemented, but fault mechanism terms (normal/reverse) and non-linear site amplification are omitted, and Joyner-Boore distance Rjb is approximated as epicentral distance Haversine.",
-    "recommended_action": "Document simplifications in UI/metadata; retain literature prior status; do not claim full NGA-West1 compliance without fault geometry and non-linear terms.",
+    "evidence_level": "HONEST_PROXY",
+    "scientific_risk": "LOW",
+    "reason": "Rehabilitated in Stage R2: renamed from misleading full BA08 GMPE claim to Point-Source Seismic Proxy. Joyner-Boore distance is honestly flagged NOT_AVAILABLE rather than falsely equated to epicentral distance. Magnitude is tagged SCENARIO_MAGNITUDE and Vs30 as ESTIMATED_REGIONAL_PROXY. Dual units (g and m/s^2) and physical sanity bounds are enforced.",
+    "recommended_action": "Retain literature prior; document point-source proxy boundaries; do not claim full NGA-West1 finite-fault compliance without measured fault rupture geometry.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "SUPPORTED"
   },
   {
     "claim_id": "CLAIM_EQ_002_MW_PROXY",

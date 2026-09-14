@@ -208,18 +208,28 @@ export interface EmergencyConnectivitySummary {
   evaluatedAt: string;
 }
 
+export type DashboardRuntimeStatus = 'FULL' | 'DEGRADED' | 'UNAVAILABLE';
+export type DashboardComputationType = 'FRESH_COMPUTATION' | 'CACHED_RESULT' | 'LAST_VALID_RESULT' | 'LIGHTWEIGHT_FALLBACK';
+
 export interface MunicipalResilienceDashboardData {
   city_id: string;
   timestamp: string;
+  status: DashboardRuntimeStatus;
+  computation_type?: DashboardComputationType;
+  data_age_seconds?: number;
+  is_stale?: boolean;
+  degradation_reason?: string;
+  unavailable_features?: string[];
   provisional_index: boolean;
   provisional_notice: string;
+  connectivity_evaluation_method?: string;
   panel1_universal_risk: {
     mean_risk: number;
     high_risk_roads: number;
     critical_roads: number;
     total_evaluated: number;
     status: string;
-  };
+  } | null;
   panel2_compound_vulnerability: {
     active_scenarios_count: number;
     scenarios: Array<{
@@ -232,20 +242,20 @@ export interface MunicipalResilienceDashboardData {
       physical_mechanism: string;
       is_empirical: boolean;
     }>;
-  };
+  } | null;
   panel3_emergency_readiness: {
     reachability_ratio: number;
     average_response_minutes: number;
     delay_percent: number;
     isolated_facilities_count: number;
     isolated_facilities: any[];
-  };
+  } | null;
   panel4_pavement_vs_disaster: {
     average_pavement_deterioration_risk: number;
     average_physical_damage_risk: number;
     average_observed_condition_risk: number;
     structural_insight: string;
-  };
+  } | null;
   panel5_data_freshness: {
     total_observations: number;
     current_count: number;
@@ -253,16 +263,28 @@ export interface MunicipalResilienceDashboardData {
     stale_count: number;
     expired_count: number;
     stale_warning: string;
-  };
+  } | null;
   panel6_active_hazards: {
     hazard_count: number;
     statuses: Array<{
       hazard: string;
+      target?: string;
       calibration_status: string;
-      confidence: string;
+      sample_size?: number;
+      unique_events?: number;
+      method?: string;
+      brier_score?: number | null;
+      brier_skill_score?: number | null;
+      auroc?: number | null;
+      auroc_interpretability?: string;
+      single_class_holdout?: boolean;
+      small_holdout_warning?: boolean;
+      ci_status?: string;
+      literature_prior_retained?: boolean;
+      confidence?: string;
       note: string;
     }>;
-  };
+  } | null;
   panel7_critical_corridors: {
     count: number;
     corridors: Array<{
@@ -275,12 +297,12 @@ export interface MunicipalResilienceDashboardData {
       damage_state: string;
       dimensions: RiskDimensionScores;
     }>;
-  };
+  } | null;
   panel8_network_fragmentation: {
     component_count: number;
     fragmentation_ratio: number;
     isolated_hospitals: string[];
-  };
+  } | null;
   panel9_resilience_index: {
     score: number;
     category: 'HIGH_RESILIENCE' | 'MODERATE_RESILIENCE' | 'AT_RISK';
@@ -292,5 +314,5 @@ export interface MunicipalResilienceDashboardData {
       data_freshness_ratio: number;
     };
     provisional_index: boolean;
-  };
+  } | null;
 }

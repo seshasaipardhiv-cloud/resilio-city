@@ -1,25 +1,26 @@
 [
   {
     "output_id": "OUT_EQ_PGA",
-    "output_name": "Peak Ground Acceleration (PGA in g)",
+    "output_name": "Peak Ground Acceleration (PGA in g and m/s^2)",
     "hazard_or_domain": "Earthquake",
     "ui_component": "MapView.tsx (Seismic Layer), RoadModal.tsx",
     "api_endpoint": "/api/simulation/run",
-    "model_function": "UniversalEarthquakeModel.computeGMPE_PGA",
+    "model_function": "UniversalEarthquakeModel.computePointSourcePGA_g",
     "input_parameters": [
-      "scenario.magnitude (or normalizedIntensity slider proxy: Mw = 4.80 + 3.20 * intensity)",
+      "scenario.magnitude (SCENARIO_MAGNITUDE slider proxy: Mw = 4.80 + 3.20 * intensity)",
       "scenario.epicenter (lat, lon, depth_km; default municipal centroid)",
       "road location (lat, lon)",
-      "vs30 (heuristic proxy craton baseline 540 m/s discounted by river distance)"
+      "vs30 (ESTIMATED_REGIONAL_PROXY craton baseline 540 m/s discounted by river distance)"
     ],
-    "dataset_name": "Boore-Atkinson (2008) NGA-West1 GMPE (Unspecified fault mechanism subset)",
-    "source_provider": "Literature (Earthquake Spectra 2008)",
-    "source_hash_or_version": "BA08-2008-PGA-T0",
-    "provenance_chain": "MapView (slider) -> /api/simulation/run -> SimulationWorkerPool -> UniversalEarthquakeModel.computeGMPE_PGA -> BA08 closed-form equation",
-    "provenance_status": "PARTIAL",
+    "dataset_name": "Point-Source Attenuation Proxy (BA08-derived functional form, resilio_point_source_earthquake_proxy_v2)",
+    "source_provider": "Literature (Boore-Atkinson 2008 functional form)",
+    "source_hash_or_version": "resilio_point_source_earthquake_proxy_v2",
+    "provenance_chain": "MapView (slider) -> /api/simulation/run -> SimulationWorkerPool -> UniversalEarthquakeModel.computePointSourcePGA_g -> PointSourceSeismicProxy",
+    "provenance_status": "HONEST_PROXY",
     "missing_links": [
-      "Joyner-Boore distance approximated as epicentral Haversine distance",
-      "Vs30 is regional craton proxy, not measured borehole/geotechnical survey",
+      "Joyner-Boore distance explicitly marked NOT_AVAILABLE (finite fault rupture plane unmeasured)",
+      "Vs30 is regional craton proxy (ESTIMATED_REGIONAL_PROXY), not measured borehole/geotechnical survey",
+      "Magnitude is user SCENARIO_MAGNITUDE",
       "Fault mechanism terms omitted"
     ]
   },
