@@ -64,7 +64,47 @@ export interface EarthquakeScenario {
 }
 
 /**
- * Seismic Hazard Intensity Output — Stage R2 Honest Physical Contract
+ * Stage R3: Strict Physical Type Segregation between Bridge, Pavement, and Blockage
+ * Prevents accidental cross-domain substitution of bridge curves for pavement damage.
+ */
+export interface BridgeDamageEvaluation {
+  readonly damageDomain: 'BRIDGE_DAMAGE';
+  readonly isBridge: true;
+  readonly bridgeFragilityClass: string; // e.g. 'HAZUS_HWB22_CONTINUOUS_CONCRETE_BOX'
+  readonly pgaDegradationThresholdG: number;
+  readonly pgaCollapseThresholdG: number;
+  readonly pDegradation: number;
+  readonly pCollapse: number;
+  readonly damageState: 'none' | 'minor' | 'moderate' | 'collapsed';
+  readonly failureMode: 'bearing_damage' | 'structural_collapse' | 'none';
+}
+
+export interface PavementDamageEvaluation {
+  readonly damageDomain: 'PAVEMENT_DAMAGE';
+  readonly isBridge: false;
+  readonly pavementFragilityModel: string; // 'RESILIO_EMPIRICAL_SURFACE_CRACKING_PROXY'
+  readonly pgaSurfaceCrackingThresholdG: number;
+  readonly pgaDeepSubgradeRuptureThresholdG: number;
+  readonly pDegradation: number;
+  readonly pSevereRupture: number;
+  readonly damageState: 'none' | 'minor' | 'moderate' | 'failed' | 'collapsed';
+  readonly failureMode: 'seismic_cracking' | 'severe_fault_rupture' | 'none';
+}
+
+export interface RoadBlockageEvaluation {
+  readonly damageDomain: 'ROAD_BLOCKAGE';
+  readonly debrisBlockageModel: string; // 'ARGYROUDIS_2026_BUILDING_DEBRIS_RUNOUT'
+  readonly buildingCollapsePgaThresholdG: number;
+  readonly pBuildingCollapse: number;
+  readonly debrisExtentM: number;
+  readonly debrisEncroachmentM: number;
+  readonly clearWidthRemainingM: number;
+  readonly pBlockage: number;
+  readonly isBlockedByDebris: boolean;
+}
+
+/**
+ * Seismic Hazard Intensity Output — Stage R3 Honest Physical Contract
  */
 export interface SeismicHazardIntensity extends PhysicalHazardIntensity {
   hazardType: 'Earthquake';
@@ -75,11 +115,18 @@ export interface SeismicHazardIntensity extends PhysicalHazardIntensity {
   rjbKm: number | null; // Nullable when fault rupture geometry is unobserved
   rjbStatus: 'NOT_AVAILABLE' | 'OBSERVED_FINITE_FAULT';
   distanceMetric: 'EPICENTRAL_POINT_SOURCE' | 'JOYNER_BOORE';
+  distanceLimitation: boolean; // Stage R3: true when Repi < 15km where point-source proxy underestimates near-fault rupture saturation
+  distanceLimitationNote?: string | undefined;
   magnitudeMw: number;
   magnitudeType: 'SCENARIO_MAGNITUDE' | 'OBSERVED_EVENT_MAGNITUDE';
   vs30Ms: number;
   vs30Provenance: 'OBSERVED_GEOTECHNICAL' | 'REGIONAL_PROXY_ESTIMATED' | 'DEFAULT_CRATON';
+  siteVs30Status: 'SITE_VS30_UNAVAILABLE' | 'SITE_VS30_MEASURED';
+  vs30Source: string;
+  vs30Uncertainty: 'HIGH_NO_BOREHOLE_DATA' | 'LOW_MEASURED_LOG';
   focalDepthKm: number;
+  pgdCalculationStatus: 'NOT_AVAILABLE' | 'DOCUMENTATION_ONLY';
+  geotechnicalStrainStatus: 'NOT_AVAILABLE';
 }
 
 /**
@@ -426,6 +473,23 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
       ? scenario.normalizedIntensity
       : Math.max(0, Math.min(1, (mw - 4.8) / 3.2));
 
+    const distanceLimitation = epicentralDistanceKm < 15.0;
+    const distanceLimitationNote = distanceLimitation
+      ? 'Repi < 15 km: Point-source proxy may underestimate near-fault saturation effects.'
+      : undefined;
+
+    const siteVs30Status = vs30Provenance === 'OBSERVED_GEOTECHNICAL'
+      ? 'SITE_VS30_MEASURED'
+      : 'SITE_VS30_UNAVAILABLE';
+
+    const vs30Source = vs30Provenance === 'OBSERVED_GEOTECHNICAL'
+      ? 'Asset borehole / geotechnical record'
+      : 'Regional proxy inferred from seismic zone and river proximity';
+
+    const vs30Uncertainty = vs30Provenance === 'OBSERVED_GEOTECHNICAL'
+      ? 'LOW_MEASURED_LOG'
+      : 'HIGH_NO_BOREHOLE_DATA';
+
     return {
       hazardType: 'Earthquake',
       normalizedIntensity: Number(normIntensity.toFixed(3)),
@@ -438,11 +502,18 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
       rjbKm: null, // Joyner-Boore distance is unobserved in point-source simulation
       rjbStatus: 'NOT_AVAILABLE',
       distanceMetric: 'EPICENTRAL_POINT_SOURCE',
+      distanceLimitation,
+      ...(distanceLimitationNote ? { distanceLimitationNote } : {}),
       magnitudeMw: Number(mw.toFixed(2)),
       magnitudeType: 'SCENARIO_MAGNITUDE',
       vs30Ms: activeVs30,
       vs30Provenance,
+      siteVs30Status,
+      vs30Source,
+      vs30Uncertainty,
       focalDepthKm,
+      pgdCalculationStatus: 'NOT_AVAILABLE',
+      geotechnicalStrainStatus: 'NOT_AVAILABLE',
       secondaryParameters: {
         pga_g: Number(pga_g.toFixed(3)),
         pga_m_s2,

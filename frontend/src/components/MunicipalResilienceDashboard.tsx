@@ -46,6 +46,16 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
     fetchDashboard();
   }, [cityId, backendUrl]);
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && onClose) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   return (
     /* Modal Backdrop Overlay: isolates layout ownership at z-[2500] */
     <div
@@ -166,9 +176,12 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
             {/* Close Button */}
             {onClose && (
               <button
+                id="btn-close-municipal-dashboard"
+                data-testid="btn-close-municipal-dashboard"
                 onClick={onClose}
                 className="p-2 rounded-xl bg-slate-900 text-slate-400 hover:text-white hover:bg-slate-800 border border-slate-800 transition-all text-xs"
                 title="Close Dashboard"
+                aria-label="Close Dashboard"
               >
                 ✕
               </button>
