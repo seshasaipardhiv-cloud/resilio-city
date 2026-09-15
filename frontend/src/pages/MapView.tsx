@@ -5149,10 +5149,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'rgba(160,200,230,0.6)' }}>Data Integrity</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>Observation Grounded</span>
+                  <span style={{ color: verifiedObservations.length > 0 ? '#00ff9d' : '#f59e0b', fontWeight: 700 }}>
+                    {verifiedObservations.length > 0 ? 'Observation Grounded' : 'Unobserved Prior'}
+                  </span>
                 </div>
                 <div style={{ marginTop: 6, background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.35)', padding: '7px', borderRadius: '8px', fontSize: 10, textAlign: 'center', color: '#00e5ff', fontWeight: 700, letterSpacing: 0.5 }}>
-                  ✓ {geoProfile ? `GeoAI Verified (${geoProfile.data_sources?.length || 4} National APIs)` : 'Verified Municipal OSM & Place IDs'}
+                  ✓ {geoProfile ? `GeoAI Verified (${geoProfile.data_sources?.length || 4} National APIs)` : 'Statutory OSM Road Network & Municipal Facilities'}
                 </div>
                 {/* ── Scientific Telemetry Quick-View ── */}
                 {geoProfile?.scientific_telemetry && (
@@ -5278,7 +5280,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#64748b', border: '1px solid #94a3b8' }} />
-                      <span style={{ color: '#94a3b8', fontWeight: 600 }}>NO POTHOLE OBSERVATION <span style={{ fontSize: 9, opacity: 0.8 }}>(Zero Fabrication)</span></span>
+                      <span style={{ color: '#94a3b8', fontWeight: 600 }}>NO POTHOLE OBSERVATION <span style={{ fontSize: 9, opacity: 0.8 }}>(No Field Record)</span></span>
                     </div>
                     <div style={{ fontSize: 8.5, color: '#c084fc', background: 'rgba(147,51,234,0.15)', padding: '3px 5px', borderRadius: 3, marginTop: 4, borderLeft: '2px solid #a855f7' }}>
                       ⚡ <b>OBSERVED ≠ MODELLED:</b> Pavement distress reflects field observations, decoupled from acute disaster scenario simulations.

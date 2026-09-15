@@ -217,7 +217,7 @@
     },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-15T12:39:49.190Z",
+  "fit_timestamp": "2026-09-15T14:22:29.112Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "e17c5446e413b0047d953231269482f58b7654c34fae05229b1d4b2199be0c5b",
   "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15).",
