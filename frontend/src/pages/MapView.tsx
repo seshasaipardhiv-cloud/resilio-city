@@ -6557,26 +6557,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         </div>
       )}
 
-      {/* ── STAGE R3 / BUDGET OPTIMIZER FLOATING PANEL (ACCESSED VIA TOP NAV BUTTON) ── */}
+      {/* ── STAGE R3 / BUDGET OPTIMIZER MODAL (ACCESSED VIA TOP NAV BUTTON) ── */}
       {showRecommendedBudget && (
-        <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
-          <RecommendedBudgetPanel
-            cityId={cityId}
-            cityName={cityName}
-            backendUrl={API}
-            scenarioId="scenario_monsoon_peak_2026"
-            onClose={() => setShowRecommendedBudget(false)}
-            onSelectRoad={(roadId) => {
-              const match = edges.find((e: any) => e.id === roadId || e.name === roadId);
-              if (match) setSelectedRoad({ properties: match });
-              showToast(`🎯 Prioritized road selected: ${roadId}`, 'info');
-            }}
-            onViewExplanation={(roadId) => {
-              setSelectedExplanationRoadId(roadId);
-              setShowExplainabilityPanel(true);
-            }}
-          />
-        </div>
+        <RecommendedBudgetPanel
+          cityId={cityId}
+          cityName={cityName}
+          backendUrl={API}
+          scenarioId="scenario_monsoon_peak_2026"
+          onClose={() => setShowRecommendedBudget(false)}
+          onSelectRoad={(roadId) => {
+            const match = edges.find((e: any) => e.id === roadId || e.name === roadId);
+            if (match) setSelectedRoad({ properties: match });
+            showToast(`🎯 Prioritized road selected: ${roadId}`, 'info');
+          }}
+          onViewExplanation={(roadId) => {
+            setSelectedExplanationRoadId(roadId);
+            setShowExplainabilityPanel(true);
+          }}
+        />
       )}
 
       {/* ── STAGE R3: REUSABLE EXPLAINABILITY MODAL ── */}
