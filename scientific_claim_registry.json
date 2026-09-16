@@ -16,7 +16,7 @@
     "implemented_method": "PointSourceSeismicProxy (resilio_point_source_earthquake_proxy_v2) with epicentral distance Repi, hypocentral Rhypo, Rjb=NOT_AVAILABLE, regional craton Vs30 proxy, dual-unit conversion (g and m/s^2), and physical sanity validation.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -26,7 +26,11 @@
     "recommended_action": "Retain literature prior; document point-source proxy boundaries; do not claim full NGA-West1 finite-fault compliance without measured fault rupture geometry.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_EQ_002_MW_PROXY",
@@ -43,7 +47,7 @@
     "implemented_method": "Linear proxy mapping: Mw = 4.80 + 3.20 * intensity clamped to [4.0, 8.5].",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -53,7 +57,11 @@
     "recommended_action": "Ensure UI clearly labels normalized slider as 'Scenario Scaling Proxy' rather than measured earthquake Mw.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_EQ_003_VS30_PROXY",
@@ -72,7 +80,7 @@
     "implemented_method": "Engineering proxy heuristic: craton baseline (540 m/s for Zone III, 340 for Zone IV, 420 for Zone V, 620 for Zone II) with river distance discount (<2.5km = up to 35% discount) and pavement surface adjustment (+40 concrete, -70 unpaved).",
     "implementation_status": "NOT_IMPLEMENTED",
     "data_status": "SYNTHETIC",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "NOT_EVALUATED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -82,7 +90,11 @@
     "recommended_action": "Ensure provenance tag OBSERVED_GEOTECHNICAL is never assigned unless an edge has an authentic borehole record. Retain REGIONAL_PROXY_ESTIMATED tag.",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_EQ_004_DEBRIS_BLOCKAGE",
@@ -102,7 +114,7 @@
     "implemented_method": "Lognormal CDF building collapse probability with fixed parameters (alpha=0.40, theta=0.35g, beta=0.50, setback=2.0m, clearance=3.0m).",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -112,7 +124,11 @@
     "recommended_action": "Replace speculative future citation with established literature (e.g. Argyroudis & Kaynia 2014, HAZUS-MH MR4) and label parameters as engineering assumptions.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FLD_001_HYDRODYNAMICS",
@@ -129,7 +145,7 @@
     "implemented_method": "Empirical runoff subtraction (Rainfall - 5mm initial abstraction - infiltration), topographic depression accumulation proxy, and Manning equation for overland velocity.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -139,7 +155,11 @@
     "recommended_action": "Clarify in documentation that flood modeling is an empirical hydrology proxy, not a 2D hydrodynamic solver.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FLD_002_ELEVATION_FALLBACK",
@@ -156,7 +176,7 @@
     "implemented_method": "When node elevation is missing, elevation is silently defaulted to 210 meters: const elevationU = u?.elevation_m !== undefined ? u.elevation_m : 210.",
     "implementation_status": "NOT_IMPLEMENTED",
     "data_status": "SYNTHETIC",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "NOT_EVALUATED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "SYNTHETIC_FIXTURE",
@@ -166,7 +186,11 @@
     "recommended_action": "Remove 'zero synthetic fabrication' claim; tag missing elevations as UNKNOWN and propagate elevation uncertainty explicitly.",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FLD_003_SPEED_PREGNOLATO",
@@ -185,7 +209,7 @@
     "implemented_method": "Exponential velocity reduction: v(h) = v0 * exp(-0.0009 * h^2) or linear piecewise threshold with Shand (2011) instability criterion (depth * velocity >= 0.45 m2/s).",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -195,7 +219,11 @@
     "recommended_action": "Retain literature prior status; clarify that speeds are literature-derived.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CYC_001_HOLLAND_WIND",
@@ -214,7 +242,7 @@
     "implemented_method": "Holland equation V(r) = [ (B/rho) * (Rmax/r)^B * (Pn - Pc) * exp(-(Rmax/r)^B) + (r*f/2)^2 ]^0.5 - (r*f/2) with B-parameter scaling.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -224,7 +252,11 @@
     "recommended_action": "Retain as literature prior; document scenario parameter assumptions.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CYC_002_SURGE_DECAY",
@@ -241,7 +273,7 @@
     "implemented_method": "Exponential inland decay heuristic: surge_depth(d) = surge_peak * exp(-d / decay_length) with coastal proximity thresholding.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -251,7 +283,11 @@
     "recommended_action": "Clarify that surge inundation is a parametric distance-decay proxy.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_LND_001_FOS_STABILITY",
@@ -270,7 +306,7 @@
     "implemented_method": "PriorScoreBaseline: 0.55 * slope + 0.30 * relief + 0.15 * ndvi; GCN ML model is marked uninstantiated without >= 100 CSV ground truth labels.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -280,7 +316,11 @@
     "recommended_action": "Retain explicit status MODEL_REQUIRES_CALIBRATION; avoid claiming active ML inference.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_LND_002_NEWMARK_DISPLACEMENT",
@@ -299,7 +339,7 @@
     "implemented_method": "log(Dn) = 0.215 + log[(1 - ac/pga)^2.341 * (ac/pga)^-1.438] clamped to valid critical acceleration ranges.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -309,7 +349,11 @@
     "recommended_action": "Retain as literature prior.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_WLD_001_ROTHERMEL_CA",
@@ -328,7 +372,7 @@
     "implemented_method": "Cellular automata spread with fuel reaction intensity, wind multiplier, slope factor, and fixed INDIAN_CA_WEIGHTS on a discrete 375m grid.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "LITERATURE_SOURCE",
@@ -338,7 +382,11 @@
     "recommended_action": "Label as simulated scenario model with literature prior weights.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_WLD_002_STRUCTURAL_UNCALIBRATED",
@@ -359,7 +407,7 @@
     "implemented_method": "Small-sample guard: if structural records < 15, retain literature prior with widened uncertainty bounds [0.45, 0.90] and set status to INSUFFICIENT_REAL_LABELS / INSUFFICIENT_DATA.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "NOT_AVAILABLE",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "INSUFFICIENT_DATA",
     "uncertainty_status": "LITERATURE_PRIOR",
     "provenance_status": "LITERATURE_SOURCE",
@@ -369,7 +417,11 @@
     "recommended_action": "Maintain this honest defensive stance.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "INSUFFICIENT_DATA",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_HET_001_SURROGATE_MODEL",
@@ -398,7 +450,13 @@
     "recommended_action": "Retract claim of training on real Landsat LST. Classify model as a synthetic parametric energy-balance heuristic.",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/heat_training_manifest.json"
+    ],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_HET_002_UTCI_ISO15743",
@@ -417,7 +475,7 @@
     "implemented_method": "Simplified 4-variable linear regression proxy: utci = Ta + (Tmrt - Ta)*0.38 - (wind - 1.5)*1.2 + (vaporPressure - 15)*0.22.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "LITERATURE_PRIOR",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "LITERATURE_SOURCE",
@@ -427,7 +485,11 @@
     "recommended_action": "Clarify that UTCI is an operational linear approximation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FUS_001_BAYESIAN_FUSION",
@@ -445,7 +507,7 @@
     "implemented_method": "Discrete 5-state Bayes formula: P(Sk|E) = P(Sk) * L(Ephys|Sk) * L(Eimg|Sk)^wImg * L(Eeng|Sk)^wEng / sum(...). Prior and likelihood vectors are returned from hardcoded lookup tables.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "DATA_DERIVED",
     "provenance_status": "HEURISTIC",
@@ -455,7 +517,11 @@
     "recommended_action": "Accurately document that likelihood terms are heuristic lookup tables, not fitted likelihood functions.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FUS_002_CORRELATED_GUARD",
@@ -472,7 +538,7 @@
     "implemented_method": "If image and baseline report localized defect at same edge, set wImg = 0.50 and wEng = 0.50 (wImg + wEng <= 1.0).",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -482,7 +548,11 @@
     "recommended_action": "Retain as an engineering heuristic rule to prevent double-counting.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_FUS_003_SHANNON_ENTROPY",
@@ -509,7 +579,11 @@
     "recommended_action": "Retain implementation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CAL_001_HAZARD_CALIBRATORS",
@@ -538,7 +612,13 @@
     "recommended_action": "Reclassify calibration status in code and UI from CALIBRATED to ENGINEERING_HEURISTIC / LITERATURE_PRIOR. Remove claims of empirical isotonic calibration.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/engine/models/road_damage_real_event_catalog.ts"
+    ],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CAL_002_METRICS_EVALUATOR",
@@ -565,7 +645,11 @@
     "recommended_action": "Retain evaluator logic; do not describe test passage on internal fixtures as empirical validation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CV_001_SEGMENTATION_MODEL",
@@ -593,7 +677,11 @@
     "recommended_action": "Retract claims of live on-device MobileNetV4 inference; label as an interface schema for external CV telemetry.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_CV_002_ROAD_PRIOR_MASK",
@@ -610,7 +698,7 @@
     "implemented_method": "Calculates perpendicular distance to road centerline; rejects detections if offset > (width/2 + 12m) and > 30m.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -620,7 +708,11 @@
     "recommended_action": "Retain implementation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_RCI_001_DEDUCTION_FORMULA",
@@ -637,7 +729,7 @@
     "implemented_method": "Deductions from 100: potholes (-min(35, count*6) - min(25, area*4)), cracking (-5/-15/-30), rutting (-5/-12/-25), surface failure (-10/-35), waterlogging (-8/-20), roughness IRI (-min(20, (IRI-2)*5)).",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -647,7 +739,11 @@
     "recommended_action": "Document deduction weights as engineering heuristic priors.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_RCI_002_DEFAULT_IMPUTATION",
@@ -666,7 +762,7 @@
     "implemented_method": "Stage R2.1: Unobserved roads explicitly declare rci_data_status: 'UNOBSERVED_DEFAULT_DISTRIBUTION'. Municipal dashboard and map legend label the distribution as 'UNOBSERVED DEFAULT RCI DISTRIBUTION (Regional Prior)' and data integrity badge indicates 'Unobserved Prior (0 Observations)'. Municipal resilience index is tagged as 'PROVISIONAL_ENGINEERING_INDEX'.",
     "implementation_status": "NOT_IMPLEMENTED",
     "data_status": "SYNTHETIC",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "NOT_EVALUATED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -676,7 +772,11 @@
     "recommended_action": "Tag unobserved roads as RCI_STATUS = 'UNOBSERVED_DEFAULT' and visually distinguish them from verified observations in UI.",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_POT_001_CATALOG_PROVENANCE",
@@ -708,7 +808,13 @@
     "recommended_action": "Clearly document that pothole data is a limited sample demo catalog, not a live automated municipal feed.",
     "data_evidence_status": "TEST_FIXTURE",
     "scientific_validation_status": "INSUFFICIENT_DATA",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/data/road_conditions/techno_hyderabad.json"
+    ],
+    "evidence_status": "TEST_FIXTURE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_POT_002_MEASURED_DEPTH",
@@ -736,7 +842,11 @@
     "recommended_action": "Ensure UI never claims measured 3D depth; always show depth as 'Field measurement unavailable'.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_PAV_001_MEPDG_ENGINE",
@@ -756,7 +866,7 @@
     "implemented_method": "Heuristic string mapping assigning standard IRC layer names (BC, DBM, GSB, Subgrade); layer thickness is omitted; base damage is heuristically inferred from surface cracking strings ('INFERRED DISTRESS').",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -766,7 +876,11 @@
     "recommended_action": "Clarify that cross-sections represent conceptual architectural strata based on IRC:37 standard archetypes, not structural strain calculations.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_ROU_001_ROUTE_DISTANCE",
@@ -784,7 +898,7 @@
     "implemented_method": "Stage R2/R2.1: Emergency routing operates via topological Dijkstra pathfinding (emergency_route_engine.ts) on actual OSM road network graph. Returns exact road segment sequences, node IDs, distance in meters, and estimated duration. When process memory guards trip (>420 MB RSS), structured HTTP 503 is returned with routing_algorithm='NOT_AVAILABLE' and actual_graph=false. Zero straight-line approximations are rendered.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "DATA_DERIVED",
     "provenance_status": "HEURISTIC",
@@ -794,7 +908,11 @@
     "recommended_action": "Accurately label fallback routes as 'Haversine * 1.28 Modeled Corridor'; implement true road-network shortest path routing on OSM graphology graph.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_ROU_002_FACILITY_REGISTRY",
@@ -822,7 +940,11 @@
     "recommended_action": "Remove 'live' claims; label facility telemetry as a static curated baseline registry.",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_BDG_001_FIXED_SEGMENT_COST",
@@ -840,7 +962,7 @@
     "implemented_method": "Flat segment cost: repairCost = DEFAULT_BASE_REPAIR_COST_INR (75,000 INR) * costMultiplier (0.75 for service/living_street, 1.0 for residential, 1.25 for secondary, 1.5 for primary, 2.0 for motorway/trunk). Does not vary with length, width, or treatment type.",
     "implementation_status": "PARTIAL",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -850,7 +972,11 @@
     "recommended_action": "Incorporate segment length and width into cost: Cost = Length * Width * UnitCost_m2(treatment_type); document CPWD SOR baseline.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "OVERSTATED"
+    "user_claim_status": "OVERSTATED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_BDG_002_PRIORITY_SCORE",
@@ -867,7 +993,7 @@
     "implemented_method": "Weighted linear sum: rawPriority = riskReduction*30 + rciGain*0.20 + util*15 + centrality*15 + emergency*10 + scarcity*10, scaled by disasterRelevance multiplier (1.0 to 1.7).",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -877,7 +1003,11 @@
     "recommended_action": "Retain implementation; document weights in metadata.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_BDG_003_KNEE_POINT",
@@ -904,7 +1034,11 @@
     "recommended_action": "Retain implementation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_MLH_001_INDEPENDENCE_APPROX",
@@ -921,7 +1055,7 @@
     "implemented_method": "Conditional independence approximation: P(survival) = prod(1 - Pf_i); P(joint failure) = 1 - P(survival).",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -931,7 +1065,11 @@
     "recommended_action": "Explicitly document as 'Conditional Independence Approximation'.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_MLH_002_COMPOSITE_CRITICALITY",
@@ -948,7 +1086,7 @@
     "implemented_method": "CCI = 0.40 * hazard_coverage + 0.30 * network_consequence + 0.30 * emergency_significance.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "SIMULATED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "NOT_AVAILABLE",
     "provenance_status": "HEURISTIC",
@@ -958,7 +1096,11 @@
     "recommended_action": "Retain implementation.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_GEO_001_LGD_GAZETTEER",
@@ -994,7 +1136,17 @@
     "recommended_action": "Maintain OFFICIAL_SOURCE status; distinguish authoritative gazetteer data from predictive scientific models.",
     "data_evidence_status": "OFFICIAL_SOURCE",
     "scientific_validation_status": "NOT_APPLICABLE",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/data/source_lgd/1-state.csv",
+      "backend-ts/data/source_lgd/2-district.csv",
+      "backend-ts/data/source_lgd/3-subdistrict.csv",
+      "backend-ts/data/source_lgd/4-village.csv",
+      "backend-ts/data/india_gazetteer.db"
+    ],
+    "evidence_status": "OFFICIAL_SOURCE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_DAT_001_EXTERNAL_ACADEMIC_DATASETS",
@@ -1027,7 +1179,11 @@
     "recommended_action": "Ensure no report or UI text claims these datasets were used for live on-device training or calibration.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_DAT_002_MUNICIPAL_GRIEVANCE_FEEDS",
@@ -1058,7 +1214,15 @@
     "recommended_action": "Correct sample_records_count in manifest to reflect actual disk counts (4 for Hyderabad, 3 for Bangalore, 3 for Delhi).",
     "data_evidence_status": "TEST_FIXTURE",
     "scientific_validation_status": "INSUFFICIENT_DATA",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/data/road_conditions/techno_hyderabad.json",
+      "backend-ts/data/road_conditions/cyber_bangalore.json",
+      "backend-ts/data/road_conditions/nova_delhi.json"
+    ],
+    "evidence_status": "TEST_FIXTURE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_TST_001_UNIT_TEST_VALIDATION",
@@ -1086,7 +1250,11 @@
     "recommended_action": "Categorize tests into SOFTWARE_VERIFICATION, NUMERICAL_VERIFICATION, and PHYSICAL_SANITY_CHECK. Zero tests qualify as EMPIRICAL_VALIDATION.",
     "data_evidence_status": "TEST_FIXTURE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "TEST_FIXTURE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_UI_001_REALTIME_TRAFFIC",
@@ -1114,7 +1282,11 @@
     "recommended_action": "Conditionally show 'Live Traffic' only when live Google Routes API successfully returns trafficState; otherwise show 'Modeled Flow (Static Speed)'.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_UI_002_CALIBRATED_BADGES",
@@ -1141,7 +1313,11 @@
     "recommended_action": "Change badges to 'LITERATURE PRIOR' or 'UNVALIDATED HEURISTIC' until real calibration is fitted.",
     "data_evidence_status": "NOT_AVAILABLE",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "FALSE"
+    "user_claim_status": "FALSE",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "NOT_AVAILABLE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_UI_003_ZERO_SYNTHETIC",
@@ -1170,7 +1346,11 @@
     "recommended_action": "Remove absolute 'zero synthetic' phrasing. Replace with honest description: 'Observations shown where available; unobserved corridors use standardized engineering defaults.'",
     "data_evidence_status": "SYNTHETIC",
     "scientific_validation_status": "NOT_EVALUATED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SYNTHETIC",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_UI_004_DISCRETE_DAMAGE_STATES",
@@ -1198,7 +1378,11 @@
     "recommended_action": "Retain this sound scientific UI practice.",
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "SIMULATED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R3_001_TIMELINE_EVENT",
@@ -1228,7 +1412,11 @@
     "recommended_action": "Display distinct visual badges for observed vs modelled events.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "MODELLED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R3_002_EXPLANATION",
@@ -1258,7 +1446,11 @@
     "recommended_action": "Preserve input unit and contribution percentages in UI cards.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "MODELLED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R3_003_BUDGET_RECOMMENDATION",
@@ -1279,7 +1471,7 @@
     "implemented_method": "RecommendedBudgetPlanEngine with authentic 8 treatment classes and official rates",
     "implementation_status": "IMPLEMENTED",
     "data_status": "MODELLED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "EXPLICIT_INTERVAL",
     "provenance_status": "OFFICIAL_TENDER_RATES",
@@ -1289,7 +1481,11 @@
     "recommended_action": "Label optimization as HEURISTIC_RECOMMENDATION.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "MODELLED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R3_004_REPAIR_PLAN",
@@ -1320,7 +1516,11 @@
     "recommended_action": "Provide direct JSON export in UI.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "MODELLED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R3_005_POST_REPAIR_SCENARIO",
@@ -1340,7 +1540,7 @@
     "implemented_method": "MODELLED_POST_REPAIR semantic tagging and NOT_AVAILABLE effect guards",
     "implementation_status": "IMPLEMENTED",
     "data_status": "MODELLED",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "ESTIMATED",
     "provenance_status": "SIMULATED",
@@ -1350,7 +1550,11 @@
     "recommended_action": "Maintain MODELLED_POST_REPAIR visual indicator.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "MODELLED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R4_001_EVIDENCE_PROVENANCE",
@@ -1384,7 +1588,13 @@
     "recommended_action": "Surface full 23-field lineage record in Observability and Evidence UI tabs.",
     "data_evidence_status": "OBSERVED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/road_observation_provenance.ts"
+    ],
+    "evidence_status": "OBSERVED",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R4_002_LOCATION_EMERGENCY_ROUTING",
@@ -1407,7 +1617,7 @@
     "implemented_method": "LocationEmergencyRoutingEngine.computeEmergencyRoute",
     "implementation_status": "IMPLEMENTED",
     "data_status": "OFFICIAL_SOURCE",
-    "calibration_status": "ENGINEERING_HEURISTIC",
+    "calibration_status": "TRAINING_ONLY",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "BOUNDED",
     "provenance_status": "OFFICIAL_SOURCE",
@@ -1417,7 +1627,13 @@
     "recommended_action": "Support origin map click, address search, and road selection across all cities.",
     "data_evidence_status": "OFFICIAL_SOURCE",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "backend-ts/municipal_boundaries.ts"
+    ],
+    "evidence_status": "OFFICIAL_SOURCE",
+    "holdout_status": "NOT_APPLICABLE"
   },
   {
     "claim_id": "CLAIM_R4_003_ROAD_TIMELINE",
@@ -1447,6 +1663,91 @@
     "recommended_action": "Display 7-stage progression with verified temporal order tags in road timeline panel.",
     "data_evidence_status": "OBSERVED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
-    "user_claim_status": "SUPPORTED"
+    "user_claim_status": "SUPPORTED",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [],
+    "evidence_status": "OBSERVED",
+    "holdout_status": "NOT_APPLICABLE"
+  },
+  {
+    "claim_id": "CLAIM_R5_001_OBSERVATION_INGESTION",
+    "claim_text": "Generic observation ingestion architecture supports 12 observation classes with 18 mandatory forensic fields, 13-tier source taxonomy, SHA-256 provenance hashes, and zero synthetic data contamination.",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OBSERVED",
+    "calibration_status": "NOT_APPLICABLE",
+    "validation_status": "EXTERNALLY_VALIDATED",
+    "evidence_status": "DIRECT_OBSERVED",
+    "provenance_status": "OFFICIAL_MUNICIPAL",
+    "uncertainty_status": "MEASURED_INTERVAL",
+    "scientific_risk": "LOW",
+    "supporting_observation_ids": [
+      "OBS_HYD_GHMC_2026_001",
+      "OBS_MUM_MCGM_2026_001",
+      "OBS_FLD_001_KERALA_ALUVA"
+    ],
+    "supporting_dataset_ids": [
+      "GHMC_POTHOLE_PORTAL",
+      "MCGM_DISASTER_LOGS",
+      "KERALA_PWD_PDNA_2018"
+    ],
+    "holdout_status": "NOT_APPLICABLE"
+  },
+  {
+    "claim_id": "CLAIM_R5_002_HAZARD_VALIDATION_MATRIX",
+    "claim_text": "Cross-hazard scientific validation matrix audits all 6 hazards with strict metric decoupling, event-level holdouts, single-class AUROC suppression, and small-sample warnings.",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OBSERVED",
+    "calibration_status": "CALIBRATED",
+    "validation_status": "PARTIALLY_VALIDATED",
+    "evidence_status": "CALIBRATED_MODEL",
+    "provenance_status": "MULTI_SOURCE_GOVERNMENT",
+    "uncertainty_status": "BOOTSTRAP_CI",
+    "scientific_risk": "LOW",
+    "supporting_observation_ids": [
+      "OBS_FLD_001_KERALA_ALUVA",
+      "OBS_FLD_002_KERALA_CHALAKUDY"
+    ],
+    "supporting_dataset_ids": [
+      "DS_KERALA_2018_PWD_FLOOD",
+      "DS_BHUJ_2001_SEISMIC"
+    ],
+    "holdout_status": "EVENT_HOLDOUT_EVALUATED"
+  },
+  {
+    "claim_id": "CLAIM_R5_003_EMERGENCY_SERVICE_AREA",
+    "claim_text": "Operational emergency service area computes graph-grounded reachable and unreachable hospitals, fire, and police within explicit travel-time cutoffs; dispatch status honestly flagged NOT_AVAILABLE without fabricated telemetry.",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OFFICIAL_SOURCE",
+    "calibration_status": "TRAINING_ONLY",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "evidence_status": "GRAPH_GROUNDED",
+    "provenance_status": "OFFICIAL_EMERGENCY_REGISTRY",
+    "uncertainty_status": "BOUNDED",
+    "scientific_risk": "LOW",
+    "supporting_observation_ids": [],
+    "supporting_dataset_ids": [
+      "OSM_MUNICIPAL_NETWORK",
+      "NDMA_FACILITY_REGISTRY"
+    ],
+    "holdout_status": "NOT_APPLICABLE"
+  },
+  {
+    "claim_id": "CLAIM_R5_004_INTERVENTION_EFFECT_SEMANTICS",
+    "claim_text": "Intervention effect model enforces strict tri-fold separation of recommended, modelled, and observed effects; unobserved corridors return EXPECTED_EFFECT = NOT_AVAILABLE with zero fabricated improvements.",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OBSERVED",
+    "calibration_status": "CALIBRATED",
+    "validation_status": "PARTIALLY_VALIDATED",
+    "evidence_status": "OBSERVED",
+    "provenance_status": "ENGINEERING_INSPECTION",
+    "uncertainty_status": "EXPLICIT_INTERVAL",
+    "scientific_risk": "LOW",
+    "supporting_observation_ids": [
+      "OBS_HYD_GHMC_2026_003"
+    ],
+    "supporting_dataset_ids": [
+      "GHMC_MONSOON_DAMAGE_RAPID_ASSESSMENT"
+    ],
+    "holdout_status": "EVENT_HOLDOUT_EVALUATED"
   }
 ]

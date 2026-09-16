@@ -13,6 +13,7 @@ import { MunicipalResilienceDashboard } from '../components/MunicipalResilienceD
 import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
 import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
+import { ScientificValidationPanel } from '../components/ScientificValidationPanel';
 import { API } from '../utils/api';
 
 interface Props {
@@ -225,7 +226,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showRoadTimelinePanel, setShowRoadTimelinePanel] = useState<boolean>(false);
   const [emergencyRoutingOrigin, setEmergencyRoutingOrigin] = useState<{ lat: number; lon: number } | null>(null);
 
-  // Stage 8G, Stage 9, Stage R3 & Stage R4 Automated Test Hooks
+  // Stage R5: Scientific Validation Dashboard State
+  const [showScientificValidation, setShowScientificValidation] = useState<boolean>(false);
+
+  // Stage 8G, Stage 9, Stage R3, Stage R4 & Stage R5 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
     (window as any).__resilioSetShowPotholeLayer = setShowPotholeLayer;
@@ -238,7 +242,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetShowObservabilityPanel = setShowObservabilityPanel;
     (window as any).__resilioSetShowRoadTimelinePanel = setShowRoadTimelinePanel;
     (window as any).__resilioSetEmergencyRoutingOrigin = setEmergencyRoutingOrigin;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin]);
+    (window as any).__resilioSetShowScientificValidation = setShowScientificValidation;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowScientificValidation]);
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
   useEffect(() => {
@@ -3375,6 +3380,36 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Budget Optimizer
+        </button>
+
+        {/* ── STAGE R5: SCIENTIFIC VALIDATION BUTTON ON TOP ── */}
+        <button
+          id="btn-hud-scientific-validation"
+          data-testid="btn-hud-scientific-validation"
+          onClick={() => setShowScientificValidation(s => !s)}
+          style={{
+            background: showScientificValidation
+              ? 'linear-gradient(135deg, rgba(168,85,247,0.35) 0%, rgba(236,72,153,0.35) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showScientificValidation
+              ? '1px solid rgba(168,85,247,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showScientificValidation ? '#e879f9' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            boxShadow: showScientificValidation ? '0 0 18px rgba(168,85,247,0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showScientificValidation ? 'drop-shadow(0 0 6px rgba(168,85,247,0.8))' : 'none' }}>🔬</span> Scientific Validation
         </button>
         <button
           id="btn-pothole-layer-toggle"
@@ -6591,6 +6626,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             }}
           />
         </div>
+      )}
+
+      {/* ── STAGE R5: SCIENTIFIC VALIDATION OVERLAY MODAL ── */}
+      {showScientificValidation && (
+        <ScientificValidationPanel
+          cityId={cityId}
+          cityName={cityName}
+          backendUrl={API}
+          onClose={() => setShowScientificValidation(false)}
+        />
       )}
 
       {/* ── TOAST ── */}

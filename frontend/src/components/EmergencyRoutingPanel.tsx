@@ -122,7 +122,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   const [serviceTypeFilter, setServiceTypeFilter] = useState<EmergencyServiceType>('ALL');
 
   // Route result states
-  const [activeTab, setActiveTab] = useState<'ROUTES' | 'ITINERARY' | 'TRIP_TIMELINE'>('ROUTES');
+  const [activeTab, setActiveTab] = useState<'ROUTES' | 'ITINERARY' | 'TRIP_TIMELINE' | 'SERVICE_AREA'>('ROUTES');
   const [activeCriteria, setActiveCriteria] = useState<RouteCriteria>('FASTEST_ROUTE');
   const [routingResult, setRoutingResult] = useState<EmergencyRoutingResponse | null>(null);
   const [timelineMilestones, setTimelineMilestones] = useState<EmergencyTimelineMilestone[]>([]);
@@ -130,6 +130,11 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   const [facilitiesLoading, setFacilitiesLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [timelineLoading, setTimelineLoading] = useState<boolean>(false);
+
+  // Stage R5: Emergency Service Area Analysis state
+  const [serviceAreaResult, setServiceAreaResult] = useState<any | null>(null);
+  const [serviceAreaLoading, setServiceAreaLoading] = useState<boolean>(false);
+  const [serviceAreaCutoff, setServiceAreaCutoff] = useState<number>(30);
 
   // Sync initialRoadId when prop changes
   useEffect(() => {
@@ -268,6 +273,25 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
       setTimelineLoading(false);
     } catch {
       setTimelineLoading(false);
+    }
+  };
+
+  // Stage R5: Fetch Emergency Service Area
+  const handleFetchServiceArea = async (cutoff = serviceAreaCutoff) => {
+    setServiceAreaLoading(true);
+    try {
+      const lat = originMode === 'COORDINATE_PAIR' ? customLat : (mapClickedCoordinate?.lat || 17.385);
+      const lon = originMode === 'COORDINATE_PAIR' ? customLon : (mapClickedCoordinate?.lon || 78.486);
+      const roadParam = originMode === 'ROAD_SELECTION' && selectedCorridorId ? `&road_id=${encodeURIComponent(selectedCorridorId)}` : '';
+      const res = await fetch(`${backendUrl}/api/cities/${cityId}/emergency-area?lat=${lat}&lon=${lon}&cutoff_minutes=${cutoff}${roadParam}`);
+      if (res.ok) {
+        const data = await res.json();
+        setServiceAreaResult(data);
+      }
+    } catch (e) {
+      console.error('Failed to fetch emergency service area:', e);
+    } finally {
+      setServiceAreaLoading(false);
     }
   };
 
@@ -453,6 +477,29 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
           }}
         >
           TRIP TIMELINE
+        </button>
+        <button
+          onClick={() => {
+            setActiveTab('SERVICE_AREA');
+            handleFetchServiceArea();
+          }}
+          id="btn-tab-emergency-service-area"
+          data-testid="btn-tab-emergency-service-area"
+          style={{
+            flex: 1,
+            padding: '9px 0',
+            fontSize: 11,
+            fontWeight: 800,
+            color: activeTab === 'SERVICE_AREA' ? '#fda4af' : 'rgba(148, 163, 184, 0.5)',
+            borderBottom: activeTab === 'SERVICE_AREA' ? '2px solid #f43f5e' : 'none',
+            background: 'transparent',
+            borderTop: 'none',
+            borderLeft: 'none',
+            borderRight: 'none',
+            cursor: 'pointer'
+          }}
+        >
+          SERVICE AREA
         </button>
       </div>
 
@@ -898,6 +945,179 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
             ) : (
               <div style={{ textAlign: 'center', padding: '30px 0', color: '#64748b' }}>
                 Click Trip Timeline above to compute chronological milestones.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: EMERGENCY SERVICE AREA */}
+        {activeTab === 'SERVICE_AREA' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            {/* Header & Controls */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h4 style={{ fontSize: 12, fontWeight: 800, color: '#ffffff', margin: 0 }}>
+                  GRAPH TRAVEL-TIME SERVICE AREA (ISOCHRONE)
+                </h4>
+                <p style={{ fontSize: 10, color: '#94a3b8', margin: '2px 0 0 0' }}>
+                  Isochrone reachability from selected origin over active municipal road graph
+                </p>
+              </div>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 10, color: '#94a3b8' }}>Cutoff:</span>
+                {[15, 30, 45].map((mins) => (
+                  <button
+                    key={mins}
+                    onClick={() => {
+                      setServiceAreaCutoff(mins);
+                      handleFetchServiceArea(mins);
+                    }}
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      fontSize: 10,
+                      fontWeight: 800,
+                      backgroundColor: serviceAreaCutoff === mins ? 'rgba(244, 63, 94, 0.25)' : 'rgba(255, 255, 255, 0.05)',
+                      border: serviceAreaCutoff === mins ? '1px solid #f43f5e' : '1px solid rgba(255, 255, 255, 0.1)',
+                      color: serviceAreaCutoff === mins ? '#fda4af' : '#94a3b8',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Attribution Badges */}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+                SPEED: STATIC_SPEED
+              </span>
+              <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: 'rgba(239, 68, 68, 0.15)', color: '#fda4af', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
+                LIVE TRAFFIC: NOT_AVAILABLE
+              </span>
+              <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: 'rgba(234, 179, 8, 0.15)', color: '#fde047', border: '1px solid rgba(234, 179, 8, 0.3)' }}>
+                DISPATCH ETA: MODELLED
+              </span>
+              <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: 'rgba(148, 163, 184, 0.15)', color: '#cbd5e1', border: '1px solid rgba(148, 163, 184, 0.3)' }}>
+                DISPATCH STATUS: NOT_AVAILABLE
+              </span>
+            </div>
+
+            {serviceAreaLoading ? (
+              <div style={{ textAlign: 'center', padding: '30px 0', color: '#94a3b8' }}>
+                Evaluating Graph Travel-Time Isochrones across all Facilities...
+              </div>
+            ) : serviceAreaResult ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {/* Summary counts */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8 }}>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 255, 255, 0.06)', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9, color: '#94a3b8' }}>REACHABLE</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#4ade80' }}>{serviceAreaResult.reachable_count}</div>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 255, 255, 0.06)', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9, color: '#94a3b8' }}>HOSPITALS</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#38bdf8' }}>{serviceAreaResult.reachable_hospitals?.length || 0}</div>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 255, 255, 0.06)', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9, color: '#94a3b8' }}>FIRE STATIONS</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#fbbf24' }}>{serviceAreaResult.reachable_fire_stations?.length || 0}</div>
+                  </div>
+                  <div style={{ padding: 10, borderRadius: 8, background: 'rgba(0, 0, 0, 0.3)', border: '1px solid rgba(255, 255, 255, 0.06)', textAlign: 'center' }}>
+                    <div style={{ fontSize: 9, color: '#94a3b8' }}>UNREACHABLE</div>
+                    <div style={{ fontSize: 16, fontWeight: 900, color: '#f87171' }}>{serviceAreaResult.unreachable_count}</div>
+                  </div>
+                </div>
+
+                {/* Reachable Facilities list */}
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 800, color: '#4ade80', marginBottom: 6 }}>
+                    ACCESSIBLE FACILITIES (WITHIN {serviceAreaCutoff} MIN)
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {[
+                      ...(serviceAreaResult.reachable_hospitals || []),
+                      ...(serviceAreaResult.reachable_fire_stations || []),
+                      ...(serviceAreaResult.reachable_police_stations || [])
+                    ].map((fac: any) => (
+                      <div
+                        key={fac.facility_id}
+                        style={{
+                          padding: '8px 12px',
+                          borderRadius: 8,
+                          background: 'rgba(255, 255, 255, 0.02)',
+                          border: '1px solid rgba(255, 255, 255, 0.06)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          fontSize: 11
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontWeight: 800, color: '#ffffff' }}>
+                            {fac.name}
+                          </div>
+                          <div style={{ fontSize: 9, color: '#94a3b8', marginTop: 2 }}>
+                            {fac.facility_type} • {fac.graph_distance_km} km (Graph Distance)
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <div style={{ fontSize: 12, fontWeight: 900, color: '#38bdf8' }}>
+                            {fac.scenario_eta_minutes.toFixed(1)}m ETA
+                          </div>
+                          <div style={{ fontSize: 9, color: fac.hazard_delay_minutes > 0 ? '#fbbf24' : '#34d399', marginTop: 2 }}>
+                            {fac.hazard_delay_minutes > 0 ? `+${fac.hazard_delay_minutes.toFixed(1)}m delay` : 'Baseline speed'}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Unreachable Facilities list */}
+                {serviceAreaResult.unreachable_facilities?.length > 0 && (
+                  <div>
+                    <div style={{ fontSize: 11, fontWeight: 800, color: '#f87171', marginBottom: 6 }}>
+                      UNREACHABLE FACILITIES
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {serviceAreaResult.unreachable_facilities.map((fac: any) => (
+                        <div
+                          key={fac.facility_id}
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: 8,
+                            background: 'rgba(239, 68, 68, 0.04)',
+                            border: '1px solid rgba(239, 68, 68, 0.15)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            fontSize: 11
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 700, color: '#fda4af' }}>
+                              {fac.name} ({fac.facility_type})
+                            </div>
+                            <div style={{ fontSize: 9, color: '#fca5a5', marginTop: 2 }}>
+                              {fac.route_failure_reason}
+                            </div>
+                          </div>
+                          <span style={{ fontSize: 9, fontWeight: 800, padding: '2px 6px', borderRadius: 4, background: 'rgba(239, 68, 68, 0.2)', color: '#f87171' }}>
+                            IMPASSABLE
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', padding: '30px 0', color: '#64748b' }}>
+                Select an origin and click Compute or Service Area to calculate reachable facilities.
               </div>
             )}
           </div>
