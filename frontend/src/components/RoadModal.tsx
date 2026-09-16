@@ -4,6 +4,7 @@ import { PavementCrossSectionPanel } from './PavementCrossSectionPanel';
 import { ScientificStatusBanner } from './ScientificStatusBanner';
 import { RoadEvidenceTimeline } from './RoadEvidenceTimeline';
 import { RoadRiskExplainabilityPanel } from './RoadRiskExplainabilityPanel';
+import { EmergencyRoutingPanel } from './EmergencyRoutingPanel';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -786,7 +787,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
     { id: 'explainability', label: 'Explainability',           icon: '🧠' },
     { id: 'aerial',       label: 'Aerial Satellite',           icon: '🛰️' },
     { id: 'elevation',    label: 'Elevation Profile',          icon: '📈' },
-    { id: 'emergency',    label: 'Emergency Unit ETA',         icon: '🚨' },
+    { id: 'emergency',    label: 'Emergency Routing',          icon: '🚑' },
   ];
 
   return (
@@ -832,14 +833,40 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             ))}
           </div>
 
-          <button
-            id="modal-close-btn"
-            data-testid="modal-close-btn"
-            onClick={onClose}
-            style={{ background: 'rgba(255, 59, 107, 0.15)', border: '1px solid var(--red)', color: 'var(--red)', padding: '10px 18px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontSize: 13 }}
-          >
-            ✕ Close
-          </button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <button
+              id="btn-road-modal-emergency-routing"
+              data-testid="btn-road-modal-emergency-routing"
+              onClick={() => setView('emergency')}
+              style={{
+                background: view === 'emergency' ? 'linear-gradient(135deg, rgba(244,63,94,0.4) 0%, rgba(245,158,11,0.4) 100%)' : 'rgba(244, 63, 94, 0.15)',
+                border: '1px solid rgba(244, 63, 94, 0.6)',
+                color: '#fda4af',
+                padding: '10px 16px',
+                borderRadius: '12px',
+                fontWeight: 800,
+                cursor: 'pointer',
+                transition: 'all 0.2s',
+                fontSize: 12,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: '0 0 14px rgba(244,63,94,0.3)',
+                whiteSpace: 'nowrap'
+              }}
+            >
+              <span>🚑</span> Emergency Routing
+            </button>
+
+            <button
+              id="modal-close-btn"
+              data-testid="modal-close-btn"
+              onClick={onClose}
+              style={{ background: 'rgba(255, 59, 107, 0.15)', border: '1px solid var(--red)', color: 'var(--red)', padding: '10px 18px', borderRadius: '12px', fontWeight: 700, cursor: 'pointer', transition: 'all 0.2s', fontSize: 13 }}
+            >
+              ✕ Close
+            </button>
+          </div>
         </div>
 
         {/* ── TAB SELECTOR BAR ── */}
@@ -2029,6 +2056,21 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--text-dim)', marginBottom: 20 }}>
                   Real-time topology-aware response matrix for <b style={{ color: '#fff' }}>{p.road_name ?? 'this network corridor'}</b>.
+                </div>
+
+                {/* ── STAGE R4: LOCATION-SPECIFIC MULTI-CRITERIA EMERGENCY ROUTING ENGINE ── */}
+                <div style={{ marginBottom: 26 }}>
+                  <EmergencyRoutingPanel
+                    cityId={cityId}
+                    backendUrl={API}
+                    initialOriginMode="ROAD_SELECTION"
+                    initialRoadId={p.id || p.road_id}
+                    initialRoadName={p.road_name || p.name}
+                    isEmbedded={true}
+                    onRouteSelect={(route) => {
+                      if (onSelectResilientRoute) onSelectResilientRoute(route);
+                    }}
+                  />
                 </div>
 
                 {/* ── STAGE 8 HERO: RESILIENT EMERGENCY ROUTING & GREEN CORRIDOR ── */}

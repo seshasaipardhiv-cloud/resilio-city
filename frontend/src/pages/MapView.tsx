@@ -158,6 +158,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [recommendedBudget, setRecommendedBudget] = useState<any | null>(null);
   const [budgetReportData, setBudgetReportData] = useState<any | null>(null);
   const [targetRiskFilter, setTargetRiskFilter] = useState<number>(20);
+  // ── Stage R3/R4 Recommended Budget Plan State ──────────────────────────────
+  const [r3BudgetPlan, setR3BudgetPlan] = useState<any | null>(null);
+  const [r3BudgetLoading, setR3BudgetLoading] = useState<boolean>(false);
+  const [r3BudgetError, setR3BudgetError] = useState<string | null>(null);
   const [floodRainfallMm, setFloodRainfallMm] = useState<number>(175);
   const [floodDurationHrs, setFloodDurationHrs] = useState<number>(6);
   const [cycloneWindSpeedKmh, setCycloneWindSpeedKmh] = useState<number>(140);
@@ -726,6 +730,28 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
   }, []);
 
+  const fetchR3BudgetPlan = useCallback(async (cId: string, currentBudgetInr: number) => {
+    if (!cId) return;
+    try {
+      setR3BudgetLoading(true);
+      setR3BudgetError(null);
+      const res = await axios.post(`${API}/api/cities/${cId}/recommended-budget`, {
+        scenario_id: `scenario_${hazard.toLowerCase()}_2026`,
+        available_budget_inr: currentBudgetInr
+      }, { timeout: 8000 });
+      if (res.data && res.data.status !== 'BUDGET_NOT_COMPUTABLE') {
+        setR3BudgetPlan(res.data);
+      } else if (res.data?.status === 'BUDGET_NOT_COMPUTABLE') {
+        setR3BudgetError(`Budget inputs missing: ${res.data.missing_inputs?.join(', ')}`);
+      }
+    } catch (e: any) {
+      console.warn('Failed to fetch Stage R3/R4 budget plan:', e);
+      setR3BudgetError(e?.message || 'Budget plan calculation failed');
+    } finally {
+      setR3BudgetLoading(false);
+    }
+  }, [hazard]);
+
   const handleBudgetSliderChange = (valInr: number) => {
     setBudget(valInr);
     setBudgetInputCr((valInr / 1e7).toFixed(1));
@@ -741,6 +767,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   };
 
   const handleUseRecommendedBudget = (tierKey: string) => {
+    // Check Stage R3 plan first
+    const r3Tier = r3BudgetPlan?.scenarios?.[tierKey];
+    if (r3Tier && typeof r3Tier.target_budget_inr === 'number') {
+      const inr = r3Tier.target_budget_inr;
+      setBudget(inr);
+      const inCr = (inr / 1e7).toFixed(1);
+      setBudgetInputCr(inCr);
+      showToast(`✓ Applied ${r3Tier.tier_name || tierKey}: ₹${inCr} Cr (Stage R3 Lifecycle Plan)`, 'success');
+      return;
+    }
+    // Fallback to Stage 2 recommendations
     if (!recommendedBudget) return;
     const tier = recommendedBudget[tierKey] || recommendedBudget.BALANCED_RESILIENCE;
     if (tier && typeof tier.target_budget_inr === 'number') {
@@ -750,6 +787,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       setBudgetInputCr(inCr);
       showToast(`✓ Applied ${tier.tier_name}: ₹${inCr} Cr (Ready for optimization)`, 'success');
     }
+  };
+
+  const handleExportRepairPlan = () => {
+    const plan = r3BudgetPlan?.exportable_repair_plan || r3BudgetPlan;
+    if (!plan) {
+      showToast('⚠️ No computed repair plan available to export', 'error');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `resilio_${cityId}_repair_plan_${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('📥 Official Municipal Repair Plan exported as JSON', 'success');
   };
 
   const handleSelectResilientRoute = (route: any) => {
@@ -929,10 +984,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
   }, []);
 
-  // ── Auto-evaluate Budget Recommendation on City/Hazard Change ─────────────
+  // ── Auto-evaluate Budget Recommendation on City/Hazard/Budget Change ──────
   useEffect(() => {
     fetchBudgetRecommendation(cityId, hazard);
-  }, [cityId, hazard, fetchBudgetRecommendation]);
+    fetchR3BudgetPlan(cityId, budget);
+  }, [cityId, hazard, budget, fetchBudgetRecommendation, fetchR3BudgetPlan]);
 
   // ── Stage 6: Live Wildfire Observations Ingestion Hook ────────────────────
   useEffect(() => {
@@ -3295,36 +3351,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           <span style={{ filter: 'drop-shadow(0 0 6px rgba(6,182,212,0.6))' }}>🏛️</span> Municipal Twin
         </button>
 
-        <button
-          id="r4-emergency-btn"
-          data-testid="btn-emergency-routing-panel"
-          data-btn-emergency="true"
-          onClick={() => setShowEmergencyRouting(s => !s)}
-          style={{
-            background: showEmergencyRouting
-              ? 'linear-gradient(135deg, rgba(244,63,94,0.25) 0%, rgba(245,158,11,0.25) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showEmergencyRouting
-              ? '1px solid rgba(244,63,94,0.7)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showEmergencyRouting ? '#fda4af' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px',
-            borderRadius: 12,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 800,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            boxShadow: showEmergencyRouting ? '0 0 18px rgba(244,63,94,0.35)' : 'none',
-            whiteSpace: 'nowrap',
-            flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showEmergencyRouting ? 'drop-shadow(0 0 6px rgba(244,63,94,0.8))' : 'none' }}>🚑</span> Emergency Routing
-        </button>
-
         {/* ── STAGE R3: SCENARIO TIMELINE BUTTON ── */}
         <button
           id="btn-timeline-panel"
@@ -4314,12 +4340,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   })}
                 </div>
 
-                {/* Active Tier Quantified Breakdown */}
+                {/* Active Tier Quantified Breakdown & Candidate Roads */}
                 {(() => {
-                  const activeTier = recommendedBudget[selectedBudgetTier] || recommendedBudget.BALANCED_RESILIENCE;
+                  const r3Tier = r3BudgetPlan?.scenarios?.[selectedBudgetTier];
+                  const activeTier = r3Tier || recommendedBudget[selectedBudgetTier] || recommendedBudget.BALANCED_RESILIENCE;
                   if (!activeTier) return null;
                   const targetCr = (activeTier.target_budget_inr / 1e7).toFixed(1);
                   const costPerRciLakhs = (activeTier.cost_per_rci_point_inr / 1e5).toFixed(1);
+                  const bcrVal = activeTier.benefit_cost_ratio || (activeTier.expected_rci_gain ? Number((activeTier.expected_rci_gain / Math.max(1, activeTier.target_budget_inr / 1e7)).toFixed(2)) : null);
+                  const candidateAllocations = r3BudgetPlan?.candidate_allocations || [];
+
                   return (
                     <div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8, fontSize: 10 }}>
@@ -4333,37 +4363,116 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                         </div>
                       </div>
 
-                      <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.75)', marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Cost Efficiency:</span>
-                        <b style={{ color: '#ffd93d' }}>₹{costPerRciLakhs} Lakhs / RCI pt</b>
+                      <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.75)', marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div>
+                          <span>Cost Efficiency: </span>
+                          <b style={{ color: '#ffd93d' }}>₹{costPerRciLakhs} L / RCI pt</b>
+                        </div>
+                        {bcrVal && (
+                          <span style={{ background: 'rgba(0,255,157,0.12)', color: '#00ff9d', border: '1px solid rgba(0,255,157,0.3)', padding: '1px 5px', borderRadius: 4, fontWeight: 700, fontSize: 9 }}>
+                            BCR: {bcrVal}x
+                          </span>
+                        )}
                       </div>
 
                       <div style={{ fontSize: 9.5, color: 'rgba(180,210,240,0.7)', lineHeight: 1.35, marginBottom: 8, fontStyle: 'italic', background: 'rgba(0,0,0,0.2)', padding: '5px 7px', borderRadius: 5 }}>
                         "{activeTier.rationale}"
                       </div>
 
-                      <button
-                        onClick={() => handleUseRecommendedBudget(selectedBudgetTier)}
-                        style={{
-                          width: '100%', padding: '7px 0',
-                          background: 'rgba(0, 212, 255, 0.15)',
-                          border: '1px solid #00d4ff',
-                          color: '#00d4ff',
-                          borderRadius: 8,
-                          fontFamily: 'Space Grotesk',
-                          fontWeight: 800,
-                          fontSize: 11,
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                          boxShadow: '0 2px 8px rgba(0,212,255,0.2)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: 5
-                        }}
-                      >
-                        <span>✓</span> Use Recommended Budget (₹{targetCr} Cr)
-                      </button>
+                      <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                        <button
+                          onClick={() => handleUseRecommendedBudget(selectedBudgetTier)}
+                          style={{
+                            flex: 1, padding: '7px 0',
+                            background: 'rgba(0, 212, 255, 0.15)',
+                            border: '1px solid #00d4ff',
+                            color: '#00d4ff',
+                            borderRadius: 8,
+                            fontFamily: 'Space Grotesk',
+                            fontWeight: 800,
+                            fontSize: 11,
+                            cursor: 'pointer',
+                            transition: 'all 0.2s',
+                            boxShadow: '0 2px 8px rgba(0,212,255,0.2)',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 5
+                          }}
+                        >
+                          <span>✓</span> Apply Tier (₹{targetCr} Cr)
+                        </button>
+
+                        <button
+                          onClick={handleExportRepairPlan}
+                          title="Export Certified Municipal Repair Plan"
+                          style={{
+                            padding: '7px 10px',
+                            background: 'rgba(168, 85, 247, 0.15)',
+                            border: '1px solid rgba(168, 85, 247, 0.5)',
+                            color: '#c084fc',
+                            borderRadius: 8,
+                            fontWeight: 800,
+                            fontSize: 10,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 4
+                          }}
+                        >
+                          <span>📥</span> Export
+                        </button>
+                      </div>
+
+                      {/* Top Prioritized Candidate Allocations (Stage R3 Lifecycle Engine) */}
+                      {candidateAllocations.length > 0 && (
+                        <div style={{ marginBottom: 10, background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                            <span style={{ fontSize: 9.5, fontWeight: 800, color: '#38bdf8', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                              🏆 Prioritized Corridors ({candidateAllocations.length})
+                            </span>
+                            <span style={{ fontSize: 8.5, color: 'rgba(160,200,230,0.6)' }}>IRC:37 BCR Ranked</span>
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5, maxHeight: 130, overflowY: 'auto' }}>
+                            {candidateAllocations.slice(0, 4).map((cand: any, idx: number) => (
+                              <div
+                                key={cand.road_id || idx}
+                                onClick={() => {
+                                  const edgeMatch = edges.find((e: any) => e.properties?.id === cand.road_id || e.id === cand.road_id);
+                                  if (edgeMatch) setSelectedRoad(edgeMatch);
+                                  else showToast(`Selected corridor: ${cand.road_name}`, 'info');
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  background: 'rgba(255,255,255,0.03)',
+                                  border: '1px solid rgba(255,255,255,0.06)',
+                                  borderRadius: 5,
+                                  padding: '4px 6px',
+                                  cursor: 'pointer',
+                                  fontSize: 9.5
+                                }}
+                              >
+                                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>
+                                  <span style={{ color: '#00ff9d', fontWeight: 800, marginRight: 4 }}>#{cand.priority_rank || idx + 1}</span>
+                                  <span style={{ color: '#fff' }}>{cand.road_name}</span>
+                                </div>
+                                <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+                                  <span style={{ fontSize: 8.5, color: '#ffd93d', background: 'rgba(255,217,61,0.1)', padding: '1px 4px', borderRadius: 3 }}>
+                                    ₹{((cand.allocated_cost_inr || 0) / 1e5).toFixed(1)}L
+                                  </span>
+                                  {cand.benefit_cost_ratio && (
+                                    <span style={{ fontSize: 8.5, color: '#38bdf8', fontWeight: 700 }}>
+                                      {cand.benefit_cost_ratio}x
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
                       {verifiedObservations.length === 0 && (
                         <div style={{ marginTop: 8, padding: '5px 7px', background: 'rgba(255,158,11,0.1)', border: '1px solid rgba(255,158,11,0.3)', borderRadius: 6, fontSize: 9, color: '#f59e0b', fontStyle: 'italic' }}>
@@ -5178,6 +5287,43 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                           <span style={{ fontWeight: 800, color: '#c084fc', fontSize: 10 }}>
                             Observed ≠ Modelled
                           </span>
+                        </div>
+
+                        <div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
+                          <button
+                            id="btn-hud-emergency-routing"
+                            data-testid="btn-hud-emergency-routing"
+                            onClick={() => {
+                              const roadId = targetRoad?.id || targetRoad?.road_id;
+                              if (roadId) {
+                                setEmergencyRoutingOrigin({
+                                  type: 'ROAD_SELECTION',
+                                  road_id: roadId,
+                                  name: roadName
+                                });
+                              }
+                              setShowEmergencyRouting(true);
+                            }}
+                            style={{
+                              width: '100%',
+                              padding: '7px 10px',
+                              background: 'linear-gradient(135deg, rgba(244,63,94,0.3) 0%, rgba(245,158,11,0.2) 100%)',
+                              border: '1px solid rgba(244,63,94,0.6)',
+                              borderRadius: 6,
+                              color: '#fda4af',
+                              fontSize: 10,
+                              fontWeight: 800,
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: 6,
+                              transition: 'all 0.2s',
+                              boxShadow: '0 2px 8px rgba(244,63,94,0.25)'
+                            }}
+                          >
+                            <span>🚑</span> Route Emergency Services from this Road
+                          </button>
                         </div>
                       </div>
                     );

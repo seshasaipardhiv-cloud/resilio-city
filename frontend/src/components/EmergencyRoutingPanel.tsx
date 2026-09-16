@@ -92,6 +92,10 @@ interface EmergencyRoutingPanelProps {
   mapClickedCoordinate?: { lat: number; lon: number } | null;
   onRouteSelect?: (route: RouteOption) => void;
   onClose?: () => void;
+  initialOriginMode?: OriginInputMode;
+  initialRoadId?: string;
+  initialRoadName?: string;
+  isEmbedded?: boolean;
 }
 
 export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
@@ -99,14 +103,18 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   backendUrl = 'http://localhost:3000',
   mapClickedCoordinate,
   onRouteSelect,
-  onClose
+  onClose,
+  initialOriginMode,
+  initialRoadId,
+  initialRoadName,
+  isEmbedded = false
 }) => {
   // Origin states
-  const [originMode, setOriginMode] = useState<OriginInputMode>('MAP_CLICK');
+  const [originMode, setOriginMode] = useState<OriginInputMode>(initialOriginMode || (initialRoadId ? 'ROAD_SELECTION' : 'MAP_CLICK'));
   const [customLat, setCustomLat] = useState<string>('17.385');
   const [customLon, setCustomLon] = useState<string>('78.486');
   const [searchAddress, setSearchAddress] = useState<string>('');
-  const [selectedCorridorId, setSelectedCorridorId] = useState<string>('');
+  const [selectedCorridorId, setSelectedCorridorId] = useState<string>(initialRoadId || '');
 
   // Facility states
   const [facilities, setFacilities] = useState<EmergencyFacility[]>([]);
@@ -122,6 +130,14 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   const [facilitiesLoading, setFacilitiesLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [timelineLoading, setTimelineLoading] = useState<boolean>(false);
+
+  // Sync initialRoadId when prop changes
+  useEffect(() => {
+    if (initialRoadId) {
+      setOriginMode('ROAD_SELECTION');
+      setSelectedCorridorId(initialRoadId);
+    }
+  }, [initialRoadId]);
 
   // Sync map click coordinate into custom lat/lon
   useEffect(() => {
@@ -267,21 +283,21 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
       data-testid="r4-emergency-panel"
       className="resilio-emergency-hud"
       style={{
-        position: 'fixed',
-        top: 64,
-        right: 20,
-        width: 540,
-        maxHeight: 'calc(100vh - 84px)',
-        backgroundColor: 'rgba(8, 15, 30, 0.96)',
+        position: isEmbedded ? 'relative' : 'fixed',
+        top: isEmbedded ? 'auto' : 64,
+        right: isEmbedded ? 'auto' : 20,
+        width: isEmbedded ? '100%' : 540,
+        maxHeight: isEmbedded ? 'none' : 'calc(100vh - 84px)',
+        backgroundColor: isEmbedded ? 'rgba(8, 15, 30, 0.75)' : 'rgba(8, 15, 30, 0.96)',
         backdropFilter: 'blur(28px)',
         WebkitBackdropFilter: 'blur(28px)',
         border: '1px solid rgba(244, 63, 94, 0.4)',
-        borderRadius: 20,
-        boxShadow: '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(244, 63, 94, 0.2)',
+        borderRadius: isEmbedded ? 16 : 20,
+        boxShadow: isEmbedded ? '0 0 30px rgba(0, 0, 0, 0.5)' : '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(244, 63, 94, 0.2)',
         color: '#e2e8f0',
         display: 'flex',
         flexDirection: 'column',
-        zIndex: 2100,
+        zIndex: isEmbedded ? 1 : 2100,
         overflow: 'hidden',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
       }}

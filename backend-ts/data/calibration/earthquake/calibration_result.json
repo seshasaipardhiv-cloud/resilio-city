@@ -248,7 +248,7 @@
     },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-16T05:01:30.327Z",
+  "fit_timestamp": "2026-09-16T06:27:16.824Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "5f1ad0e9bb97a6b398467f810a06ff494ea990fe137177b47de1e43064fb2562",
   "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50.",
