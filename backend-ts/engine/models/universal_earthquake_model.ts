@@ -135,6 +135,8 @@ export interface SeismicHazardIntensity extends PhysicalHazardIntensity {
 export interface SeismicEvaluationResult {
   pga_g: number;
   epicentral_distance_km: number;
+  hypocentral_distance_km?: number | undefined;
+  focal_depth_km?: number | undefined;
   rjb_km: number | null;
   failure_probability: number;
   damage_state: 'none' | 'subsided' | 'collapsed';
@@ -462,8 +464,8 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
     const activeVs30 = typeof scenario.vs30_m_s === 'number' ? scenario.vs30_m_s : vs30Result.vs30;
     const vs30Provenance = vs30Result.vs30Provenance;
 
-    // Use Point-Source Attenuation Proxy (Rjb is unobserved/not available)
-    const pga_g = UniversalEarthquakeModel.computePointSourcePGA_g(mw, epicentralDistanceKm, activeVs30);
+    // Use Point-Source Attenuation Proxy using hypocentral distance Rhyp = sqrt(Repi^2 + depth^2)
+    const pga_g = UniversalEarthquakeModel.computePointSourcePGA_g(mw, hypocentralDistanceKm, activeVs30);
     const pga_m_s2 = Number((pga_g * 9.80665).toFixed(3));
 
     // Validate physical sanity
@@ -1076,6 +1078,8 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
     return {
       pga_g: intensity.pga_g,
       epicentral_distance_km: intensity.epicentralDistanceKm,
+      hypocentral_distance_km: intensity.hypocentralDistanceKm,
+      focal_depth_km: intensity.focalDepthKm,
       rjb_km: intensity.rjbKm,
       failure_probability: impact.failureProbability,
       damage_state: legacyDamageState,

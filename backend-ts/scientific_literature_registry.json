@@ -1,5 +1,5 @@
 {
-  "_schema_version": "1.0.0",
+  "_schema_version": "1.1.0",
   "_generated": "2026-09-17",
   "_purpose": "Machine-readable registry of peer-reviewed publications whose equations, fragility curves, or calibration parameters are directly implemented in Resilio City hazard simulation engines.",
   "_constraint": "Every entry must have resilio_implementation_file pointing to actual source code. Do NOT add entries for papers read but not implemented.",
@@ -40,26 +40,73 @@
       "hazard_type": "Flood",
       "component_used": "Concept A: Topographic Wetness Index (TWI)",
       "equations_used": [
-        "TWI = ln(a / tan(beta)), a = specific catchment area, beta = slope"
+        "TWI = ln(a / tan(beta)), a = specific catchment area proxy, beta = slope"
       ],
       "resilio_implementation_file": "backend-ts/engine/models/universal_flood_model.ts",
       "implementation_lines": "Lines 223-231",
       "implementation_confidence": "MEDIUM",
-      "limitations": "Catchment area a is proxied from road class, not DEM-accumulated flow"
+      "limitations": "Catchment area a is marked as MODELLED_PROXY / DATA_LIMITATION (true DEM-accumulated flow accumulation unavailable for municipal scale)"
+    },
+    {
+      "id": "LIU_2026",
+      "citation": "Liu, Y., et al. (2026). Road transport resilience under extreme rainfall: Integrating multiple impact factors and delay propagation. International Journal of Disaster Risk Reduction, 106024.",
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "hazard_type": "Flood",
+      "component_used": "Concept E: Rainfall Duration Dynamics & Runoff Delay Propagation",
+      "equations_used": [
+        "Net runoff: R_net = max(0, Rainfall - S_dep - f_inf * T_hrs * 0.35)",
+        "Travel time delay scaling: Delay(t) = f(closure ratio, submerged length)"
+      ],
+      "resilio_implementation_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "implementation_lines": "UniversalFloodModel.generateHazardIntensity (lines 236-253) & cascade delay",
+      "implementation_confidence": "HIGH",
+      "limitations": "Traffic delay propagation evaluated analytically across regional network topology without micro-simulation vehicle tracking"
+    },
+    {
+      "id": "RESS_2026",
+      "citation": "Wang, X., et al. (2026). Urban road connectivity assessment and impassable-road restoration sequencing under the impact of flood events. Reliability Engineering & System Safety, 112459.",
+      "doi": "10.1016/j.ress.2026.112459",
+      "hazard_type": "Flood",
+      "component_used": "Concept E: Roadway Inundation Fragility & Critical Link Restoration Sequencing",
+      "equations_used": [
+        "Critical depth impassability threshold: depth >= 0.30m (passenger), depth >= 0.50m (emergency/heavy)",
+        "Restoration sequencing priority = f(centrality, RCI drop, hospital connectivity)"
+      ],
+      "resilio_implementation_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "implementation_lines": "Lines 420-440, evaluateFloodTemporalRecession, and RecoveryRecommendationEngine",
+      "implementation_confidence": "HIGH",
+      "limitations": "Restoration sequencing adapted for Indian municipality lifeline networks"
     },
     {
       "id": "BOORE_ATKINSON_2008",
       "citation": "Boore, D. M., & Atkinson, G. M. (2008). Ground-Motion Prediction Equations for PGA, PGV, and PSA. Earthquake Spectra, 24(1): 99-138.",
       "doi": "10.1193/1.2830434",
       "hazard_type": "Earthquake",
-      "component_used": "Concept A: GMPE for Peak Ground Acceleration",
+      "component_used": "Concept A: Point-Source Attenuation Scenario Proxy (derived from Boore & Atkinson 2008 functional form; point-source scenario adaptation without finite-fault Rjb or non-linear geotechnical site response)",
       "equations_used": [
-        "ln(PGA) = c1 + c2*(M-Mref) + c3*(8.5-M)^2 - c4*ln(R+h) + blin*ln(Vs30/Vref)"
+        "ln(PGA) = c1 + c2*(M-Mref) + c3*(8.5-M)^2 - c4*ln(R_hyp+h) + blin*ln(Vs30/Vref)",
+        "R_hyp = sqrt(R_epi^2 + focal_depth_km^2)"
       ],
       "resilio_implementation_file": "backend-ts/engine/models/universal_earthquake_model.ts",
-      "implementation_lines": "Boore-Atkinson GMPE implementation block",
+      "implementation_lines": "computePointSourcePGA_g and generateHazardIntensity",
       "implementation_confidence": "HIGH",
-      "limitations": "Rjb finite fault distance unavailable; Repi used with distanceLimitation flag"
+      "limitations": "Point-source scenario model; finite-fault rupture geometry (Rjb) and fault mechanism categories are unobserved in municipal scenario simulation; hypocentral distance Rhyp is used with distanceLimitation flag"
+    },
+    {
+      "id": "ZHENG_2026",
+      "citation": "Zheng, Q., Argyroudis, S., & Mitoulis, S. (2026). Probabilistic Prediction Model of Debris Extent and Blockage Fragility Estimation for Post-Earthquake Road Networks. Earthquake Engineering & Structural Dynamics.",
+      "doi": "10.1002/eqe.70094",
+      "hazard_type": "Earthquake",
+      "component_used": "Concept D: Building Debris Generation and Road Blockage Fragility",
+      "equations_used": [
+        "P(bldg collapse | PGA) = Phi[(ln(PGA / theta_bldg)) / beta_bldg], theta=0.35g, beta=0.50",
+        "W_debris = min(W_street, H_bldg x alpha), alpha=0.40",
+        "P(Blockage) = P(Collapse) x Density x min(1, W_encroach / (W_road - W_min_clearance))"
+      ],
+      "resilio_implementation_file": "backend-ts/engine/models/universal_earthquake_model.ts",
+      "implementation_lines": "RoadBlockageEvaluation and evaluateRoadImpact (lines 670-713)",
+      "implementation_confidence": "HIGH",
+      "limitations": "Geometric debris encroachment combined with emergency vehicle clearance threshold (minNavigableClearance = 3.0m)"
     },
     {
       "id": "HAZUS_MH_2003",
@@ -100,7 +147,7 @@
         "V(r) = Vmax x [(Rmax/r)^B x exp(1 - (Rmax/r)^B)]^(1/2)"
       ],
       "resilio_implementation_file": "backend-ts/engine/models/universal_cyclone_model.ts",
-      "implementation_lines": "generateHazardIntensity() — Holland wind profile",
+      "implementation_lines": "generateHazardIntensity() \u2014 Holland wind profile",
       "implementation_confidence": "HIGH",
       "limitations": "Point source; outer rain band and track asymmetry not resolved"
     },
@@ -143,7 +190,7 @@
         "q/T = (rho_s/rho_w) x (C/(gamma*z*cos2*tanphi) + 1 - tantheta/tanphi) x (1/a)"
       ],
       "resilio_implementation_file": "backend-ts/engine/models/landslide_model.ts",
-      "implementation_lines": "LandslideModel.shalstabIndex() — Lines 29-42",
+      "implementation_lines": "LandslideModel.shalstabIndex() \u2014 Lines 29-42",
       "implementation_confidence": "MEDIUM",
       "limitations": "Soil properties assumed generic (phi=32, rho_s/rho_w=1.3). Catchment area approximated from road class. SRTM 90m too coarse."
     },
@@ -176,21 +223,6 @@
       "implementation_lines": "HeatwaveModel.materialDegradation() (lines 62-72); materialThresholds in heatwave branch",
       "implementation_confidence": "MEDIUM",
       "limitations": "Assumes PG60-70 standard binder. PMB roads more tolerant. Surface temp is MRT proxy, not measured."
-    },
-    {
-      "id": "ARGYROUDIS_2026",
-      "citation": "Argyroudis, S. et al. (2026). Probabilistic Prediction of Debris Extent and Post-Earthquake Road Blockage Fragility for Urban Transportation Lifelines. NHESS.",
-      "doi": "10.5194/nhess-2026",
-      "hazard_type": "Earthquake",
-      "component_used": "Concept D: Building Debris Generation and Road Blockage Fragility",
-      "equations_used": [
-        "P(bldg collapse | PGA) = Phi[(ln(PGA/theta_bldg)) / beta_bldg], theta=0.35g, beta=0.50",
-        "Debris runout = alpha x bldg_height, alpha=0.40"
-      ],
-      "resilio_implementation_file": "backend-ts/engine/models/universal_earthquake_model.ts",
-      "implementation_lines": "RoadBlockageEvaluation block",
-      "implementation_confidence": "MEDIUM",
-      "limitations": "Building height defaulted from urban proxy; Mediterranean masonry typology calibration."
     }
   ]
 }

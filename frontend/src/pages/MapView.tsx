@@ -46,6 +46,19 @@ const SVC_COLORS: Record<string,[number,number,number]> = {
   hospital: [255, 55, 55], fire_station: [255, 145, 0], police: [60, 130, 255],
 };
 
+const DEFAULT_CITY_COORDINATES: Record<string, { lat: number; lon: number }> = {
+  techno_hyderabad: { lat: 17.3850, lon: 78.4867 },
+  hyderabad: { lat: 17.3850, lon: 78.4867 },
+  coastal_mumbai: { lat: 18.9750, lon: 72.8258 },
+  mumbai: { lat: 18.9750, lon: 72.8258 },
+  cyber_bangalore: { lat: 12.9716, lon: 77.5946 },
+  bengaluru: { lat: 12.9716, lon: 77.5946 },
+  madurai: { lat: 9.9252, lon: 78.1198 },
+  pune: { lat: 18.5204, lon: 73.8567 },
+  chennai: { lat: 13.0827, lon: 80.2707 },
+  nova_delhi: { lat: 28.6139, lon: 77.2090 },
+};
+
 export interface OperationStatus {
   state: 'IDLE' | 'QUEUED' | 'RUNNING' | 'COMPLETE' | 'FAILED' | 'CANCELLED';
   operation: 'CITY_LOAD' | 'SIMULATION' | 'OPTIMIZATION' | 'EMERGENCY_ANALYSIS';
@@ -165,6 +178,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [cycloneWindDirectionDeg, setCycloneWindDirectionDeg] = useState<number>(75);
   const [cycloneSurgeM, setCycloneSurgeM] = useState<number>(1.5);
   const [cycloneRainfallMm, setCycloneRainfallMm] = useState<number>(120);
+  // ── Stage R7.1 Physical Spatial Source States ─────────────────────────────
+  const [earthquakeLat, setEarthquakeLat] = useState<number>(17.3850);
+  const [earthquakeLon, setEarthquakeLon] = useState<number>(78.4867);
+  const [earthquakeDepthKm, setEarthquakeDepthKm] = useState<number>(10);
+  const [cycloneCenterLat, setCycloneCenterLat] = useState<number>(17.7500);
+  const [cycloneCenterLon, setCycloneCenterLon] = useState<number>(78.8500);
   // ── Stage 5C & Stage 6 Wildfire Simulation State ──────────────────────────
   const [wildfireIntensityLevel, setWildfireIntensityLevel] = useState<'moderate' | 'high' | 'extreme'>('high');
   const [wildfireForecastHours, setWildfireForecastHours] = useState<number>(24);
@@ -975,11 +994,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setSelectedSuggestionIndex(-1);
     setIsSuggesting(false);
     setWildfireSimResult(null);
+    const coords = DEFAULT_CITY_COORDINATES[cityId] || { lat: 17.3850, lon: 78.4867 };
+    setEarthquakeLat(coords.lat);
+    setEarthquakeLon(coords.lon);
+    setEarthquakeDepthKm(10);
+    setCycloneCenterLat(Number((coords.lat + 0.35).toFixed(4)));
+    setCycloneCenterLon(Number((coords.lon + 0.35).toFixed(4)));
     if (suggestionAbortRef.current) {
       suggestionAbortRef.current.abort();
       suggestionAbortRef.current = null;
     }
-  }, []);
+  }, [cityId]);
 
   // ── Auto-evaluate Budget Recommendation on City/Hazard/Budget Change ──────
   useEffect(() => {
@@ -1553,6 +1578,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         mode: simMode,
         seed: simSeed,
         rainfall_mm: hazard === 'Flood' ? floodRainfallMm : (hazard === 'Cyclone' ? cycloneRainfallMm : undefined),
+        rainfall_duration_hrs: hazard === 'Flood' ? floodDurationHrs : undefined,
+        epicenter: hazard === 'Earthquake' ? { lat: earthquakeLat, lon: earthquakeLon, depth_km: earthquakeDepthKm, source_assumption: 'point_source_depth_attenuation' } : undefined,
+        storm_center: hazard === 'Cyclone' ? { lat: cycloneCenterLat, lon: cycloneCenterLon } : undefined,
+        center_lat: hazard === 'Cyclone' ? cycloneCenterLat : undefined,
+        center_lon: hazard === 'Cyclone' ? cycloneCenterLon : undefined,
         max_wind_speed_kmh: hazard === 'Cyclone' ? cycloneWindSpeedKmh : (hazard === 'Wildfire' ? wildfireWindSpeedKmh : undefined),
         wind_direction_deg: hazard === 'Cyclone' ? cycloneWindDirectionDeg : (hazard === 'Wildfire' ? wildfireWindDirectionDeg : undefined),
         storm_surge_m: hazard === 'Cyclone' ? cycloneSurgeM : undefined,
@@ -3539,6 +3569,54 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   Point-Source Attenuation Proxy + Building Debris Blockage
                 </div>
 
+                {/* Stage R7.1 Epicenter & Focal Depth Controls */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Epicenter Lat (°)</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={earthquakeLat}
+                      onChange={e => setEarthquakeLat(parseFloat(e.target.value) || 0)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,59,107,0.3)',
+                        color: '#ff3b6b', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Epicenter Lon (°)</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={earthquakeLon}
+                      onChange={e => setEarthquakeLon(parseFloat(e.target.value) || 0)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,59,107,0.3)',
+                        color: '#ff3b6b', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                </div>
+                <div style={{ marginBottom: 10 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 2 }}>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)' }}>Focal Depth h: <span style={{ color: '#ff3b6b', fontWeight: 700 }}>{earthquakeDepthKm} km</span></label>
+                    <span style={{ fontSize: 8.5, color: 'rgba(160,200,230,0.45)' }}>Rhyp = √(Repi² + h²)</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="60"
+                    step="1"
+                    value={earthquakeDepthKm}
+                    onChange={e => setEarthquakeDepthKm(parseInt(e.target.value) || 10)}
+                    style={{ width: '100%', accentColor: '#ff3b6b' }}
+                  />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 8.5, color: 'rgba(160,200,230,0.4)' }}>
+                    <span>1 km (Shallow)</span><span>60 km (Deep)</span>
+                  </div>
+                </div>
+
                 {/* Mode Selector */}
                 <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
                   <button
@@ -3694,6 +3772,36 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
                 <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
                   Takyi (2026) RCII/RVI + Ni & Koliou (2026) Bridge Surge Fragility + Holland (1980) Wind Field
+                </div>
+
+                {/* Stage R7.1 Storm Center Eye Coordinates */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Storm Eye Lat (°)</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={cycloneCenterLat}
+                      onChange={e => setCycloneCenterLat(parseFloat(e.target.value) || 0)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Storm Eye Lon (°)</label>
+                    <input
+                      type="number"
+                      step="0.001"
+                      value={cycloneCenterLon}
+                      onChange={e => setCycloneCenterLon(parseFloat(e.target.value) || 0)}
+                      style={{
+                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,255,221,0.3)',
+                        color: '#00ffdd', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                      }}
+                    />
+                  </div>
                 </div>
 
                 {/* Wind Speed and Direction inputs */}

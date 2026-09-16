@@ -26,6 +26,7 @@ export interface FloodEvaluationInput {
   vNode?: GraphNode | undefined;
   normIntensity: number; // 0.0 to 1.0
   rainfallMm?: number | undefined;
+  rainfallDurationHrs?: number | undefined;
   riverDistanceMeters?: number | undefined;
   simulationMode?: 'deterministic' | 'monte_carlo' | undefined;
   seed?: number | undefined;
@@ -45,6 +46,7 @@ export class FloodModel extends UniversalFloodModel {
   ): HazardPrediction[] {
     const predictions: HazardPrediction[] = [];
     const rainfall = telemetry.rainfall_mm > 0 ? telemetry.rainfall_mm : intensity * 150;
+    const durationHrs = telemetry.rainfall_duration_hrs || 6.0;
 
     edges.forEach((edge) => {
       const u = nodes[edge.source];
@@ -56,7 +58,8 @@ export class FloodModel extends UniversalFloodModel {
         uNode: u,
         vNode: v,
         normIntensity: intensity,
-        rainfallMm: rainfall
+        rainfallMm: rainfall,
+        rainfallDurationHrs: durationHrs
       });
 
       predictions.push({

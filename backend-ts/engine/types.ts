@@ -87,6 +87,7 @@ export interface GraphEdge {
 
 export interface EnvironmentalTelemetry {
   rainfall_mm: number;
+  rainfall_duration_hrs?: number | undefined;
   temperature_celsius: number;
   pressure_hpa: number;
   wind_speed_kmh: number;

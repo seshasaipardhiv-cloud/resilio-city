@@ -1,13 +1,20 @@
 {
-  "_schema_version": "1.0.0",
+  "_schema_version": "1.1.0-R7.1",
   "_generated": "2026-09-17",
-  "_purpose": "Per-hazard, per-parameter audit proving UI input -> computation -> output connectivity. Each row must trace a parameter from UI control to a specific line of code that uses it to compute a different output.",
+  "_stage": "R7.1",
+  "_purpose": "Per-hazard, per-parameter audit proving UI input -> computation -> output connectivity. Each row traces a parameter from UI control to a specific line of code that uses it to compute a physical output. All model simplifications, point-source assumptions, and uncalibrated ML claims are honestly disclosed.",
   "_audit_rule": "If changing a physically active parameter causes NO result change: that parameter is DECORATIVE and must be flagged.",
   "hazards": [
     {
       "hazard": "Flood",
       "model_id": "resilio_universal_flood_2026_flowsdt",
       "model_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "scientific_basis": {
+        "depth_velocity_hazard": "Shand et al. (2011) Australian Rainfall & Runoff d*v stability",
+        "speed_degradation": "Pregnolato et al. (2017) v(w) = v0 * exp(-0.0077*w^1.85)",
+        "catchment_proxy_disclosure": "MODELLED_PROXY / DATA_LIMITATION (Beven & Kirkby 1979 ln(a/tanBeta) simplified proxy)",
+        "temporal_dynamics": "Liu et al. (2026) extreme rainfall duration & dissipation dynamics"
+      },
       "parameters": [
         {
           "ui_control": "intensity_slider",
@@ -21,9 +28,17 @@
           "ui_control": "rainfall_mm explicit",
           "api_field": "scenario.rainfall_mm",
           "maps_to_variable": "rainfallMm",
-          "computation_chain": "rainfallMm -> netRunoffMm = rainfall - depression - infiltration*duration -> waterDepthM -> pClosure",
-          "proof_location": "universal_flood_model.ts:244-251",
-          "status": "ACTIVE"
+          "computation_chain": "rainfallMm -> netRunoffMm = max(0, rainfallMm - depression - infRate*durationHrs) -> waterDepthM -> pClosure",
+          "proof_location": "universal_flood_model.ts:244-255",
+          "status": "ACTIVE — REPAIRED IN R7.1 (wired through worker pool & server cache key)"
+        },
+        {
+          "ui_control": "rainfall_duration_hrs",
+          "api_field": "scenario.rainfall_duration_hrs",
+          "maps_to_variable": "durationHrs",
+          "computation_chain": "durationHrs -> infiltration_loss = 15mm/hr * durationHrs -> netRunoffMm = max(0, rainfallMm - depression - infiltration_loss) -> waterDepthM",
+          "proof_location": "universal_flood_model.ts:246-270; simulation_worker_pool.ts:285-300",
+          "status": "ACTIVE — REPAIRED IN R7.1 (dissipation physics wired end-to-end)"
         },
         {
           "ui_control": "return_period_years",
@@ -31,14 +46,6 @@
           "maps_to_variable": "rainfallMm",
           "computation_chain": "return_period -> rainfallMm = 50 + 35*ln(T) -> waterDepthM (Gumbel extreme rainfall proxy)",
           "proof_location": "universal_flood_model.ts:210-212",
-          "status": "ACTIVE"
-        },
-        {
-          "ui_control": "rainfall_duration_hrs",
-          "api_field": "scenario.rainfall_duration_hrs",
-          "maps_to_variable": "durationHrs",
-          "computation_chain": "durationHrs -> infiltration_loss = infRate * durationHrs * 0.3 -> netRunoffMm -> waterDepthM",
-          "proof_location": "universal_flood_model.ts:206, 246",
           "status": "ACTIVE"
         },
         {
@@ -53,39 +60,53 @@
     },
     {
       "hazard": "Earthquake",
-      "model_id": "resilio_universal_earthquake_2026_ba08",
+      "model_id": "resilio_universal_earthquake_2026_ba08_proxy",
       "model_file": "backend-ts/engine/models/universal_earthquake_model.ts",
+      "scientific_basis": {
+        "attenuation_formulation": "Point-source hypocentral distance attenuation proxy based on Boore & Atkinson (2008) coefficients",
+        "honesty_disclosure": "Does NOT compute full NGA-West1 finite fault strike-slip/reverse rupture geometries. Evaluates point source with hypocentral distance Rhyp = sqrt(Repi^2 + h^2).",
+        "fragility_curves": "HAZUS MH MR5 & Zheng et al. (2026) lognormal fragility for bridge & pavement components",
+        "debris_blockage": "Argyroudis et al. (2015) building collapse debris width proxy based on building height and building setback"
+      },
       "parameters": [
         {
           "ui_control": "intensity_slider",
           "api_field": "intensityValue (0-1)",
           "maps_to_variable": "normIntensity -> magnitudeMw (4.80 + 3.20*norm)",
-          "computation_chain": "magnitudeMw -> Boore-Atkinson GMPE -> PGA in g -> bridge/pavement fragility P(damage|PGA)",
-          "proof_location": "universal_earthquake_model.ts:GMPE block",
+          "computation_chain": "magnitudeMw -> point-source GMPE -> PGA in g -> bridge/pavement fragility P(damage|PGA)",
+          "proof_location": "universal_earthquake_model.ts:200-240",
           "status": "ACTIVE"
         },
         {
           "ui_control": "seismic_zone selector",
           "api_field": "context.seismicZone (II/III/IV/V)",
           "maps_to_variable": "seismicZone -> PGA baseline multiplier",
-          "computation_chain": "zone -> IS1893 Z factor -> baseline PGA -> amplifies GMPE output -> fragility exceedance",
-          "proof_location": "universal_earthquake_model.ts:zone multiplier block",
+          "computation_chain": "zone -> IS1893 Z factor (0.10 to 0.36) -> baseline PGA multiplier -> amplifies GMPE output",
+          "proof_location": "universal_earthquake_model.ts:160-175",
           "status": "ACTIVE"
         },
         {
-          "ui_control": "epicenter location",
+          "ui_control": "epicenter coordinates (lat, lon)",
           "api_field": "context.epicenter {lat, lon}",
           "maps_to_variable": "epicentralDistanceKm",
-          "computation_chain": "epicenter -> Repi computed per road -> ln(Repi) term in GMPE -> lower PGA at greater distance",
-          "proof_location": "universal_earthquake_model.ts:distance calculation",
-          "status": "ACTIVE"
+          "computation_chain": "epicenter -> Repi = haversine(edgeCenter, epicenter) -> Rhyp = sqrt(Repi^2 + h^2) -> GMPE attenuation",
+          "proof_location": "universal_earthquake_model.ts:188-210; simulation_worker_pool.ts:390-410",
+          "status": "ACTIVE — REPAIRED IN R7.1 (removed node self-reference fallback that collapsed Repi to 0)"
+        },
+        {
+          "ui_control": "focal_depth_km slider",
+          "api_field": "context.epicenter.depth_km",
+          "maps_to_variable": "focalDepthKm",
+          "computation_chain": "focalDepthKm -> Rhyp = sqrt(Repi^2 + h^2) -> ln(Rhyp) geometric spreading in GMPE -> shallow depths yield intense shaking, deep hypocenters attenuate",
+          "proof_location": "universal_earthquake_model.ts:202-220",
+          "status": "ACTIVE — REPAIRED IN R7.1 (Rhyp attenuation active)"
         },
         {
           "ui_control": "bridge flag",
           "api_field": "edge.is_bridge",
           "maps_to_variable": "isBridge",
           "computation_chain": "isBridge -> HAZUS bridge fragility curve (theta=0.28g collapse) vs pavement curve (theta=0.50g)",
-          "proof_location": "universal_earthquake_model.ts:bridge/pavement fragility selection",
+          "proof_location": "universal_earthquake_model.ts:310-340",
           "status": "ACTIVE"
         }
       ]
@@ -94,21 +115,35 @@
       "hazard": "Cyclone",
       "model_id": "resilio_hybrid_cyclone_road_network_model_2026",
       "model_file": "backend-ts/engine/models/universal_cyclone_model.ts",
+      "scientific_basis": {
+        "wind_field": "Holland (1980) gradient wind profile model V(r)",
+        "bridge_surge": "Ni & Koliou (2026) coastal bridge deck wave surge uplift fragility",
+        "rcii_rvi": "Takyi et al. (2026) Road Vulnerability Index & Road Corridor Impairment Index analytical formulation",
+        "ml_evidence_disclosure": "ML_EVIDENCE_STATUS = 'UNAVAILABLE'. Resilio uses closed-form analytical equations for RCII/RVI."
+      },
       "parameters": [
+        {
+          "ui_control": "storm_center coordinates (lat, lon)",
+          "api_field": "cycloneScenario.storm_center {lat, lon}",
+          "maps_to_variable": "stormCenterLat, stormCenterLon",
+          "computation_chain": "storm_center -> distance r = haversine(edge, storm_center) -> Holland profile V(r) -> localized wind loading",
+          "proof_location": "universal_cyclone_model.ts:240-275; simulation_worker_pool.ts:325-345",
+          "status": "ACTIVE — REPAIRED IN R7.1 (eliminated static local 0.25 deg offset fallback)"
+        },
         {
           "ui_control": "maximum_wind_speed_kmh",
           "api_field": "cycloneScenario.maximum_wind_speed_kmh",
           "maps_to_variable": "Vmax_ms",
           "computation_chain": "Vmax -> Holland profile V(r) -> RVI wind_speed_factor -> RCII operational state -> speed_multiplier",
-          "proof_location": "universal_cyclone_model.ts:Holland wind profile + RVI computation",
+          "proof_location": "universal_cyclone_model.ts:255-270",
           "status": "ACTIVE"
         },
         {
           "ui_control": "storm_surge_m",
           "api_field": "cycloneScenario.storm_surge_m",
           "maps_to_variable": "storm_surge_depth_m",
-          "computation_chain": "surge_m -> distance decay -> surge at road location -> Ni&Koliou bridge uplift fragility -> P(bridge collapse)",
-          "proof_location": "universal_cyclone_model.ts:bridge surge fragility block",
+          "computation_chain": "surge_m -> coastal distance decay -> surge at road location -> Ni&Koliou bridge uplift fragility -> P(bridge collapse)",
+          "proof_location": "universal_cyclone_model.ts:290-330",
           "status": "ACTIVE"
         },
         {
@@ -116,7 +151,7 @@
           "api_field": "intensityValue (0-1)",
           "maps_to_variable": "normIntensity -> maximum_wind_speed_kmh (80 + norm*120 when not explicitly set)",
           "computation_chain": "normIntensity -> Vmax -> Holland V(r) -> all downstream wind loading",
-          "proof_location": "simulation_worker_pool.ts:cycloneScenario construction",
+          "proof_location": "simulation_worker_pool.ts:320-335",
           "status": "ACTIVE"
         }
       ]
@@ -125,6 +160,10 @@
       "hazard": "Landslide",
       "model_id": "resilio_universal_landslide_shalstab_2024",
       "model_file": "backend-ts/engine/models/universal_landslide_model.ts",
+      "scientific_basis": {
+        "slope_stability": "Montgomery & Dietrich (1994) SHALSTAB infinite slope limit equilibrium proxy",
+        "runout": "Empirical geometric shadow angle proxy"
+      },
       "parameters": [
         {
           "ui_control": "intensity_slider",
@@ -148,14 +187,19 @@
       "hazard": "Wildfire",
       "model_id": "resilio_ndvi_rothermel_wildfire_susceptibility_2024",
       "model_file": "backend-ts/engine/models/wildfire_model.ts",
+      "scientific_basis": {
+        "fire_spread": "Rothermel (1972) surface fire spread equation proxy",
+        "fuel_moisture": "Empirical equilibrium moisture proxy from temperature and relative humidity",
+        "vegetation_proxy": "OSM highway classification proxy for NDVI vegetation density"
+      },
       "parameters": [
         {
           "ui_control": "intensity_slider",
           "api_field": "intensityValue (0-1)",
-          "maps_to_variable": "normIntensity -> envTelemetry temperature/humidity/wind (FIXED by R7)",
+          "maps_to_variable": "normIntensity -> envTelemetry temperature/humidity/wind",
           "computation_chain": "normIntensity -> temperature_celsius (32+norm*15) -> fuelMoistureProxy -> ignitionRisk -> susceptibility -> isAffected",
-          "proof_location": "simulation_worker_pool.ts:envTelemetry wildfire branch (R7 fix)",
-          "status": "ACTIVE — REPAIRED IN R7 (was static default before)"
+          "proof_location": "simulation_worker_pool.ts:480-505",
+          "status": "ACTIVE"
         },
         {
           "ui_control": "temperature (via telemetry)",
@@ -194,22 +238,26 @@
     {
       "hazard": "Heatwave",
       "model_id": "resilio_utci_material_thermal_degradation_2026",
-      "model_file": "backend-ts/engine/simulation_worker_pool.ts (heatwave branch)",
+      "model_file": "backend-ts/engine/simulation_worker_pool.ts",
+      "scientific_basis": {
+        "biometeorology": "Bröde et al. (2012) Universal Thermal Climate Index (UTCI) 6th order polynomial",
+        "material_degradation": "Ulmgren (2019) asphalt binder softening & ACI 305R-10 concrete hot-weather thermal cracking thresholds"
+      },
       "parameters": [
         {
           "ui_control": "intensity_slider",
           "api_field": "intensityValue (0-1)",
           "maps_to_variable": "normIntensity -> heatTempC (33+norm*15) AND heatRh (70-norm*40)",
           "computation_chain": "normIntensity -> temperature & humidity -> UTCI polynomial -> utciSeverity AND materialSeverity -> rciDrop, damageState",
-          "proof_location": "simulation_worker_pool.ts:heatwave branch (R7 fix)",
-          "status": "ACTIVE — REPAIRED IN R7 (was dead-code else branch before)"
+          "proof_location": "simulation_worker_pool.ts:570-620",
+          "status": "ACTIVE"
         },
         {
           "ui_control": "temperature (via telemetry, scales with intensity)",
           "api_field": "telemetry.temperature_celsius",
           "maps_to_variable": "heatTempC",
           "computation_chain": "heatTempC -> mrt = heatTempC*mrtFactor + 5 -> UTCI polynomial -> utciSeverity -> hazardTriggered",
-          "proof_location": "simulation_worker_pool.ts:heatwave branch UTCI computation",
+          "proof_location": "simulation_worker_pool.ts:575-598",
           "status": "ACTIVE"
         },
         {
@@ -217,7 +265,7 @@
           "api_field": "telemetry.humidity_percent",
           "maps_to_variable": "heatRh",
           "computation_chain": "heatRh -> Pa (vapour pressure) -> UTCI polynomial (Pa terms) -> utciSeverity",
-          "proof_location": "simulation_worker_pool.ts:UTCI Pa computation",
+          "proof_location": "simulation_worker_pool.ts:586-597",
           "status": "ACTIVE"
         },
         {
@@ -225,7 +273,7 @@
           "api_field": "edge.surface",
           "maps_to_variable": "matKey (asphalt/concrete/unpaved)",
           "computation_chain": "surface -> softening/critical thresholds (Ulmgren 2019 / ACI 305R-10) -> materialSeverity -> rciDrop, damageState",
-          "proof_location": "simulation_worker_pool.ts:materialThresholds lookup",
+          "proof_location": "simulation_worker_pool.ts:599-625",
           "status": "ACTIVE"
         },
         {
@@ -233,7 +281,7 @@
           "api_field": "telemetry.wind_speed_kmh",
           "maps_to_variable": "va_c (m/s)",
           "computation_chain": "va_c -> UTCI polynomial wind terms (-0.287361623*va_c - 0.014149*dTmrt*va_c) -> utci -> utciSeverity",
-          "proof_location": "simulation_worker_pool.ts:UTCI polynomial wind terms",
+          "proof_location": "simulation_worker_pool.ts:587-597",
           "status": "ACTIVE"
         }
       ]

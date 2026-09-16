@@ -48,6 +48,7 @@ export interface SimulationJob {
   start_time: number;
   completion_time?: number;
   tasks: ChildSimulationTask[];
+  scenario_params?: any;
   result?: any;
   error?: string;
 }
@@ -132,11 +133,14 @@ export class SimulationJobManager {
     envTelemetry: EnvironmentalTelemetry,
     targetSet: Set<string> | null,
     context?: {
-      epicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string };
-      seismicZone?: 'II' | 'III' | 'IV' | 'V';
-      simulationMode?: 'deterministic' | 'monte_carlo';
-      seed?: number;
-    }
+      epicenter?: { lat: number; lon: number; depth_km?: number | undefined; source_assumption: string } | undefined;
+      seismicZone?: ('II' | 'III' | 'IV' | 'V') | undefined;
+      simulationMode?: ('deterministic' | 'monte_carlo') | undefined;
+      seed?: number | undefined;
+      rainfall_mm?: number | undefined;
+      rainfall_duration_hrs?: number | undefined;
+      cycloneScenario?: any;
+    } | undefined
   ): Promise<PoolBatchResult> {
     return SimulationWorkerPool.processBatchPhaseA(
       batchIndex,
@@ -161,6 +165,15 @@ export class SimulationJobManager {
     intensityValue: number;
     targetRoadIds?: string[] | undefined;
     simulationSeed?: number | undefined;
+    simulationMode?: 'deterministic' | 'monte_carlo' | undefined;
+    rainfallMm?: number | undefined;
+    rainfallDurationHrs?: number | undefined;
+    epicenter?: { lat: number; lon: number; depth_km?: number; source_assumption: string } | undefined;
+    stormCenter?: { lat: number; lon: number } | undefined;
+    maxWindSpeedKmh?: number | undefined;
+    windDirectionDeg?: number | undefined;
+    stormSurgeM?: number | undefined;
+    centralPressureHpa?: number | undefined;
   }): Promise<SimulationJob> {
     const { cityId, hazard, intensity, intensityValue, targetRoadIds } = params;
     const seed = params.simulationSeed || 42;
@@ -204,7 +217,8 @@ export class SimulationJobManager {
       retry_count: 0,
       active_workers: 0,
       start_time: Date.now(),
-      tasks: childTasks
+      tasks: childTasks,
+      scenario_params: params
     };
 
     // Bound memory footprint by pruning oldest completed jobs
@@ -246,11 +260,19 @@ export class SimulationJobManager {
     const normIntensity = job.intensity_value > 1.0 ? job.intensity_value / 10.0 : job.intensity_value;
     const targetSet = Array.isArray(targetRoadIds) && targetRoadIds.length > 0 ? new Set(targetRoadIds) : null;
 
+    const scenarioParams = (job as any).scenario_params || {};
     const envTelemetry: EnvironmentalTelemetry = {
-      rainfall_mm: hazardKey.includes('flood') ? 45.0 + normIntensity * 60 : 0.0,
+      rainfall_mm: scenarioParams.rainfallMm !== undefined
+        ? Number(scenarioParams.rainfallMm)
+        : (hazardKey.includes('flood') ? 45.0 + normIntensity * 60 : 0.0),
+      rainfall_duration_hrs: scenarioParams.rainfallDurationHrs !== undefined
+        ? Number(scenarioParams.rainfallDurationHrs)
+        : 6.0,
       temperature_celsius: 31.0,
       pressure_hpa: 1009.5,
-      wind_speed_kmh: hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120 : 18.0,
+      wind_speed_kmh: scenarioParams.maxWindSpeedKmh !== undefined
+        ? Number(scenarioParams.maxWindSpeedKmh)
+        : (hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120 : 18.0),
       humidity_percent: 65,
       soil_moisture_index: 0.35,
       ground_subsidence_mm_yr: -2.5,
@@ -345,11 +367,26 @@ export class SimulationJobManager {
           try {
             const batchEdges = batches[batchIdx]!;
             const muni = (MUNICIPAL_BOUNDARIES as any)[job.city_id] || (CITY_OSM_CONFIG as any)[job.city_id];
-            const scenarioEpicenter = {
+            const scenarioEpicenter = scenarioParams.epicenter || {
               lat: muni?.center_lat || (snapshot.nodes && Object.values(snapshot.nodes)[0]?.lat) || 17.3850,
               lon: muni?.center_lon || (snapshot.nodes && Object.values(snapshot.nodes)[0]?.lon) || 78.4867,
               depth_km: 10.0,
               source_assumption: muni ? `${muni.name} Municipal Centroid Scenario Hypothesis` : 'Scenario Centroid Hypothesis'
+            };
+            const cycloneScenario = {
+              scenario_id: `cyclone_${job.city_id}_${Date.now()}`,
+              hazard: 'Cyclone',
+              normalizedIntensity: normIntensity,
+              maximum_wind_speed_kmh: scenarioParams.maxWindSpeedKmh ?? (hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120.0 : 60.0),
+              wind_direction_deg: scenarioParams.windDirectionDeg ?? 90.0,
+              storm_surge_m: scenarioParams.stormSurgeM,
+              central_pressure_hpa: scenarioParams.centralPressureHpa,
+              rainfall_mm: envTelemetry.rainfall_mm,
+              rainfall_duration_hrs: envTelemetry.rainfall_duration_hrs,
+              center_lat: scenarioParams.stormCenter?.lat ?? scenarioEpicenter.lat,
+              center_lon: scenarioParams.stormCenter?.lon ?? scenarioEpicenter.lon,
+              simulationMode: scenarioParams.simulationMode || (job.simulation_seed ? 'monte_carlo' : 'deterministic'),
+              seed: job.simulation_seed
             };
             const res = await SimulationJobManager.processBatchPhaseA(
               batchIdx,
@@ -362,8 +399,11 @@ export class SimulationJobManager {
               {
                 epicenter: scenarioEpicenter,
                 seismicZone: 'III',
-                simulationMode: job.simulation_seed ? 'monte_carlo' : 'deterministic',
-                seed: job.simulation_seed
+                simulationMode: scenarioParams.simulationMode || (job.simulation_seed ? 'monte_carlo' : 'deterministic'),
+                seed: job.simulation_seed,
+                rainfall_mm: envTelemetry.rainfall_mm,
+                rainfall_duration_hrs: envTelemetry.rainfall_duration_hrs,
+                cycloneScenario
               }
             );
             batchResults[batchIdx] = res;

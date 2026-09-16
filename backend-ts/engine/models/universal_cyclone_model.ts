@@ -265,9 +265,9 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
       ? scenario.holland_b
       : 1.0 + norm * 1.5;
 
-    // Center coordinates
-    const centerLat = scenario.center_lat ?? context?.centerLat ?? (location.lat - 0.25);
-    const centerLon = scenario.center_lon ?? context?.centerLon ?? (location.lon - 0.25);
+    // Center coordinates — explicit scenario coordinates
+    const centerLat = scenario.center_lat ?? context?.centerLat ?? (context?.cityCenterLat ? context.cityCenterLat - 0.35 : 17.0);
+    const centerLon = scenario.center_lon ?? context?.centerLon ?? (context?.cityCenterLon ? context.cityCenterLon + 0.35 : 78.8);
 
     // Geodesic distance to storm center in km
     const dLatKm = (location.lat - centerLat) * 111.32;

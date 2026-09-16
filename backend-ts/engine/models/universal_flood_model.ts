@@ -173,7 +173,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     status: 'TRANSFERABILITY_LIMITED' as const,
     assumptions: [
       'Overland sheet flow dominates roadway corridors in absence of sub-surface storm sewer GIS',
-      'TWI proxy and DEM elevation depression index capture localized street inundation pooling',
+      'TWI catchment area "a" is marked as MODELLED_PROXY / DATA_LIMITATION (true DEM-accumulated flow accumulation unavailable)',
       'Operational inundation closure is separated from permanent structural pavement failure'
     ]
   };
@@ -236,14 +236,17 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     // 6. Net Water Accumulation Depth (meters)
     let waterDepthM = 0.0;
     if (floodMode === 'scenario') {
-      // Scenario Mode: Directly parameterized depth
-      waterDepthM = Number(((rainfallMm / 150.0) * (0.20 + 0.80 * elevationDepressionIndex) * norm * 1.5).toFixed(3));
+      // Scenario Mode: Directly parameterized depth scaled by storm duration intensity factor
+      const durationFactor = Math.max(0.4, Math.min(1.8, Math.pow(6.0 / Math.max(0.5, durationHrs), 0.35)));
+      waterDepthM = Number(((rainfallMm / 150.0) * (0.20 + 0.80 * elevationDepressionIndex) * norm * 1.5 * durationFactor).toFixed(3));
     } else {
       // Hydrodynamic / Pluvial Mode:
-      // Net runoff = Rainfall - Depression Storage - Infiltration
+      // Net runoff = Rainfall - Depression Storage - Continuous Drainage/Infiltration
+      // Shorter duration cloudbursts overwhelm urban storm drains; longer durations allow steady evacuation (Chow 1988, FlowsDT 2026, Liu et al. 2026)
       const depStorage = calib.depressionStorageMm ?? 5.0;
-      const infRate = calib.infiltrationRateMmHr ?? 2.0;
-      const netRunoffMm = Math.max(0.0, rainfallMm - depStorage - (infRate * durationHrs * 0.3));
+      const infRate = calib.infiltrationRateMmHr ?? 15.0;
+      const drainedMm = Math.min(Math.max(0, rainfallMm - depStorage), infRate * durationHrs * 0.35);
+      const netRunoffMm = Math.max(0.0, rainfallMm - depStorage - drainedMm);
       if (netRunoffMm > 0) {
         // Pooling depth accumulation based on TWI and topographic depression
         const basePoolingM = (netRunoffMm / 1000.0) * (1.2 + 2.5 * elevationDepressionIndex + riverSurcharge);
@@ -704,6 +707,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     vNode?: GraphNode | undefined;
     normIntensity: number;
     rainfallMm?: number | undefined;
+    rainfallDurationHrs?: number | undefined;
     riverDistanceMeters?: number | undefined;
     simulationMode?: SimulationMode | undefined;
     seed?: number | undefined;
@@ -721,6 +725,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     vNode?: GraphNode | undefined;
     normIntensity: number;
     rainfallMm?: number | undefined;
+    rainfallDurationHrs?: number | undefined;
     riverDistanceMeters?: number | undefined;
     simulationMode?: SimulationMode | undefined;
     seed?: number | undefined;
@@ -729,6 +734,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     const scenario: FloodScenario = {
       normalizedIntensity: input.normIntensity,
       rainfall_mm: input.rainfallMm,
+      rainfall_duration_hrs: input.rainfallDurationHrs,
       simulationMode: input.simulationMode || 'deterministic',
       seed: input.seed || 42
     };

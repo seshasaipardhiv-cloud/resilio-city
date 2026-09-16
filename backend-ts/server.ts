@@ -1122,15 +1122,39 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     };
   }
 
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed, epicenter, mode, simulation_mode, detailed, rainfall_mm, max_wind_speed_kmh, wind_direction_deg, storm_surge_m, central_pressure_hpa } = req.body || {};
+  const {
+    hazard = 'Flood',
+    intensity: rawIntensity = 0.5,
+    target_road_ids,
+    seed,
+    epicenter,
+    storm_center,
+    center_lat,
+    center_lon,
+    mode,
+    simulation_mode,
+    detailed,
+    rainfall_mm,
+    rainfall_duration_hrs,
+    max_wind_speed_kmh,
+    wind_direction_deg,
+    storm_surge_m,
+    central_pressure_hpa
+  } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
   const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
   const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
   const isDetailed = req.query['detailed'] === 'true' || req.query['mode'] === 'detailed' || detailed === true || mode === 'detailed';
   const targetIdsKey = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? target_road_ids.sort().join(',') : 'all';
   const snapshotVersion = activeCity.version || 'v2026_prod';
-  const epiKey = epicenter && typeof epicenter.lat === 'number' ? `${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}` : 'default';
-  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${simMode}_${isDetailed ? 'det' : 'comp'}_${rainfall_mm || 0}_${max_wind_speed_kmh || 0}_${storm_surge_m || 0}`;
+  const resolvedStormCenter = (storm_center && typeof storm_center.lat === 'number')
+    ? storm_center
+    : (center_lat !== undefined && center_lon !== undefined ? { lat: Number(center_lat), lon: Number(center_lon) } : undefined);
+  const depthKey = epicenter && typeof epicenter.depth_km === 'number' ? `d${Number(epicenter.depth_km).toFixed(1)}` : 'd10';
+  const epiKey = epicenter && typeof epicenter.lat === 'number' ? `epi_${epicenter.lat.toFixed(4)}_${epicenter.lon.toFixed(4)}_${depthKey}` : 'epi_default';
+  const stormKey = resolvedStormCenter && typeof resolvedStormCenter.lat === 'number' ? `storm_${resolvedStormCenter.lat.toFixed(4)}_${resolvedStormCenter.lon.toFixed(4)}` : 'storm_default';
+  const durationKey = rainfall_duration_hrs !== undefined ? `dur${Number(rainfall_duration_hrs).toFixed(1)}` : 'dur6.0';
+  const simCacheKey = `${activeCity.city_id}_${snapshotVersion}_${hazardKey}_${intensityValue}_${seed || 42}_${targetIdsKey}_${epiKey}_${stormKey}_${simMode}_${isDetailed ? 'det' : 'comp'}_r${rainfall_mm || 0}_${durationKey}_w${max_wind_speed_kmh || 0}_wdir${wind_direction_deg || 0}_s${storm_surge_m || 0}`;
 
   // Deterministic simulation result cache hit
   if (SIMULATION_RESULT_CACHE.has(simCacheKey)) {
@@ -1173,8 +1197,11 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
         depth_km: typeof epicenter.depth_km === 'number' ? epicenter.depth_km : 10.0,
         source_assumption: epicenter.source_assumption || 'USER_SPECIFIED_SCENARIO_EPICENTER'
       } : undefined,
+      stormCenter: resolvedStormCenter,
+      rainfallDurationHrs: rainfall_duration_hrs !== undefined ? Number(rainfall_duration_hrs) : undefined,
       telemetry: {
         rainfall_mm: rainfall_mm !== undefined ? Number(rainfall_mm) : (activeCity.satellite_telemetry?.precipitation_mm || (hazardKey.includes('flood') ? 45.0 : 0.0)),
+        rainfall_duration_hrs: rainfall_duration_hrs !== undefined ? Number(rainfall_duration_hrs) : 6.0,
         temperature_celsius: activeCity.satellite_telemetry?.ambient_temp_celsius || 31.0,
         pressure_hpa: 1009.5,
         wind_speed_kmh: max_wind_speed_kmh !== undefined ? Number(max_wind_speed_kmh) : (hazardKey.includes('cyclone') ? 80.0 + intensityValue * 120 : 18.0),
@@ -1530,8 +1557,29 @@ app.get(['/api/cities/:id/simulate/heatwave-live', '/cities/:id/simulate/heatwav
 // POST /api/cities/:cityId/simulations (or /api/cities/simulations) -> enqueue & return { job_id, status: 'QUEUED' }
 const handleEnqueueSimulation = async (req: Request, res: Response): Promise<void> => {
   const cityId = String(req.params['cityId'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
-  const { hazard = 'Flood', intensity: rawIntensity = 0.5, target_road_ids, seed } = req.body || {};
+  const {
+    hazard = 'Flood',
+    intensity: rawIntensity = 0.5,
+    target_road_ids,
+    seed,
+    mode,
+    simulation_mode,
+    rainfall_mm,
+    rainfall_duration_hrs,
+    epicenter,
+    storm_center,
+    center_lat,
+    center_lon,
+    max_wind_speed_kmh,
+    wind_direction_deg,
+    storm_surge_m,
+    central_pressure_hpa
+  } = req.body || {};
   const { label: intensityLabel, value: intensityValue } = parseIntensity(rawIntensity);
+  const simMode: 'deterministic' | 'monte_carlo' = (mode === 'monte_carlo' || simulation_mode === 'monte_carlo') ? 'monte_carlo' : 'deterministic';
+  const resolvedStormCenter = (storm_center && typeof storm_center.lat === 'number')
+    ? storm_center
+    : (center_lat !== undefined && center_lon !== undefined ? { lat: Number(center_lat), lon: Number(center_lon) } : undefined);
 
   try {
     const targetRoadIds = Array.isArray(target_road_ids) && target_road_ids.length > 0 ? (target_road_ids as string[]) : undefined;
@@ -1541,7 +1589,21 @@ const handleEnqueueSimulation = async (req: Request, res: Response): Promise<voi
       intensity: intensityLabel,
       intensityValue,
       targetRoadIds,
-      simulationSeed: typeof seed === 'number' ? seed : 42
+      simulationSeed: typeof seed === 'number' ? seed : 42,
+      simulationMode: simMode,
+      rainfallMm: rainfall_mm !== undefined ? Number(rainfall_mm) : undefined,
+      rainfallDurationHrs: rainfall_duration_hrs !== undefined ? Number(rainfall_duration_hrs) : undefined,
+      epicenter: epicenter && typeof epicenter.lat === 'number' ? {
+        lat: epicenter.lat,
+        lon: epicenter.lon,
+        depth_km: typeof epicenter.depth_km === 'number' ? epicenter.depth_km : 10.0,
+        source_assumption: epicenter.source_assumption || 'USER_SPECIFIED_SCENARIO_EPICENTER'
+      } : undefined,
+      stormCenter: resolvedStormCenter,
+      maxWindSpeedKmh: max_wind_speed_kmh !== undefined ? Number(max_wind_speed_kmh) : undefined,
+      windDirectionDeg: wind_direction_deg !== undefined ? Number(wind_direction_deg) : undefined,
+      stormSurgeM: storm_surge_m !== undefined ? Number(storm_surge_m) : undefined,
+      centralPressureHpa: central_pressure_hpa !== undefined ? Number(central_pressure_hpa) : undefined
     });
 
     res.status(202).json({

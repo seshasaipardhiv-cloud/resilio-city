@@ -197,6 +197,7 @@ export class SimulationWorkerPool {
       simulationMode?: ('deterministic' | 'monte_carlo') | undefined;
       seed?: number | undefined;
       rainfall_mm?: number | undefined;
+      rainfall_duration_hrs?: number | undefined;
       cycloneScenario?: any;
     } | undefined
   ): Promise<BatchProcessingResult> {
@@ -299,6 +300,7 @@ export class SimulationWorkerPool {
           vNode: v,
           normIntensity,
           rainfallMm: context?.rainfall_mm || telemetry.rainfall_mm,
+          rainfallDurationHrs: context?.rainfall_duration_hrs || telemetry.rainfall_duration_hrs || 6.0,
           riverDistanceMeters: riverCheck.minDistanceMeters,
           simulationMode: context?.simulationMode,
           seed: context?.seed
@@ -346,10 +348,10 @@ export class SimulationWorkerPool {
           uNode: u,
           vNode: v,
           epicenter: context?.epicenter || {
-            lat: latU,
-            lon: lonU,
+            lat: 17.3850,
+            lon: 78.4867,
             depth_km: 10.0,
-            source_assumption: 'ROAD_LOCAL_EPICENTER_FALLBACK'
+            source_assumption: 'SCENARIO_EPICENTER_FALLBACK'
           },
           normIntensity,
           seismicZone: context?.seismicZone || 'III',
@@ -428,8 +430,8 @@ export class SimulationWorkerPool {
           normIntensity,
           scenario: context?.cycloneScenario,
           backgroundWindSpeedKmh: telemetry.wind_speed_kmh,
-          centerLat: context?.epicenter?.lat,
-          centerLon: context?.epicenter?.lon,
+          centerLat: context?.cycloneScenario?.center_lat ?? (context as any)?.stormCenter?.lat ?? context?.epicenter?.lat,
+          centerLon: context?.cycloneScenario?.center_lon ?? (context as any)?.stormCenter?.lon ?? context?.epicenter?.lon,
           roadLat: latU,
           roadLon: lonU,
           simulationMode: context?.simulationMode,
@@ -759,6 +761,8 @@ export class SimulationWorkerPool {
     mode?: 'compact' | 'detailed' | undefined;
     detailed?: boolean | undefined;
     cycloneScenario?: any | undefined;
+    stormCenter?: { lat: number; lon: number } | undefined;
+    rainfallDurationHrs?: number | undefined;
     maxWindSpeedKmh?: number | undefined;
     windDirectionDeg?: number | undefined;
     stormSurgeM?: number | undefined;
@@ -827,8 +831,9 @@ export class SimulationWorkerPool {
       storm_surge_m: params.stormSurgeM,
       central_pressure_hpa: params.centralPressureHpa,
       rainfall_mm: envTelemetry.rainfall_mm,
-      center_lat: customEpicenter?.lat,
-      center_lon: customEpicenter?.lon,
+      rainfall_duration_hrs: params.rainfallDurationHrs || envTelemetry.rainfall_duration_hrs || 6.0,
+      center_lat: params.stormCenter?.lat ?? customEpicenter?.lat,
+      center_lon: params.stormCenter?.lon ?? customEpicenter?.lon,
       simulationMode: params.simulationMode,
       seed: params.seed
     };
@@ -1270,6 +1275,7 @@ export class SimulationWorkerPool {
               simulationMode: params.simulationMode,
               seed: params.seed,
               rainfall_mm: envTelemetry.rainfall_mm,
+              rainfall_duration_hrs: params.rainfallDurationHrs || envTelemetry.rainfall_duration_hrs || 6.0,
               cycloneScenario
             }
           );
