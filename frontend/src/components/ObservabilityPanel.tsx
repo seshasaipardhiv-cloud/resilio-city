@@ -51,6 +51,7 @@ interface ObservabilityPanelProps {
   cityId: string;
   backendUrl?: string;
   selectedRoadId?: string | null;
+  isEmbedded?: boolean;
   onClose?: () => void;
   onSelectRoad?: (roadId: string) => void;
 }
@@ -59,17 +60,27 @@ export const ObservabilityPanel: React.FC<ObservabilityPanelProps> = ({
   cityId,
   backendUrl = 'http://localhost:3000',
   selectedRoadId,
+  isEmbedded = false,
   onClose,
   onSelectRoad
 }) => {
   const [cityData, setCityData] = useState<CityObservabilityData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'CITY_OVERVIEW' | 'LINEAGE_INSPECTOR' | 'SOURCE_AUDIT'>('CITY_OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'CITY_OVERVIEW' | 'LINEAGE_INSPECTOR' | 'SOURCE_AUDIT'>(
+    selectedRoadId ? 'LINEAGE_INSPECTOR' : 'CITY_OVERVIEW'
+  );
   const [searchRoadId, setSearchRoadId] = useState<string>(selectedRoadId || '');
   const [roadLineage, setRoadLineage] = useState<RoadEvidenceRecord | null>(null);
   const [roadEvidenceList, setRoadEvidenceList] = useState<any[]>([]);
   const [roadLoading, setRoadLoading] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (selectedRoadId) {
+      setSearchRoadId(selectedRoadId);
+      setActiveTab('LINEAGE_INSPECTOR');
+    }
+  }, [selectedRoadId]);
 
   // Load city-level observability
   useEffect(() => {
@@ -156,21 +167,22 @@ export const ObservabilityPanel: React.FC<ObservabilityPanelProps> = ({
       id="r4-observability-panel"
       data-testid="r4-observability-panel"
       style={{
-        position: 'fixed',
-        top: 64,
-        right: 20,
-        width: 520,
-        maxHeight: 'calc(100vh - 84px)',
-        backgroundColor: 'rgba(8, 18, 36, 0.96)',
+        position: isEmbedded ? 'relative' : 'fixed',
+        top: isEmbedded ? 'auto' : 64,
+        right: isEmbedded ? 'auto' : 20,
+        width: isEmbedded ? '100%' : 520,
+        maxWidth: isEmbedded ? '960px' : 520,
+        maxHeight: isEmbedded ? 'none' : 'calc(100vh - 84px)',
+        backgroundColor: isEmbedded ? 'rgba(8, 18, 36, 0.75)' : 'rgba(8, 18, 36, 0.96)',
         backdropFilter: 'blur(28px)',
         WebkitBackdropFilter: 'blur(28px)',
         border: '1px solid rgba(56, 189, 248, 0.35)',
         borderRadius: 20,
-        boxShadow: '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(56, 189, 248, 0.2)',
+        boxShadow: isEmbedded ? '0 4px 30px rgba(0,0,0,0.5)' : '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(56, 189, 248, 0.2)',
         color: '#e2e8f0',
         display: 'flex',
         flexDirection: 'column',
-        zIndex: 2100,
+        zIndex: isEmbedded ? 1 : 2100,
         overflow: 'hidden',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
       }}

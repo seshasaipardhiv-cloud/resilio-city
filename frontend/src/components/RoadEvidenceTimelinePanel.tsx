@@ -31,6 +31,7 @@ interface RoadEvidenceTimelinePanelProps {
   roadId: string;
   roadName?: string;
   backendUrl?: string;
+  isEmbedded?: boolean;
   onClose?: () => void;
   onSelectRoad?: (roadId: string) => void;
 }
@@ -40,6 +41,7 @@ export const RoadEvidenceTimelinePanel: React.FC<RoadEvidenceTimelinePanelProps>
   roadId,
   roadName,
   backendUrl = 'http://localhost:3000',
+  isEmbedded = false,
   onClose,
   onSelectRoad
 }) => {
@@ -112,21 +114,22 @@ export const RoadEvidenceTimelinePanel: React.FC<RoadEvidenceTimelinePanelProps>
       id="r4-road-timeline-panel"
       data-testid="r4-road-timeline-panel"
       style={{
-        position: 'fixed',
-        top: 64,
-        right: 20,
-        width: 520,
-        maxHeight: 'calc(100vh - 84px)',
-        backgroundColor: 'rgba(9, 17, 34, 0.96)',
+        position: isEmbedded ? 'relative' : 'fixed',
+        top: isEmbedded ? 'auto' : 64,
+        right: isEmbedded ? 'auto' : 20,
+        width: isEmbedded ? '100%' : 520,
+        maxWidth: isEmbedded ? '960px' : 520,
+        maxHeight: isEmbedded ? 'none' : 'calc(100vh - 84px)',
+        backgroundColor: isEmbedded ? 'rgba(9, 17, 34, 0.75)' : 'rgba(9, 17, 34, 0.96)',
         backdropFilter: 'blur(28px)',
         WebkitBackdropFilter: 'blur(28px)',
         border: '1px solid rgba(139, 92, 246, 0.35)',
         borderRadius: 20,
-        boxShadow: '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(139, 92, 246, 0.2)',
+        boxShadow: isEmbedded ? '0 4px 30px rgba(0,0,0,0.5)' : '0 0 60px rgba(0, 0, 0, 0.85), 0 0 25px rgba(139, 92, 246, 0.2)',
         color: '#e2e8f0',
         display: 'flex',
         flexDirection: 'column',
-        zIndex: 2100,
+        zIndex: isEmbedded ? 1 : 2100,
         overflow: 'hidden',
         fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif"
       }}

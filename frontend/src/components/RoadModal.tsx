@@ -3,6 +3,8 @@ import axios from 'axios';
 import { PavementCrossSectionPanel } from './PavementCrossSectionPanel';
 import { ScientificStatusBanner } from './ScientificStatusBanner';
 import { RoadEvidenceTimeline } from './RoadEvidenceTimeline';
+import { RoadEvidenceTimelinePanel } from './RoadEvidenceTimelinePanel';
+import { ObservabilityPanel } from './ObservabilityPanel';
 import { RoadRiskExplainabilityPanel } from './RoadRiskExplainabilityPanel';
 import { EmergencyRoutingPanel } from './EmergencyRoutingPanel';
 
@@ -25,7 +27,7 @@ interface Props {
   latestSimulation?: any;
 }
 
-type ViewMode = 'stations' | 'crosssection' | 'damagefusion' | 'timeline' | 'explainability' | 'aerial' | 'elevation' | 'emergency';
+type ViewMode = 'stations' | 'crosssection' | 'damagefusion' | 'timeline' | 'observability' | 'explainability' | 'aerial' | 'elevation' | 'emergency';
 
 // ── Canvas helpers ─────────────────────────────────────────────────────────────
 const C = (v: number) => Math.round(v);
@@ -784,6 +786,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
     { id: 'damagefusion', label: 'Damage Fusion Engine', icon: '🧬' },
     { id: 'crosssection', label: 'Layer Cross-Section',        icon: '📐' },
     { id: 'timeline',     label: 'Evidence Timeline',          icon: '⏳' },
+    { id: 'observability', label: 'Evidence Observability',    icon: '📡' },
     { id: 'explainability', label: 'Explainability',           icon: '🧠' },
     { id: 'aerial',       label: 'Aerial Satellite',           icon: '🛰️' },
     { id: 'elevation',    label: 'Elevation Profile',          icon: '📈' },
@@ -1248,7 +1251,33 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                   }}
                 >
                   <span>⏳</span>
-                  <span>Inspect Evidence Timeline & Freshness</span>
+                  <span>Inspect 7-Stage Evidence Timeline</span>
+                </button>
+
+                {/* Stage R4 Evidence Observability Button */}
+                <button
+                  id="btn-inspect-evidence-observability"
+                  data-testid="btn-inspect-evidence-observability"
+                  onClick={() => setView('observability')}
+                  style={{
+                    width: '100%',
+                    marginTop: 8,
+                    padding: '8px 12px',
+                    borderRadius: 8,
+                    background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(129, 140, 248, 0.25))',
+                    border: '1px solid #38bdf8',
+                    color: '#fff',
+                    fontWeight: 700,
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 6,
+                  }}
+                >
+                  <span>📡</span>
+                  <span>Inspect Evidence Observability & Lineage</span>
                 </button>
 
                 {/* Stage 9 Risk Explainability Button */}
@@ -1342,6 +1371,31 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     <span>✓ PROVENANCE INTEGRITY 12/12</span>
                     <span>AUDIT PASS</span>
                   </div>
+
+                  <button
+                    id="btn-inspect-lineage-from-provenance"
+                    data-testid="btn-inspect-lineage-from-provenance"
+                    onClick={() => setView('observability')}
+                    style={{
+                      marginTop: 8,
+                      width: '100%',
+                      padding: '7px 10px',
+                      borderRadius: 8,
+                      background: 'rgba(56, 189, 248, 0.15)',
+                      border: '1px solid rgba(56, 189, 248, 0.4)',
+                      color: '#38bdf8',
+                      fontSize: 11,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 6
+                    }}
+                  >
+                    <span>📡</span>
+                    <span>Inspect 23-Field Lineage &amp; Observability ↗</span>
+                  </button>
                 </div>
               );
             })()}
@@ -2010,11 +2064,22 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 )}
               </div>
             ) : view === 'timeline' ? (
-              <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '16px 0' }}>
-                <RoadEvidenceTimeline
-                  corridorId={p.corridor_id || p.id || p.osm_id || 'corridor_unknown'}
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0', gap: 16 }}>
+                <RoadEvidenceTimelinePanel
+                  cityId={cityId || 'pune'}
+                  roadId={p.id || p.osm_id || p.corridor_id || 'corridor_unknown'}
                   roadName={p.road_name || p.name || 'Corridor'}
-                  cityId={cityId || 'techno_hyderabad'}
+                  backendUrl={API}
+                  isEmbedded={true}
+                />
+              </div>
+            ) : view === 'observability' ? (
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0', gap: 16 }}>
+                <ObservabilityPanel
+                  cityId={cityId || 'pune'}
+                  selectedRoadId={p.id || p.osm_id || p.corridor_id}
+                  backendUrl={API}
+                  isEmbedded={true}
                 />
               </div>
             ) : view === 'explainability' ? (
@@ -2022,7 +2087,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 <RoadRiskExplainabilityPanel
                   roadId={p.id || p.osm_id || p.corridor_id || 'road_unknown'}
                   roadName={p.road_name || p.name || 'Corridor'}
-                  cityId={cityId || 'techno_hyderabad'}
+                  cityId={cityId || 'pune'}
                 />
               </div>
             ) : view !== 'emergency' && view !== 'aerial' ? (
