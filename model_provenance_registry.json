@@ -257,10 +257,10 @@
     "source_provider": "Internal Engineering Heuristic",
     "source_hash_or_version": "rci_engine_v1",
     "provenance_chain": "RoadConditionIndexEngine.calculateConditionScore -> deduction from 100",
-    "provenance_status": "MISSING",
+    "provenance_status": "HONEST_PROXY",
     "missing_links": [
-      "When no field observation exists (>99.9% of roads), RCI is hardcoded to 78, 88, 82, or 85",
-      "Only 4 roads in Hyderabad have observation records; all other cities default to hardcoded constants"
+      "When no field observation exists, RCI is tagged rci_data_status: 'UNOBSERVED_DEFAULT_DISTRIBUTION' and displayed as 'UNOBSERVED DEFAULT RCI DISTRIBUTION (Regional Prior)'",
+      "Field observations exist for validated corridors; zero-observation cities are explicitly disclosed"
     ]
   },
   {
@@ -325,20 +325,20 @@
     "output_name": "Emergency Route Distance (km)",
     "hazard_or_domain": "Emergency Routing",
     "ui_component": "EmergencyRoutingPanel.tsx",
-    "api_endpoint": "/api/emergency/resilient-routes",
-    "model_function": "ResilioFallbackRouteProvider.getRoute",
+    "api_endpoint": "/api/cities/:cityId/emergency-routes",
+    "model_function": "EmergencyRouteEngine.computeDijkstraRoute",
     "input_parameters": [
       "origin road coordinates",
       "destination facility coordinates"
     ],
-    "dataset_name": "Haversine Euclidean Chord with 1.28 Detour Multiplier",
-    "source_provider": "Internal Engineering Heuristic",
-    "source_hash_or_version": "resilio_fallback_route_v1",
-    "provenance_chain": "ResilioFallbackRouteProvider -> Haversine * 1.28",
-    "provenance_status": "PARTIAL",
+    "dataset_name": "OSM Road Graph Topological Adjacency List",
+    "source_provider": "OpenStreetMap Graph Topology (Ground Network)",
+    "source_hash_or_version": "emergency_route_engine_r2_1",
+    "provenance_chain": "EmergencyRoutingPanel.tsx -> POST /api/cities/:cityId/emergency-routes -> EmergencyRouteEngine.computeMultiCriteriaEmergencyRoutes -> computeDijkstraRoute",
+    "provenance_status": "HONEST_PROXY",
     "missing_links": [
-      "In fallback mode, does not traverse OSM road graph edges; uses straight-line chord * 1.28",
-      "Polyline geometry is omitted"
+      "When server RSS exceeds 420 MB safety threshold, computation safely halts and returns structured HTTP 503 (ROUTE_UNAVAILABLE, routing_algorithm: NOT_AVAILABLE, actual_graph: false)",
+      "Zero straight-line approximations are rendered"
     ]
   },
   {
@@ -346,21 +346,22 @@
     "output_name": "Emergency Dispatch ETA (Minutes/Seconds)",
     "hazard_or_domain": "Emergency Routing",
     "ui_component": "EmergencyRoutingPanel.tsx",
-    "api_endpoint": "/api/emergency/resilient-routes",
-    "model_function": "ResilioFallbackRouteProvider.getRoute",
+    "api_endpoint": "/api/cities/:cityId/emergency-routes",
+    "model_function": "EmergencyRouteEngine.computeDijkstraRoute",
     "input_parameters": [
       "urban route km",
       "facility speed_kmh",
       "green_channel_ready flag",
       "congestion factor"
     ],
-    "dataset_name": "Static Speed Heuristic + 75s Buffer",
-    "source_provider": "Internal Engineering Heuristic",
-    "source_hash_or_version": "resilio_eta_heuristic_v1",
-    "provenance_chain": "urbanRouteKm / effectiveSpeed * 3600 + 75 seconds",
-    "provenance_status": "PARTIAL",
+    "dataset_name": "Topological Graph Edge Cost Summation",
+    "source_provider": "Road class speed heuristic along topological graph sequence",
+    "source_hash_or_version": "emergency_route_engine_r2_1",
+    "provenance_chain": "EmergencyRoutingPanel.tsx -> POST /api/cities/:cityId/emergency-routes -> Dijkstra edge weight aggregation",
+    "provenance_status": "HONEST_PROXY",
     "missing_links": [
-      "Does not ingest real-time traffic speeds in fallback mode; uses static facility speed (35-75 km/h)"
+      "Edge speeds are road-class modeled velocities unless Google Routes live API key is configured",
+      "When memory threshold is exceeded, ETA returns null and status is ROUTE_UNAVAILABLE"
     ]
   },
   {

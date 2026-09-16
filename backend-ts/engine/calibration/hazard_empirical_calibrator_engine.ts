@@ -96,8 +96,14 @@ export interface CalibrationManifestSummary {
       ci_status?: string | undefined;
       literature_prior_retained: boolean;
       status_rationale: string;
+      metric_interpretability_audit?: any;
     }
   >;
+  method_usage_registry?: Record<string, {
+    algorithm: string;
+    status: 'IMPLEMENTED' | 'PRODUCTION_USED' | 'TRAINING_ONLY' | 'TEST_ONLY' | 'UNUSED';
+    notes: string;
+  }>;
 }
 
 export interface HazardInferenceResult {
@@ -554,15 +560,35 @@ export class HazardEmpiricalCalibratorEngine {
         small_holdout_warning: art.holdout_evaluation?.small_holdout_warning ?? false,
         ci_status: art.holdout_evaluation?.ci_status ?? 'STABLE',
         literature_prior_retained: art.calibration_status !== 'PARTIALLY_CALIBRATED' && art.calibration_status !== 'CALIBRATED',
-        status_rationale: art.status_rationale
+        status_rationale: art.status_rationale,
+        metric_interpretability_audit: art.holdout_evaluation?.metric_interpretability_audit
       };
     }
+
+    const methodUsageRegistry: Record<string, { algorithm: string; status: 'IMPLEMENTED' | 'PRODUCTION_USED' | 'TRAINING_ONLY' | 'TEST_ONLY' | 'UNUSED'; notes: string }> = {
+      PLATT_SCALING: {
+        algorithm: 'Platt Scaling (Logistic Sigmoid)',
+        status: 'PRODUCTION_USED',
+        notes: 'Fitted on training partition and actively used in predict() runtime inference.'
+      },
+      ISOTONIC_REGRESSION: {
+        algorithm: 'Isotonic Regression (Pool Adjacent Violators)',
+        status: 'TRAINING_ONLY',
+        notes: 'Fitted during calibration sweep and stored in calibration artifacts; not invoked during runtime inference.'
+      },
+      BETA_BINOMIAL: {
+        algorithm: 'Empirical Bayes Beta-Binomial Updating',
+        status: 'TEST_ONLY',
+        notes: 'Implemented in calibration_algorithms.ts and tested in test suite; unused in production runtime engine.'
+      }
+    };
 
     this.manifest = {
       manifest_version: '1.0.0-r1',
       generated_at: new Date().toISOString(),
       overall_status: 'STAGE_R1_EMPIRICALLY_VERIFIED',
-      hazards: manifestHazards
+      hazards: manifestHazards,
+      method_usage_registry: methodUsageRegistry
     };
   }
 

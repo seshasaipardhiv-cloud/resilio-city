@@ -69,6 +69,8 @@ export interface EmergencyRouteResult {
   routeCoordinates: [number, number][]; // [lat, lon][]
   whyThisRoute: string;
   riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING';
+  routing_algorithm: 'DIJKSTRA' | 'NOT_AVAILABLE';
+  actual_graph: boolean;
 }
 
 export interface EmergencyConnectivitySummary {
@@ -394,7 +396,9 @@ export class EmergencyRouteEngine {
       segments,
       routeCoordinates,
       whyThisRoute: whyExplanation,
-      riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING'
+      riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING',
+      routing_algorithm: 'DIJKSTRA',
+      actual_graph: true
     };
   }
 
@@ -441,7 +445,9 @@ export class EmergencyRouteEngine {
       segments: [],
       routeCoordinates: [],
       whyThisRoute: `Route unavailable: ${rejectionReason}`,
-      riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING'
+      riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING',
+      routing_algorithm: 'NOT_AVAILABLE',
+      actual_graph: false
     };
   }
 

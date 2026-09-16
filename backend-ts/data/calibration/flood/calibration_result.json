@@ -89,7 +89,7 @@
     "auroc_interpretability": "NOT_INTERPRETABLE",
     "single_class_holdout": true,
     "small_holdout_warning": true,
-    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=3 < 10; holdout metrics have high variance.",
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=3 < 10 (Software warning threshold); holdout metrics have high variance.",
     "aucpr": 1,
     "aucpr_interpretability_note": "Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.",
     "ci_status": "CI_UNSTABLE",
@@ -214,9 +214,41 @@
       "prevalence_brier_score": 0,
       "raw_prior_brier_score": 0
     },
+    "metric_interpretability_audit": {
+      "auroc": {
+        "value": null,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUROC mathematically undefined (null)."
+      },
+      "aucpr": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination."
+      },
+      "brier": {
+        "value": 0.0017560797799151186,
+        "interpretable": true,
+        "warning": "Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior."
+      },
+      "f1": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: F1 score cannot measure trade-off with negative class."
+      },
+      "precision": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: False positives undefined when negative class absent."
+      },
+      "recall": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: Negative class absent."
+      }
+    },
     "decision": "CALIBRATION_DEGRADES"
   },
-  "fit_timestamp": "2026-09-15T14:22:29.111Z",
+  "fit_timestamp": "2026-09-16T03:52:21.237Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "b80b4cdcc4ee4796a8dd3a3a765502a792ad0f239d3e94ad7e20c0060bf89e5e",
   "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16).",

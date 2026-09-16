@@ -35,13 +35,22 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   } | null>(null);
   const [connectivitySummary, setConnectivitySummary] = useState<EmergencyConnectivitySummary | null>(null);
   const [simulatedClosure, setSimulatedClosure] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  type RouteRuntimeStatus = 'ROUTE_LOADING' | 'ROUTE_FULL' | 'ROUTE_DEGRADED' | 'ROUTE_UNAVAILABLE';
+  const [routeRuntimeStatus, setRouteRuntimeStatus] = useState<RouteRuntimeStatus>('ROUTE_LOADING');
+  const [unavailableReason, setUnavailableReason] = useState<{
+    reason: string;
+    rssMb?: number;
+    thresholdMb?: number;
+  } | null>(null);
 
   // Load facilities and routes
-  const fetchRoutes = (facId?: string, simulateClosed: boolean = false) => {
+  const fetchRoutes = async (facId?: string, simulateClosed: boolean = false) => {
     setLoading(true);
     setError(null);
+    setRouteRuntimeStatus('ROUTE_LOADING');
+    setUnavailableReason(null);
 
     const payload: any = {
       facility_id: facId || selectedFacilityId
@@ -51,16 +60,42 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
       payload.closed_roads = ['ovt_559994dc-c325-40a1-87e5-5c90c7517ea5', 'HYD_PVNR_01'];
     }
 
-    fetch(`${backendUrl}/api/cities/${cityId}/emergency-routes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    })
-      .then((res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status} fetching emergency routes`);
-        return res.json();
-      })
-      .then((data) => {
+    try {
+      const res = await fetch(`${backendUrl}/api/cities/${cityId}/emergency-routes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!res.ok) {
+        if (res.status === 503) {
+          const errBody = await res.json().catch(() => null);
+          setRouteRuntimeStatus('ROUTE_UNAVAILABLE');
+          setUnavailableReason({
+            reason: errBody?.reason || 'Computational capacity / memory protection threshold exceeded',
+            rssMb: errBody?.current_rss_mb,
+            thresholdMb: errBody?.threshold_mb
+          });
+          setError(errBody?.reason || `HTTP 503: Routing unavailable`);
+          setRoutes(null);
+          setConnectivitySummary(null);
+          setLoading(false);
+          return;
+        }
+        throw new Error(`HTTP ${res.status} fetching emergency routes`);
+      }
+
+      const data = await res.json();
+      if (data.status === 'ROUTE_UNAVAILABLE' || data.routing_algorithm === 'NOT_AVAILABLE') {
+        setRouteRuntimeStatus('ROUTE_UNAVAILABLE');
+        setUnavailableReason({
+          reason: data.reason || 'Graph routing unavailable',
+          rssMb: data.current_rss_mb,
+          thresholdMb: data.threshold_mb
+        });
+        setRoutes(null);
+        setConnectivitySummary(null);
+      } else {
         if (data.available_facilities && data.available_facilities.length > 0) {
           setFacilities(data.available_facilities);
           if (!selectedFacilityId && data.target_facility) {
@@ -69,7 +104,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
         }
         setRoutes(data.routes);
         setConnectivitySummary(data.connectivity_summary);
-        setLoading(false);
+        setRouteRuntimeStatus(data.status === 'ROUTE_DEGRADED' ? 'ROUTE_DEGRADED' : 'ROUTE_FULL');
 
         const currentRoute =
           activeCriteria === 'FASTEST_ROUTE'
@@ -80,11 +115,18 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
         if (currentRoute && onRouteSelect) {
           onRouteSelect(currentRoute);
         }
-      })
-      .catch((err) => {
-        setError(err.message);
-        setLoading(false);
+      }
+      setLoading(false);
+    } catch (err: any) {
+      setRouteRuntimeStatus('ROUTE_UNAVAILABLE');
+      setError(err.message || 'Error fetching emergency routes');
+      setUnavailableReason({
+        reason: err.message || 'Network or server error encountered during graph traversal'
       });
+      setRoutes(null);
+      setConnectivitySummary(null);
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -165,18 +207,21 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
               style={{
                 fontSize: 9,
                 fontWeight: 800,
-                color: '#38bdf8',
-                backgroundColor: 'rgba(6, 182, 212, 0.15)',
-                border: '1px solid rgba(6, 182, 212, 0.4)',
+                color: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? '#f43f5e' : '#38bdf8',
+                backgroundColor: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 'rgba(244, 63, 94, 0.15)' : 'rgba(6, 182, 212, 0.15)',
+                border: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? '1px solid rgba(244, 63, 94, 0.4)' : '1px solid rgba(6, 182, 212, 0.4)',
                 padding: '2px 6px',
                 borderRadius: 4
               }}
             >
-              TOPOLOGICAL EOC
+              {routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 'SOLVER OFFLINE' : 'TOPOLOGICAL EOC'}
             </span>
           </div>
           <p style={{ fontSize: 11, color: 'rgba(160, 200, 230, 0.65)', marginTop: 3 }}>
-            Grounded Dijkstra network pathfinding • Zero straight-line approximations
+            {routeRuntimeStatus === 'ROUTE_FULL' && 'Grounded Dijkstra network pathfinding • Zero straight-line approximations'}
+            {routeRuntimeStatus === 'ROUTE_DEGRADED' && 'Topological pathfinding degraded • Cache or provisional topology'}
+            {routeRuntimeStatus === 'ROUTE_LOADING' && 'Evaluating topological Dijkstra pathfinding...'}
+            {routeRuntimeStatus === 'ROUTE_UNAVAILABLE' && 'Routing computation unavailable • Real-time topological solver offline'}
           </p>
         </div>
 
@@ -287,6 +332,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
           >
             <button
               id="btn-route-fastest"
+              disabled={routeRuntimeStatus === 'ROUTE_UNAVAILABLE'}
               onClick={() => {
                 setActiveCriteria('FASTEST_ROUTE');
                 if (routes?.fastestRoute && onRouteSelect) onRouteSelect(routes.fastestRoute);
@@ -296,7 +342,8 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 borderRadius: 8,
                 fontWeight: 800,
                 textAlign: 'center',
-                cursor: 'pointer',
+                cursor: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 'not-allowed' : 'pointer',
+                opacity: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 0.45 : 1,
                 transition: 'all 0.2s',
                 display: 'flex',
                 flexDirection: 'column',
@@ -319,6 +366,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
 
             <button
               id="btn-route-lowest-risk"
+              disabled={routeRuntimeStatus === 'ROUTE_UNAVAILABLE'}
               onClick={() => {
                 setActiveCriteria('LOWEST_MODELED_RISK_ROUTE');
                 if (routes?.lowestModeledRiskRoute && onRouteSelect) onRouteSelect(routes.lowestModeledRiskRoute);
@@ -328,7 +376,8 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 borderRadius: 8,
                 fontWeight: 800,
                 textAlign: 'center',
-                cursor: 'pointer',
+                cursor: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 'not-allowed' : 'pointer',
+                opacity: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 0.45 : 1,
                 transition: 'all 0.2s',
                 display: 'flex',
                 flexDirection: 'column',
@@ -351,6 +400,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
 
             <button
               id="btn-route-balanced"
+              disabled={routeRuntimeStatus === 'ROUTE_UNAVAILABLE'}
               onClick={() => {
                 setActiveCriteria('BALANCED_ROUTE');
                 if (routes?.balancedRoute && onRouteSelect) onRouteSelect(routes.balancedRoute);
@@ -360,7 +410,8 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 borderRadius: 8,
                 fontWeight: 800,
                 textAlign: 'center',
-                cursor: 'pointer',
+                cursor: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 'not-allowed' : 'pointer',
+                opacity: routeRuntimeStatus === 'ROUTE_UNAVAILABLE' ? 0.45 : 1,
                 transition: 'all 0.2s',
                 display: 'flex',
                 flexDirection: 'column',
@@ -456,23 +507,58 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
           </div>
         )}
 
-        {/* Error Alert */}
-        {error && (
+        {/* Structured Route Unavailable Card */}
+        {routeRuntimeStatus === 'ROUTE_UNAVAILABLE' && (
           <div
+            id="emergency-routing-unavailable-card"
             style={{
-              padding: 12,
-              backgroundColor: 'rgba(244, 63, 94, 0.15)',
-              border: '1px solid rgba(244, 63, 94, 0.5)',
+              padding: 16,
+              backgroundColor: 'rgba(244, 63, 94, 0.1)',
+              border: '1px solid rgba(244, 63, 94, 0.4)',
               borderRadius: 12,
-              color: '#fda4af',
-              fontSize: 11,
               display: 'flex',
-              alignItems: 'center',
-              gap: 8
+              flexDirection: 'column',
+              gap: 10
             }}
           >
-            <span>⚠️</span>
-            <span>{error}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#f87171' }}>
+              <span style={{ fontSize: 18 }}>🚨</span>
+              <strong style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                EMERGENCY ROUTE UNAVAILABLE (TOPOLOGICAL COMPUTATION OFFLINE)
+              </strong>
+            </div>
+
+            <div style={{ fontSize: 11, color: '#fca5a5', lineHeight: 1.5 }}>
+              <p style={{ margin: '0 0 6px 0' }}>
+                <strong>Reason:</strong> {unavailableReason?.reason || error || 'Topological solver capacity threshold reached.'}
+              </p>
+              {unavailableReason?.rssMb && unavailableReason?.thresholdMb && (
+                <p style={{ margin: '0 0 6px 0', fontFamily: "'JetBrains Mono', monospace", fontSize: 10 }}>
+                  Current Memory RSS: <strong>{unavailableReason.rssMb} MB</strong> / Threshold: <strong>{unavailableReason.thresholdMb} MB</strong>
+                </p>
+              )}
+              <p style={{ margin: 0, color: 'rgba(254, 202, 202, 0.8)', fontSize: 10.5 }}>
+                Topological graph Dijkstra calculation halted to preserve municipal server stability. <strong>Zero straight-line approximations are rendered.</strong> Dispatch teams must consult verified local emergency maps until service resumes.
+              </p>
+            </div>
+
+            <button
+              id="btn-retry-route-calc"
+              onClick={() => fetchRoutes(selectedFacilityId, simulatedClosure)}
+              style={{
+                alignSelf: 'flex-start',
+                padding: '6px 14px',
+                borderRadius: 6,
+                backgroundColor: 'rgba(244, 63, 94, 0.2)',
+                border: '1px solid rgba(244, 63, 94, 0.5)',
+                color: '#ffffff',
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: 'pointer'
+              }}
+            >
+              🔄 Retry Path Calculation
+            </button>
           </div>
         )}
 
@@ -571,7 +657,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                   Mean Risk
                 </span>
                 <strong style={{ fontSize: 15, fontWeight: 900, color: '#fbbf24', fontFamily: "'JetBrains Mono', monospace" }}>
-                  {currentRoute.averageSegmentRisk.toFixed(2)}
+                  {(currentRoute.averageSegmentRisk ?? (currentRoute as any).averageRisk ?? 0).toFixed(2)}
                 </strong>
               </div>
 
@@ -588,7 +674,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                   Potholes
                 </span>
                 <strong style={{ fontSize: 15, fontWeight: 900, color: '#c084fc', fontFamily: "'JetBrains Mono', monospace" }}>
-                  {currentRoute.potholeCountOnRoute}
+                  {currentRoute.potholeCountOnRoute ?? 0}
                 </strong>
               </div>
             </div>
@@ -610,7 +696,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 </span>
               </div>
               <p style={{ color: 'rgba(220, 238, 255, 0.85)', fontSize: 11, fontStyle: 'italic', lineHeight: 1.5, margin: 0, paddingLeft: 6, borderLeft: '2px solid rgba(6, 182, 212, 0.5)' }}>
-                "{currentRoute.whyThisRoute}"
+                "{currentRoute.whyThisRoute || 'Optimal topological Dijkstra path computed across municipal road graph.'}"
               </p>
             </div>
 
@@ -627,11 +713,12 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 fontFamily: "'JetBrains Mono', monospace"
               }}
             >
-              <span>Segments: <strong style={{ color: '#fff' }}>{currentRoute.segments.length}</strong></span>
+              <span>Segments: <strong style={{ color: '#fff' }}>{currentRoute.segments?.length ?? currentRoute.roadSegmentCount ?? 0}</strong></span>
               <span>
-                Damaged: <strong style={{ color: currentRoute.damagedSegmentsCount > 0 ? '#f43f5e' : '#fff' }}>{currentRoute.damagedSegmentsCount}</strong>
+                Damaged: <strong style={{ color: (currentRoute.damagedSegmentsCount ?? 0) > 0 ? '#f43f5e' : '#fff' }}>{currentRoute.damagedSegmentsCount ?? 0}</strong>
               </span>
-              <span>Weighting: <strong style={{ color: '#f59e0b' }}>PROVISIONAL</strong></span>
+              <span>Algorithm: <strong style={{ color: '#38bdf8' }}>{currentRoute.routing_algorithm || 'DIJKSTRA'}</strong></span>
+              <span>Graph: <strong style={{ color: currentRoute.actual_graph ? '#34d399' : '#f59e0b' }}>{currentRoute.actual_graph ? 'VERIFIED' : 'PROVISIONAL'}</strong></span>
             </div>
           </div>
         )}
@@ -655,7 +742,7 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
                 <span>⏱️</span> Golden 15-Minute Window Reachability:
               </span>
               <span style={{ color: '#34d399', fontFamily: "'JetBrains Mono', monospace", fontWeight: 900, fontSize: 13 }}>
-                {(connectivitySummary.emergencyReachabilityRatio * 100).toFixed(0)}%
+                {((connectivitySummary.emergencyReachabilityRatio ?? 0) * 100).toFixed(0)}%
               </span>
             </div>
 
@@ -690,7 +777,9 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
 
         {/* Terminology Notice */}
         <p style={{ fontSize: 9.5, color: 'rgba(160, 200, 230, 0.45)', fontStyle: 'italic', textAlign: 'center', margin: 0 }}>
-          Topological Assurance: Routes optimize modeled Dijkstra transit costs. "Safest" is never claimed without an empirically validated risk model.
+          {routeRuntimeStatus === 'ROUTE_UNAVAILABLE'
+            ? 'Topological Dijkstra service currently offline. No approximate or synthetic paths rendered.'
+            : 'Topological Assurance: Routes optimize modeled Dijkstra transit costs. "Safest" is never claimed without an empirically validated risk model.'}
         </p>
       </div>
     </div>

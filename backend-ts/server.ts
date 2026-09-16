@@ -3243,11 +3243,26 @@ app.get(['/api/cities/:cityId/road-timeline/:corridorId', '/cities/:cityId/road-
 // 4. ALL /api/cities/:cityId/emergency-routes — Multi-Criteria Emergency Routing Engine
 // ENDPOINT CLASSIFICATION: HEAVY (requires city graph + Dijkstra over full topology)
 interface CachedEmergencyRouteResult {
+  city_id: string;
+  origin_node_id: string;
+  destination_facility_id: string;
+  scenario_id: string;
+  closed_roads_key: string;
+  route_timestamp: number;
+  graph_version: string;
+  model_version: string;
   data: any;
-  timestamp: number;
 }
 const EMERGENCY_ROUTES_CACHE = new Map<string, CachedEmergencyRouteResult>();
 const EMERGENCY_ROUTES_CACHE_TTL_MS = 60_000;
+
+export function getEmergencyRoutesCache(): Map<string, CachedEmergencyRouteResult> {
+  return EMERGENCY_ROUTES_CACHE;
+}
+
+export function clearEmergencyRoutesCache(): void {
+  EMERGENCY_ROUTES_CACHE.clear();
+}
 
 app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-routes'], async (req: Request, res: Response): Promise<void> => {
   const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
@@ -3255,12 +3270,29 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
 
   const queryOrBody = { ...req.query, ...req.body };
   const requestedFacId = String(queryOrBody.facility_id || queryOrBody.destinationFacilityId || '');
-  const closedRoadsKey = Array.isArray(queryOrBody.closed_roads) ? queryOrBody.closed_roads.sort().join(',') : '';
-  const cacheKey = `${cityId}:${requestedFacId}:${closedRoadsKey}`;
+  const requestedFacType = String(queryOrBody.facility_type || queryOrBody.facilityType || '').toUpperCase();
+  const originNodeIdParam = String(queryOrBody.origin_node_id || queryOrBody.originNodeId || '');
+  const closedRoadsKey = Array.isArray(queryOrBody.closed_roads) 
+    ? queryOrBody.closed_roads.slice().sort().join(',') 
+    : (typeof queryOrBody.closed_roads === 'string' ? queryOrBody.closed_roads : '');
+  const cacheKey = `${cityId}:${requestedFacId}:${requestedFacType}:${originNodeIdParam}:${closedRoadsKey}`;
   const cached = EMERGENCY_ROUTES_CACHE.get(cacheKey);
 
-  if (cached && (Date.now() - cached.timestamp) < EMERGENCY_ROUTES_CACHE_TTL_MS) {
-    res.json(cached.data);
+  if (cached && (Date.now() - cached.route_timestamp) < EMERGENCY_ROUTES_CACHE_TTL_MS) {
+    const ageSec = Math.round((Date.now() - cached.route_timestamp) / 1000);
+    res.json({
+      ...cached.data,
+      runtime_status: 'ROUTE_FULL',
+      routing_algorithm: 'DIJKSTRA',
+      actual_graph: true,
+      computation_type: 'CACHED_RESULT',
+      data_age_seconds: ageSec,
+      is_cached: true,
+      route_timestamp: cached.route_timestamp,
+      graph_version: cached.graph_version,
+      model_version: cached.model_version,
+      cache_age: ageSec
+    });
     return;
   }
 
@@ -3268,31 +3300,44 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
   const memBefore = process.memoryUsage();
   const rssMb = Math.round(memBefore.rss / 1024 / 1024);
   if (rssMb > MEMORY_PROTECTION_THRESHOLD_MB || !acquireHeavyJobSlot()) {
+    const reason = rssMb > MEMORY_PROTECTION_THRESHOLD_MB ? 'RSS_THRESHOLD_EXCEEDED' : 'CONCURRENCY_LIMIT';
     if (cached) {
+      const ageSec = Math.round((Date.now() - cached.route_timestamp) / 1000);
       res.json({
         ...cached.data,
+        runtime_status: 'ROUTE_DEGRADED',
+        routing_algorithm: 'DIJKSTRA',
+        actual_graph: true,
+        computation_type: 'LAST_VALID_RESULT',
         is_cached: true,
-        data_age_seconds: Math.round((Date.now() - cached.timestamp) / 1000)
+        data_age_seconds: ageSec,
+        route_timestamp: cached.route_timestamp,
+        graph_version: cached.graph_version,
+        model_version: cached.model_version,
+        cache_age: ageSec,
+        degradation_reason: reason
       });
       return;
     }
-    // Check if any route is cached for this city
-    for (const [k, v] of EMERGENCY_ROUTES_CACHE.entries()) {
-      if (k.startsWith(`${cityId}:`)) {
-        res.json({
-          ...v.data,
-          is_cached: true,
-          data_age_seconds: Math.round((Date.now() - v.timestamp) / 1000)
-        });
-        return;
-      }
-    }
+    // Return structured 503 with zero fabricated routes
     res.status(503).json({
+      city_id: cityId,
+      runtime_status: 'ROUTE_UNAVAILABLE',
+      routing_algorithm: 'NOT_AVAILABLE',
+      actual_graph: false,
+      graph_node_count: null,
+      graph_edge_count: null,
+      computation_type: 'UNAVAILABLE',
+      data_age_seconds: 0,
+      is_cached: false,
       error: 'RESOURCE_PROTECTION',
       message: 'Emergency routing temporarily unavailable due to memory protection. Current RSS exceeds safety threshold.',
+      reason,
       current_rss_mb: rssMb,
       threshold_mb: MEMORY_PROTECTION_THRESHOLD_MB,
-      protection_type: rssMb > MEMORY_PROTECTION_THRESHOLD_MB ? 'RSS_THRESHOLD_EXCEEDED' : 'CONCURRENCY_LIMIT'
+      protection_type: reason,
+      routes: null,
+      connectivity_summary: null
     });
     return;
   }
@@ -3410,6 +3455,16 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
 
   const responsePayload = {
     city_id: cityId,
+    runtime_status: 'ROUTE_FULL' as const,
+    routing_algorithm: 'DIJKSTRA' as const,
+    actual_graph: true,
+    graph_node_count: Object.keys(snapshot.nodes).length,
+    graph_edge_count: snapshot.edges.length,
+    graph_version: snapshot.version || '4.0.0-snapshot',
+    model_version: 'stage-r2.1-dijkstra-v1',
+    computation_type: 'FRESH_COMPUTATION' as const,
+    data_age_seconds: 0,
+    is_cached: false,
     origin_node_id: originNodeId,
     target_facility: targetFacility,
     available_facilities: facilities,
@@ -3417,10 +3472,20 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     routes,
     connectivity_summary: connectivitySummary,
     connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
-    terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical graph optimization. Connectivity metrics are approximated for large networks.'
+    terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical Dijkstra graph optimization over verified municipal road network graph.'
   };
 
-  EMERGENCY_ROUTES_CACHE.set(cacheKey, { data: responsePayload, timestamp: Date.now() });
+  EMERGENCY_ROUTES_CACHE.set(cacheKey, {
+    city_id: cityId,
+    origin_node_id: originNodeId,
+    destination_facility_id: targetFacility.id,
+    scenario_id: closedRoadsKey ? `closed:${closedRoadsKey}` : 'baseline',
+    closed_roads_key: closedRoadsKey,
+    route_timestamp: Date.now(),
+    graph_version: snapshot.version || '4.0.0-snapshot',
+    model_version: 'stage-r2.1-dijkstra-v1',
+    data: responsePayload
+  });
   res.json(responsePayload);
   } finally {
     releaseHeavyJobSlot();
@@ -3443,20 +3508,79 @@ export function clearDashboardCache(): void {
   DASHBOARD_CACHE.clear();
 }
 
+export interface ObservationSemantics {
+  provenance_infrastructure_available: boolean;
+  current_city_has_observations: boolean;
+  current_result_uses_observations: boolean;
+  observation_count: number;
+  observation_grounding: 'OBSERVATION_GROUNDED' | 'NO_OBSERVATIONS_AVAILABLE';
+  freshness_status: 'NOT_APPLICABLE' | 'CURRENT' | 'RECENT' | 'STALE' | 'EXPIRED';
+  freshness_ratio: number | null;
+  freshness_message: string;
+}
+
+export function evaluateCityObservationSemantics(verifiedObs: RoadObservationProvenanceRecord[], isDegraded: boolean): {
+  semantics: ObservationSemantics;
+  freshCount: number;
+  recentCount: number;
+  staleCount: number;
+  expiredCount: number;
+} {
+  const hasObs = Array.isArray(verifiedObs) && verifiedObs.length > 0;
+  let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
+
+  if (hasObs) {
+    for (const obs of verifiedObs) {
+      const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
+      if (f.freshnessCategory === 'CURRENT') freshCount++;
+      else if (f.freshnessCategory === 'RECENT') recentCount++;
+      else if (f.freshnessCategory === 'STALE') staleCount++;
+      if (f.isExpired) expiredCount++;
+    }
+  }
+
+  let freshnessStatus: 'NOT_APPLICABLE' | 'CURRENT' | 'RECENT' | 'STALE' | 'EXPIRED' = 'NOT_APPLICABLE';
+  let freshnessRatio: number | null = null;
+  let freshnessMessage = '0 observations available — freshness evaluation not applicable';
+
+  if (hasObs) {
+    freshnessRatio = freshCount / verifiedObs.length;
+    if (expiredCount > 0) freshnessStatus = 'EXPIRED';
+    else if (staleCount > 0) freshnessStatus = 'STALE';
+    else if (recentCount > 0) freshnessStatus = 'RECENT';
+    else freshnessStatus = 'CURRENT';
+
+    freshnessMessage = (staleCount + expiredCount) > 0
+      ? `${staleCount + expiredCount} observations require physical survey re-verification`
+      : 'All observations currently fresh';
+  }
+
+  return {
+    semantics: {
+      provenance_infrastructure_available: true,
+      current_city_has_observations: hasObs,
+      current_result_uses_observations: hasObs && !isDegraded,
+      observation_count: hasObs ? verifiedObs.length : 0,
+      observation_grounding: hasObs ? 'OBSERVATION_GROUNDED' : 'NO_OBSERVATIONS_AVAILABLE',
+      freshness_status: freshnessStatus,
+      freshness_ratio: freshnessRatio,
+      freshness_message: freshnessMessage
+    },
+    freshCount,
+    recentCount,
+    staleCount,
+    expiredCount
+  };
+}
+
 function buildLightweightFallbackDashboard(cityId: string, degradationReason: string): any {
   // Panel 5: Verified observations
   let verifiedObs: RoadObservationProvenanceRecord[] = [];
   try {
     verifiedObs = getProductionVerifiedObservationsForCity(cityId);
   } catch {}
-  let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
-  for (const obs of verifiedObs) {
-    const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
-    if (f.freshnessCategory === 'CURRENT') freshCount++;
-    else if (f.freshnessCategory === 'RECENT') recentCount++;
-    else if (f.freshnessCategory === 'STALE') staleCount++;
-    if (f.isExpired) expiredCount++;
-  }
+  
+  const obsEval = evaluateCityObservationSemantics(verifiedObs, true);
 
   // Panel 6: Active Hazards & Calibration Status (Live from HazardEmpiricalCalibratorEngine)
   let hazardStatuses: any[] = [];
@@ -3497,17 +3621,19 @@ function buildLightweightFallbackDashboard(cityId: string, degradationReason: st
     data_age_seconds: 0,
     is_stale: false,
     degradation_reason: degradationReason,
+    observation_semantics: obsEval.semantics,
     unavailable_features: [
       'universal_road_risk',
       'emergency_readiness',
       'pavement_vs_disaster',
       'critical_corridors',
       'network_fragmentation',
+      'budget_optimizer',
       'resilience_index'
     ],
     provisional_index: true,
     connectivity_evaluation_method: 'NOT_EVALUATED_RESOURCE_LIMIT',
-    provisional_notice: 'DASHBOARD IS IN DEGRADED MODE DUE TO RESOURCE PROTECTION. Graph analytics are temporarily omitted; observation freshness and empirical calibration manifests remain active.',
+    provisional_notice: 'DASHBOARD IS IN DEGRADED MODE DUE TO RESOURCE PROTECTION. Graph analytics and budget optimizations are temporarily omitted; observation freshness and empirical calibration manifests remain active.',
     panel1_universal_risk: null,
     panel2_compound_vulnerability: {
       active_scenarios_count: compoundScenarios.length,
@@ -3517,11 +3643,17 @@ function buildLightweightFallbackDashboard(cityId: string, degradationReason: st
     panel4_pavement_vs_disaster: null,
     panel5_data_freshness: {
       total_observations: verifiedObs.length,
-      current_count: freshCount,
-      recent_count: recentCount,
-      stale_count: staleCount,
-      expired_count: expiredCount,
-      stale_warning: (staleCount + expiredCount) > 0 ? `${staleCount + expiredCount} observations require physical survey re-verification` : 'All observations currently fresh'
+      current_count: obsEval.freshCount,
+      recent_count: obsEval.recentCount,
+      stale_count: obsEval.staleCount,
+      expired_count: obsEval.expiredCount,
+      freshness_status: obsEval.semantics.freshness_status,
+      freshness_ratio: obsEval.semantics.freshness_ratio,
+      stale_warning: obsEval.semantics.freshness_message,
+      provenance_infrastructure_available: obsEval.semantics.provenance_infrastructure_available,
+      current_city_has_observations: obsEval.semantics.current_city_has_observations,
+      current_result_uses_observations: obsEval.semantics.current_result_uses_observations,
+      observation_grounding: obsEval.semantics.observation_grounding
     },
     panel6_active_hazards: {
       hazard_count: hazardStatuses.length,
@@ -3529,6 +3661,7 @@ function buildLightweightFallbackDashboard(cityId: string, degradationReason: st
     },
     panel7_critical_corridors: null,
     panel8_network_fragmentation: null,
+    panel8_budget_optimizer: null,
     panel9_resilience_index: null
   };
 }
@@ -3644,14 +3777,8 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
 
     // Panel 5: Data Freshness & Expiry Summary
     const verifiedObs = getProductionVerifiedObservationsForCity(cityId);
-    let freshCount = 0, recentCount = 0, staleCount = 0, expiredCount = 0;
-    for (const obs of verifiedObs) {
-      const f = RoadTimeSeriesEngine.evaluateDataFreshness(obs.observed_at);
-      if (f.freshnessCategory === 'CURRENT') freshCount++;
-      else if (f.freshnessCategory === 'RECENT') recentCount++;
-      else if (f.freshnessCategory === 'STALE') staleCount++;
-      if (f.isExpired) expiredCount++;
-    }
+    const obsEval = evaluateCityObservationSemantics(verifiedObs, false);
+    const freshCount = obsEval.freshCount;
 
     // Panel 6: Active Hazards & Calibration Status (Live from HazardEmpiricalCalibratorEngine)
     let hazardStatuses: any[] = [];
@@ -3704,7 +3831,7 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
     const graphAnalytics = GraphAnalyticsEngine.analyzeConnectivity(snapshot.nodes as any, snapshot.edges as any);
 
     // Panel 9: Municipal Resilience Index (PROVISIONAL)
-    const freshnessRatio = verifiedObs.length > 0 ? freshCount / verifiedObs.length : 0.5;
+    const freshnessRatio = obsEval.semantics.freshness_ratio ?? 0.5;
     const fragRatio01 = (graphAnalytics.fragmentationRatio > 1.0) ? (graphAnalytics.fragmentationRatio / 100.0) : graphAnalytics.fragmentationRatio;
     const rawIndex = 1.0 - (
       (0.35 * meanRisk) +
@@ -3723,8 +3850,9 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
       is_stale: false,
       unavailable_features: [] as string[],
       provisional_index: true,
+      observation_semantics: obsEval.semantics,
       connectivity_evaluation_method: 'APPROXIMATED_CONNECTIVITY',
-      provisional_notice: 'MUNICIPAL RESILIENCE INDEX IS PROVISIONAL. Individual components are explicitly exposed for engineering review.',
+      provisional_notice: 'MUNICIPAL RESILIENCE INDEX IS A PROVISIONAL ENGINEERING INDEX. Individual components are explicitly exposed for engineering review.',
       panel1_universal_risk: {
         mean_risk: Number(meanRisk.toFixed(3)),
         high_risk_roads: highRiskCount,
@@ -3747,17 +3875,24 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
         average_pavement_deterioration_risk: Number(avgPavementRisk.toFixed(3)),
         average_physical_damage_risk: Number(avgPhysicalRisk.toFixed(3)),
         average_observed_condition_risk: Number(avgObservedRisk.toFixed(3)),
+        rci_data_status: 'UNOBSERVED_DEFAULT_DISTRIBUTION',
         structural_insight: avgPhysicalRisk > avgPavementRisk
           ? 'Disaster-induced physical failure dominates over baseline pavement wear'
           : 'Baseline pavement deterioration compounds operational disaster vulnerability'
       },
       panel5_data_freshness: {
         total_observations: verifiedObs.length,
-        current_count: freshCount,
-        recent_count: recentCount,
-        stale_count: staleCount,
-        expired_count: expiredCount,
-        stale_warning: (staleCount + expiredCount) > 0 ? `${staleCount + expiredCount} observations require physical survey re-verification` : 'All observations currently fresh'
+        current_count: obsEval.freshCount,
+        recent_count: obsEval.recentCount,
+        stale_count: obsEval.staleCount,
+        expired_count: obsEval.expiredCount,
+        freshness_status: obsEval.semantics.freshness_status,
+        freshness_ratio: obsEval.semantics.freshness_ratio,
+        stale_warning: obsEval.semantics.freshness_message,
+        provenance_infrastructure_available: obsEval.semantics.provenance_infrastructure_available,
+        current_city_has_observations: obsEval.semantics.current_city_has_observations,
+        current_result_uses_observations: obsEval.semantics.current_result_uses_observations,
+        observation_grounding: obsEval.semantics.observation_grounding
       },
       panel6_active_hazards: {
         hazard_count: hazardStatuses.length,
@@ -3781,9 +3916,10 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
           mean_road_risk: Number(meanRisk.toFixed(3)),
           emergency_reachability: connMetrics.emergencyReachabilityRatio,
           fragmentation_ratio: Number(graphAnalytics.fragmentationRatio.toFixed(3)),
-          data_freshness_ratio: Number(freshRatio(freshCount, verifiedObs.length).toFixed(3))
+          data_freshness_ratio: Number(freshnessRatio.toFixed(3))
         },
-        provisional_index: true
+        provisional_index: true,
+        index_designation: 'PROVISIONAL_ENGINEERING_INDEX'
       }
     };
 

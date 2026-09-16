@@ -126,6 +126,19 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
               <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-950/50 text-amber-300 border border-amber-500/40 font-mono">
                 PROVISIONAL INDEX
               </span>
+
+              {/* Observation Grounding Pill */}
+              {data && (
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border font-mono ${
+                  (data.observation_semantics?.current_city_has_observations ?? (data.panel5_data_freshness?.total_observations ?? 0) > 0)
+                    ? 'bg-cyan-950/50 text-cyan-300 border-cyan-500/40'
+                    : 'bg-slate-900 text-slate-400 border-slate-700'
+                }`}>
+                  {(data.observation_semantics?.current_city_has_observations ?? (data.panel5_data_freshness?.total_observations ?? 0) > 0)
+                    ? `OBSERVATION GROUNDED (${data.panel5_data_freshness?.total_observations} OBS)`
+                    : 'OBSERVATIONS: NONE FOR CURRENT CITY (0 FIELD OBSERVATIONS)'}
+                </span>
+              )}
             </div>
 
             <p className="text-xs text-slate-400 flex items-center gap-2">
@@ -520,7 +533,7 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
                       {data.panel5_data_freshness && (
                         <>
                           {/* Stacked Distribution Bar */}
-                          {data.panel5_data_freshness.total_observations > 0 && (
+                          {data.panel5_data_freshness.total_observations > 0 ? (
                             <div className="w-full bg-slate-950 h-2.5 rounded-full overflow-hidden flex border border-slate-800">
                               <div
                                 style={{ width: `${(data.panel5_data_freshness.current_count / data.panel5_data_freshness.total_observations) * 100}%` }}
@@ -542,6 +555,10 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
                                 className="bg-rose-500 h-full"
                                 title="Expired"
                               ></div>
+                            </div>
+                          ) : (
+                            <div className="p-2.5 bg-slate-950/80 rounded-xl border border-slate-800/80 text-center text-xs font-mono text-slate-400">
+                              Data Freshness: Not Applicable (0 Observations Registered)
                             </div>
                           )}
 
@@ -620,10 +637,19 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
                             <div>
                               <span className="font-semibold text-slate-200">{h.hazard}</span>
                               {h.small_holdout_warning && (
-                                <span className="ml-1.5 text-[9px] px-1 py-0.2 rounded bg-amber-950 text-amber-400 border border-amber-600 font-mono">N&lt;10</span>
+                                <span className="ml-1.5 text-[9px] px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-600 font-mono">
+                                  [SMALL HOLDOUT (N={h.unique_events ?? '<10'} EVENTS)]
+                                </span>
                               )}
                               {h.ci_status === 'CI_UNSTABLE' && (
-                                <span className="ml-1 text-[9px] px-1 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-600 font-mono">CI:UNSTABLE</span>
+                                <span className="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-600 font-mono">
+                                  [CI: UNSTABLE]
+                                </span>
+                              )}
+                              {(h.small_holdout_warning || h.ci_status === 'CI_UNSTABLE') && (
+                                <span className="ml-1 text-[9px] px-1.5 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-600 font-mono">
+                                  [NOT SUFFICIENT FOR GENERALIZATION]
+                                </span>
                               )}
                             </div>
                             <span
@@ -798,13 +824,22 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
                           </div>
                           <div className="p-2 bg-slate-950/70 rounded-lg border border-slate-800">
                             <span className="text-slate-400 block text-[9px] uppercase">Holdout AUROC</span>
-                            <strong className="font-bold">
+                            <div className="flex items-baseline gap-2">
                               {h.auroc !== null && h.auroc !== undefined ? (
-                                <span className="text-emerald-400">{h.auroc.toFixed(4)}</span>
+                                <>
+                                  <span className={`font-mono ${h.small_holdout_warning ? 'text-xs text-slate-400 line-through' : 'text-sm font-bold text-emerald-400'}`}>
+                                    {h.auroc.toFixed(4)}
+                                  </span>
+                                  {h.small_holdout_warning && (
+                                    <span className="text-[10px] text-amber-400 font-bold font-mono">
+                                      (SAMPLE ARTIFACT: N={h.sample_size ?? '<10'})
+                                    </span>
+                                  )}
+                                </>
                               ) : (
-                                <span className="text-amber-400">{h.auroc_interpretability || 'NOT_INTERPRETABLE'}</span>
+                                <span className="text-amber-400 font-bold">{h.auroc_interpretability || 'NOT_INTERPRETABLE'}</span>
                               )}
-                            </strong>
+                            </div>
                           </div>
                         </div>
 
@@ -812,12 +847,17 @@ export const MunicipalResilienceDashboard: React.FC<MunicipalResilienceDashboard
                         <div className="flex flex-wrap gap-1.5 pt-1">
                           {h.small_holdout_warning && (
                             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950/90 text-amber-300 border border-amber-600/60">
-                              ⚠️ SMALL_HOLDOUT (N &lt; 10)
+                              [SMALL HOLDOUT (N={h.unique_events ?? '<10'} EVENTS)]
                             </span>
                           )}
                           {h.ci_status === 'CI_UNSTABLE' && (
                             <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-950/90 text-purple-300 border border-purple-600/60">
-                              🔬 CI_UNSTABLE (Wide Resample Variance)
+                              [CI: UNSTABLE]
+                            </span>
+                          )}
+                          {(h.small_holdout_warning || h.ci_status === 'CI_UNSTABLE') && (
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-950/90 text-rose-300 border border-rose-600/60">
+                              [NOT SUFFICIENT FOR GENERALIZATION]
                             </span>
                           )}
                           {h.single_class_holdout && (

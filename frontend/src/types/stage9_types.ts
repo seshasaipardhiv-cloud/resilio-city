@@ -176,10 +176,10 @@ export interface EmergencyRouteResult {
   facilityType: string;
   isViable: boolean;
   rejectionReason?: string;
-  totalDistanceKm: number;
-  estimatedDurationMinutes: number;
-  accumulatedModeledRisk: number;
-  averageSegmentRisk: number;
+  totalDistanceKm: number | null;
+  estimatedDurationMinutes: number | null;
+  accumulatedModeledRisk: number | null;
+  averageSegmentRisk: number | null;
   potholeCountOnRoute: number;
   damagedSegmentsCount: number;
   closedSegmentsEncountered: number;
@@ -188,6 +188,52 @@ export interface EmergencyRouteResult {
   routeCoordinates: [number, number][];
   whyThisRoute: string;
   riskEvaluationStatus: 'PROVISIONAL_RISK_WEIGHTING';
+  routing_algorithm?: 'DIJKSTRA' | 'NOT_AVAILABLE';
+  actual_graph?: boolean;
+}
+
+export type EmergencyRouteRuntimeStatus = 'ROUTE_FULL' | 'ROUTE_DEGRADED' | 'ROUTE_UNAVAILABLE';
+export type EmergencyRouteComputationType = 'FRESH_COMPUTATION' | 'CACHED_RESULT' | 'LAST_VALID_RESULT' | 'UNAVAILABLE';
+
+export interface EmergencyRouteApiResponse {
+  city_id: string;
+  runtime_status: EmergencyRouteRuntimeStatus;
+  routing_algorithm: 'DIJKSTRA' | 'NOT_AVAILABLE';
+  actual_graph: boolean;
+  graph_node_count?: number | null;
+  graph_edge_count?: number | null;
+  computation_type: EmergencyRouteComputationType;
+  data_age_seconds: number;
+  is_cached: boolean;
+  error?: string;
+  message?: string;
+  reason?: string;
+  current_rss_mb?: number;
+  threshold_mb?: number;
+  protection_type?: string;
+  target_facility?: {
+    id: string;
+    name: string;
+    type: string;
+    lat: number;
+    lon: number;
+    nodeId: string;
+  };
+  available_facilities?: Array<{
+    id: string;
+    name: string;
+    type: string;
+    nodeId: string;
+    lat: number;
+    lon: number;
+    status: string;
+  }>;
+  routes?: {
+    fastestRoute?: EmergencyRouteResult;
+    lowestModeledRiskRoute?: EmergencyRouteResult;
+    balancedRoute?: EmergencyRouteResult;
+  } | null;
+  connectivity_summary?: EmergencyConnectivitySummary | null;
 }
 
 export interface EmergencyConnectivitySummary {
@@ -198,31 +244,32 @@ export interface EmergencyConnectivitySummary {
     id: string;
     name: string;
     type: string;
-    status: string;
+    reason: string;
   }>;
-  emergencyReachabilityRatio: number;
   averageResponseTimeMinutes: number;
-  baselineResponseTimeMinutes: number;
   responseTimeDelayPercent: number;
-  fragmentationRatio: number;
-  evaluatedAt: string;
+  emergencyReachabilityRatio: number;
+  evaluation_method: 'EXACT_DIJKSTRA' | 'APPROXIMATED_CONNECTIVITY';
 }
 
 export type DashboardRuntimeStatus = 'FULL' | 'DEGRADED' | 'UNAVAILABLE';
-export type DashboardComputationType = 'FRESH_COMPUTATION' | 'CACHED_RESULT' | 'LAST_VALID_RESULT' | 'LIGHTWEIGHT_FALLBACK';
+export type DashboardComputationType = 'FRESH_COMPUTATION' | 'CACHED_RESULT' | 'LAST_VALID_RESULT' | 'LIGHTWEIGHT_FALLBACK' | 'UNAVAILABLE';
 
 export interface MunicipalResilienceDashboardData {
   city_id: string;
   timestamp: string;
   status: DashboardRuntimeStatus;
-  computation_type?: DashboardComputationType;
-  data_age_seconds?: number;
+  computation_type: DashboardComputationType;
+  data_age_seconds: number;
   is_stale?: boolean;
   degradation_reason?: string;
   unavailable_features?: string[];
   provisional_index: boolean;
   provisional_notice: string;
   connectivity_evaluation_method?: string;
+  provenance_infrastructure_available?: boolean;
+  city_has_observations?: boolean;
+  result_uses_observations?: boolean;
   panel1_universal_risk: {
     mean_risk: number;
     high_risk_roads: number;
@@ -263,6 +310,9 @@ export interface MunicipalResilienceDashboardData {
     stale_count: number;
     expired_count: number;
     stale_warning: string;
+    freshness_status?: 'NOT_APPLICABLE' | 'ALL_FRESH' | 'NEEDS_SURVEY' | 'RECENT';
+    observation_grounded?: boolean;
+    provenance_pipeline_status?: string;
   } | null;
   panel6_active_hazards: {
     hazard_count: number;

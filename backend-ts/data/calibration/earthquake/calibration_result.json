@@ -96,7 +96,7 @@
     "auroc_interpretability": "INTERPRETABLE",
     "single_class_holdout": false,
     "small_holdout_warning": true,
-    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=4 < 10; holdout metrics have high variance.",
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=4 < 10 (Software warning threshold); holdout metrics have high variance.",
     "aucpr": 1,
     "ci_status": "CI_UNSTABLE",
     "reliability_curve": [
@@ -220,9 +220,35 @@
       "prevalence_brier_score": 0.1875,
       "raw_prior_brier_score": 0.24340039062500007
     },
+    "metric_interpretability_audit": {
+      "auroc": {
+        "value": 1,
+        "interpretable": true
+      },
+      "aucpr": {
+        "value": 1,
+        "interpretable": true
+      },
+      "brier": {
+        "value": 0.21265068043852386,
+        "interpretable": true
+      },
+      "f1": {
+        "value": 0.8571428571428571,
+        "interpretable": true
+      },
+      "precision": {
+        "value": 0.75,
+        "interpretable": true
+      },
+      "recall": {
+        "value": 1,
+        "interpretable": true
+      }
+    },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-15T14:22:29.111Z",
+  "fit_timestamp": "2026-09-16T03:52:21.235Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "5f1ad0e9bb97a6b398467f810a06ff494ea990fe137177b47de1e43064fb2562",
   "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50.",

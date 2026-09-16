@@ -23,6 +23,8 @@ export interface ReliabilityBin {
   calibration_gap: number;
 }
 
+export const SOFTWARE_WARNING_THRESHOLD = 10;
+
 export interface CalibrationEvaluationReport {
   sample_count: number;
   brier_score: number;
@@ -48,6 +50,14 @@ export interface CalibrationEvaluationReport {
     prevalence_rate: number;
     prevalence_brier_score: number;
     raw_prior_brier_score: number;
+  };
+  metric_interpretability_audit?: {
+    auroc: { value: number | null; interpretable: boolean; warning?: string | undefined };
+    aucpr: { value: number; interpretable: boolean; warning?: string | undefined };
+    brier: { value: number; interpretable: boolean; warning?: string | undefined };
+    f1: { value: number | null; interpretable: boolean; warning?: string | undefined };
+    precision: { value: number | null; interpretable: boolean; warning?: string | undefined };
+    recall: { value: number | null; interpretable: boolean; warning?: string | undefined };
   };
   decision: 'CALIBRATION_IMPROVES_OVER_BASELINES' | 'CALIBRATION_COMPARABLE' | 'CALIBRATION_DEGRADES';
 }
@@ -289,7 +299,55 @@ export function evaluateCalibration(
   const validAurocs = aurocSamples.filter((v): v is number => v !== null);
   const brierLow = getPercentile(brierSamples, 0.025);
   const brierHigh = getPercentile(brierSamples, 0.975);
-  const ciStatus: 'STABLE' | 'CI_UNSTABLE' = (n < 10 || (brierHigh - brierLow) > 0.35) ? 'CI_UNSTABLE' : 'STABLE';
+  const isSmallHoldout = n < SOFTWARE_WARNING_THRESHOLD;
+  const ciStatus: 'STABLE' | 'CI_UNSTABLE' = (isSmallHoldout || (brierHigh - brierLow) > 0.35) ? 'CI_UNSTABLE' : 'STABLE';
+
+  // Compute binary classification metrics at threshold 0.5
+  let tp = 0, fp = 0, tn = 0, fn = 0;
+  for (let i = 0; i < n; i++) {
+    const yTrue = (labels[i] ?? 0) > 0.5 ? 1 : 0;
+    const yPred = (calibratedProbs[i] ?? 0) >= 0.5 ? 1 : 0;
+    if (yTrue === 1 && yPred === 1) tp++;
+    else if (yTrue === 0 && yPred === 1) fp++;
+    else if (yTrue === 0 && yPred === 0) tn++;
+    else if (yTrue === 1 && yPred === 0) fn++;
+  }
+  const precVal = (tp + fp) > 0 ? tp / (tp + fp) : (singleClassHoldout ? null : 0);
+  const recVal = (tp + fn) > 0 ? tp / (tp + fn) : (singleClassHoldout ? null : 0);
+  const f1Val = (precVal !== null && recVal !== null && (precVal + recVal) > 0) ? (2 * precVal * recVal) / (precVal + recVal) : (singleClassHoldout ? null : 0);
+
+  const interpretabilityAudit = {
+    auroc: {
+      value: auroc,
+      interpretable: !singleClassHoldout,
+      warning: singleClassHoldout ? 'Single-class holdout: AUROC mathematically undefined (null).' : undefined
+    },
+    aucpr: {
+      value: aucpr,
+      interpretable: !singleClassHoldout,
+      warning: singleClassHoldout ? 'Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination.' : undefined
+    },
+    brier: {
+      value: brierScore,
+      interpretable: true,
+      warning: singleClassHoldout ? 'Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior.' : undefined
+    },
+    f1: {
+      value: f1Val,
+      interpretable: !singleClassHoldout,
+      warning: singleClassHoldout ? 'Single-class holdout: F1 score cannot measure trade-off with negative class.' : undefined
+    },
+    precision: {
+      value: precVal,
+      interpretable: !singleClassHoldout,
+      warning: singleClassHoldout ? 'Single-class holdout: False positives undefined when negative class absent.' : undefined
+    },
+    recall: {
+      value: recVal,
+      interpretable: !singleClassHoldout,
+      warning: singleClassHoldout ? 'Single-class holdout: Negative class absent.' : undefined
+    }
+  };
 
   let decision: 'CALIBRATION_IMPROVES_OVER_BASELINES' | 'CALIBRATION_COMPARABLE' | 'CALIBRATION_DEGRADES' = 'CALIBRATION_COMPARABLE';
   if (brierScore < rawPriorBrier && brierScore < prevBrier) {
@@ -308,8 +366,8 @@ export function evaluateCalibration(
     auroc,
     auroc_interpretability: singleClassHoldout ? 'NOT_INTERPRETABLE' : 'INTERPRETABLE',
     single_class_holdout: singleClassHoldout,
-    small_holdout_warning: n < 10,
-    small_holdout_message: n < 10 ? `SMALL_HOLDOUT_WARNING: Sample size N=${n} < 10; holdout metrics have high variance.` : undefined,
+    small_holdout_warning: isSmallHoldout,
+    small_holdout_message: isSmallHoldout ? `SMALL_HOLDOUT_WARNING: Sample size N=${n} < ${SOFTWARE_WARNING_THRESHOLD} (Software warning threshold); holdout metrics have high variance.` : undefined,
     aucpr,
     aucpr_interpretability_note: singleClassHoldout ? 'Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.' : undefined,
     ci_status: ciStatus,
@@ -324,6 +382,7 @@ export function evaluateCalibration(
       prevalence_brier_score: prevBrier,
       raw_prior_brier_score: rawPriorBrier
     },
+    metric_interpretability_audit: interpretabilityAudit,
     decision
   };
 }

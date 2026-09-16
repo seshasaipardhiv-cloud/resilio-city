@@ -4220,6 +4220,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       >
                         <span>✓</span> Use Recommended Budget (₹{targetCr} Cr)
                       </button>
+
+                      {verifiedObservations.length === 0 && (
+                        <div style={{ marginTop: 8, padding: '5px 7px', background: 'rgba(255,158,11,0.1)', border: '1px solid rgba(255,158,11,0.3)', borderRadius: 6, fontSize: 9, color: '#f59e0b', fontStyle: 'italic' }}>
+                          ⚠️ Unobserved Prior: Optimization is based on regional default road condition distributions (0 field observations registered).
+                        </div>
+                      )}
                     </div>
                   );
                 })()}
@@ -5150,7 +5156,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'rgba(160,200,230,0.6)' }}>Data Integrity</span>
                   <span style={{ color: verifiedObservations.length > 0 ? '#00ff9d' : '#f59e0b', fontWeight: 700 }}>
-                    {verifiedObservations.length > 0 ? 'Observation Grounded' : 'Unobserved Prior'}
+                    {verifiedObservations.length > 0 ? `Observation Grounded (${verifiedObservations.length} Obs)` : 'Unobserved Prior (0 Observations)'}
                   </span>
                 </div>
                 <div style={{ marginTop: 6, background: 'rgba(0, 212, 255, 0.1)', border: '1px solid rgba(0, 212, 255, 0.35)', padding: '7px', borderRadius: '8px', fontSize: 10, textAlign: 'center', color: '#00e5ff', fontWeight: 700, letterSpacing: 0.5 }}>
@@ -5962,7 +5968,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           )}
 
           <div style={{ padding: '14px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12 }}>📊 RCI Distribution</div>
+            <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12 }}>
+              {verifiedObservations.length > 0 ? '📊 EMPIRICAL RCI DISTRIBUTION' : '📊 UNOBSERVED DEFAULT RCI DISTRIBUTION (Regional Prior)'}
+            </div>
             <div style={{ height: 130 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={rciHist} margin={{ top: 4, right: 0, bottom: 0, left: -28 }}>

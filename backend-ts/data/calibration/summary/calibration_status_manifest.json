@@ -1,6 +1,6 @@
 {
   "manifest_version": "1.0.0-r1",
-  "generated_at": "2026-09-15T14:22:29.113Z",
+  "generated_at": "2026-09-16T03:52:21.240Z",
   "overall_status": "STAGE_R1_EMPIRICALLY_VERIFIED",
   "hazards": {
     "EARTHQUAKE": {
@@ -19,7 +19,33 @@
       "small_holdout_warning": true,
       "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
-      "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50."
+      "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50.",
+      "metric_interpretability_audit": {
+        "auroc": {
+          "value": 1,
+          "interpretable": true
+        },
+        "aucpr": {
+          "value": 1,
+          "interpretable": true
+        },
+        "brier": {
+          "value": 0.21265068043852386,
+          "interpretable": true
+        },
+        "f1": {
+          "value": 0.8571428571428571,
+          "interpretable": true
+        },
+        "precision": {
+          "value": 0.75,
+          "interpretable": true
+        },
+        "recall": {
+          "value": 1,
+          "interpretable": true
+        }
+      }
     },
     "FLOOD": {
       "hazard": "FLOOD",
@@ -37,7 +63,39 @@
       "small_holdout_warning": true,
       "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
-      "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16)."
+      "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16).",
+      "metric_interpretability_audit": {
+        "auroc": {
+          "value": null,
+          "interpretable": false,
+          "warning": "Single-class holdout: AUROC mathematically undefined (null)."
+        },
+        "aucpr": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination."
+        },
+        "brier": {
+          "value": 0.0017560797799151186,
+          "interpretable": true,
+          "warning": "Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior."
+        },
+        "f1": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: F1 score cannot measure trade-off with negative class."
+        },
+        "precision": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: False positives undefined when negative class absent."
+        },
+        "recall": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: Negative class absent."
+        }
+      }
     },
     "LANDSLIDE": {
       "hazard": "LANDSLIDE",
@@ -55,7 +113,39 @@
       "small_holdout_warning": true,
       "ci_status": "CI_UNSTABLE",
       "literature_prior_retained": false,
-      "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15)."
+      "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15).",
+      "metric_interpretability_audit": {
+        "auroc": {
+          "value": null,
+          "interpretable": false,
+          "warning": "Single-class holdout: AUROC mathematically undefined (null)."
+        },
+        "aucpr": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination."
+        },
+        "brier": {
+          "value": 0.010020101704261852,
+          "interpretable": true,
+          "warning": "Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior."
+        },
+        "f1": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: F1 score cannot measure trade-off with negative class."
+        },
+        "precision": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: False positives undefined when negative class absent."
+        },
+        "recall": {
+          "value": 1,
+          "interpretable": false,
+          "warning": "Single-class holdout: Negative class absent."
+        }
+      }
     },
     "CYCLONE": {
       "hazard": "CYCLONE",
@@ -108,6 +198,23 @@
       "ci_status": "STABLE",
       "literature_prior_retained": true,
       "status_rationale": "Demo fixtures in repo lack ground-truth physical millimeter depth gauge measurements (flagged NOT_MEASURED). Calibration target POTHOLE_DEPTH is marked NOT_PERFORMED to maintain scientific integrity."
+    }
+  },
+  "method_usage_registry": {
+    "PLATT_SCALING": {
+      "algorithm": "Platt Scaling (Logistic Sigmoid)",
+      "status": "PRODUCTION_USED",
+      "notes": "Fitted on training partition and actively used in predict() runtime inference."
+    },
+    "ISOTONIC_REGRESSION": {
+      "algorithm": "Isotonic Regression (Pool Adjacent Violators)",
+      "status": "TRAINING_ONLY",
+      "notes": "Fitted during calibration sweep and stored in calibration artifacts; not invoked during runtime inference."
+    },
+    "BETA_BINOMIAL": {
+      "algorithm": "Empirical Bayes Beta-Binomial Updating",
+      "status": "TEST_ONLY",
+      "notes": "Implemented in calibration_algorithms.ts and tested in test suite; unused in production runtime engine."
     }
   }
 }

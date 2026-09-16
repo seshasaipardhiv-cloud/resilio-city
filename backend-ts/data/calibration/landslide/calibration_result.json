@@ -90,7 +90,7 @@
     "auroc_interpretability": "NOT_INTERPRETABLE",
     "single_class_holdout": true,
     "small_holdout_warning": true,
-    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=5 < 10; holdout metrics have high variance.",
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=5 < 10 (Software warning threshold); holdout metrics have high variance.",
     "aucpr": 1,
     "aucpr_interpretability_note": "Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.",
     "ci_status": "CI_UNSTABLE",
@@ -215,9 +215,41 @@
       "prevalence_brier_score": 0,
       "raw_prior_brier_score": 0.08491315555555555
     },
+    "metric_interpretability_audit": {
+      "auroc": {
+        "value": null,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUROC mathematically undefined (null)."
+      },
+      "aucpr": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination."
+      },
+      "brier": {
+        "value": 0.010020101704261852,
+        "interpretable": true,
+        "warning": "Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior."
+      },
+      "f1": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: F1 score cannot measure trade-off with negative class."
+      },
+      "precision": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: False positives undefined when negative class absent."
+      },
+      "recall": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: Negative class absent."
+      }
+    },
     "decision": "CALIBRATION_COMPARABLE"
   },
-  "fit_timestamp": "2026-09-15T14:22:29.112Z",
+  "fit_timestamp": "2026-09-16T03:52:21.239Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "e17c5446e413b0047d953231269482f58b7654c34fae05229b1d4b2199be0c5b",
   "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15).",
