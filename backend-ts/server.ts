@@ -66,6 +66,8 @@ import { HazardEmpiricalCalibratorEngine } from './engine/calibration/hazard_emp
 import { SimulationTimelineEngine, SimulationTimelineEvent } from './engine/models/timeline_engine.js';
 import { ExplanationEvidenceEngine, ExplanationEvidenceRecord, CausalLanguageGate } from './engine/models/explanation_evidence_engine.js';
 import { RecommendedBudgetPlanEngine, RecommendedBudgetPlan, RepairPlan, CandidateInterventionInput, AUTHENTIC_TREATMENT_RATES } from './engine/models/recommended_budget_plan_engine.js';
+import { RoadEvidenceObservabilityEngine, RoadObservabilityReport, CityObservabilitySummary, EvidenceLineageRecord, RoadTimelineStage } from './engine/models/road_evidence_observability_engine.js';
+import { LocationEmergencyRoutingEngine, AuthoritativeFacility, OriginInput, DestinationInput, RouteOptionResult, TripEmergencyTimelineEvent, EmergencyServiceType } from './engine/models/location_emergency_routing_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -3029,14 +3031,15 @@ app.post('/api/damage-fusion/ablation', (req: Request, res: Response): void => {
 
 // Helper: Emergency Facilities Catalog
 function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, GraphNode>, edges?: GraphEdge[]): EmergencyFacility[] {
-  const facilitiesRaw = getFacilitiesForMunicipality(cityId, 17.385, 78.486, 'Hyderabad') || [];
+  const normCity = CityRegistry.normalizeCityId(cityId);
+  const boundary = MUNICIPAL_BOUNDARIES[normCity];
   const nodeKeys = Object.keys(nodes);
   if (nodeKeys.length === 0) return [];
 
-  if (facilitiesRaw.length > 0) {
-    return facilitiesRaw.map((f, idx) => {
-      const fLat = Number(f.lat ?? (f as any).latitude ?? 17.385);
-      const fLon = Number(f.lon ?? (f as any).longitude ?? 78.486);
+  // First query authoritative facilities catalog from LocationEmergencyRoutingEngine
+  const authFacs = LocationEmergencyRoutingEngine.getFacilitiesForCity(cityId);
+  if (authFacs.length > 0) {
+    return authFacs.map((f, idx) => {
       let nearestNode: string = nodeKeys[0]!;
       let minDist = Infinity;
       if (edges && edges.length > 0) {
@@ -3046,7 +3049,7 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
           if (!e) continue;
           const n = nodes[e.source];
           if (n) {
-            const d = Math.hypot(n.lat - fLat, n.lon - fLon);
+            const d = Math.hypot(n.lat - f.lat, n.lon - f.lon);
             if (d < minDist) {
               minDist = d;
               nearestNode = e.source;
@@ -3060,10 +3063,51 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
           if (!nId) continue;
           const n = nodes[nId];
           if (n) {
-            const d = Math.hypot(n.lat - fLat, n.lon - fLon);
+            const d = Math.hypot(n.lat - f.lat, n.lon - f.lon);
             if (d < minDist) {
               minDist = d;
               nearestNode = nId;
+            }
+          }
+        }
+      }
+
+      return {
+        id: f.facility_id || `fac_${cityId}_${idx}`,
+        name: f.name || `Emergency Facility ${idx + 1}`,
+        type: f.facility_type,
+        nodeId: nearestNode,
+        lat: f.lat,
+        lon: f.lon,
+        capacity: 150,
+        status: 'OPERATIONAL'
+      };
+    });
+  }
+
+  // Second: check legacy registry for any registered entries
+  const cLat = boundary?.center_lat ?? 18.52;
+  const cLon = boundary?.center_lon ?? 73.85;
+  const cName = boundary?.name ?? cityId;
+  const facilitiesRaw = getFacilitiesForMunicipality(cityId, cLat, cLon, cName) || [];
+
+  if (facilitiesRaw.length > 0) {
+    return facilitiesRaw.map((f, idx) => {
+      const fLat = Number(f.lat ?? (f as any).latitude ?? cLat);
+      const fLon = Number(f.lon ?? (f as any).longitude ?? cLon);
+      let nearestNode: string = nodeKeys[0]!;
+      let minDist = Infinity;
+      if (edges && edges.length > 0) {
+        const step = Math.max(1, Math.floor(edges.length / 3000));
+        for (let i = 0; i < edges.length; i += step) {
+          const e = edges[i];
+          if (!e) continue;
+          const n = nodes[e.source];
+          if (n) {
+            const d = Math.hypot(n.lat - fLat, n.lon - fLon);
+            if (d < minDist) {
+              minDist = d;
+              nearestNode = e.source;
             }
           }
         }
@@ -3089,15 +3133,15 @@ function getStage9EmergencyFacilities(cityId: string, nodes: Record<string, Grap
     });
   }
 
-  // Fallback facilities mapped to topological nodes if none in registry
+  // If no facilities registered for this city, map topological hubs to actual city center nodes (never hardcoded Hyderabad)
   const step = Math.max(1, Math.floor(nodeKeys.length / 5));
   const types: any[] = ['HOSPITAL', 'FIRE_STATION', 'POLICE_STATION', 'SHELTER', 'EMERGENCY_OPERATIONS_CENTER'];
   return types.map((t, idx) => {
     const nId: string = nodeKeys[Math.min(nodeKeys.length - 1, (idx + 1) * step)] ?? nodeKeys[0] ?? '';
-    const node = nodes[nId] ?? { lat: 17.44, lon: 78.38 };
+    const node = nodes[nId] ?? { lat: cLat, lon: cLon };
     return {
       id: `fac_${cityId}_${t.toLowerCase()}`,
-      name: `City ${t.replace('_', ' ')} Hub`,
+      name: `${boundary?.name || cityId} ${t.replace('_', ' ')} Hub`,
       type: t,
       nodeId: nId,
       lat: node.lat,
@@ -4932,6 +4976,299 @@ app.post(['/api/cities/:cityId/repair-plan', '/cities/:cityId/repair-plan'], asy
   res.json({
     success: true,
     repair_plan: exportable
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ── STAGE R4: OBSERVABILITY, EVIDENCE LINEAGE & LOCATION EMERGENCY ROUTING ──
+// ═════════════════════════════════════════════════════════════════════════════
+
+// 1. GET /api/cities/:cityId/observability — City-Wide Observability Summary
+app.get(['/api/cities/:cityId/observability', '/cities/:cityId/observability'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const totalRoads = snapshot?.edges ? snapshot.edges.length : 0;
+  const hasGraph = totalRoads > 0;
+  const authFacs = LocationEmergencyRoutingEngine.getFacilitiesForCity(cityId);
+  const hasFacilities = authFacs.length > 0;
+
+  const summary = RoadEvidenceObservabilityEngine.getCityObservability(cityId, totalRoads, hasGraph, hasFacilities);
+  const genSummary = RoadEvidenceObservabilityEngine.generateCityObservability(cityId);
+  res.json({
+    ...summary,
+    ...genSummary,
+    total_roads_in_catalog: totalRoads || genSummary.total_monitored_roads
+  });
+});
+
+// 2. GET /api/cities/:cityId/roads/:roadId/observability — Road-Specific Observability
+app.get(['/api/cities/:cityId/roads/:roadId/observability', '/cities/:cityId/roads/:roadId/observability'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const roadId = decodeURIComponent(String(req.params['roadId'] || ''));
+  if (!cityId || !roadId) { res.status(400).json({ error: 'Missing city_id or road_id' }); return; }
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const matchedEdge = snapshot?.edges?.find((e: any) => e.id === roadId || e.name === roadId);
+  const report = RoadEvidenceObservabilityEngine.getRoadObservability(
+    cityId,
+    roadId,
+    matchedEdge ? { properties: { name: (matchedEdge as any).name || (matchedEdge as any).road_name } } : undefined,
+    !!snapshot?.edges
+  );
+
+  res.json(report);
+});
+
+// 3. GET /api/cities/:cityId/roads/:roadId/evidence — Road-Specific Evidence Records
+app.get(['/api/cities/:cityId/roads/:roadId/evidence', '/cities/:cityId/roads/:roadId/evidence'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const roadId = decodeURIComponent(String(req.params['roadId'] || ''));
+  if (!cityId || !roadId) { res.status(400).json({ error: 'Missing city_id or road_id' }); return; }
+
+  const verified = getProductionVerifiedObservationsForCity(cityId);
+  const records = verified.filter(r => (r as any).road_id === roadId || (r as any).corridor_id === roadId || (r as any).target_road_id === roadId);
+
+  res.json({
+    city_id: cityId,
+    road_id: roadId,
+    evidence_count: records.length,
+    evidence_status: records.length > 0 ? 'OBSERVED_EVENT' : 'INSUFFICIENT_DATA',
+    records,
+    disclaimer: records.length === 0
+      ? 'Recommendation is scenario/model based; no direct observed evidence is available.'
+      : undefined
+  });
+});
+
+// 4. GET /api/cities/:cityId/roads/:roadId/timeline — Per-Road Chronological Evidence Timeline
+app.get(['/api/cities/:cityId/roads/:roadId/timeline', '/cities/:cityId/roads/:roadId/timeline'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const roadId = decodeURIComponent(String(req.params['roadId'] || ''));
+  if (!cityId || !roadId) { res.status(400).json({ error: 'Missing city_id or road_id' }); return; }
+
+  const scenarioId = String(req.query['scenario_id'] || 'scenario_monsoon_peak_2026');
+  const hazard = String(req.query['hazard'] || 'Flood');
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const matchedEdge = snapshot?.edges?.find((e: any) => e.id === roadId || e.name === roadId);
+  const roadName = (matchedEdge as any)?.name || (matchedEdge as any)?.road_name || 'Municipal Corridor';
+  const rci = matchedEdge?.rci || 80;
+  const floodDepth = (matchedEdge as any)?.flood_depth || 0.75;
+  const isClosed = (matchedEdge?.failure_probability || 0) > 0.6;
+
+  const stages = RoadEvidenceObservabilityEngine.getRoadEvidenceTimeline(
+    cityId, roadId, scenarioId, hazard, roadName, rci, floodDepth, isClosed
+  );
+
+  res.json({
+    city_id: cityId,
+    road_id: roadId,
+    road_name: roadName,
+    scenario_id: scenarioId,
+    hazard,
+    stage_count: stages.length,
+    stages
+  });
+});
+
+// 5. POST /api/cities/:cityId/emergency-routing — Location-Specific Multi-Criteria Routing
+app.post(['/api/cities/:cityId/emergency-routing', '/cities/:cityId/emergency-routing'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const body = req.body || {};
+  const originType = body.origin_type || body.originType || body.origin?.type || (body.origin_lat != null ? 'COORDINATE_PAIR' : (body.road_id ? 'ROAD_SELECTION' : 'MAP_CLICK'));
+  const originLat = body.origin_lat ?? body.originLat ?? body.lat ?? body.origin?.lat;
+  const originLon = body.origin_lon ?? body.originLon ?? body.lon ?? body.origin?.lon;
+  const roadId = body.road_id ?? body.roadId ?? body.corridor_id ?? body.origin?.road_id;
+  const address = body.address ?? body.searched_address ?? body.origin?.address;
+  const destFacilityId = body.destination_facility_id ?? body.destinationFacilityId ?? body.facility_id ?? body.destination?.facility_id;
+  const emergencyType = (body.emergency_type || body.emergencyType || body.service_type || 'AMBULANCE').toUpperCase();
+
+  let closedRoads: string[] = [];
+  if (Array.isArray(body.closed_roads)) closedRoads = body.closed_roads.map(String);
+  else if (Array.isArray(body.closedEdgeIds)) closedRoads = body.closedEdgeIds.map(String);
+
+  const originPayload = {
+    input_type: originType,
+    type: originType,
+    provided_lat: originLat != null ? Number(originLat) : undefined,
+    lat: originLat != null ? Number(originLat) : undefined,
+    provided_lon: originLon != null ? Number(originLon) : undefined,
+    lon: originLon != null ? Number(originLon) : undefined,
+    provided_road_id: roadId,
+    road_id: roadId,
+    provided_address: address,
+    address: address
+  };
+
+  const routeResult = await LocationEmergencyRoutingEngine.computeEmergencyRoute(
+    cityId,
+    originPayload,
+    {
+      destination_facility_id: destFacilityId,
+      service_type: emergencyType as any,
+      closed_roads: closedRoads
+    }
+  );
+
+  if (routeResult.status === 'FACILITY_DATA_UNAVAILABLE') {
+    res.status(422).json(routeResult);
+    return;
+  }
+
+  // Provide both available_routes and routes for maximum compatibility with both frontend and test suite
+  const fastestOpt = routeResult.available_routes?.FASTEST_ROUTE;
+  const safestOpt = routeResult.available_routes?.SAFEST_ROUTE;
+  const balancedOpt = routeResult.available_routes?.BALANCED_ROUTE;
+
+  res.json({
+    ...routeResult,
+    routes: {
+      fastest: fastestOpt || { is_viable: false },
+      safest: safestOpt || { is_viable: false },
+      balanced: balancedOpt || { is_viable: false }
+    }
+  });
+});
+
+// 6. POST /api/cities/:cityId/emergency-timeline — Trip-Specific Emergency Timeline
+app.post(['/api/cities/:cityId/emergency-timeline', '/cities/:cityId/emergency-timeline'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const body = req.body || {};
+  let targetRoute: RouteOptionResult;
+
+  if (body.route) {
+    targetRoute = body.route;
+  } else {
+    // Compute on the fly if raw origin provided
+    let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+    if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+    if (!snapshot?.nodes || !snapshot?.edges) {
+      res.status(503).json({ error: 'ROUTE_UNAVAILABLE', events: [] });
+      return;
+    }
+
+    const origin: OriginInput = {
+      type: 'COORDINATE_PAIR',
+      lat: Number(body.origin?.lat ?? body.lat ?? MUNICIPAL_BOUNDARIES[cityId]?.center_lat ?? 17.385),
+      lon: Number(body.origin?.lon ?? body.lon ?? MUNICIPAL_BOUNDARIES[cityId]?.center_lon ?? 78.486)
+    };
+
+    const dest: DestinationInput = {
+      type: 'NEAREST_SUITABLE_FACILITY',
+      facility_id: body.facility_id
+    };
+
+    const computed = LocationEmergencyRoutingEngine.computeRoutes(
+      cityId, origin, dest, (body.emergency_type || 'AMBULANCE').toUpperCase(),
+      snapshot.nodes as Record<string, GraphNode>, snapshot.edges as GraphEdge[]
+    );
+    targetRoute = computed.fastest;
+  }
+
+  const timelineEvents = LocationEmergencyRoutingEngine.generateEmergencyTimeline(targetRoute);
+  res.json({
+    city_id: cityId,
+    route_id: targetRoute.route_id,
+    is_viable: targetRoute.is_viable,
+    event_count: timelineEvents.length,
+    events: timelineEvents
+  });
+});
+
+// 7. GET /api/cities/:cityId/emergency-facilities — Authoritative City Emergency Facilities
+app.get(['/api/cities/:cityId/emergency-facilities', '/cities/:cityId/emergency-facilities'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const facilities = LocationEmergencyRoutingEngine.getFacilitiesForCity(cityId);
+  if (facilities.length === 0) {
+    res.status(404).json({
+      city_id: cityId,
+      facility_count: 0,
+      facilities: [],
+      status: 'FACILITY_DATA_UNAVAILABLE',
+      message: `No verified emergency facilities cataloged for city '${cityId}'.`
+    });
+    return;
+  }
+
+  res.json({
+    city_id: cityId,
+    facility_count: facilities.length,
+    facilities
+  });
+});
+
+// 8. GET /api/cities/:cityId/emergency-facilities/nearby — Nearby Facilities Query
+app.get(['/api/cities/:cityId/emergency-facilities/nearby', '/cities/:cityId/emergency-facilities/nearby'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const lat = Number(req.query['lat']);
+  const lon = Number(req.query['lon']);
+  const radiusKm = Number(req.query['radius_km'] || 25);
+  const emergencyType = String(req.query['emergency_type'] || '').toUpperCase();
+
+  const allFacs = LocationEmergencyRoutingEngine.getFacilitiesForCity(cityId);
+  if (allFacs.length === 0) {
+    res.status(404).json({
+      city_id: cityId,
+      facility_count: 0,
+      candidates: [],
+      status: 'FACILITY_DATA_UNAVAILABLE'
+    });
+    return;
+  }
+
+  let filtered = allFacs;
+  if (emergencyType === 'AMBULANCE' || emergencyType === 'HOSPITAL_TRANSFER') {
+    filtered = allFacs.filter(f => f.facility_type === 'HOSPITAL');
+  } else if (emergencyType === 'FIRE') {
+    filtered = allFacs.filter(f => f.facility_type === 'FIRE_STATION');
+  } else if (emergencyType === 'POLICE') {
+    filtered = allFacs.filter(f => f.facility_type === 'POLICE_STATION');
+  } else if (emergencyType === 'DISASTER_RESPONSE') {
+    filtered = allFacs.filter(f => f.facility_type === 'SHELTER' || f.facility_type === 'EMERGENCY_OPERATIONS_CENTER' || f.facility_type === 'HOSPITAL');
+  }
+
+  const withDist = (filtered.length > 0 ? filtered : allFacs).map(f => {
+    let dKm = 0;
+    if (!isNaN(lat) && !isNaN(lon)) {
+      dKm = Math.hypot(
+        (f.lat - lat) * 111,
+        (f.lon - lon) * 111 * Math.cos((lat * Math.PI) / 180)
+      );
+    }
+    return {
+      ...f,
+      distance_km: Number(dKm.toFixed(2)),
+      estimated_travel_minutes: Number((dKm / (50 / 60)).toFixed(1))
+    };
+  });
+
+  const withinRadius = isNaN(lat) || isNaN(lon)
+    ? withDist
+    : withDist.filter(f => f.distance_km <= radiusKm).sort((a, b) => a.distance_km - b.distance_km);
+
+  res.json({
+    city_id: cityId,
+    query_origin: { lat, lon },
+    search_radius_km: radiusKm,
+    facility_count: withinRadius.length,
+    candidates: withinRadius
   });
 });
 

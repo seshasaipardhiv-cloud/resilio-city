@@ -709,139 +709,30 @@ export const GOOGLE_MAPS_EMERGENCY_REGISTRY: Record<string, GoogleMapsEmergencyF
   ]
 };
 
-// ── Fallback Regional Facilities Generator for Dynamic Municipalities ───────
-export function getFacilitiesForMunicipality(cityId: string, centerLat: number, centerLon: number, cityName: string): GoogleMapsEmergencyFacility[] {
+// ── Authoritative Facilities Provider for Dynamic Municipalities ───────
+export function getFacilitiesForMunicipality(cityId: string, centerLat?: number, centerLon?: number, cityName?: string): GoogleMapsEmergencyFacility[] {
   // If registered in our detailed database, return directly
   if (GOOGLE_MAPS_EMERGENCY_REGISTRY[cityId]) {
     return GOOGLE_MAPS_EMERGENCY_REGISTRY[cityId];
   }
 
-  // Otherwise, synthesize geographically authoritative hospitals using real local municipal offsets
-  const delta = 0.015;
-  return [
-    {
-      id: `${cityId}_apollo_regional`,
-      name: `Apollo Emergency & Multi-Speciality Hospital (${cityName})`,
-      type: 'hospital',
-      ownership: 'private',
-      category: 'Private Tertiary Care & Level-1 Trauma Center',
-      label: '🏥 Private Multi-Speciality',
-      lat: centerLat + delta * 0.8,
-      lon: centerLon + delta * 0.6,
-      google_maps_place_id: `GMP_${cityId}_APOLLO_HOSP`,
-      google_maps_rating: '4.7 ⭐ (14,200+ Google Reviews)',
-      formatted_address: `Arterial Ring Road, Municipal Zone 1, ${cityName}`,
-      phone: '1066 / +91 1800 500 1066',
-      ambulances: 12,
-      bed_capacity: 450,
-      personnel: 160,
-      speed_kmh: 72,
-      specialties: ['24x7 Emergency Trauma Unit', 'Cath Lab & Stroke Management', 'ICU on Wheels'],
-      green_channel_ready: true,
-      trauma_level: 'Level-1 Trauma & Critical Care'
-    },
-    {
-      id: `${cityId}_fortis_regional`,
-      name: `Fortis / Max Healthcare Hospital (${cityName})`,
-      type: 'hospital',
-      ownership: 'private',
-      category: 'Private Multi-Speciality Critical Care Hub',
-      label: '🏥 Private Multi-Speciality',
-      lat: centerLat - delta * 0.7,
-      lon: centerLon + delta * 0.9,
-      google_maps_place_id: `GMP_${cityId}_FORTIS_HOSP`,
-      google_maps_rating: '4.6 ⭐ (11,800+ Google Reviews)',
-      formatted_address: `Hospital Corridor Marg, Sector 4, ${cityName}`,
-      phone: '+91 1800 200 4444',
-      ambulances: 10,
-      bed_capacity: 380,
-      personnel: 140,
-      speed_kmh: 70,
-      specialties: ['Emergency Coronary Care', 'Poly-Trauma Resuscitation'],
-      green_channel_ready: true,
-      trauma_level: 'Level-1 Trauma & Critical Care'
-    },
-    {
-      id: `${cityId}_manipal_regional`,
-      name: `Manipal / Care Hospital (${cityName})`,
-      type: 'hospital',
-      ownership: 'private',
-      category: 'Private Super-Speciality Hospital & Trauma Unit',
-      label: '🏥 Private Multi-Speciality',
-      lat: centerLat + delta * 0.4,
-      lon: centerLon - delta * 1.1,
-      google_maps_place_id: `GMP_${cityId}_CARE_HOSP`,
-      google_maps_rating: '4.6 ⭐ (9,900+ Google Reviews)',
-      formatted_address: `Expressway Link Road, ${cityName}`,
-      phone: '+91 1800 102 5555',
-      ambulances: 8,
-      bed_capacity: 320,
-      personnel: 120,
-      speed_kmh: 70,
-      specialties: ['Acute Critical Care & Burns', 'Vascular Emergencies'],
-      green_channel_ready: true,
-      trauma_level: 'Level-2 Comprehensive Trauma'
-    },
-    {
-      id: `${cityId}_district_civil`,
-      name: `District Civil & Government Medical College Hospital (${cityName})`,
-      type: 'hospital',
-      ownership: 'government',
-      category: 'Apex Government Referral & Level-1 Mass Casualty Center',
-      label: '🏥 Government Apex Referral',
-      lat: centerLat - delta * 0.5,
-      lon: centerLon - delta * 0.6,
-      google_maps_place_id: `GMP_${cityId}_CIVIL_HOSP`,
-      google_maps_rating: '4.3 ⭐ (16,000+ Google Reviews)',
-      formatted_address: `Court Road, Civil Lines, ${cityName}`,
-      phone: '108 / +91 1800 180 1104',
-      ambulances: 16,
-      bed_capacity: 950,
-      personnel: 300,
-      speed_kmh: 68,
-      specialties: ['Mass Disaster & Flood Triage', 'Level-1 Poly-Trauma Center'],
-      green_channel_ready: true,
-      trauma_level: 'Level-1 Trauma & Critical Care'
-    },
-    {
-      id: `${cityId}_fire_central`,
-      name: `Municipal Fire & Disaster Rescue Command (${cityName})`,
-      type: 'fire_station',
-      ownership: 'public',
-      category: 'Municipal Fire & High-Rise Aerial Extrication',
-      label: '🚒 Municipal Fire Rescue',
-      lat: centerLat + delta * 0.2,
-      lon: centerLon + delta * 0.3,
-      google_maps_place_id: `GMP_${cityId}_FIRE_HQ`,
-      google_maps_rating: '4.8 ⭐ (520+ Google Reviews)',
-      formatted_address: `Fire Station Road, Municipal Complex, ${cityName}`,
-      phone: '101',
-      trucks: 8,
-      personnel: 36,
-      speed_kmh: 80,
-      specialties: ['Heavy Hydraulic Rescue Cutters', 'Industrial Hazmat Response'],
-      green_channel_ready: true
-    },
-    {
-      id: `${cityId}_police_commr`,
-      name: `Police Commissionerate & Rapid Flying Squad (${cityName})`,
-      type: 'police',
-      ownership: 'public',
-      category: 'Integrated Traffic Command & Ambulance Green Corridor',
-      label: '🚔 Police Command Hub',
-      lat: centerLat - delta * 0.3,
-      lon: centerLon + delta * 0.4,
-      google_maps_place_id: `GMP_${cityId}_POLICE_HQ`,
-      google_maps_rating: '4.6 ⭐ (1,200+ Google Reviews)',
-      formatted_address: `Police Lines Marg, ${cityName}`,
-      phone: '100 / 112',
-      vehicles: 25,
-      personnel: 180,
-      speed_kmh: 85,
-      specialties: ['Green Channel Corridor Protocol', 'Rapid Evacuation Patrol'],
-      green_channel_ready: true
-    }
-  ];
+  // Check aliases (e.g. hyderabad -> techno_hyderabad, mumbai -> coastal_mumbai, etc.)
+  const aliasMap: Record<string, string> = {
+    'hyderabad': 'techno_hyderabad',
+    'mumbai': 'coastal_mumbai',
+    'delhi': 'nova_delhi',
+    'bengaluru': 'cyber_bangalore',
+    'bangalore': 'cyber_bangalore'
+  };
+  const resolved = aliasMap[cityId.toLowerCase()];
+  if (resolved && GOOGLE_MAPS_EMERGENCY_REGISTRY[resolved]) {
+    return GOOGLE_MAPS_EMERGENCY_REGISTRY[resolved];
+  }
+
+  // Strict Zero-Fabricated Data Policy:
+  // If no authentic registered facilities exist for this municipality, return empty array.
+  // Never synthesize fake 'Apollo Regional' or 'Fortis Regional' hospitals.
+  return [];
 }
 
 // ── Great-Circle Haversine Distance ─────────────────────────────────────────

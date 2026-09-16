@@ -528,7 +528,7 @@
     "implemented_method": "Stage R2/R2.1: hazard_empirical_calibrator_engine.ts implements runtime Platt Scaling (logistic sigmoid calibration) over authentic Indian disaster events (road_damage_real_event_catalog.ts). Isotonic regression and Beta-Binomial models are maintained for training/testing benchmarks only (method_usage_registry). When holdout size N < 10 or single-class labels occur, metric_interpretability_audit flags single-class holdout warnings, CI instability (CI_UNSTABLE), and AUROC/ECE non-generalizability.",
     "implementation_status": "IMPLEMENTED",
     "data_status": "OBSERVED",
-    "calibration_status": "CALIBRATED",
+    "calibration_status": "EMPIRICALLY_FITTED",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "DATA_DERIVED",
     "provenance_status": "HISTORICAL_RECORDS",
@@ -1248,13 +1248,13 @@
     "implemented_method": "ExplanationEvidenceEngine with CausalLanguageGate and 7-Section Card Output",
     "implementation_status": "IMPLEMENTED",
     "data_status": "MODELLED",
-    "calibration_status": "EMPIRICALLY_CALIBRATED",
+    "calibration_status": "NOT_APPLICABLE",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "EXPLICIT_INTERVAL",
     "provenance_status": "INPUT_TRACEABLE",
     "evidence_level": "TRACEABLE_INPUTS",
     "scientific_risk": "LOW",
-    "reason": "Zero generic LLM text. Narrative strictly grounded in numeric model inputs.",
+    "reason": "Reclassified in Stage R4 Audit: deterministic causal template inference based on physical inputs, not empirical curve fitting.",
     "recommended_action": "Preserve input unit and contribution percentages in UI cards.",
     "data_evidence_status": "MODELLED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
@@ -1279,7 +1279,7 @@
     "implemented_method": "RecommendedBudgetPlanEngine with authentic 8 treatment classes and official rates",
     "implementation_status": "IMPLEMENTED",
     "data_status": "MODELLED",
-    "calibration_status": "ENGINEERING_SCHEDULE_OF_RATES",
+    "calibration_status": "ENGINEERING_HEURISTIC",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "EXPLICIT_INTERVAL",
     "provenance_status": "OFFICIAL_TENDER_RATES",
@@ -1340,7 +1340,7 @@
     "implemented_method": "MODELLED_POST_REPAIR semantic tagging and NOT_AVAILABLE effect guards",
     "implementation_status": "IMPLEMENTED",
     "data_status": "MODELLED",
-    "calibration_status": "ENGINEERING_ASSUMPTION",
+    "calibration_status": "ENGINEERING_HEURISTIC",
     "validation_status": "SOFTWARE_VERIFIED",
     "uncertainty_status": "ESTIMATED",
     "provenance_status": "SIMULATED",
@@ -1349,6 +1349,103 @@
     "reason": "Never present simulated future repairs as observed reality.",
     "recommended_action": "Maintain MODELLED_POST_REPAIR visual indicator.",
     "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R4_001_EVIDENCE_PROVENANCE",
+    "feature": "Road Damage Evidence Lineage & Provenance Tracking",
+    "subsystem": "Evidence & Observability",
+    "claim_type": "EVIDENCE_LINEAGE",
+    "claim_text": "Evidence records maintain strict 23-field lineage including 5-state timestamp semantics (OBSERVED, EVENT_RECORDED, MODELLED, SCENARIO, UNKNOWN), 6-state objective coverage status, and causal validation tags, eliminating fabricated evidence.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/road_evidence_observability_engine.ts:1-250"
+    ],
+    "data_locations": [
+      "backend-ts/road_observation_provenance.ts"
+    ],
+    "source_references": [
+      "Resilio Stage R4 Specification",
+      "OpenStreetMap India Highway Baseline",
+      "Production Verified Road Damage Catalog"
+    ],
+    "claimed_method": "Cryptographic & Deterministic Field Provenance Lineage",
+    "implemented_method": "RoadEvidenceObservabilityEngine.buildLineageRecord",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OBSERVED",
+    "calibration_status": "NOT_APPLICABLE",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "EXPLICIT_INTERVAL",
+    "provenance_status": "OFFICIAL_SOURCE",
+    "evidence_level": "LINEAGE_VERIFIED",
+    "scientific_risk": "LOW",
+    "reason": "Eliminated synthetic timestamps and fabricated inspections; explicit coverage states differentiate observed vs scenario data.",
+    "recommended_action": "Surface full 23-field lineage record in Observability and Evidence UI tabs.",
+    "data_evidence_status": "OBSERVED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R4_002_LOCATION_EMERGENCY_ROUTING",
+    "feature": "Location-Specific Multi-Modal Emergency Routing",
+    "subsystem": "Emergency Routing & Facilities",
+    "claim_type": "EMERGENCY_ROUTING",
+    "claim_text": "Emergency routes compute true graph edge distances and travel times for arbitrary user-specified origins snapped to the municipal road graph; strictly prohibits straight-line/Haversine or heuristic multipliers, enforces municipal isolation, and handles unmapped cities with explicit FACILITY_DATA_UNAVAILABLE.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/location_emergency_routing_engine.ts:1-420"
+    ],
+    "data_locations": [
+      "backend-ts/municipal_boundaries.ts"
+    ],
+    "source_references": [
+      "OpenStreetMap Municipal Road Network",
+      "National Disaster Management Authority (NDMA) Hospital & Fire Service Registry"
+    ],
+    "claimed_method": "Exact Graph Dijkstra Emergency Accessibility Routing",
+    "implemented_method": "LocationEmergencyRoutingEngine.computeEmergencyRoute",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OFFICIAL_SOURCE",
+    "calibration_status": "ENGINEERING_HEURISTIC",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "BOUNDED",
+    "provenance_status": "OFFICIAL_SOURCE",
+    "evidence_level": "GRAPH_GROUNDED",
+    "scientific_risk": "LOW",
+    "reason": "Purged legacy Hyderabad-only coordinate bias and synthetic Apollo/Fortis facility synthesis. All distances sum graph edge lengths.",
+    "recommended_action": "Support origin map click, address search, and road selection across all cities.",
+    "data_evidence_status": "OFFICIAL_SOURCE",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R4_003_ROAD_TIMELINE",
+    "feature": "Chronological 7-Stage Per-Road Evolution Timeline",
+    "subsystem": "Timeline & Temporal Integrity",
+    "claim_type": "ROAD_TIMELINE",
+    "claim_text": "Per-road timelines order physical progression across 7 discrete stages (BEFORE_EVENT -> HAZARD_ONSET -> HAZARD_PEAK -> ROAD_IMPACT -> EMERGENCY_ACCESS_EFFECT -> REPAIR_RECOMMENDATION -> POST_REPAIR) with explicit TEMPORAL_ORDER_VERIFIED and MODELLED_POST_REPAIR labels.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/road_evidence_observability_engine.ts:250-420"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "Resilio Stage R4 Temporal Integrity Specification"
+    ],
+    "claimed_method": "Discrete Causal Event Sequence Ordering",
+    "implemented_method": "RoadEvidenceObservabilityEngine.generateRoadTimeline",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "OBSERVED",
+    "calibration_status": "NOT_APPLICABLE",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "DETERMINISTIC_SEQUENCE",
+    "provenance_status": "OFFICIAL_SOURCE",
+    "evidence_level": "CAUSAL_SEQUENCE",
+    "scientific_risk": "LOW",
+    "reason": "Guarantees strictly non-decreasing timestamps and prevents causal anomalies between pre-event observation and post-repair projections.",
+    "recommended_action": "Display 7-stage progression with verified temporal order tags in road timeline panel.",
+    "data_evidence_status": "OBSERVED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
     "user_claim_status": "SUPPORTED"
   }

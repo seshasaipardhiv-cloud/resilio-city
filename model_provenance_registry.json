@@ -567,5 +567,72 @@
     "missing_links": [
       "Local contractor procurement delays"
     ]
+  },
+  {
+    "output_id": "OUT_R4_OBSERVABILITY_LINEAGE",
+    "output_name": "Road Evidence Lineage & Observability Record",
+    "hazard_or_domain": "Evidence & Observability / Structural Inspection",
+    "ui_component": "ObservabilityPanel.tsx, RoadEvidenceTimelinePanel.tsx",
+    "api_endpoint": "/api/cities/:cityId/roads/:roadId/evidence, /api/cities/:cityId/observability",
+    "model_function": "RoadEvidenceObservabilityEngine.buildLineageRecord",
+    "input_parameters": [
+      "city_id",
+      "road_id",
+      "verified_observations_catalog",
+      "hazard_simulation_state"
+    ],
+    "dataset_name": "Production Verified Road Damage Catalog & Sensor Lineage",
+    "source_provider": "Municipal Field Surveys, Telemetry, and Satellite Remote Sensing",
+    "source_hash_or_version": "R4.0.0-PROD",
+    "provenance_chain": "UI -> /api/cities/:cityId/roads/:roadId/evidence -> RoadEvidenceObservabilityEngine -> 23-field Lineage Record",
+    "provenance_status": "LINEAGE_VERIFIED",
+    "missing_links": [
+      "Continuous sensor telemetry unavailable for secondary/tertiary roads with NO_OBSERVATIONS"
+    ]
+  },
+  {
+    "output_id": "OUT_R4_EMERGENCY_ROUTING",
+    "output_name": "Location-Specific Multi-Modal Emergency Routing",
+    "hazard_or_domain": "Emergency Services / Transportation Network",
+    "ui_component": "EmergencyRoutingPanel.tsx, MapView.tsx",
+    "api_endpoint": "/api/cities/:cityId/emergency-routing",
+    "model_function": "LocationEmergencyRoutingEngine.computeEmergencyRoute",
+    "input_parameters": [
+      "city_id",
+      "origin (lat, lon, road_id, address)",
+      "origin_type (MAP_CLICK, SEARCHED_ADDRESS, ROAD_SELECTION, COORDINATE_PAIR)",
+      "destination_facility_id",
+      "service_type (HOSPITAL, FIRE_STATION, POLICE_HEADQUARTERS, EMERGENCY_SHELTER)"
+    ],
+    "dataset_name": "OpenStreetMap Municipal Road Graph & Authoritative Facilities Catalog",
+    "source_provider": "National Disaster Management Authority (NDMA) & Municipal Health Authorities",
+    "source_hash_or_version": "R4.0.0-PROD",
+    "provenance_chain": "MapView / Origin Selector -> /api/cities/:cityId/emergency-routing -> LocationEmergencyRoutingEngine.computeEmergencyRoute -> Dijkstra Shortest Path on Active Municipal Graph",
+    "provenance_status": "GRAPH_GROUNDED",
+    "missing_links": [
+      "Live real-time congestion feeds not integrated; road speeds marked MODELLING_ASSUMPTION with traffic_status=NOT_AVAILABLE"
+    ]
+  },
+  {
+    "output_id": "OUT_R4_ROAD_TIMELINE",
+    "output_name": "Per-Road 7-Stage Chronological Evolution Timeline",
+    "hazard_or_domain": "Timeline & Temporal Integrity",
+    "ui_component": "RoadEvidenceTimelinePanel.tsx",
+    "api_endpoint": "/api/cities/:cityId/roads/:roadId/timeline",
+    "model_function": "RoadEvidenceObservabilityEngine.generateRoadTimeline",
+    "input_parameters": [
+      "city_id",
+      "road_id",
+      "scenario_hazard_state",
+      "lineage_records"
+    ],
+    "dataset_name": "Per-Road Temporal Sequence Generator",
+    "source_provider": "Simulation Engine & Verified Observations Lineage",
+    "source_hash_or_version": "R4.0.0-PROD",
+    "provenance_chain": "RoadModal / Timeline Panel -> /api/cities/:cityId/roads/:roadId/timeline -> RoadEvidenceObservabilityEngine.generateRoadTimeline",
+    "provenance_status": "TEMPORALLY_VERIFIED",
+    "missing_links": [
+      "Post-repair conditions are simulated projections strictly marked MODELLED_POST_REPAIR"
+    ]
   }
 ]

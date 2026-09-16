@@ -14,6 +14,8 @@ import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { TimelinePanel, type TimelineEventItem } from '../components/TimelinePanel';
 import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
 import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
+import { ObservabilityPanel } from '../components/ObservabilityPanel';
+import { RoadEvidenceTimelinePanel } from '../components/RoadEvidenceTimelinePanel';
 import { API } from '../utils/api';
 
 interface Props {
@@ -217,7 +219,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [selectedExplanationRoadId, setSelectedExplanationRoadId] = useState<string | null>(null);
   const [selectedExplanationRoadName, setSelectedExplanationRoadName] = useState<string | null>(null);
 
-  // Stage 8G, Stage 9 & Stage R3 Automated Test Hooks
+  // Stage R4: Observability, Evidence Timeline & Location Emergency Routing State
+  const [showObservabilityPanel, setShowObservabilityPanel] = useState<boolean>(false);
+  const [showRoadTimelinePanel, setShowRoadTimelinePanel] = useState<boolean>(false);
+  const [emergencyRoutingOrigin, setEmergencyRoutingOrigin] = useState<{ lat: number; lon: number } | null>(null);
+
+  // Stage 8G, Stage 9, Stage R3 & Stage R4 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
     (window as any).__resilioSetShowPotholeLayer = setShowPotholeLayer;
@@ -227,7 +234,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetShowTimelinePanel = setShowTimelinePanel;
     (window as any).__resilioSetShowRecommendedBudget = setShowRecommendedBudget;
     (window as any).__resilioSetShowExplainabilityPanel = setShowExplainabilityPanel;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel]);
+    (window as any).__resilioSetShowObservabilityPanel = setShowObservabilityPanel;
+    (window as any).__resilioSetShowRoadTimelinePanel = setShowRoadTimelinePanel;
+    (window as any).__resilioSetEmergencyRoutingOrigin = setEmergencyRoutingOrigin;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin]);
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
   useEffect(() => {
@@ -3286,8 +3296,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         </button>
 
         <button
-          id="btn-emergency-routing"
+          id="r4-emergency-btn"
           data-testid="btn-emergency-routing-panel"
+          data-btn-emergency="true"
           onClick={() => setShowEmergencyRouting(s => !s)}
           style={{
             background: showEmergencyRouting
@@ -3372,6 +3383,66 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Recommended Budget
+        </button>
+
+        {/* ── STAGE R4: EVIDENCE OBSERVABILITY HUD BUTTON ── */}
+        <button
+          id="r4-observability-btn"
+          data-testid="r4-observability-btn"
+          onClick={() => setShowObservabilityPanel(s => !s)}
+          style={{
+            background: showObservabilityPanel
+              ? 'linear-gradient(135deg, rgba(56,189,248,0.3) 0%, rgba(129,140,248,0.3) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showObservabilityPanel
+              ? '1px solid rgba(56,189,248,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showObservabilityPanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            boxShadow: showObservabilityPanel ? '0 0 18px rgba(56,189,248,0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showObservabilityPanel ? 'drop-shadow(0 0 6px rgba(56,189,248,0.8))' : 'none' }}>📡</span> Observability
+        </button>
+
+        {/* ── STAGE R4: ROAD 7-STAGE TIMELINE HUD BUTTON ── */}
+        <button
+          id="r4-road-timeline-btn"
+          data-testid="r4-road-timeline-btn"
+          onClick={() => setShowRoadTimelinePanel(s => !s)}
+          style={{
+            background: showRoadTimelinePanel
+              ? 'linear-gradient(135deg, rgba(139,92,246,0.3) 0%, rgba(6,182,212,0.3) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showRoadTimelinePanel
+              ? '1px solid rgba(139,92,246,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showRoadTimelinePanel ? '#a78bfa' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            boxShadow: showRoadTimelinePanel ? '0 0 18px rgba(139,92,246,0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showRoadTimelinePanel ? 'drop-shadow(0 0 6px rgba(139,92,246,0.8))' : 'none' }}>⏱️</span> Road Timeline
         </button>
 
         <button
@@ -4865,6 +4936,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             style={{ width: '100%', height: '100%' }}
             parameters={{ clearColor: [7/255, 12/255, 22/255, 1] } as any}
             getCursor={({ isDragging, isHovering }: any) => isDragging ? 'grabbing' : isHovering ? 'pointer' : 'grab'}
+            onClick={({ coordinate }: any) => {
+              if (coordinate && coordinate.length >= 2) {
+                setEmergencyRoutingOrigin({ lon: coordinate[0], lat: coordinate[1] });
+              }
+            }}
           />
 
           {/* ── STAGE 8A: 2D / 3D GEOMETRIC PERSPECTIVE TOGGLE ── */}
@@ -6886,16 +6962,20 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         />
       )}
 
-      {/* ── STAGE 9: EMERGENCY ROUTING FLOATING PANEL ── */}
+      {/* ── STAGE 9 & R4: EMERGENCY ROUTING FLOATING PANEL ── */}
       {showEmergencyRouting && (
         <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
           <EmergencyRoutingPanel
             cityId={cityId}
             backendUrl={API}
+            mapClickedCoordinate={emergencyRoutingOrigin}
             onClose={() => setShowEmergencyRouting(false)}
-            onRouteSelect={(route) => {
+            onRouteSelect={(route: any) => {
               setSelectedEmergencyRoute(route);
-              showToast(`🚨 ${route.routeType.replace(/_/g, ' ')} loaded: ${route.totalDistanceKm}km (${route.estimatedDurationMinutes}m)`, 'info');
+              const label = route.label || route.criteria || route.routeType || 'Emergency Route';
+              const dist = route.distance_km ?? route.totalDistanceKm ?? 0;
+              const dur = route.hazard_travel_time_minutes ?? route.estimatedDurationMinutes ?? 0;
+              showToast(`🚨 ${label}: ${typeof dist === 'number' ? dist.toFixed(2) : dist}km (${typeof dur === 'number' ? dur.toFixed(1) : dur}m)`, 'info');
             }}
           />
         </div>
@@ -6959,6 +7039,39 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             onClose={() => {
               setShowExplainabilityPanel(false);
               setSelectedExplanationRoadId(null);
+            }}
+          />
+        </div>
+      )}
+
+      {/* ── STAGE R4: OBSERVABILITY FLOATING PANEL ── */}
+      {showObservabilityPanel && (
+        <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
+          <ObservabilityPanel
+            cityId={cityId}
+            backendUrl={API}
+            selectedRoadId={selectedRoad?.properties?.id || selectedRoad?.properties?.road_id}
+            onClose={() => setShowObservabilityPanel(false)}
+            onSelectRoad={(rId) => {
+              const match = edges.find((e: any) => e.id === rId || e.name === rId);
+              if (match) setSelectedRoad({ properties: match });
+            }}
+          />
+        </div>
+      )}
+
+      {/* ── STAGE R4: ROAD 7-STAGE TIMELINE FLOATING PANEL ── */}
+      {showRoadTimelinePanel && (
+        <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
+          <RoadEvidenceTimelinePanel
+            cityId={cityId}
+            roadId={selectedRoad?.properties?.id || selectedRoad?.properties?.road_id || 'HYD_PVNR_01'}
+            roadName={selectedRoad?.properties?.name || selectedRoad?.properties?.road_name}
+            backendUrl={API}
+            onClose={() => setShowRoadTimelinePanel(false)}
+            onSelectRoad={(rId) => {
+              const match = edges.find((e: any) => e.id === rId || e.name === rId);
+              if (match) setSelectedRoad({ properties: match });
             }}
           />
         </div>
