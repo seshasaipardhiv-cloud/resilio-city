@@ -634,21 +634,53 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
 
               {/* Origin Snapping Feedback */}
               {routingResult?.origin_details && (
-                <div style={{ marginTop: 10, padding: 8, borderRadius: 8, background: 'rgba(0, 0, 0, 0.3)', fontSize: 10, display: 'flex', flexDirection: 'column', gap: 3 }}>
+                <div
+                  id="origin-snapping-feedback-card"
+                  data-testid="origin-snapping-feedback-card"
+                  style={{
+                    marginTop: 10,
+                    padding: 10,
+                    borderRadius: 8,
+                    background: 'rgba(0, 0, 0, 0.4)',
+                    border: '1px solid rgba(255, 255, 255, 0.08)',
+                    fontSize: 10,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 5
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255, 255, 255, 0.06)', paddingBottom: 4, marginBottom: 2 }}>
+                    <span style={{ color: '#c084fc', fontWeight: 800, letterSpacing: '0.04em' }}>SELECTED ORIGIN</span>
+                    <span style={{ color: '#38bdf8', fontWeight: 700, fontFamily: 'monospace' }}>
+                      MODE: {routingResult.origin_details.input_type}
+                    </span>
+                  </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#94a3b8' }}>Snapped Road:</span>
+                    <span style={{ color: '#94a3b8' }}>LATITUDE:</span>
+                    <span style={{ color: '#ffffff', fontFamily: 'monospace', fontWeight: 700 }}>
+                      {routingResult.origin_details.provided_lat != null ? routingResult.origin_details.provided_lat.toFixed(5) : 'Snapped from corridor'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#94a3b8' }}>LONGITUDE:</span>
+                    <span style={{ color: '#ffffff', fontFamily: 'monospace', fontWeight: 700 }}>
+                      {routingResult.origin_details.provided_lon != null ? routingResult.origin_details.provided_lon.toFixed(5) : 'Snapped from corridor'}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: '#94a3b8' }}>MATCHED ROAD:</span>
                     <span style={{ color: '#38bdf8', fontWeight: 700 }}>
                       {routingResult.origin_details.snapped_road_name} ({routingResult.origin_details.snapped_road_id})
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#94a3b8' }}>Snapping Distance:</span>
-                    <span style={{ color: '#e2e8f0' }}>&plusmn;{routingResult.origin_details.snapping_distance_meters.toFixed(1)}m</span>
+                    <span style={{ color: '#94a3b8' }}>SNAP DISTANCE:</span>
+                    <span style={{ color: '#e2e8f0', fontWeight: 700 }}>&plusmn;{routingResult.origin_details.snapping_distance_meters.toFixed(1)}m</span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#94a3b8' }}>Municipal Boundary Guard:</span>
+                    <span style={{ color: '#94a3b8' }}>DATA STATUS:</span>
                     <span style={{ color: routingResult.origin_details.within_city_boundary ? '#34d399' : '#f43f5e', fontWeight: 800 }}>
-                      {routingResult.origin_details.within_city_boundary ? '✓ ISOLATED WITHIN CITY' : '⚠️ OUTSIDE CITY BOUNDARY'}
+                      {routingResult.origin_details.within_city_boundary ? '✓ ISOLATED WITHIN CITY (STATIC SPEED)' : '⚠️ OUTSIDE CITY BOUNDARY'}
                     </span>
                   </div>
                 </div>

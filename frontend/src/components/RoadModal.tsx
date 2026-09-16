@@ -7,6 +7,7 @@ import { RoadEvidenceTimelinePanel } from './RoadEvidenceTimelinePanel';
 import { ObservabilityPanel } from './ObservabilityPanel';
 import { RoadRiskExplainabilityPanel } from './RoadRiskExplainabilityPanel';
 import { EmergencyRoutingPanel } from './EmergencyRoutingPanel';
+import { ScientificValidationPanel } from './ScientificValidationPanel';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -2110,96 +2111,17 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 />
               </div>
             ) : view === 'validation' ? (
-              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', padding: '24px 30px', gap: 16 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <div>
-                    <h3 style={{ fontSize: 16, fontWeight: 900, color: '#f8fafc', margin: 0 }}>
-                      🔬 CORRIDOR SCIENTIFIC VALIDATION &amp; EVIDENCE INTEGRITY
-                    </h3>
-                    <p style={{ fontSize: 11, color: '#94a3b8', margin: '4px 0 0 0' }}>
-                      Predicted vs Observed Distress • Physical Measurement Auditing • Pre/Post Disaster Causality
-                    </p>
-                  </div>
-                  <span style={{ fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 4, background: 'rgba(234, 179, 8, 0.15)', color: '#facc15', border: '1px solid rgba(234, 179, 8, 0.3)' }}>
-                    AUDIT STATUS: {roadValidation ? 'EVALUATED' : 'UNOBSERVED'}
-                  </span>
-                </div>
-
-                {validationLoading ? (
-                  <div style={{ padding: 40, textAlign: 'center', color: '#94a3b8' }}>
-                    Loading road validation metrics...
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    {/* Prediction vs Observation Card */}
-                    <div style={{ padding: 16, borderRadius: 10, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#38bdf8', marginBottom: 12 }}>
-                        1. PREDICTION VS OBSERVED GROUND TRUTH
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
-                        <div style={{ padding: 10, borderRadius: 6, background: 'rgba(0, 0, 0, 0.25)' }}>
-                          <div style={{ fontSize: 10, color: '#94a3b8' }}>OBSERVED CONDITION</div>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#4ade80', marginTop: 3 }}>
-                            {roadValidation?.observed_condition || 'UNOBSERVED'}
-                          </div>
-                        </div>
-                        <div style={{ padding: 10, borderRadius: 6, background: 'rgba(0, 0, 0, 0.25)' }}>
-                          <div style={{ fontSize: 10, color: '#94a3b8' }}>PREDICTED CONDITION</div>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#38bdf8', marginTop: 3 }}>
-                            {roadValidation?.predicted_condition || 'GOOD'}
-                          </div>
-                        </div>
-                        <div style={{ padding: 10, borderRadius: 6, background: 'rgba(0, 0, 0, 0.25)' }}>
-                          <div style={{ fontSize: 10, color: '#94a3b8' }}>POTHOLE COUNT (OBS/PRED)</div>
-                          <div style={{ fontSize: 14, fontWeight: 800, color: '#fbbf24', marginTop: 3 }}>
-                            {roadValidation?.observed_pothole_count ?? 0} / {roadValidation?.predicted_pothole_count ?? 0}
-                          </div>
-                        </div>
-                        <div style={{ padding: 10, borderRadius: 6, background: 'rgba(0, 0, 0, 0.25)' }}>
-                          <div style={{ fontSize: 10, color: '#94a3b8' }}>MEASUREMENT TYPE</div>
-                          <div style={{ fontSize: 12, fontWeight: 800, color: '#cbd5e1', marginTop: 3 }}>
-                            {roadValidation?.measurement_type || 'MODEL_PREDICTED'}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div style={{ marginTop: 10, fontSize: 10, color: '#94a3b8' }}>
-                        <strong>Depth Measurement Status:</strong> {roadValidation?.depth_status === 'DEPTH_MEASURED' ? `Measured (${roadValidation.depth_measured_mm} mm via physical caliper)` : 'DEPTH_NOT_MEASURED (Zero depth extrapolation from 2D images)'}
-                      </div>
-                    </div>
-
-                    {/* Temporal Disaster Impact Comparison */}
-                    <div style={{ padding: 16, borderRadius: 10, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b', marginBottom: 8 }}>
-                        2. BEFORE / AFTER DISASTER TEMPORAL COMPARISON
-                      </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 11 }}>
-                        <div style={{ padding: 10, background: 'rgba(0, 0, 0, 0.25)', borderRadius: 6 }}>
-                          <span style={{ color: '#94a3b8' }}>Temporal Phase:</span> <strong style={{ color: '#ffffff' }}>{roadValidation?.temporal_phase || 'BEFORE_EVENT'}</strong>
-                        </div>
-                        <div style={{ padding: 10, background: 'rgba(0, 0, 0, 0.25)', borderRadius: 6 }}>
-                          <span style={{ color: '#94a3b8' }}>Control Road Isolated:</span> <strong style={{ color: '#4ade80' }}>YES (Unflooded baseline)</strong>
-                        </div>
-                      </div>
-                      <div style={{ marginTop: 10, padding: 10, background: 'rgba(245, 158, 11, 0.08)', borderRadius: 6, border: '1px solid rgba(245, 158, 11, 0.2)', fontSize: 11, color: '#fef3c7' }}>
-                        <strong>Causal Attribution:</strong> {roadValidation?.causality_statement || 'Causal attribution not established; requires controlled temporal series.'}
-                      </div>
-                    </div>
-
-                    {/* Post-Repair & Intervention Semantics */}
-                    <div style={{ padding: 16, borderRadius: 10, background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: 12, fontWeight: 800, color: '#a855f7', marginBottom: 8 }}>
-                        3. INTERVENTION EFFECT SEMANTICS &amp; POST-REPAIR VERIFICATION
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
-                        <div><strong>Recommended Intervention:</strong> {roadValidation?.intervention_evaluation?.recommended_intervention_type || 'Dense Bituminous Resurfacing'}</div>
-                        <div><strong>Cost Basis:</strong> SCHEDULE_OF_RATES_ENGINEERING_ESTIMATE (₹{roadValidation?.intervention_evaluation?.estimated_cost_inr?.toLocaleString() || '450,000'})</div>
-                        <div><strong>Intervention Effect Status:</strong> <span style={{ color: roadValidation?.intervention_evaluation?.effect_status === 'OBSERVED' ? '#4ade80' : '#f59e0b', fontWeight: 800 }}>{roadValidation?.intervention_evaluation?.effect_status || 'NOT_AVAILABLE'}</span></div>
-                        <div style={{ color: '#cbd5e1' }}><strong>Expected Effect:</strong> {roadValidation?.intervention_evaluation?.expected_effect_display || 'NOT_AVAILABLE'}</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+              <div style={{ width: '100%', display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
+                <ScientificValidationPanel
+                  isEmbedded={true}
+                  cityId={cityId}
+                  cityName={p.city_name || cityId}
+                  roadId={p.id || p.osm_id || p.corridor_id}
+                  roadName={p.road_name || p.name || 'Unnamed Road'}
+                  corridorId={p.corridor_id}
+                  roadProperties={p}
+                  backendUrl={API}
+                />
               </div>
             ) : view !== 'emergency' && view !== 'aerial' ? (
               <div style={{ width: '100%', display: 'flex', justifyContent: 'center', padding: '20px 0' }}>
