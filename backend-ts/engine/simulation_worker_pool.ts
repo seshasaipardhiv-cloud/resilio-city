@@ -10,6 +10,7 @@ import { EarthquakeModel } from './models/earthquake_model.js';
 import { FloodModel } from './models/flood_model.js';
 import { CycloneModel } from './models/cyclone_model.js';
 import { WildfireModel } from './models/wildfire_model.js';
+import { HeatwaveModel } from './models/heatwave_model.js';
 import { UniversalWildfireRoadNetworkEngine, WildfireRoadImpactResult } from './models/universal_wildfire_road_network_engine.js';
 import { UniversalHeatwaveRoadNetworkEngine, HeatwaveRoadNetworkResult } from './models/universal_heatwave_road_network_engine.js';
 import { UniversalLandslideModel } from './models/universal_landslide_model.js';
@@ -563,28 +564,106 @@ export class SimulationWorkerPool {
           stats.affectedLengthMeters += (edge.length_meters || 100);
         }
       }
-      // 6. Heatwave / Other Hazards
-      else {
-        const vulnerabilityScore = normIntensity * 0.75;
-        if (vulnerabilityScore >= 0.48 + (1.0 - normIntensity) * 0.3) {
+      // 6. Heatwave — UTCI (Bröde et al. 2012) + Material Thermal Degradation (Ulmgren 2019, ACI 305R-10)
+      // Physics: temperature, humidity, wind speed, and road surface material ALL affect the result.
+      else if (hazardKey.includes('heatwave') || hazardKey.includes('heat')) {
+        // Derive scenario air temperature and RH from normIntensity if telemetry is a default
+        const heatTempC = telemetry.temperature_celsius > 33
+          ? telemetry.temperature_celsius
+          : 33.0 + normIntensity * 15.0;   // 33°C (low) → 48°C (extreme)
+        const heatRh = telemetry.humidity_percent < 70
+          ? telemetry.humidity_percent
+          : 70.0 - normIntensity * 40.0;   // 70% (low) → 30% (extreme)
+        const heatWind = Math.max(0.5, telemetry.wind_speed_kmh / 3.6);
+        // MRT: surface absorbs radiation based on albedo — dark asphalt ~1.30× air temp (Oke 1987 proxy)
+        const mrtFactor = (edge.surface === 'asphalt' || !edge.surface) ? 1.30
+          : edge.surface === 'concrete' ? 1.15 : 1.05;
+        const mrt = heatTempC * mrtFactor + 5.0;
+        // UTCI (Bröde et al. 2012, simplified polynomial)
+        const D_Tmrt = mrt - heatTempC;
+        const Pa = (heatRh / 100) * Math.exp(17.625 * heatTempC / (243.04 + heatTempC)) * 6.105;
+        const va_c = Math.max(0.5, heatWind);
+        const utci = heatTempC
+          + 0.607562052 * D_Tmrt
+          - 0.0227712343 * D_Tmrt * D_Tmrt
+          + 8.06796855e-4 * heatTempC * D_Tmrt * D_Tmrt
+          - 1.54243618e-4 * D_Tmrt * D_Tmrt * D_Tmrt
+          - 0.287361623 * va_c
+          - 1.41491899e-2 * D_Tmrt * va_c
+          + 0.144945594 * Pa
+          - 0.0105588800 * heatTempC * Pa
+          + 1.98801563e-3 * D_Tmrt * Pa;
+        // Material Thermal Degradation thresholds (Ulmgren 2019 for asphalt; ACI 305R-10 for concrete)
+        const materialThresholds: Record<string, { softening: number; critical: number }> = {
+          asphalt:  { softening: 55, critical: 70 },
+          concrete: { softening: 65, critical: 80 },
+          unpaved:  { softening: 75, critical: 90 }
+        };
+        const matKey = (edge.surface === 'concrete' || edge.surface === 'unpaved') ? edge.surface : 'asphalt';
+        const mat = materialThresholds[matKey]!;
+        const surfaceTempC = mrt; // MRT approximates surface temperature (conservative solar loading)
+        let materialSeverity = 0;
+        if (surfaceTempC >= mat.critical) materialSeverity = 1.0;
+        else if (surfaceTempC > mat.softening) materialSeverity = (surfaceTempC - mat.softening) / (mat.critical - mat.softening);
+        // UTCI stress: extreme (>38°C) → very strong (32-38°C) → moderate (<32°C)
+        const utciSeverity = Math.max(0, (utci - 32.0) / 15.0); // 0 at 32°C, 1.0 at 47°C
+        const severity = Math.min(1.0, Math.max(materialSeverity, utciSeverity));
+        // Physical connectivity: result changes ONLY when temperature/humidity/surface change
+        if (materialSeverity > 0.30 || utci >= 38.0) {
           hazardTriggered = true;
-          damageState = 'obstructed';
-          structuralState = 'OBSTRUCTED';
-          navigability = 'CAUTION_NAVIGABLE';
-          damageType = 'thermal_rutting';
-          currentSpeed = 15;
-          const rciDrop = Math.round((edge.rci || 85) * (0.35 + 0.4 * normIntensity));
-          newRci = Math.max(5, (edge.rci || 85) - rciDrop);
-          newFailProb = Math.min(0.99, Number((0.45 + normIntensity * 0.54).toFixed(2)));
+          if (materialSeverity >= 0.60 || utci >= 44.0) {
+            damageState = 'subsided';
+            damageType = 'asphalt_thermal_rutting';
+            structuralState = 'DEGRADED';
+            navigability = 'CAUTION_NAVIGABLE';
+            capacityMultVal = 0.70;
+            speedMultVal = 0.75;
+            currentSpeed = Math.max(10, Math.round((edge.speed_limit_kmh || 50) * 0.75));
+          } else {
+            damageState = 'obstructed';
+            damageType = 'thermal_softening_advisory';
+            structuralState = 'DEGRADED';
+            navigability = 'CAUTION_NAVIGABLE';
+            capacityMultVal = 0.85;
+            speedMultVal = 0.90;
+            currentSpeed = Math.max(15, Math.round((edge.speed_limit_kmh || 50) * 0.90));
+          }
+          const rciDrop = Math.round((edge.rci || 85) * severity * 0.40);
+          newRci = Math.max(10, (edge.rci || 85) - rciDrop);
+          newFailProb = Math.min(0.85, Number((0.10 + severity * 0.60).toFixed(3)));
+          hazardSpecificMetrics = {
+            utci_c: Number(utci.toFixed(1)),
+            surface_temp_c: Number(surfaceTempC.toFixed(1)),
+            air_temp_c: Number(heatTempC.toFixed(1)),
+            relative_humidity_pct: Number(heatRh.toFixed(1)),
+            wind_speed_ms: Number(va_c.toFixed(2)),
+            material_severity: Number(materialSeverity.toFixed(3)),
+            utci_severity: Number(utciSeverity.toFixed(3)),
+            combined_severity: Number(severity.toFixed(3)),
+            surface_material: matKey,
+            softening_threshold_c: mat.softening,
+            critical_threshold_c: mat.critical,
+            model: 'UTCI (Bröde et al. 2012) + Material Thermal Degradation (Ulmgren 2019 / ACI 305R-10)'
+          };
           stats.roadsDegraded++;
           affectedRoadIds.push(edge.id);
           stats.totalRciDrop += rciDrop;
           stats.affectedLengthMeters += (edge.length_meters || 100);
         } else {
           stats.roadsIntact++;
-          newFailProb = Math.min(0.08, newFailProb);
-          newRci = Math.max(82, newRci);
+          hazardSpecificMetrics = {
+            utci_c: Number(utci.toFixed(1)),
+            surface_temp_c: Number(surfaceTempC.toFixed(1)),
+            air_temp_c: Number(heatTempC.toFixed(1)),
+            combined_severity: Number(severity.toFixed(3)),
+            model: 'UTCI (Bröde et al. 2012) + Material Thermal Degradation (Ulmgren 2019)'
+          };
         }
+      }
+      // 7. Unknown / Unrecognised Hazard — no physics applied, logged as unrecognised
+      else {
+        stats.roadsIntact++;
+        console.warn(`[SimulationWorkerPool] Unrecognised hazardKey='${hazardKey}'. No physics applied. Road ${edge.id} treated as intact.`);
       }
 
       // Convert generic non-seismic damage states to operational metrics
@@ -690,19 +769,54 @@ export class SimulationWorkerPool {
     const hazardKey = String(hazard).toLowerCase().replace(/\s+/g, '');
     const normIntensity = intensityValue > 1.0 ? intensityValue / 10.0 : intensityValue;
 
-    const envTelemetry: EnvironmentalTelemetry = params.telemetry || {
-      rainfall_mm: hazardKey.includes('flood') ? 45.0 + normIntensity * 60 : 0.0,
-      temperature_celsius: 31.0,
-      pressure_hpa: 1009.5,
-      wind_speed_kmh: hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120 : 18.0,
-      humidity_percent: 65,
-      soil_moisture_index: 0.35,
-      ground_subsidence_mm_yr: -2.5,
-      ndvi_index: 0.42,
-      flood_extent_sq_m: hazardKey.includes('flood') ? 125000 * normIntensity : 0,
-      source_verification: 'SIMULATION_WORKER_POOL_PHASED_PIPELINE',
-      timestamp: new Date().toISOString()
-    };
+    const envTelemetry: EnvironmentalTelemetry = params.telemetry || (() => {
+      // Wildfire: intensity → temperature, humidity, wind (Rothermel 1972: fuel ignition driven by these vars)
+      if (hazardKey.includes('wildfire') || hazardKey.includes('fire')) {
+        return {
+          rainfall_mm: 0.0,
+          temperature_celsius: 32.0 + normIntensity * 15.0,  // 32°C (low) → 47°C (extreme)
+          pressure_hpa: 1009.5,
+          wind_speed_kmh: 20.0 + normIntensity * 40.0,        // 20 km/h (low) → 60 km/h (extreme)
+          humidity_percent: 65.0 - normIntensity * 45.0,       // 65% (low) → 20% (extreme)
+          soil_moisture_index: 0.20 - normIntensity * 0.15,   // drier soil at higher intensity
+          ground_subsidence_mm_yr: 0.0,
+          ndvi_index: 0.42,
+          flood_extent_sq_m: 0,
+          source_verification: 'SIMULATION_WORKER_POOL_WILDFIRE_SCALED_TELEMETRY',
+          timestamp: new Date().toISOString()
+        };
+      }
+      // Heatwave: intensity → air temperature, humidity (UTCI inputs)
+      if (hazardKey.includes('heatwave') || hazardKey.includes('heat')) {
+        return {
+          rainfall_mm: 0.0,
+          temperature_celsius: 33.0 + normIntensity * 15.0,  // 33°C (low) → 48°C (extreme)
+          pressure_hpa: 1009.5,
+          wind_speed_kmh: 12.0 + normIntensity * 8.0,         // 12 km/h (low) → 20 km/h (extreme)
+          humidity_percent: 70.0 - normIntensity * 40.0,       // 70% (low) → 30% (extreme)
+          soil_moisture_index: 0.15,
+          ground_subsidence_mm_yr: 0.0,
+          ndvi_index: 0.30,
+          flood_extent_sq_m: 0,
+          source_verification: 'SIMULATION_WORKER_POOL_HEATWAVE_SCALED_TELEMETRY',
+          timestamp: new Date().toISOString()
+        };
+      }
+      // Default for flood, earthquake, cyclone, landslide
+      return {
+        rainfall_mm: hazardKey.includes('flood') ? 45.0 + normIntensity * 60 : 0.0,
+        temperature_celsius: 31.0,
+        pressure_hpa: 1009.5,
+        wind_speed_kmh: hazardKey.includes('cyclone') ? 80.0 + normIntensity * 120 : 18.0,
+        humidity_percent: 65,
+        soil_moisture_index: 0.35,
+        ground_subsidence_mm_yr: -2.5,
+        ndvi_index: 0.42,
+        flood_extent_sq_m: hazardKey.includes('flood') ? 125000 * normIntensity : 0,
+        source_verification: 'SIMULATION_WORKER_POOL_PHASED_PIPELINE',
+        timestamp: new Date().toISOString()
+      };
+    })();
 
     const cycloneScenario = params.cycloneScenario || {
       scenario_id: `cyclone_${cityId}_${Date.now()}`,
