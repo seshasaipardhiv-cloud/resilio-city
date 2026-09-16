@@ -478,5 +478,94 @@
     "provenance_chain": "IndiaPlaceIngestionEngine -> backend-ts/data/india_gazetteer.db SQLite FTS5 -> LGD CSVs",
     "provenance_status": "FULL",
     "missing_links": []
+  },
+  {
+    "output_id": "OUT_R3_TIMELINE",
+    "output_name": "Simulation Timeline Events & Monotonic Ordering",
+    "hazard_or_domain": "Multi-Hazard / Operations",
+    "ui_component": "TimelinePanel.tsx, RoadEvidenceTimeline.tsx",
+    "api_endpoint": "/api/cities/:cityId/timeline",
+    "model_function": "SimulationTimelineEngine.buildCitySimulationTimeline",
+    "input_parameters": [
+      "city_id",
+      "scenario_id",
+      "hazard",
+      "impacted_roads"
+    ],
+    "dataset_name": "Resilio Temporal Monotonicity Model v3.0",
+    "source_provider": "Simulation Engine & Real Disaster Incident Logs",
+    "source_hash_or_version": "R3.0.0-PROD",
+    "provenance_chain": "MapView -> /api/cities/:cityId/timeline -> SimulationTimelineEngine",
+    "provenance_status": "EVIDENCE_CONDITIONED",
+    "missing_links": [
+      "Future repair completion times are MODELLED/PLANNED, not OBSERVED"
+    ]
+  },
+  {
+    "output_id": "OUT_R3_EXPLANATION",
+    "output_name": "Evidence-Conditioned 7-Section Explainability Record",
+    "hazard_or_domain": "Explainability / Pavement Mechanics",
+    "ui_component": "ExplainabilityPanel.tsx, RoadRiskExplainabilityPanel.tsx",
+    "api_endpoint": "/api/cities/:cityId/explanations/:id",
+    "model_function": "ExplanationEvidenceEngine.createEvidenceRecord",
+    "input_parameters": [
+      "road_id",
+      "scenario_id",
+      "hazard",
+      "input_features",
+      "input_values",
+      "decision_rule"
+    ],
+    "dataset_name": "Input-Traceable Risk Decomposition v3.0",
+    "source_provider": "IRC:37-2018 / HAZUS-MH / Calibrated Pavement Fragility",
+    "source_hash_or_version": "R3.0.0-PROD",
+    "provenance_chain": "MapView/RoadModal -> /api/cities/:cityId/explanations/:id -> ExplanationEvidenceEngine",
+    "provenance_status": "INPUT_TRACEABLE",
+    "missing_links": [
+      "Borehole core testing unmeasured for segments with 0 field observations"
+    ]
+  },
+  {
+    "output_id": "OUT_R3_RECOMMENDED_BUDGET",
+    "output_name": "Recommended Budget Plan & Multi-Tier Scenarios",
+    "hazard_or_domain": "Municipal Finance / Capital Allocation",
+    "ui_component": "RecommendedBudgetPanel.tsx, MunicipalResilienceDashboard.tsx",
+    "api_endpoint": "/api/cities/:cityId/recommended-budget",
+    "model_function": "RecommendedBudgetPlanEngine.computeRecommendedBudget",
+    "input_parameters": [
+      "city_id",
+      "scenario_id",
+      "available_budget_inr",
+      "candidate_roads"
+    ],
+    "dataset_name": "CPWD DSR 2023 & MoRTH Road Specifications",
+    "source_provider": "Central Public Works Department & Ministry of Road Transport and Highways",
+    "source_hash_or_version": "CPWD-DSR-2023-MoRTH-v1",
+    "provenance_chain": "Dashboard/BudgetPanel -> /api/cities/:cityId/recommended-budget -> RecommendedBudgetPlanEngine",
+    "provenance_status": "OFFICIAL_RATES_GROUNDED",
+    "missing_links": [
+      "Municipal tender variance for local contractor escalation"
+    ]
+  },
+  {
+    "output_id": "OUT_R3_REPAIR_PLAN",
+    "output_name": "Structured Exportable Municipal Repair Plan",
+    "hazard_or_domain": "Municipal Operations",
+    "ui_component": "RecommendedBudgetPanel.tsx (Export JSON)",
+    "api_endpoint": "/api/cities/:cityId/repair-plan",
+    "model_function": "RecommendedBudgetPlanEngine.generateExportableRepairPlan",
+    "input_parameters": [
+      "city_id",
+      "scenario_id",
+      "available_budget_inr"
+    ],
+    "dataset_name": "CPWD DSR 2023 Schedule of Rates",
+    "source_provider": "Government of India Schedule of Rates",
+    "source_hash_or_version": "R3.0.0-PROD",
+    "provenance_chain": "BudgetPanel -> /api/cities/:cityId/repair-plan -> RecommendedBudgetPlanEngine",
+    "provenance_status": "STRUCTURED_SPECIFICATION",
+    "missing_links": [
+      "Local contractor procurement delays"
+    ]
   }
 ]

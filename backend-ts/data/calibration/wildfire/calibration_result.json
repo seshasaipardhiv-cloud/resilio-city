@@ -11,7 +11,7 @@
   "events_train": [],
   "events_val": [],
   "events_holdout": [],
-  "fit_timestamp": "2026-09-16T03:52:21.240Z",
+  "fit_timestamp": "2026-09-16T05:01:30.330Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "26e097684c8fbbc8928db7c4838d94f4cc998aa6eabc9d990ca533c8dfa1e5a8",
   "status_rationale": "Indian verified structural pavement failure records N=0 (Global benchmark structural failure N=5 < 15). Small-sample protection halts empirical parameter fitting. Operational fire closure decoupled from structural failure; literature prior preserved."

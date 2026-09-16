@@ -11,6 +11,9 @@ import ResilioOperationStatus from '../components/ResilioOperationStatus';
 import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel';
 import { MunicipalResilienceDashboard } from '../components/MunicipalResilienceDashboard';
 import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
+import { TimelinePanel, type TimelineEventItem } from '../components/TimelinePanel';
+import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
+import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
 import { API } from '../utils/api';
 
 interface Props {
@@ -207,14 +210,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showMultiHazardFilters, setShowMultiHazardFilters] = useState<boolean>(false);
   const [showTelemetry, setShowTelemetry] = useState<boolean>(false);
 
-  // Stage 8G & Stage 9 Automated Test Hooks
+  // Stage R3: Timeline, Explainability & Recommended Budget State
+  const [showTimelinePanel, setShowTimelinePanel] = useState<boolean>(false);
+  const [showRecommendedBudget, setShowRecommendedBudget] = useState<boolean>(false);
+  const [showExplainabilityPanel, setShowExplainabilityPanel] = useState<boolean>(false);
+  const [selectedExplanationRoadId, setSelectedExplanationRoadId] = useState<string | null>(null);
+  const [selectedExplanationRoadName, setSelectedExplanationRoadName] = useState<string | null>(null);
+
+  // Stage 8G, Stage 9 & Stage R3 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
     (window as any).__resilioSetShowPotholeLayer = setShowPotholeLayer;
     (window as any).__setTimeline3DState = setTimeline3DState;
     (window as any).__resilioSetShowResilienceDashboard = setShowResilienceDashboard;
     (window as any).__resilioSetShowEmergencyRouting = setShowEmergencyRouting;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting]);
+    (window as any).__resilioSetShowTimelinePanel = setShowTimelinePanel;
+    (window as any).__resilioSetShowRecommendedBudget = setShowRecommendedBudget;
+    (window as any).__resilioSetShowExplainabilityPanel = setShowExplainabilityPanel;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel]);
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
   useEffect(() => {
@@ -3299,6 +3312,66 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showEmergencyRouting ? 'drop-shadow(0 0 6px rgba(244,63,94,0.8))' : 'none' }}>🚑</span> Emergency Routing
+        </button>
+
+        {/* ── STAGE R3: SCENARIO TIMELINE BUTTON ── */}
+        <button
+          id="btn-timeline-panel"
+          data-testid="btn-timeline-panel"
+          onClick={() => setShowTimelinePanel(s => !s)}
+          style={{
+            background: showTimelinePanel
+              ? 'linear-gradient(135deg, rgba(6,182,212,0.3) 0%, rgba(59,130,246,0.3) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showTimelinePanel
+              ? '1px solid rgba(6,182,212,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showTimelinePanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            boxShadow: showTimelinePanel ? '0 0 18px rgba(6,182,212,0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showTimelinePanel ? 'drop-shadow(0 0 6px rgba(6,182,212,0.8))' : 'none' }}>⏱️</span> Scenario Timeline
+        </button>
+
+        {/* ── STAGE R3: RECOMMENDED BUDGET BUTTON ── */}
+        <button
+          id="btn-recommended-budget"
+          data-testid="btn-recommended-budget"
+          onClick={() => setShowRecommendedBudget(s => !s)}
+          style={{
+            background: showRecommendedBudget
+              ? 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(6,182,212,0.3) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showRecommendedBudget
+              ? '1px solid rgba(16,185,129,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showRecommendedBudget ? '#34d399' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px',
+            borderRadius: 12,
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 800,
+            transition: 'all 0.2s',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 7,
+            boxShadow: showRecommendedBudget ? '0 0 18px rgba(16,185,129,0.4)' : 'none',
+            whiteSpace: 'nowrap',
+            flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Recommended Budget
         </button>
 
         <button
@@ -6823,6 +6896,69 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             onRouteSelect={(route) => {
               setSelectedEmergencyRoute(route);
               showToast(`🚨 ${route.routeType.replace(/_/g, ' ')} loaded: ${route.totalDistanceKm}km (${route.estimatedDurationMinutes}m)`, 'info');
+            }}
+          />
+        </div>
+      )}
+
+      {/* ── STAGE R3: SCENARIO TIMELINE FLOATING PANEL ── */}
+      {showTimelinePanel && (
+        <div style={{ position: 'fixed', top: 80, left: 24, zIndex: 1200 }}>
+          <TimelinePanel
+            cityId={cityId}
+            cityName={cityName}
+            backendUrl={API}
+            scenarioId="scenario_monsoon_peak_2026"
+            hazard="Flood"
+            onClose={() => setShowTimelinePanel(false)}
+            onSelectEvent={(evt) => {
+              if (evt.road_id) {
+                const match = edges.find((e: any) => e.id === evt.road_id || e.name === evt.road_id);
+                if (match) setSelectedRoad({ properties: match });
+              }
+              showToast(`⏱️ Event selected: ${evt.event_type} (${evt.timestamp})`, 'info');
+            }}
+            onViewExplanation={(roadId) => {
+              setSelectedExplanationRoadId(roadId);
+              setShowExplainabilityPanel(true);
+            }}
+          />
+        </div>
+      )}
+
+      {/* ── STAGE R3: RECOMMENDED BUDGET FLOATING PANEL ── */}
+      {showRecommendedBudget && (
+        <div style={{ position: 'fixed', top: 80, right: 24, zIndex: 1200 }}>
+          <RecommendedBudgetPanel
+            cityId={cityId}
+            cityName={cityName}
+            backendUrl={API}
+            scenarioId="scenario_monsoon_peak_2026"
+            onClose={() => setShowRecommendedBudget(false)}
+            onSelectRoad={(roadId) => {
+              const match = edges.find((e: any) => e.id === roadId || e.name === roadId);
+              if (match) setSelectedRoad({ properties: match });
+              showToast(`🎯 Prioritized road selected: ${roadId}`, 'info');
+            }}
+            onViewExplanation={(roadId) => {
+              setSelectedExplanationRoadId(roadId);
+              setShowExplainabilityPanel(true);
+            }}
+          />
+        </div>
+      )}
+
+      {/* ── STAGE R3: REUSABLE EXPLAINABILITY MODAL ── */}
+      {showExplainabilityPanel && selectedExplanationRoadId && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1500, background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <ExplainabilityPanel
+            roadId={selectedExplanationRoadId}
+            roadName={selectedExplanationRoadName || undefined}
+            cityId={cityId}
+            backendUrl={API}
+            onClose={() => {
+              setShowExplainabilityPanel(false);
+              setSelectedExplanationRoadId(null);
             }}
           />
         </div>

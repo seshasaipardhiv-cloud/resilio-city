@@ -1199,5 +1199,157 @@
     "data_evidence_status": "SIMULATED",
     "scientific_validation_status": "SOFTWARE_VERIFIED",
     "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R3_001_TIMELINE_EVENT",
+    "feature": "Evidence-Conditioned Simulation Timeline",
+    "subsystem": "Timeline & Temporal Integrity",
+    "claim_type": "TIMELINE_EVENT",
+    "claim_text": "Simulation timeline events are strictly evidence-tagged with timestamp status (OBSERVED, EVENT_RECORDED, MODELLED, SCENARIO_TIME, UNKNOWN) and enforce physical monotonicity (onset <= peak <= impact <= network <= recovery).",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/timeline_engine.ts:1-250"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "SimulationTimelineEngine specification"
+    ],
+    "claimed_method": "Monotonic Temporal Monotonicity & Inconsistency Guard",
+    "implemented_method": "SimulationTimelineEngine with FLAG_TEMPORAL_INCONSISTENCY detection",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "MODELLED",
+    "calibration_status": "NOT_APPLICABLE",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "ESTIMATED",
+    "provenance_status": "MODEL_GENERATED",
+    "evidence_level": "EMPIRICAL_OR_MODELLED",
+    "scientific_risk": "LOW",
+    "reason": "Zero fabricated timestamps. Modelled events strictly separated from observed records.",
+    "recommended_action": "Display distinct visual badges for observed vs modelled events.",
+    "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R3_002_EXPLANATION",
+    "feature": "Auditable Input-Traceable Explainability & Causal Language Gate",
+    "subsystem": "Explainability & Causal Inference",
+    "claim_type": "EXPLANATION",
+    "claim_text": "Every explanation statement maps directly to explicit model input values, feature units, thresholds, and contributions; causal terms (caused, because, resulted in) are barred unless mechanistic causality is established.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/explanation_evidence_engine.ts:1-240"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "IRC:37-2018 / HAZUS-MH Pavement Fragility Formulation"
+    ],
+    "claimed_method": "Causal Language Gate & Structured 7-Section Deconstruction",
+    "implemented_method": "ExplanationEvidenceEngine with CausalLanguageGate and 7-Section Card Output",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "MODELLED",
+    "calibration_status": "EMPIRICALLY_CALIBRATED",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "EXPLICIT_INTERVAL",
+    "provenance_status": "INPUT_TRACEABLE",
+    "evidence_level": "TRACEABLE_INPUTS",
+    "scientific_risk": "LOW",
+    "reason": "Zero generic LLM text. Narrative strictly grounded in numeric model inputs.",
+    "recommended_action": "Preserve input unit and contribution percentages in UI cards.",
+    "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R3_003_BUDGET_RECOMMENDATION",
+    "feature": "Evidence-Conditioned Heuristic Budget Optimization",
+    "subsystem": "Capital Allocation & MCDA",
+    "claim_type": "BUDGET_RECOMMENDATION",
+    "claim_text": "Budget recommendations use authentic CPWD DSR 2023 / MoRTH unit costs per treatment type and length/area; zero fixed generic ₹75,000 cost fallback; optimization is explicitly labeled HEURISTIC_RECOMMENDATION (never GLOBAL OPTIMUM).",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/recommended_budget_plan_engine.ts:1-350"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "CPWD Delhi Schedule of Rates 2023",
+      "MoRTH Specifications for Road & Bridge Works"
+    ],
+    "claimed_method": "Bounded Greedy Knapsack Multi-Criteria Decision Analysis",
+    "implemented_method": "RecommendedBudgetPlanEngine with authentic 8 treatment classes and official rates",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "MODELLED",
+    "calibration_status": "ENGINEERING_SCHEDULE_OF_RATES",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "EXPLICIT_INTERVAL",
+    "provenance_status": "OFFICIAL_TENDER_RATES",
+    "evidence_level": "ENGINEERING_RATES",
+    "scientific_risk": "LOW",
+    "reason": "Eliminated fixed ₹75,000 cost. Unit cost * quantity enforced. Downgraded to SCENARIO_ONLY on unobserved RCI.",
+    "recommended_action": "Label optimization as HEURISTIC_RECOMMENDATION.",
+    "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R3_004_REPAIR_PLAN",
+    "feature": "Structured Exportable Municipal Repair Plan",
+    "subsystem": "Municipal Capital Planning",
+    "claim_type": "REPAIR_PLAN",
+    "claim_text": "Repair plans output structured JSON detailing selected roads, treatment classes, quantities, unit rates, pre/post risk, and cost provenance, without phantom mathematical optimality claims.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/recommended_budget_plan_engine.ts:351-450"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "IRC:37-2018",
+      "IRC:SP:84-2019"
+    ],
+    "claimed_method": "Structured Engineering Intervention Plan Export",
+    "implemented_method": "RecommendedBudgetPlanEngine.generateExportableRepairPlan",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "MODELLED",
+    "calibration_status": "NOT_APPLICABLE",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "ESTIMATED",
+    "provenance_status": "AUTHENTIC_DATA_STRUCTURE",
+    "evidence_level": "DATA_STRUCTURE",
+    "scientific_risk": "LOW",
+    "reason": "Transparent JSON export for municipal engineers with exact chainage quantities and rate citations.",
+    "recommended_action": "Provide direct JSON export in UI.",
+    "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
+  },
+  {
+    "claim_id": "CLAIM_R3_005_POST_REPAIR_SCENARIO",
+    "feature": "Post-Repair Simulated State Semantics",
+    "subsystem": "Recovery & Risk Reduction Modeling",
+    "claim_type": "POST_REPAIR_SCENARIO",
+    "claim_text": "Simulated post-repair network states are strictly labeled MODELLED_POST_REPAIR; unknown recovery effects return NOT_AVAILABLE; emergency routing impacts are reported only when Dijkstra runs on the updated graph.",
+    "user_visible": true,
+    "code_locations": [
+      "backend-ts/engine/models/recommended_budget_plan_engine.ts:180-260"
+    ],
+    "data_locations": [],
+    "source_references": [
+      "Resilio Stage R3 Specification"
+    ],
+    "claimed_method": "Simulated Post-Intervention State Flagging",
+    "implemented_method": "MODELLED_POST_REPAIR semantic tagging and NOT_AVAILABLE effect guards",
+    "implementation_status": "IMPLEMENTED",
+    "data_status": "MODELLED",
+    "calibration_status": "ENGINEERING_ASSUMPTION",
+    "validation_status": "SOFTWARE_VERIFIED",
+    "uncertainty_status": "ESTIMATED",
+    "provenance_status": "SIMULATED",
+    "evidence_level": "HONEST_SIMULATION",
+    "scientific_risk": "LOW",
+    "reason": "Never present simulated future repairs as observed reality.",
+    "recommended_action": "Maintain MODELLED_POST_REPAIR visual indicator.",
+    "data_evidence_status": "MODELLED",
+    "scientific_validation_status": "SOFTWARE_VERIFIED",
+    "user_claim_status": "SUPPORTED"
   }
 ]

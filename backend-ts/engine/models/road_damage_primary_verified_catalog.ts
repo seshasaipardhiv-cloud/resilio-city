@@ -17,7 +17,10 @@ import {
   PrimarySourceVerificationResult,
   PrimarySourceEvidenceType,
   EventIndependenceSummary,
-  SyntheticAuditSummary
+  SyntheticAuditSummary,
+  AuditedCalibrationLabelRecord,
+  CalibrationLabelQualityClassification,
+  CalibrationEvidenceStrength
 } from './road_damage_calibration_types.js';
 import { RoadDamageRealEventCatalog } from './road_damage_real_event_catalog.js';
 import { RoadDamagePrimarySourceValidator } from './road_damage_primary_source_validator.js';
@@ -332,5 +335,77 @@ export class RoadDamagePrimaryVerifiedCatalog {
       }
     }
     return counts;
+  }
+
+  /**
+   * Stage R3 Part 2: Audit and Classify Calibration Labels
+   * Identifies source, source_record_id, event_id, road_id, damage_state,
+   * measurement, timestamp, verification, provenance, classification, and evidence strength.
+   */
+  public static auditCalibrationLabels(): AuditedCalibrationLabelRecord[] {
+    const rawObs = RoadDamageRealEventCatalog.getAllObservations();
+    const audited: AuditedCalibrationLabelRecord[] = [];
+
+    for (const obs of rawObs) {
+      const verification = RoadDamagePrimarySourceValidator.verifyRecord(obs);
+      const isFieldMeasured =
+        obs.ground_truth_quality === 'DIRECT_FIELD_MEASUREMENT' ||
+        obs.ground_truth_quality === 'DIRECT_OBSERVED' ||
+        obs.ground_truth_quality === 'OFFICIAL_INSPECTION';
+
+      let classification: CalibrationLabelQualityClassification = 'UNKNOWN';
+      let calibrationEvidence: CalibrationEvidenceStrength = 'INSUFFICIENT';
+
+      if (obs.ground_truth_quality === 'SIMULATED') {
+        classification = 'TEST_FIXTURE';
+        calibrationEvidence = 'INSUFFICIENT';
+      } else if (obs.ground_truth_quality === 'INFERRED') {
+        classification = 'INFERRED';
+        calibrationEvidence = 'INSUFFICIENT';
+      } else if (verification.is_verified && isFieldMeasured && obs.observed_damage_measure) {
+        classification = 'VERIFIED_PRIMARY_OBSERVATION';
+        calibrationEvidence = 'STRONG';
+      } else if (verification.is_verified && (obs.ground_truth_quality === 'OFFICIAL_REPORTED' || obs.ground_truth_quality === 'HIGH_QUALITY_REMOTE_SENSING' || obs.ground_truth_quality === 'REMOTE_SENSING_DERIVED')) {
+        classification = 'VERIFIED_SECONDARY_SOURCE';
+        calibrationEvidence = 'LIMITED';
+      } else if (obs.source_document_or_doi && obs.event_id) {
+        classification = 'HISTORICAL_CATALOG';
+        calibrationEvidence = 'LIMITED';
+      } else {
+        classification = 'UNKNOWN';
+        calibrationEvidence = 'INSUFFICIENT';
+      }
+
+      // Convert damage measure & intensity metrics to clean record
+      const measurementRecord: Record<string, number | string> = {};
+      if (obs.observed_damage_measure) {
+        for (const [k, v] of Object.entries(obs.observed_damage_measure)) {
+          if (v !== undefined) measurementRecord[k] = v;
+        }
+      }
+      if (obs.intensity_metrics) {
+        for (const [k, v] of Object.entries(obs.intensity_metrics)) {
+          if (v !== undefined) measurementRecord[k] = v;
+        }
+      }
+
+      audited.push({
+        source: obs.source_provider || 'UNKNOWN_SOURCE',
+        source_record_id: obs.observation_id,
+        event_id: obs.event_id,
+        road_id: obs.road_id,
+        damage_state: obs.observed_damage_state,
+        measurement: measurementRecord,
+        timestamp: obs.date,
+        verification: verification.is_verified
+          ? '7-Point Primary Verification Check Passed'
+          : (verification.rejection_reasons.length > 0 ? verification.rejection_reasons.join('; ') : 'Unverified'),
+        provenance: `${obs.source_document_or_doi} (${obs.license})`,
+        classification,
+        calibration_evidence: calibrationEvidence
+      });
+    }
+
+    return audited;
   }
 }

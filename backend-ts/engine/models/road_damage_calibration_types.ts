@@ -25,6 +25,36 @@ export type GroundTruthQualityLevel =
   | 'SIMULATED';               // Simulation engine output (STRICTLY DISQUALIFIED as ground truth)
 
 /**
+ * Stage R3 Part 2: Calibration Label Quality Classification
+ */
+export type CalibrationLabelQualityClassification =
+  | 'VERIFIED_PRIMARY_OBSERVATION'
+  | 'VERIFIED_SECONDARY_SOURCE'
+  | 'HISTORICAL_CATALOG'
+  | 'INFERRED'
+  | 'TEST_FIXTURE'
+  | 'UNKNOWN';
+
+export type CalibrationEvidenceStrength =
+  | 'STRONG'
+  | 'LIMITED'
+  | 'INSUFFICIENT';
+
+export interface AuditedCalibrationLabelRecord {
+  source: string;
+  source_record_id: string;
+  event_id: string;
+  road_id: string;
+  damage_state: FusedDamageState;
+  measurement: Record<string, number | string>;
+  timestamp: string;
+  verification: string;
+  provenance: string;
+  classification: CalibrationLabelQualityClassification;
+  calibration_evidence: CalibrationEvidenceStrength;
+}
+
+/**
  * Audit classification of likelihood mapping rules
  */
 export type LikelihoodOriginClassification =
@@ -146,6 +176,8 @@ export interface RealRoadDamageObservation {
     | 'POST_DISASTER_DAMAGE'
     | 'COMBINED_LOSS_ACCOUNT'
     | 'UNKNOWN_CAUSALITY';
+  classification?: CalibrationLabelQualityClassification;
+  calibration_evidence?: CalibrationEvidenceStrength;
   notes: string;
 }
 

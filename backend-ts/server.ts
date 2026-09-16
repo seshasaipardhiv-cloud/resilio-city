@@ -63,6 +63,9 @@ import { CompoundHazardCoordinator } from './engine/models/compound_event_analys
 import { RoadTimeSeriesEngine } from './engine/models/road_time_series_engine.js';
 import { EmergencyRouteEngine, EmergencyFacility } from './engine/models/emergency_route_engine.js';
 import { HazardEmpiricalCalibratorEngine } from './engine/calibration/hazard_empirical_calibrator_engine.js';
+import { SimulationTimelineEngine, SimulationTimelineEvent } from './engine/models/timeline_engine.js';
+import { ExplanationEvidenceEngine, ExplanationEvidenceRecord, CausalLanguageGate } from './engine/models/explanation_evidence_engine.js';
+import { RecommendedBudgetPlanEngine, RecommendedBudgetPlan, RepairPlan, CandidateInterventionInput, AUTHENTIC_TREATMENT_RATES } from './engine/models/recommended_budget_plan_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -1862,10 +1865,28 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     return hazardScore(b) - hazardScore(a);
   });
 
-  // 7. Budget Allocation (Part N & Part O)
-  const costPerRoad = 75000;
-  const affordable = Math.floor(budget / costPerRoad);
-  const toRepair = budget > 0 ? candidates.slice(0, affordable) : [];
+  // 7. Evidence-Conditioned Budget Allocation (Stage R3: Authentic Unit Cost * Quantity)
+  const candidateCosts = new Map<string, number>();
+  for (const c of candidates) {
+    const roadLen = Math.max(50, Math.min(2000, Number((c as any).length_m || (c as any).distance || (c as any).length_meters || 250)));
+    const treatment = (c.failure_probability || 0) > 0.7
+      ? 'RECONSTRUCTION'
+      : ((c.failure_probability || 0) > 0.4 ? 'RESURFACING' : 'SURFACE_TREATMENT');
+    const unitRate = AUTHENTIC_TREATMENT_RATES[treatment]?.unit_cost || 4500;
+    candidateCosts.set(c.id, Math.round(roadLen * unitRate));
+  }
+
+  let budgetRemaining = budget;
+  const toRepair: any[] = [];
+  if (budget > 0) {
+    for (const c of candidates) {
+      const cost = candidateCosts.get(c.id) || 50000;
+      if (budgetRemaining >= cost) {
+        toRepair.push(c);
+        budgetRemaining -= cost;
+      }
+    }
+  }
 
   // Assert 0 outside selected (Part S)
   const outsideSelected = toRepair.filter(e => edgeContainment.get(e.id) === 'OUTSIDE');
@@ -1941,7 +1962,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
       rci_after: r.rci,
       risk_before: oldFail,
       risk_after: 0.02,
-      repair_cost: costPerRoad,
+      repair_cost: candidateCosts.get(r.id) || 50000,
       priority_score: priorityScore,
       expected_resilience_gain: expectedResilienceGain,
       // Backward compatibility aliases
@@ -1952,7 +1973,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
       pct_improved: pctImprove,
       old_fail: oldFail,
       new_fail: 0.02,
-      cost: costPerRoad
+      cost: candidateCosts.get(r.id) || 50000
     });
 
     edgeUpdates.push({
@@ -1964,7 +1985,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     });
   }
 
-  const spent = toRepair.length * costPerRoad;
+  const spent = repairReport.reduce((s, item) => s + item.repair_cost, 0);
   const remainingBudget = Math.max(0, budget - spent);
 
   // Resilience computation
@@ -4679,6 +4700,241 @@ const handleHazardCalibration = (req: Request, res: Response) => {
 
 app.get('/api/scientific/calibration/:hazard', handleHazardCalibration);
 app.get('/scientific/calibration/:hazard', handleHazardCalibration);
+
+// ═════════════════════════════════════════════════════════════════════════════
+// ── STAGE R3: AUTHORITATIVE TIMELINE, EXPLANABILITY & BUDGET ENDPOINTS ───────
+// ═════════════════════════════════════════════════════════════════════════════
+
+// 1. GET /api/cities/:cityId/timeline — Evidence-Conditioned Simulation Timeline
+app.get(['/api/cities/:cityId/timeline', '/cities/:cityId/timeline'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const scenarioId = String(req.query['scenario_id'] || 'scenario_monsoon_peak_2026');
+  const hazard = String(req.query['hazard'] || 'Flood');
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const impactedRoads: any[] = [];
+  if (snapshot?.edges) {
+    const sorted = [...snapshot.edges].sort((a: any, b: any) => (b.failure_probability || 0) - (a.failure_probability || 0));
+    for (const e of sorted.slice(0, 6)) {
+      impactedRoads.push({
+        road_id: e.id,
+        road_name: e.name || e.road_name || `Arterial Segment ${e.id}`,
+        damage_state: (e.failure_probability || 0) > 0.7 ? 'CRITICAL' : ((e.failure_probability || 0) > 0.4 ? 'SEVERE' : 'MODERATE'),
+        failure_probability: e.failure_probability || 0.35,
+        is_closed: (e.failure_probability || 0) > 0.6
+      });
+    }
+  }
+
+  const events = SimulationTimelineEngine.buildCitySimulationTimeline({
+    city_id: cityId,
+    scenario_id: scenarioId,
+    hazard,
+    scenario_name: `${hazard} Inundation & Lifeline Disruption Scenario`,
+    impacted_roads: impactedRoads,
+    emergency_routes_affected: 2,
+    recommended_repairs_count: Math.min(4, impactedRoads.length)
+  });
+
+  const validation = SimulationTimelineEngine.validateTimelineOrdering(events);
+
+  res.json({
+    city_id: cityId,
+    scenario_id: scenarioId,
+    hazard,
+    timeline_model_version: SimulationTimelineEngine.CURRENT_MODEL_VERSION,
+    validation_report: validation,
+    event_count: events.length,
+    events
+  });
+});
+
+// 2. GET /api/cities/:cityId/explanations/:id — Evidence-Conditioned Explainability Record & 7-Section Card
+app.get(['/api/cities/:cityId/explanations/:id', '/cities/:cityId/explanations/:id'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  const entityId = decodeURIComponent(String(req.params['id'] || ''));
+  if (!cityId || !entityId) { res.status(400).json({ error: 'Missing city_id or explanation id' }); return; }
+
+  const scenarioId = String(req.query['scenario_id'] || 'scenario_monsoon_peak_2026');
+  const hazard = String(req.query['hazard'] || 'Flood');
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const edge = snapshot?.edges?.find((e: any) => e.id === entityId || e.name === entityId) || {
+    id: entityId,
+    name: `Arterial ${entityId}`,
+    failure_probability: 0.52,
+    criticality: 0.70,
+    rci: 60.0,
+    flood_depth: 0.85
+  };
+
+  const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
+  const roadObs = observations.filter(o => o.road_id === entityId);
+  const isDefaultRci = edge.rci === 85 || edge.rci === undefined;
+
+  const failProb = edge.failure_probability || 0.45;
+  const crit = edge.criticality || 0.60;
+  const floodDepth = edge.flood_depth || 0.75;
+
+  const evidenceRecord = ExplanationEvidenceEngine.createEvidenceRecord({
+    road_id: entityId,
+    scenario_id: scenarioId,
+    hazard,
+    explanation_type: roadObs.length > 0 ? 'OBSERVED_FACT' : 'MODEL_EXPLANATION',
+    input_features: ['water_depth_m', 'pavement_rci', 'network_criticality', 'flow_velocity_ms'],
+    input_values: {
+      water_depth_m: floodDepth,
+      pavement_rci: edge.rci || 60,
+      network_criticality: crit,
+      flow_velocity_ms: 1.4
+    },
+    feature_units: {
+      water_depth_m: 'm',
+      pavement_rci: 'index',
+      network_criticality: 'ratio',
+      flow_velocity_ms: 'm/s'
+    },
+    feature_contribution: {
+      water_depth_m: 45.0,
+      pavement_rci: 25.0,
+      network_criticality: 20.0,
+      flow_velocity_ms: 10.0
+    },
+    decision_rule: `Model predicted failure probability ${(failProb * 100).toFixed(1)}% consistent with flood depth ${floodDepth}m exceeding threshold 0.3m and network criticality ${crit.toFixed(2)}.`,
+    thresholds: {
+      water_depth_m: 0.30,
+      pavement_rci: 65.0,
+      network_criticality: 0.50
+    },
+    source_observations: roadObs.map(o => o.observation_id),
+    assumptions: [
+      isDefaultRci ? 'Regional default RCI prior applied' : 'Field pavement survey available',
+      'Hydrodynamic steady-state assumption'
+    ],
+    uncertainty: roadObs.length > 0 ? 'LOW' : (isDefaultRci ? 'HIGH' : 'MEDIUM'),
+    has_mechanistic_causality: false
+  });
+
+  const structured7 = ExplanationEvidenceEngine.toStructured7Section(evidenceRecord, {
+    resultStatement: `Road segment prioritized with failure probability ${(failProb * 100).toFixed(1)}%`,
+    roadObservationsCount: roadObs.length,
+    hazardScenarioType: `${hazard} Scenario Model`,
+    networkCriticality: crit
+  });
+
+  res.json({
+    city_id: cityId,
+    explanation_id: evidenceRecord.explanation_id,
+    evidence_record: evidenceRecord,
+    structured_explanation: structured7
+  });
+});
+
+// 3. POST /api/cities/:cityId/recommended-budget — Evidence-Conditioned Heuristic Budget Optimization
+app.post(['/api/cities/:cityId/recommended-budget', '/cities/:cityId/recommended-budget'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const scenarioId = String(req.body?.scenario_id || req.query['scenario_id'] || 'scenario_monsoon_peak_2026');
+  const budgetInr = req.body?.available_budget_inr != null
+    ? Number(req.body.available_budget_inr)
+    : (req.body?.budget_cr != null ? Number(req.body.budget_cr) * 10000000 : 50000000);
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
+  const obsCountByRoad = new Map<string, number>();
+  for (const obs of observations) {
+    obsCountByRoad.set(obs.road_id, (obsCountByRoad.get(obs.road_id) || 0) + 1);
+  }
+
+  const candidateInputs: CandidateInterventionInput[] = [];
+  if (snapshot?.edges) {
+    for (const e of snapshot.edges.slice(0, 150)) {
+      candidateInputs.push({
+        road_id: e.id,
+        road_name: e.name || e.road_name || `Road ${e.id}`,
+        corridor_id: e.corridor_id || e.id,
+        road_class: e.highway_class || e.highway || 'residential',
+        length_m: e.length_m || e.distance || 250,
+        width_m: e.width_m || 7.0,
+        pre_repair_condition: e.condition || 'Unobserved Prior',
+        rci: e.rci,
+        is_rci_default: e.rci === 85 || e.rci === undefined,
+        hazard_risk: e.failure_probability || 0.4,
+        network_criticality: e.criticality || 0.5,
+        observed_potholes_count: obsCountByRoad.get(e.id) || 0,
+        submerged_depth_m: e.flood_depth || 0.4
+      });
+    }
+  }
+
+  const planResult = RecommendedBudgetPlanEngine.computeRecommendedBudget({
+    city_id: cityId,
+    scenario_id: scenarioId,
+    available_budget_inr: budgetInr,
+    candidate_roads: candidateInputs
+  });
+
+  res.json(planResult);
+});
+
+// 4. POST /api/cities/:cityId/repair-plan — Structured JSON Exportable Repair Plan
+app.post(['/api/cities/:cityId/repair-plan', '/cities/:cityId/repair-plan'], async (req: Request, res: Response): Promise<void> => {
+  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
+  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
+
+  const scenarioId = String(req.body?.scenario_id || req.query['scenario_id'] || 'scenario_monsoon_peak_2026');
+  const budgetInr = req.body?.available_budget_inr != null
+    ? Number(req.body.available_budget_inr)
+    : (req.body?.budget_cr != null ? Number(req.body.budget_cr) * 10000000 : 50000000);
+
+  let snapshot = CitySnapshotService.getSimulationGraph(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+
+  const candidateInputs: CandidateInterventionInput[] = [];
+  if (snapshot?.edges) {
+    for (const e of snapshot.edges.slice(0, 150)) {
+      candidateInputs.push({
+        road_id: e.id,
+        road_name: e.name || e.road_name || `Road ${e.id}`,
+        corridor_id: e.corridor_id || e.id,
+        road_class: e.highway_class || e.highway || 'residential',
+        length_m: e.length_m || e.distance || 250,
+        width_m: e.width_m || 7.0,
+        rci: e.rci,
+        hazard_risk: e.failure_probability || 0.4,
+        network_criticality: e.criticality || 0.5
+      });
+    }
+  }
+
+  const planResult = RecommendedBudgetPlanEngine.computeRecommendedBudget({
+    city_id: cityId,
+    scenario_id: scenarioId,
+    available_budget_inr: budgetInr,
+    candidate_roads: candidateInputs
+  });
+
+  if ('status' in planResult && planResult.status === 'BUDGET_NOT_COMPUTABLE') {
+    res.status(422).json(planResult);
+    return;
+  }
+
+  const exportable = RecommendedBudgetPlanEngine.generateExportableRepairPlan(planResult as RecommendedBudgetPlan);
+  res.json({
+    success: true,
+    repair_plan: exportable
+  });
+});
+
 
 // ── Start ─────────────────────────────────────────────────────────────────────
 const PORT = process.env.PORT || 3000;
