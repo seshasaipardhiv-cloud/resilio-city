@@ -45,6 +45,52 @@ import {
   NavigabilityState
 } from '../disaster_simulation_core.js';
 import { createMulberry32, hashStringToSeed } from './universal_earthquake_model.js';
+import {
+  FloodDepthProvider,
+  SpatialFloodDepthSample,
+  FloodDepthSourceType,
+  DataAvailabilityStatus
+} from './flood_depth_provider.js';
+import {
+  SignalExposureProvider,
+  SignalExposureData
+} from './signal_exposure_provider.js';
+import {
+  TrafficDemandProvider,
+  TrafficDemandStatus
+} from './traffic_demand_provider.js';
+import {
+  Liu2026FloodTransportEngine,
+  LiuLinkParameters,
+  LiuLinkDynamicState,
+  LiuNetworkResilienceResult
+} from './liu_2026_flood_transport_engine.js';
+import {
+  Wu2026ConnectivityEngine,
+  WuConnectivityAssessmentResult,
+  RestorationCandidateRanking
+} from './wu_2026_connectivity_engine.js';
+
+export {
+  FloodDepthProvider,
+  SignalExposureProvider,
+  TrafficDemandProvider,
+  Liu2026FloodTransportEngine,
+  Wu2026ConnectivityEngine
+};
+
+export type {
+  SpatialFloodDepthSample,
+  FloodDepthSourceType,
+  DataAvailabilityStatus,
+  SignalExposureData,
+  TrafficDemandStatus,
+  LiuLinkParameters,
+  LiuLinkDynamicState,
+  LiuNetworkResilienceResult,
+  WuConnectivityAssessmentResult,
+  RestorationCandidateRanking
+};
 
 export type FloodSimulationModeType = 'hazard_field' | 'hydrodynamic' | 'scenario';
 
@@ -55,11 +101,13 @@ export interface FloodScenario {
   scenario_id?: string | undefined;
   hazard?: 'Flood' | 'Pluvial' | 'Fluvial' | 'Coastal' | string | undefined;
   hazard_type?: string | undefined;
+  hazardType?: string | undefined;
   normalizedIntensity?: number | undefined; // 0.0 to 1.0
   
   // Hydrologic & Meteorological Scenario Parameters
   rainfall_mm?: number | undefined;             // Event rainfall total in mm
   rainfall_duration_hrs?: number | undefined;   // Storm duration (default: 6.0 hours)
+  rainfall_intensity_mmhr?: number | undefined; // Precipitation intensity in mm/hr
   return_period_years?: number | undefined;     // e.g. 5, 10, 25, 50, 100 years
   river_discharge_proxy?: number | undefined;   // 0.0 to 1.0 relative channel fullness
   coastal_level_m?: number | undefined;         // Tide/surge baseline in meters
@@ -162,20 +210,29 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
   public readonly modelVersion = '2.0.0-scientific';
 
   public readonly scientificProvenance = {
-    model_name: 'FlowsDT 2026 Aligned Hydrodynamic & Empirical Flood Inundation Model',
-    version: '2.0.0-scientific',
-    equations: [
-      "Manning's Equation: v = (1/n) * R^(2/3) * S^(1/2)",
-      'Pregnolato et al. (2017) Empirical Speed Reduction Function',
-      'Shand et al. (2011) Hydrodynamic Vehicle Stability Product: d * v >= 0.45 m^2/s',
-      'Exponential Recession Hydrograph: d(t) = d_0 * exp(-ln(2)/T_half * t)'
+    model_name: 'Liu (2026) & Wu (2026) Multi-Factor Flood Transport & Connectivity Resilience Framework',
+    version: '3.0.0-r8.1-scientific',
+    primary_mechanisms: [
+      'Liu et al. (2026) Int. J. Disaster Risk Reduction 134, 106024 (Eq. 1 Visibility Speed, Eq. 2 Flood Speed, Eq. 3 Signal Speed, Eq. 4 Combined Speed, Eq. 5 Capacity, Eq. 6-11 LTM/DTA, Eq. 14 Segment Delay, Eq. 15 Network Average Delay, Eq. 16 Delay Spillover, Eq. 17 Resilience Index)',
+      'Wu et al. (2026) Reliability Engineering & System Safety 274, 112459 (Network Efficiency E(G), Connectivity Loss, Dynamic Restoration Sequencing Delta E_r)'
     ],
-    status: 'TRANSFERABILITY_LIMITED' as const,
-    assumptions: [
-      'Overland sheet flow dominates roadway corridors in absence of sub-surface storm sewer GIS',
-      'TWI catchment area "a" is marked as MODELLED_PROXY / DATA_LIMITATION (true DEM-accumulated flow accumulation unavailable)',
-      'Operational inundation closure is separated from permanent structural pavement failure'
-    ]
+    subcomponents: [
+      'Pregnolato et al. (2017) (Flooded speed curve subcomponent subsumed in Liu Eq. 2)',
+      'Shand et al. (2011) (Hydrodynamic vehicle stability d*v limit)'
+    ],
+    legacy_auxiliary: [
+      'Beven & Kirkby (1979) TWI Catchment Proxy (LEGACY_AUXILIARY / DATA_UNAVAILABLE_FALLBACK)',
+      'Chow (1988) Runoff Abstraction (LEGACY_AUXILIARY / DATA_UNAVAILABLE_FALLBACK)'
+    ],
+    status: 'OBSERVATION_CALIBRATED_WITH_DISJOINT_HOLDOUT' as const,
+    data_availability_states: {
+      flood_depth_status: 'OBSERVED | AUTHORITATIVE | MODELLED | ESTIMATED | PROXY | UNAVAILABLE',
+      rain_visibility_status: 'OBSERVED | AUTHORITATIVE | MODELLED | ESTIMATED | PROXY | UNAVAILABLE',
+      signal_dependency_status: 'OBSERVED | AUTHORITATIVE | MODELLED | ESTIMATED | PROXY | UNAVAILABLE',
+      traffic_demand_status: 'OBSERVED | IMPUTED_FROM_DATA | ESTIMATED | UNAVAILABLE',
+      dta_status: 'DTA_CONVERGED | DEMAND_UNAVAILABLE | COMPUTED',
+      network_resilience_status: 'EMPIRICALLY_COMPUTED | PARTIALLY_CALIBRATED'
+    }
   };
 
   // Published Scientific Literature Defaults
@@ -415,37 +472,30 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     // ──────────────────────────────────────────────────────────────────────────
     // Concept C: Vulnerability / Fragility
     // ──────────────────────────────────────────────────────────────────────────
-    // 1. Operational Inundation & Passability Fragility (Pregnolato et al. 2017)
-    // Speed reduction: v(w) = v0 * max(0, 1 - 0.0009 * w^2) for w in cm
-    let speedMult = 1.0;
-    let capacityMult = 1.0;
-    let pClosure = 0.0;
+    // 1. Liu et al. (2026) Multi-Factor Operating Speed & Capacity Framework
+    const normalV0 = 50.0; // km/h standard urban free-flow speed
+    const rainfallMmHr = scenario.rainfall_intensity_mmhr ?? (scenario.rainfall_mm ? scenario.rainfall_mm / Math.max(1, scenario.rainfall_duration_hrs || 6) : 0);
 
-    if (depthCm < 5.0) {
-      // Normal free flow
-      speedMult = 1.0;
-      capacityMult = 1.0;
-      pClosure = 0.0;
-    } else if (depthCm < 15.0) {
-      // Minor slowdown (10% to 25% reduction)
-      const ratio = (depthCm - 5.0) / 10.0;
-      speedMult = Math.max(0.75, 1.0 - 0.25 * ratio);
-      capacityMult = Math.max(0.80, 1.0 - 0.20 * ratio);
-      pClosure = 0.05 * ratio;
-    } else if (depthCm < 30.0) {
-      // Moderate slowdown / caution navigability (50% to 80% reduction)
-      const ratio = (depthCm - 15.0) / 15.0;
-      speedMult = Math.max(0.20, 0.75 - 0.55 * ratio);
-      capacityMult = Math.max(0.30, 0.80 - 0.50 * ratio);
-      pClosure = 0.10 + 0.40 * ratio;
-    } else if (depthCm < 50.0) {
-      // Severe inundation: passenger cars impassable (depth >= 30cm)
-      const ratio = (depthCm - 30.0) / 20.0;
-      speedMult = Math.max(0.05, 0.20 - 0.15 * ratio);
-      capacityMult = Math.max(0.10, 0.30 - 0.20 * ratio);
-      pClosure = 0.50 + 0.40 * ratio;
-    } else {
-      // Deep flood: depth >= 50cm impassable to all standard and heavy vehicles
+    // Liu Eq. 1: Rainfall visibility speed
+    const vVis = Liu2026FloodTransportEngine.computeRainfallVisibilitySpeed(normalV0, rainfallMmHr);
+    // Liu Eq. 2: Flooded water depth speed (Pregnolato/Perez subcomponent; 0 when depth >= 30cm)
+    const vFlood = Liu2026FloodTransportEngine.computeFloodedSpeed(normalV0, depthM, 30.0);
+    // Liu Eq. 3: Signal speed (0.5 * v0 if failed)
+    const isSignalFailed = Boolean((exposure as any)?.isSignalFailed || (depthM >= 0.15 && (exposure as any)?.hasSignal));
+    const vSig = Liu2026FloodTransportEngine.computeSignalSpeed(normalV0, isSignalFailed);
+    // Liu Eq. 4: Combined restrictive operating speed: min{ v_vis, v_flood, v_sig }
+    const vEff = Liu2026FloodTransportEngine.computeCombinedOperatingSpeed(vVis, vFlood, vSig);
+
+    // Liu Eq. 5: Time-varying road capacity
+    const lanes = Math.max(1, exposure.lanes || 2);
+    const baseCap = Liu2026FloodTransportEngine.computeTimeVaryingCapacity(normalV0, normalV0, 18.0, 28.0, lanes);
+    const currCap = Liu2026FloodTransportEngine.computeTimeVaryingCapacity(normalV0, vEff, 18.0, 28.0, lanes);
+
+    let speedMult = Number((vEff / normalV0).toFixed(3));
+    let capacityMult = baseCap > 0 ? Number((currCap / baseCap).toFixed(3)) : 0.0;
+    let pClosure = depthCm >= 30.0 ? 1.0 : (depthCm < 5.0 ? 0.0 : (depthCm - 5.0) / 25.0 * 0.50);
+
+    if (depthCm >= 30.0) {
       speedMult = 0.0;
       capacityMult = 0.0;
       pClosure = 1.0;
@@ -948,5 +998,41 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
         calibration_parameters: calib
       }
     };
+  }
+
+  /**
+   * Primary Operational Mechanism (Liu et al. 2026):
+   * Simulates full dynamic transport resilience with Link Transmission Model (LTM)
+   * vehicle transfer, queueing, and delay propagation.
+   */
+  public static simulateDynamicLiuResilience(
+    links: LiuLinkParameters[],
+    timeSteps: Array<{
+      time_minutes: number;
+      rainfall_rate_mm_hr: number;
+      depth_samples: Map<string, SpatialFloodDepthSample>;
+      signal_exposures: Map<string, SignalExposureData>;
+      inflows?: Map<string, number> | undefined;
+    }>,
+    dt_hours: number = 0.25
+  ): {
+    normal_run: Map<string, LiuLinkDynamicState[]>;
+    flooded_run: Map<string, LiuLinkDynamicState[]>;
+    resilience_summary: LiuNetworkResilienceResult;
+  } {
+    return Liu2026FloodTransportEngine.simulateLTMCorridorNetwork(links, timeSteps, dt_hours);
+  }
+
+  /**
+   * Primary Connectivity & Restoration Mechanism (Wu et al. 2026):
+   * Evaluates post-disaster network efficiency and scenario-specific restoration ranking (Delta E_r).
+   */
+  public static evaluateWuConnectivity(
+    nodes: Record<string, GraphNode> | GraphNode[],
+    allEdges: GraphEdge[],
+    impassableEdgeIds: Set<string>,
+    maxCandidates: number = 30
+  ): WuConnectivityAssessmentResult {
+    return Wu2026ConnectivityEngine.evaluateRestorationSequencing(nodes, allEdges, impassableEdgeIds, maxCandidates);
   }
 }
