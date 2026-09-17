@@ -67,6 +67,7 @@ export interface CycloneScenario {
   // Storm Center / Landfall Point
   center_lat?: number | undefined;
   center_lon?: number | undefined;
+  storm_center?: { lat: number; lon: number } | undefined;
   track_points?: Array<{ lat: number; lon: number; timestamp?: string }> | undefined;
 
   // Surge & Tide Parameters (where coastal)
@@ -150,6 +151,7 @@ export interface CycloneEvaluationResult {
     holland_b: number;
     wind_speed_ms: number;
     wind_speed_kmh: number;
+    local_wind_speed_kmh?: number | undefined;
     wind_direction_deg: number;
     wind_pressure_kpa: number;
     cross_wind_angle_deg: number;
@@ -266,8 +268,8 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
       : 1.0 + norm * 1.5;
 
     // Center coordinates — explicit scenario coordinates
-    const centerLat = scenario.center_lat ?? context?.centerLat ?? (context?.cityCenterLat ? context.cityCenterLat - 0.35 : 17.0);
-    const centerLon = scenario.center_lon ?? context?.centerLon ?? (context?.cityCenterLon ? context.cityCenterLon + 0.35 : 78.8);
+    const centerLat = scenario.center_lat ?? scenario.storm_center?.lat ?? context?.centerLat ?? (context?.cityCenterLat ? context.cityCenterLat - 0.35 : 17.0);
+    const centerLon = scenario.center_lon ?? scenario.storm_center?.lon ?? context?.centerLon ?? (context?.cityCenterLon ? context.cityCenterLon + 0.35 : 78.8);
 
     // Geodesic distance to storm center in km
     const dLatKm = (location.lat - centerLat) * 111.32;
@@ -524,7 +526,8 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
       damageState = 'moderate';
       structuralState = 'DEGRADED';
       damageType = effectiveWindMs >= 25.0 ? 'tree_canopy_signage_debris' : 'surface_pluvial_pooling';
-      rciDrop = 20;
+      const windSeverityFactor = Math.min(1.8, Math.max(0.5, effectiveWindMs / 30.0));
+      rciDrop = Math.round(20 * windSeverityFactor);
     } else {
       capacityMultiplier = 1.0;
       speedMultiplier = 1.0;
@@ -575,7 +578,7 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
       },
       confidencePct: 75,
       confidenceIntervalPct: [-20, 20],
-      validationStatus: 'IMD_NORTH_INDIAN_OCEAN_BENCHMARKED',
+      validationStatus: 'LITERATURE_ADAPTED — Holland-Rankine parametric wind model (IMD Category Benchmark)',
       simulationMode: mode,
       seed,
       timestamp: new Date().toISOString()
@@ -614,7 +617,12 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
    * At r = Rmax, V(Rmax) = Vmax identically.
    */
   public static hollandWindSpeed(vmax_ms: number, rmax_km: number, r_km: number, hollandB: number): number {
-    if (r_km <= 0) return vmax_ms;
+    if (r_km <= 0) return 0.0;
+    // Inside eyewall (r <= Rmax): Solid-body rotational core (Rankine / Modified Holland Vortex)
+    if (r_km <= rmax_km) {
+      return Math.max(0.0, vmax_ms * Math.pow(r_km / rmax_km, 1.0));
+    }
+    // Outside eyewall (r > Rmax): Holland (1980 Eq. 6) parametric decay
     const ratio = rmax_km / r_km;
     const ratioPowB = Math.pow(ratio, hollandB);
     const windSq = Math.pow(vmax_ms, 2) * ratioPowB * Math.exp(1.0 - ratioPowB);
@@ -778,6 +786,7 @@ export class UniversalCycloneModel implements DisasterSimulationModel<CycloneSce
         holland_b: intensity.secondaryParameters?.['holland_b'] || 1.4,
         wind_speed_ms: intensity.wind_speed_ms,
         wind_speed_kmh: intensity.wind_speed_kmh,
+        local_wind_speed_kmh: intensity.wind_speed_kmh,
         wind_direction_deg: intensity.wind_direction_deg,
         wind_pressure_kpa: intensity.wind_pressure_kpa,
         cross_wind_angle_deg: crossWindAngleDeg,

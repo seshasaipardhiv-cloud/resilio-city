@@ -844,7 +844,7 @@ export class UniversalEarthquakeModel implements DisasterSimulationModel<Earthqu
       calibrationParameters: calib,
       confidencePct: 82,
       confidenceIntervalPct: [-25, 25],
-      validationStatus: 'Empirically Calibrated Physics',
+      validationStatus: 'LITERATURE_ADAPTED — Point-source proxy without external observed validation',
       simulationMode: mode,
       seed: mode === 'monte_carlo' ? seed : undefined,
       timestamp: new Date().toISOString()

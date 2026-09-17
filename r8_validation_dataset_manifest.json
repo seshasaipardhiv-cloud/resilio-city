@@ -1,0 +1,126 @@
+{
+  "manifest_name": "Resilio City Stage R8 Validation Dataset Manifest",
+  "generated_at": "2026-09-17T06:27:07.971Z",
+  "protocol_version": "3.0.0-disjoint-quarantine",
+  "total_verified_records": 97,
+  "total_events": 63,
+  "partitioning_strategy": "DISJOINT_BY_EVENT_ID (Zero Data Leakage)",
+  "split_summary": {
+    "calibration_events_count": 31,
+    "calibration_records_count": 46,
+    "validation_events_count": 15,
+    "validation_records_count": 20,
+    "holdout_events_count": 17,
+    "holdout_records_count": 31,
+    "quarantine_verified": true
+  },
+  "partitions": {
+    "calibration_events": [
+      "EV_IND_FIRE_2019_MUDUMALAI",
+      "EV_USA_CYCLONE_2012_SANDY",
+      "EV_NZL_EQ_2016_KAIKOURA",
+      "EV_IND_HEAT_2022_RAJASTHAN",
+      "EV_IND_FIRE_2024_HIMACHAL_SHIMLA",
+      "EV_USA_LANDSLIDE_2017_BIGSUR",
+      "EV_BENCH_FIRE_2020_CZU_CALTRANS",
+      "EV_IND_HEAT_2016_AHMEDABAD",
+      "EV_USA_FLOOD_2017_HARVEY",
+      "EV_IND_FLOOD_2018_KERALA",
+      "EV_IND_FIRE_2023_UTTARAKHAND_NAINITAL",
+      "EV_IND_FIRE_2016_UTTARAKHAND_CHAMOLI",
+      "EV_IND_EQ_2001_BHUJ",
+      "EV_IND_CYCLONE_2019_FANI",
+      "EV_IND_HEAT_2024_TELANGANA",
+      "EV_IND_LANDSLIDE_2023_SIKKIM",
+      "EV_USA_HEAT_2021_PNW",
+      "EV_IND_CYCLONE_2020_AMPHAN",
+      "EV_IND_FLOOD_2020_HYDERABAD",
+      "EV_USA_EQ_1994_NORTHRIDGE",
+      "EV_IND_CYCLONE_2023_BIPARJOY",
+      "EV_IND_FIRE_2024_WAYANAD",
+      "EV_IND_FIRE_2019_BANDIPUR",
+      "EV_BENCH_FIRE_2018_CAMP_CALTRANS",
+      "EV_IND_LANDSLIDE_2021_CHAMOLI",
+      "EV_IND_HEAT_2015_AP_TELANGANA",
+      "EV_IND_CYCLONE_2016_VARDAH",
+      "EV_IND_FIRE_2024_UTTARAKHAND_PAURI",
+      "EV_IND_FIRE_2021_UTTARAKHAND_ALMORA",
+      "EV_GBR_HEAT_2022_UK",
+      "EV_IND_CYCLONE_2023_MICHAUNG"
+    ],
+    "validation_events": [
+      "EV_IND_HEAT_2024_DELHI",
+      "EV_BENCH_FIRE_2021_DIXIE_CALTRANS",
+      "EV_IND_FIRE_2021_SIMLIPAL",
+      "EV_IND_EQ_1993_LATUR",
+      "EV_IND_FIRE_2023_GOA_MHADEI",
+      "EV_IND_EQ_2015_GORKHA",
+      "EV_BENCH_FIRE_2018_CARR_CALTRANS",
+      "EV_IND_FIRE_2022_HIMACHAL_KULLU",
+      "EV_IND_EQ_2011_SIKKIM",
+      "EV_IND_CYCLONE_2021_TAUKTAE",
+      "EV_IND_EQ_2005_KASHMIR",
+      "EV_IND_CYCLONE_2013_PHAILIN",
+      "EV_IND_FLOOD_2021_CHAMOLI",
+      "EV_IND_FIRE_2024_ALMORA",
+      "EV_GRC_FIRE_2021_ATTICA"
+    ],
+    "final_holdout_events": [
+      "EV_IND_CYCLONE_2014_HUDHUD",
+      "EV_JPN_EQ_2011_TOHOKU",
+      "EV_IND_LANDSLIDE_2019_NILGIRIS",
+      "EV_IND_LANDSLIDE_2014_MALIN",
+      "EV_IND_LANDSLIDE_2024_WAYANAD",
+      "EV_IND_EQ_1999_CHAMOLI",
+      "EV_IND_FLOOD_2022_ASSAM",
+      "EV_IND_HEAT_2022_NORTH",
+      "EV_IND_FLOOD_2023_HIMACHAL",
+      "EV_BENCH_FIRE_2021_CALDOR_CALTRANS",
+      "EV_USA_HEAT_2017_PHOENIX",
+      "EV_IND_HEAT_2019_VIDARBHA",
+      "EV_IND_FLOOD_2015_CHENNAI",
+      "EV_IND_LANDSLIDE_2013_KEDARNATH",
+      "EV_USA_FIRE_2023_LAHAINA",
+      "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "EV_USA_CYCLONE_2005_KATRINA"
+    ]
+  },
+  "authoritative_data_sources": [
+    {
+      "provider": "Central Water Commission (CWC) / Kerala PWD",
+      "type": "Field Flood Level & Inundation Damage Logs",
+      "license": "Government of Kerala Open Public Record / Open Data GoI",
+      "coverage": "Kerala, Chennai, Hyderabad, Mumbai (Flood)"
+    },
+    {
+      "provider": "Indian Meteorological Department (IMD)",
+      "type": "Doppler Radar Storm Bulletins & Automatic Weather Stations (AWS)",
+      "license": "Open Government Data (OGD) Platform India",
+      "coverage": "Bay of Bengal Coast, Peninsular India (Cyclone, Heatwave)"
+    },
+    {
+      "provider": "Geological Survey of India (GSI)",
+      "type": "National Landslide Susceptibility Mapping (NLSM) & Rapid Disaster Bulletins",
+      "license": "Government of India Open Public Record",
+      "coverage": "Western Ghats, Himachal Pradesh, Uttarakhand (Landslide)"
+    },
+    {
+      "provider": "United States Geological Survey (USGS) / NDMA India",
+      "type": "ShakeMap Instrumental Ground Motion & Post-Earthquake Field Reconnaissance",
+      "license": "USGS Public Domain / Government of India Open Records",
+      "coverage": "National & Global Seismic Baseline (Earthquake)"
+    },
+    {
+      "provider": "Forest Survey of India (FSI) / CAL FIRE",
+      "type": "Satellite Active Forest Fire Points (SNPP-VIIRS) & WUI Burn Damage",
+      "license": "Government of India Open Record / State of California Public Records",
+      "coverage": "Forest Margins & Global Benchmark (Wildfire)"
+    },
+    {
+      "provider": "CSIR-Central Road Research Institute (CRRI)",
+      "type": "Pavement Performance & Temperature Evaluation Reports",
+      "license": "CSIR-CRRI Institutional Record",
+      "coverage": "Delhi, Telangana, Rajasthan, Odisha (Heatwave)"
+    }
+  ]
+}

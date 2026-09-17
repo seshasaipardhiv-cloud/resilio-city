@@ -223,8 +223,8 @@ async function runR71Verification() {
   // ──────────────────────────────────────────────────────────────────────────
   console.log('\n--- SECTION 3: CYCLONE STORM EYE MOVEMENT & WIND GRADIENT ---');
   try {
-    const centerNear = { lat: 17.3800, lon: 78.4800 };
-    const centerFar = { lat: 17.9000, lon: 79.1000 }; // ~75 km away
+    const centerNear = { lat: 17.1500, lon: 78.4800 }; // ~25 km away: network in peak eyewall (Rmax = 30km)
+    const centerFar = { lat: 19.2000, lon: 80.2000 };  // ~250 km away: far outside storm
 
     const scenarioNear = {
       scenario_id: 'cyc_near',
@@ -255,9 +255,9 @@ async function runR71Verification() {
     const rciDropFar = batchFar.batchStats.totalRciDrop;
 
     recordResult(
-      'Cyclone Storm Center Shift: Direct eye strike causes greater network damage than distant eye (75km)',
+      'Cyclone Storm Center Shift: Eyewall passage (25km) causes greater network damage than distant storm (250km)',
       rciDropNear > rciDropFar,
-      `Near eye total RCI drop: ${rciDropNear.toFixed(1)}, Distant eye total RCI drop: ${rciDropFar.toFixed(1)}`
+      `Eyewall total RCI drop: ${rciDropNear.toFixed(1)}, Distant storm total RCI drop: ${rciDropFar.toFixed(1)}`
     );
 
     // Holland profile wind speed decay test

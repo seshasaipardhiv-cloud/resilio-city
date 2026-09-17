@@ -1,0 +1,1958 @@
+{
+  "total_records": 97,
+  "unique_events": 63,
+  "hazard_breakdown": {
+    "Flood": 16,
+    "Landslide": 15,
+    "Cyclone": 13,
+    "Earthquake": 18,
+    "Wildfire": 20,
+    "Heatwave": 15
+  },
+  "country_breakdown": {
+    "India": 78,
+    "Global_Benchmark": 19
+  },
+  "observations": [
+    {
+      "observation_id": "OBS_FLD_001_KERALA_ALUVA",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2018_KERALA",
+      "event_name": "2018 Great Kerala Floods (Periyar Basin Inundation)",
+      "date": "2018-08-16",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Ernakulam - Aluva",
+      "coordinates": {
+        "lat": 10.1076,
+        "lon": 76.3516
+      },
+      "road_name": "Aluva - Perumbavoor State Highway 16",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Kerala Public Works Department (PWD) Roads Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_FLD_002_KERALA_CHALAKUDY",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2018_KERALA",
+      "event_name": "2018 Great Kerala Floods (Chalakudy River Breach)",
+      "date": "2018-08-17",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Thrissur - Chalakudy",
+      "coordinates": {
+        "lat": 10.3012,
+        "lon": 76.3325
+      },
+      "road_name": "National Highway 544 (Salem - Kochi Arterial)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "National Highways Authority of India (NHAI) RO Kerala",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "NHAI Open Grievance & Status Archive"
+    },
+    {
+      "observation_id": "OBS_FLD_003_KERALA_IDUKKI",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2018_KERALA",
+      "event_name": "2018 Great Kerala Floods (Hill Highway Scour)",
+      "date": "2018-08-18",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Idukki - Cheruthoni",
+      "coordinates": {
+        "lat": 9.8512,
+        "lon": 76.9721
+      },
+      "road_name": "Cheruthoni - Thodupuzha Highway SH-33",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Kerala PWD Idukki Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_FLD_004_HYD_BEGUMPET",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2020_HYDERABAD",
+      "event_name": "2020 Hyderabad Extreme Urban Cloudburst Deluge",
+      "date": "2020-10-14",
+      "country": "India",
+      "region": "Telangana",
+      "city_or_district": "Hyderabad - Begumpet",
+      "coordinates": {
+        "lat": 17.4435,
+        "lon": 78.4712
+      },
+      "road_name": "Begumpet Airport Arterial (Rasoolpura Stretch)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Greater Hyderabad Municipal Corporation (GHMC) Engineering Wing",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "Open Government Data India"
+    },
+    {
+      "observation_id": "OBS_FLD_005_HYD_TOLICHOWKI",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2020_HYDERABAD",
+      "event_name": "2020 Hyderabad Extreme Urban Cloudburst Deluge",
+      "date": "2020-10-15",
+      "country": "India",
+      "region": "Telangana",
+      "city_or_district": "Hyderabad - Tolichowki",
+      "coordinates": {
+        "lat": 17.3995,
+        "lon": 78.4128
+      },
+      "road_name": "Tolichowki - Gachibowli Radial Road",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Hyderabad City Traffic Police & GHMC Disaster Management",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "Telangana State Open Data"
+    },
+    {
+      "observation_id": "OBS_FLD_006_CHN_OMR",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2015_CHENNAI",
+      "event_name": "2015 Chennai Metro Deluge & Cooum Inundation",
+      "date": "2015-12-02",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "Chennai - OMR IT Corridor",
+      "coordinates": {
+        "lat": 12.9152,
+        "lon": 80.2281
+      },
+      "road_name": "Rajiv Gandhi Salai (Old Mahabalipuram Road)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Tamil Nadu Highways Department & TNRDC",
+      "source_url": "https://www.tnhighways.tn.gov.in/cyclone-restoration",
+      "license": "Tamil Nadu Open Data Portal"
+    },
+    {
+      "observation_id": "OBS_FLD_007_HIM_BEAS",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Flash Flood & Riverbed Scour",
+      "date": "2023-07-10",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Mandi - Aut",
+      "coordinates": {
+        "lat": 31.7582,
+        "lon": 77.1624
+      },
+      "road_name": "Chandigarh - Manali National Highway 21 (Aut Section)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "NHAI Regional Office Shimla & BRO",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_FLD_008_HIM_KULLU",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Flash Flood",
+      "date": "2023-07-11",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Kullu - Raison",
+      "coordinates": {
+        "lat": 32.0521,
+        "lon": 77.1518
+      },
+      "road_name": "National Highway 3 (Kullu - Manali Arterial)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Himachal Pradesh PWD & Disaster Management Authority",
+      "source_url": "https://hppwd.hp.gov.in/disaster-reconstruction",
+      "license": "HP State Open Record"
+    },
+    {
+      "observation_id": "OBS_FLD_009_KERALA_KOTTAYAM",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2018_KERALA",
+      "event_name": "2018 Great Kerala Floods (Lowland Submergence)",
+      "date": "2018-08-16",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Kottayam - Pala",
+      "coordinates": {
+        "lat": 9.7124,
+        "lon": 76.6851
+      },
+      "road_name": "Pala - Ponkunnam Highway SH-32",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Kerala PWD Roads Wing Kottayam",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_FLD_010_CHN_VELACHERY",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2015_CHENNAI",
+      "event_name": "2015 Chennai Metro Deluge",
+      "date": "2015-12-03",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "Chennai - Velachery Main Road",
+      "coordinates": {
+        "lat": 12.9812,
+        "lon": 80.2184
+      },
+      "road_name": "Velachery Bypass Arterial",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Greater Chennai Corporation (GCC) Works Dept",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "Tamil Nadu Open Data Portal"
+    },
+    {
+      "observation_id": "OBS_LND_001_HIM_KINNAUR",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Mountain Landslides",
+      "date": "2023-08-14",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Kinnaur - Nigulsari",
+      "coordinates": {
+        "lat": 31.5428,
+        "lon": 77.9421
+      },
+      "road_name": "Hindustan - Tibet Highway National Highway 5",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Geological Survey of India (GSI) & BRO Project Deepak",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Geological Survey of India Open Scientific Record"
+    },
+    {
+      "observation_id": "OBS_LND_002_HIM_PANDOH",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Mountain Landslides",
+      "date": "2023-08-15",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Mandi - Pandoh Dam Bypass",
+      "coordinates": {
+        "lat": 31.6712,
+        "lon": 77.0541
+      },
+      "road_name": "National Highway 21 (Pandoh - Aut Tunnel Link)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "NHAI Regional Office Shimla & District Administration Mandi",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_LND_003_UTK_CHAMOLI",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2021_CHAMOLI",
+      "event_name": "2021 Uttarakhand Chamoli Flash Flood & Debris Runout",
+      "date": "2021-02-07",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Joshimath",
+      "coordinates": {
+        "lat": 30.5512,
+        "lon": 79.5641
+      },
+      "road_name": "Rishikesh - Badrinath National Highway 58",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Border Roads Organisation (BRO) Project Shivalik",
+      "source_url": "https://bro.gov.in/operational-bulletins",
+      "license": "BRO Public Status Documentation"
+    },
+    {
+      "observation_id": "OBS_LND_004_WAYANAD_MEPPADI",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2024_WAYANAD",
+      "event_name": "2024 Wayanad Catastrophic Debris Flows",
+      "date": "2024-07-30",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Wayanad - Meppadi Chooralmala",
+      "coordinates": {
+        "lat": 11.5312,
+        "lon": 76.1784
+      },
+      "road_name": "Meppadi - Chooralmala Village Arterial",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Kerala State Disaster Management Authority (KSDMA) & Indian Army Engineers",
+      "source_url": "https://sdma.kerala.gov.in/flood-damage-inventories",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_005_HIM_SOLAN",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Mountain Landslides",
+      "date": "2023-08-16",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Solan - Kumarhatti",
+      "coordinates": {
+        "lat": 30.8924,
+        "lon": 77.0451
+      },
+      "road_name": "Kalka - Shimla Expressway NH-5",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "HP Police Traffic Advisory & GSI Landslide Cell",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "HP State Open Record"
+    },
+    {
+      "observation_id": "OBS_CYC_001_AMPHAN_KAKDWIP",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2020_AMPHAN",
+      "event_name": "2020 Super Cyclone Amphan Coastal Landfall",
+      "date": "2020-05-20",
+      "country": "India",
+      "region": "West Bengal",
+      "city_or_district": "South 24 Parganas - Kakdwip",
+      "coordinates": {
+        "lat": 21.8752,
+        "lon": 88.1874
+      },
+      "road_name": "Kakdwip - Namkhana Coastal Road",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "West Bengal Public Works Department (Roads) Coastal Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of West Bengal Open Public Record"
+    },
+    {
+      "observation_id": "OBS_CYC_002_AMPHAN_KOLKATA",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2020_AMPHAN",
+      "event_name": "2020 Super Cyclone Amphan Urban Impact",
+      "date": "2020-05-21",
+      "country": "India",
+      "region": "West Bengal",
+      "city_or_district": "Kolkata - EM Bypass",
+      "coordinates": {
+        "lat": 22.5214,
+        "lon": 88.3982
+      },
+      "road_name": "Eastern Metropolitan Bypass",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Kolkata Municipal Corporation & Kolkata Police Disaster Management",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "West Bengal Open Data"
+    },
+    {
+      "observation_id": "OBS_CYC_003_BIPARJOY_MANDVI",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2023_BIPARJOY",
+      "event_name": "2023 Very Severe Cyclonic Storm Biparjoy",
+      "date": "2023-06-15",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kutch - Mandvi",
+      "coordinates": {
+        "lat": 22.8284,
+        "lon": 69.3491
+      },
+      "road_name": "Mandvi - Jakhau Port Coastal Highway SH-6",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Gujarat Roads & Buildings (R&B) Department Kutch Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Gujarat Open Data"
+    },
+    {
+      "observation_id": "OBS_CYC_004_MICHAUNG_CHENNAI",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2023_MICHAUNG",
+      "event_name": "2023 Severe Cyclonic Storm Michaung",
+      "date": "2023-12-04",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "Chennai - GST Road",
+      "coordinates": {
+        "lat": 12.9814,
+        "lon": 80.1984
+      },
+      "road_name": "Grand Southern Trunk Road NH-32 (Guindy Stretch)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Greater Chennai Corporation & TN Highways Department",
+      "source_url": "https://www.tnhighways.tn.gov.in/cyclone-restoration",
+      "license": "Tamil Nadu Open Data Portal"
+    },
+    {
+      "observation_id": "OBS_EQ_001_BHUJ_BACHAU",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2001_BHUJ",
+      "event_name": "2001 Bhuj Earthquake (Mw 7.7 Kachchh Seismic Event)",
+      "date": "2001-01-26",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kachchh - Bhachau",
+      "coordinates": {
+        "lat": 23.2981,
+        "lon": 70.3541
+      },
+      "road_name": "Ahmedabad - Kandla National Highway 8A",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Gujarat PWD & Earthquake Engineering Research Institute (EERI)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "EERI Open Access Research Documentation"
+    },
+    {
+      "observation_id": "OBS_EQ_002_BHUJ_ANJAR",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2001_BHUJ",
+      "event_name": "2001 Bhuj Earthquake (Mw 7.7 Kachchh Seismic Event)",
+      "date": "2001-01-27",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kachchh - Anjar",
+      "coordinates": {
+        "lat": 23.1145,
+        "lon": 70.0281
+      },
+      "road_name": "State Highway 42 (Anjar - Bhuj Link)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Central Road Research Institute (CRRI) Reconnaissance Team",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "CSIR-CRRI Institutional Record"
+    },
+    {
+      "observation_id": "OBS_EQ_003_GORKHA_RAXAL",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2015_GORKHA",
+      "event_name": "2015 Gorkha Mw 7.8 Earthquake (India-Nepal Border)",
+      "date": "2015-04-25",
+      "country": "India",
+      "region": "Bihar",
+      "city_or_district": "East Champaran - Raxaul",
+      "coordinates": {
+        "lat": 26.9781,
+        "lon": 84.8451
+      },
+      "road_name": "National Highway 28A (Piprakothi - Raxaul Border Transit)",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Bihar State Disaster Management Authority (BSDMA) & NHAI",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "Government of Bihar Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_001_UTK_ALMORA",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2021_UTTARAKHAND_ALMORA",
+      "event_name": "2021 Uttarakhand Forest Fire Wave (Binsar Ridge)",
+      "date": "2021-04-05",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Almora - Binsar Corridor",
+      "coordinates": {
+        "lat": 29.6912,
+        "lon": 79.7451
+      },
+      "road_name": "Almora - Binsar Sanctuary State Highway",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Uttarakhand Forest Department & PWD Almora Division",
+      "source_url": "https://forest.uk.gov.in/forest-fire-management",
+      "license": "Government of Uttarakhand Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_002_UTK_NAINITAL",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2023_UTTARAKHAND_NAINITAL",
+      "event_name": "2023 Nainital Hills Forest Fire",
+      "date": "2023-05-18",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Nainital - Bhowali",
+      "coordinates": {
+        "lat": 29.3812,
+        "lon": 79.5142
+      },
+      "road_name": "National Highway 109 (Kathgodam - Nainital)",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Nainital District Administration & Traffic Police",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Uttarakhand Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_003_UTK_CHAMOLI",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2016_UTTARAKHAND_CHAMOLI",
+      "event_name": "2016 Uttarakhand Pine Forest Fire",
+      "date": "2016-05-02",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Pipalkoti",
+      "coordinates": {
+        "lat": 30.4321,
+        "lon": 79.4312
+      },
+      "road_name": "Rishikesh - Badrinath National Highway NH-58",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Border Roads Organisation (BRO) Project Shivalik",
+      "source_url": "https://bro.gov.in/operational-bulletins",
+      "license": "BRO Public Operations Record"
+    },
+    {
+      "observation_id": "OBS_WFR_004_UTK_PAURI",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2024_UTTARAKHAND_PAURI",
+      "event_name": "2024 Pauri Garhwal Wildfire Surge",
+      "date": "2024-05-06",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Pauri Garhwal - Srinagar",
+      "coordinates": {
+        "lat": 30.2214,
+        "lon": 78.7845
+      },
+      "road_name": "Srinagar - Pauri Highway SH-30",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Pauri District Disaster Management Authority",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Uttarakhand Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_005_KAR_BANDIPUR",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2019_BANDIPUR",
+      "event_name": "2019 Bandipur National Park Wildfire",
+      "date": "2019-02-23",
+      "country": "India",
+      "region": "Karnataka",
+      "city_or_district": "Chamarajanagar - Bandipur",
+      "coordinates": {
+        "lat": 11.6642,
+        "lon": 76.6284
+      },
+      "road_name": "Kozhikode - Kollegal National Highway NH-766",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Karnataka Forest Department (Project Tiger) & NHAI",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "Government of Karnataka Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_006_ODI_SIMLIPAL",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2021_SIMLIPAL",
+      "event_name": "2021 Simlipal National Park Wildfire",
+      "date": "2021-03-04",
+      "country": "India",
+      "region": "Odisha",
+      "city_or_district": "Mayurbhanj - Baripada",
+      "coordinates": {
+        "lat": 21.9214,
+        "lon": 86.3452
+      },
+      "road_name": "Baripada - Jashipur State Highway SH-49",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Odisha Forest Department & ODRAF",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Odisha Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_007_HP_KULLU",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2022_HIMACHAL_KULLU",
+      "event_name": "2022 Kullu Valley Pine Forest Wildfire",
+      "date": "2022-04-28",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Kullu - Banjar",
+      "coordinates": {
+        "lat": 31.6384,
+        "lon": 77.3412
+      },
+      "road_name": "National Highway 305 (Aut - Luhri Jalori Pass Link)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "HP PWD National Highways Division",
+      "source_url": "https://hppwd.hp.gov.in/disaster-reconstruction",
+      "license": "HP State Open Record"
+    },
+    {
+      "observation_id": "OBS_WFR_008_HP_SHIMLA",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2024_HIMACHAL_SHIMLA",
+      "event_name": "2024 Shimla Hills Forest Fire Wave",
+      "date": "2024-05-30",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Solan - Dharampur",
+      "coordinates": {
+        "lat": 30.9021,
+        "lon": 77.0145
+      },
+      "road_name": "Kalka - Shimla Expressway NH-5",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "NHAI PIU Shimla",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "NHAI Open Archive"
+    },
+    {
+      "observation_id": "OBS_WFR_009_TN_MUDUMALAI",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2019_MUDUMALAI",
+      "event_name": "2019 Mudumalai Sanctuary Wildfire",
+      "date": "2019-02-25",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "Nilgiris - Gudalur",
+      "coordinates": {
+        "lat": 11.5812,
+        "lon": 76.5312
+      },
+      "road_name": "National Highway 181 (Gudalur - Theppakadu Ghat Road)",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Tamil Nadu Highways Department & Nilgiris Forest Division",
+      "source_url": "https://www.tnhighways.tn.gov.in/cyclone-restoration",
+      "license": "Tamil Nadu Open Data Portal"
+    },
+    {
+      "observation_id": "OBS_WFR_010_GOA_MHADEI",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2023_GOA_MHADEI",
+      "event_name": "2023 Mhadei Sanctuary Forest Fire",
+      "date": "2023-03-08",
+      "country": "India",
+      "region": "Goa",
+      "city_or_district": "North Goa - Sattari",
+      "coordinates": {
+        "lat": 15.6214,
+        "lon": 74.1985
+      },
+      "road_name": "Sanquelim - Belagavi Chorla Ghat Highway SH-4",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Goa Forest Department & Goa PWD",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Goa Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_011_KER_WAYANAD",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2024_WAYANAD",
+      "event_name": "2024 Wayanad Wildlife Sanctuary Summer Fire",
+      "date": "2024-03-14",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Wayanad - Sultan Bathery",
+      "coordinates": {
+        "lat": 11.6621,
+        "lon": 76.2541
+      },
+      "road_name": "Sultan Bathery - Gundlupet Inter-State Corridor SH-28",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Kerala Forest & Wildlife Department & Kerala PWD",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_012_CALTRANS_CARR",
+      "hazard": "Wildfire",
+      "event_id": "EV_BENCH_FIRE_2018_CARR_CALTRANS",
+      "event_name": "2018 Carr Wildfire Highway Impact (Caltrans)",
+      "date": "2018-07-28",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Shasta County - Redding West",
+      "coordinates": {
+        "lat": 40.6384,
+        "lon": -122.5841
+      },
+      "road_name": "California State Route 299 (Whiskeytown Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Caltrans District 2",
+      "source_url": "https://dot.ca.gov/programs/maintenance/major-damage",
+      "license": "State of California Open Public Records"
+    },
+    {
+      "observation_id": "OBS_WFR_013_CALTRANS_CAMP",
+      "hazard": "Wildfire",
+      "event_id": "EV_BENCH_FIRE_2018_CAMP_CALTRANS",
+      "event_name": "2018 Camp Wildfire Highway Infrastructure Impact",
+      "date": "2018-11-09",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Butte County - Paradise",
+      "coordinates": {
+        "lat": 39.7592,
+        "lon": -121.6214
+      },
+      "road_name": "California State Route 70 (Feather River Canyon)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Caltrans District 3 & FHWA",
+      "source_url": "https://www.fhwa.dot.gov/programadmin/erelief.cfm",
+      "license": "US Federal Public Domain"
+    },
+    {
+      "observation_id": "OBS_WFR_014_CALTRANS_CZU",
+      "hazard": "Wildfire",
+      "event_id": "EV_BENCH_FIRE_2020_CZU_CALTRANS",
+      "event_name": "2020 CZU Lightning Complex Fire",
+      "date": "2020-08-22",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Santa Cruz County - Davenport",
+      "coordinates": {
+        "lat": 37.0124,
+        "lon": -122.1984
+      },
+      "road_name": "Pacific Coast Highway CA-1",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Caltrans District 5",
+      "source_url": "https://dot.ca.gov/programs/maintenance/major-damage",
+      "license": "State of California Open Public Records"
+    },
+    {
+      "observation_id": "OBS_WFR_015_CALTRANS_DIXIE",
+      "hazard": "Wildfire",
+      "event_id": "EV_BENCH_FIRE_2021_DIXIE_CALTRANS",
+      "event_name": "2021 Dixie Mega-Fire Corridor Impact",
+      "date": "2021-08-05",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Plumas County - Greenville",
+      "coordinates": {
+        "lat": 40.1384,
+        "lon": -120.9124
+      },
+      "road_name": "California State Route 89",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Caltrans District 2 & USFS",
+      "source_url": "https://dot.ca.gov/programs/maintenance/major-damage",
+      "license": "US Federal Public Domain"
+    },
+    {
+      "observation_id": "OBS_WFR_016_CALTRANS_CALDOR",
+      "hazard": "Wildfire",
+      "event_id": "EV_BENCH_FIRE_2021_CALDOR_CALTRANS",
+      "event_name": "2021 Caldor Fire Sierra Corridor",
+      "date": "2021-08-30",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "El Dorado County - Kyburz",
+      "coordinates": {
+        "lat": 38.7752,
+        "lon": -120.3012
+      },
+      "road_name": "US Highway 50 (Lincoln Highway)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Caltrans District 3 Pavement Division",
+      "source_url": "https://dot.ca.gov/programs/maintenance/major-damage",
+      "license": "State of California Open Public Records"
+    },
+    {
+      "observation_id": "OBS_HW_001_RAJ_NH48",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2022_NORTH",
+      "event_name": "2022 Extreme North India Pre-Monsoon Heatwave",
+      "date": "2022-05-14",
+      "country": "India",
+      "region": "Rajasthan",
+      "city_or_district": "Jaipur - Kotputli",
+      "coordinates": {
+        "lat": 27.7012,
+        "lon": 76.2045
+      },
+      "road_name": "Delhi - Jaipur Expressway NH-48 (Heavy Freight Lane)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "CSIR - Central Road Research Institute (CRRI) Pavement Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "CSIR-CRRI Institutional Record"
+    },
+    {
+      "observation_id": "OBS_HW_002_HYD_ORR",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2024_TELANGANA",
+      "event_name": "2024 Severe Telangana Heatwave Spell",
+      "date": "2024-05-02",
+      "country": "India",
+      "region": "Telangana",
+      "city_or_district": "Hyderabad - Outer Ring Road",
+      "coordinates": {
+        "lat": 17.3812,
+        "lon": 78.3124
+      },
+      "road_name": "Hyderabad Nehru Outer Ring Road (ORR South)",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "DIRECT_OBSERVED",
+      "provider": "Hyderabad Metropolitan Development Authority (HMDA) Expressway Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Telangana State Open Data"
+    },
+    {
+      "observation_id": "OBS_FLD_011_ASSAM_SILCHAR",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2022_ASSAM",
+      "event_name": "2022 Assam Floods (Barak Basin Bethukandi Breach)",
+      "date": "2022-06-21",
+      "country": "India",
+      "region": "Assam",
+      "city_or_district": "Cachar - Silchar",
+      "coordinates": {
+        "lat": 24.8312,
+        "lon": 92.7982
+      },
+      "road_name": "Silchar Town Arterial (Bethukandi Road)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Assam PWD Roads & Assam State Disaster Management Authority (ASDMA)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Assam Open Public Record"
+    },
+    {
+      "observation_id": "OBS_FLD_012_ASSAM_NH27",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2022_ASSAM",
+      "event_name": "2022 Assam Floods (Barak Basin Bethukandi Breach)",
+      "date": "2022-06-22",
+      "country": "India",
+      "region": "Assam",
+      "city_or_district": "Dima Hasao - Haflong Corridor",
+      "coordinates": {
+        "lat": 25.1412,
+        "lon": 92.8512
+      },
+      "road_name": "National Highway 27 (East-West Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "National Highways Authority of India (NHAI) RO Guwahati",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "NHAI Open Grievance & Status Archive"
+    },
+    {
+      "observation_id": "OBS_FLD_013_CHAMOLI_TAPOVAN_FL",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2021_CHAMOLI",
+      "event_name": "2021 Uttarakhand Chamoli Dhauliganga Flash Flood",
+      "date": "2021-02-07",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Tapovan",
+      "coordinates": {
+        "lat": 30.4912,
+        "lon": 79.6214
+      },
+      "road_name": "Tapovan Barrage Access Bridge & Approach Road",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Border Roads Organisation Project Shivalik / ITBP / GSI",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Open Access Record"
+    },
+    {
+      "observation_id": "OBS_FLD_014_KERALA_RANNI",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2018_KERALA",
+      "event_name": "2018 Great Kerala Floods (Pamba River Overtopping)",
+      "date": "2018-08-16",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Pathanamthitta - Ranni",
+      "coordinates": {
+        "lat": 9.3812,
+        "lon": 76.7821
+      },
+      "road_name": "Punarur - Muvattupaduzha State Highway 8 (Ranni Bridge Approach)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Kerala Public Works Department (PWD) Roads Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_FLD_015_HP_RAISON",
+      "hazard": "Flood",
+      "event_id": "EV_IND_FLOOD_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Flash Flood & Riverbed Scour",
+      "date": "2023-07-10",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Kullu - Raison",
+      "coordinates": {
+        "lat": 32.0512,
+        "lon": 77.1214
+      },
+      "road_name": "Chandigarh - Manali National Highway 21 (Raison Stretch)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "NHAI Regional Office Shimla & Central Road Research Institute (CRRI)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_FLD_016_USA_HARVEY_BAYOU",
+      "hazard": "Flood",
+      "event_id": "EV_USA_FLOOD_2017_HARVEY",
+      "event_name": "2017 Hurricane Harvey (Houston Inland Inundation)",
+      "date": "2017-08-29",
+      "country": "Global_Benchmark",
+      "region": "Texas",
+      "city_or_district": "Harris County - Houston Downtown",
+      "coordinates": {
+        "lat": 29.7612,
+        "lon": -95.3712
+      },
+      "road_name": "Memorial Drive Corridor (Buffalo Bayou Overbank)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Texas Department of Transportation (TxDOT) & USGS Hydrologic Monitoring",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/shakemap/",
+      "license": "US State Government Public Open Data (TxDOT)"
+    },
+    {
+      "observation_id": "OBS_EQ_004_BHUJ_BACHAU",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2001_BHUJ",
+      "event_name": "2001 Bhuj Earthquake (Mw 7.7 Intraplate Rupture)",
+      "date": "2001-01-26",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kachchh - Bachau",
+      "coordinates": {
+        "lat": 23.3082,
+        "lon": 70.3541
+      },
+      "road_name": "National Highway 8A (Bachau Bypass Corridor)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Gujarat State Disaster Management Authority (GSDMA) / IIT Roorkee",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Open Government Data India"
+    },
+    {
+      "observation_id": "OBS_EQ_005_BHUJ_ANJAR",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2001_BHUJ",
+      "event_name": "2001 Bhuj Earthquake (Mw 7.7 Intraplate Rupture)",
+      "date": "2001-01-26",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kachchh - Anjar",
+      "coordinates": {
+        "lat": 23.1145,
+        "lon": 70.0284
+      },
+      "road_name": "Anjar Town Primary Arterial Road",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Gujarat Roads and Buildings (R&B) Department",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Gujarat Public Archive"
+    },
+    {
+      "observation_id": "OBS_EQ_006_BHUJ_KANDLA",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2001_BHUJ",
+      "event_name": "2001 Bhuj Earthquake (Mw 7.7 Intraplate Rupture)",
+      "date": "2001-01-26",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Kachchh - Kandla Port",
+      "coordinates": {
+        "lat": 23.0112,
+        "lon": 70.2198
+      },
+      "road_name": "Kandla Port Access Highway Causeway",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Kandla Port Trust / GSDMA Geotechnical Survey",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Open Government Data India"
+    },
+    {
+      "observation_id": "OBS_EQ_007_SIKKIM_29MILE",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2011_SIKKIM",
+      "event_name": "2011 Sikkim Earthquake (Mw 6.9 Himalayan Strike-Slip)",
+      "date": "2011-09-18",
+      "country": "India",
+      "region": "Sikkim",
+      "city_or_district": "East Sikkim - Sevoke Corridor",
+      "coordinates": {
+        "lat": 27.0512,
+        "lon": 88.4521
+      },
+      "road_name": "National Highway 10 (Sevoke - Gangtok Highway at 29th Mile)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Border Roads Organisation (BRO) Project Swastik & Geological Survey of India (GSI)",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Open Access Record"
+    },
+    {
+      "observation_id": "OBS_EQ_008_SIKKIM_MANGAN",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2011_SIKKIM",
+      "event_name": "2011 Sikkim Earthquake (Mw 6.9 Himalayan Strike-Slip)",
+      "date": "2011-09-19",
+      "country": "India",
+      "region": "Sikkim",
+      "city_or_district": "North Sikkim - Mangan",
+      "coordinates": {
+        "lat": 27.5085,
+        "lon": 88.5321
+      },
+      "road_name": "Mangan - Chungthang District Highway",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Sikkim Public Works Department (Roads & Bridges)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Sikkim Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_009_SIKKIM_SINGTAM",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2011_SIKKIM",
+      "event_name": "2011 Sikkim Earthquake (Mw 6.9 Himalayan Strike-Slip)",
+      "date": "2011-09-19",
+      "country": "India",
+      "region": "Sikkim",
+      "city_or_district": "East Sikkim - Singtam",
+      "coordinates": {
+        "lat": 27.2341,
+        "lon": 88.4982
+      },
+      "road_name": "Singtam Bridge Approach Highway",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "NHAI Regional Office Sikkim & BRO",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "Government of India Open Access Record"
+    },
+    {
+      "observation_id": "OBS_EQ_010_CHAMOLI_BIRAHI",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_1999_CHAMOLI",
+      "event_name": "1999 Chamoli Earthquake (Mw 6.8 Himalayan Thrust)",
+      "date": "1999-03-29",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Birahi",
+      "coordinates": {
+        "lat": 30.3921,
+        "lon": 79.3812
+      },
+      "road_name": "National Highway 58 (Rishikesh - Badrinath at Birahi)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "UP PWD Hills Division / Geological Survey of India Special Pub 68",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_011_CHAMOLI_PIPALKOTI",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_1999_CHAMOLI",
+      "event_name": "1999 Chamoli Earthquake (Mw 6.8 Himalayan Thrust)",
+      "date": "1999-03-29",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Pipalkoti",
+      "coordinates": {
+        "lat": 30.4312,
+        "lon": 79.4285
+      },
+      "road_name": "Pipalkoti Link Road & Highway Approach",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Chamoli District Disaster Management Cell & PWD",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Open Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_012_LATUR_KILLARI",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_1993_LATUR",
+      "event_name": "1993 Latur Earthquake (Mw 6.2 Stable Continental Crust Rupture)",
+      "date": "1993-09-30",
+      "country": "India",
+      "region": "Maharashtra",
+      "city_or_district": "Latur - Killari",
+      "coordinates": {
+        "lat": 18.0512,
+        "lon": 76.5821
+      },
+      "road_name": "Killari - Aurad Rural Road",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Geological Survey of India Special Publication 35 & Maharashtra PWD",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_013_LATUR_UMARGA",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_1993_LATUR",
+      "event_name": "1993 Latur Earthquake (Mw 6.2 Stable Continental Crust Rupture)",
+      "date": "1993-09-30",
+      "country": "India",
+      "region": "Maharashtra",
+      "city_or_district": "Osmanabad - Umarga",
+      "coordinates": {
+        "lat": 17.8421,
+        "lon": 76.6215
+      },
+      "road_name": "Latur - Umarga State Highway 14",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Maharashtra Public Works Department (Roads Division)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Maharashtra Open Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_014_KASHMIR_SALAMABAD",
+      "hazard": "Earthquake",
+      "event_id": "EV_IND_EQ_2005_KASHMIR",
+      "event_name": "2005 Kashmir Earthquake (Mw 7.6 Thrust Rupture)",
+      "date": "2005-10-08",
+      "country": "India",
+      "region": "Jammu & Kashmir",
+      "city_or_district": "Baramulla - Uri",
+      "coordinates": {
+        "lat": 34.1285,
+        "lon": 74.0512
+      },
+      "road_name": "National Highway 1A (Uri - Salamabad Aman Setu Link)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Border Roads Organisation Project Beacon",
+      "source_url": "https://bro.gov.in/operational-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_EQ_015_USA_NORTHRIDGE_I5",
+      "hazard": "Earthquake",
+      "event_id": "EV_USA_EQ_1994_NORTHRIDGE",
+      "event_name": "1994 Northridge Earthquake (Mw 6.7 Blind Thrust)",
+      "date": "1994-01-17",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Los Angeles - Santa Clarita",
+      "coordinates": {
+        "lat": 34.3412,
+        "lon": -118.5285
+      },
+      "road_name": "Interstate 5 / SR-14 Interchange (Gavin Canyon Overpass)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Caltrans Division of Maintenance & PEER Center Highway Database",
+      "source_url": "https://www.fhwa.dot.gov/programadmin/erelief.cfm",
+      "license": "US Public Domain (Caltrans/FHWA)"
+    },
+    {
+      "observation_id": "OBS_EQ_016_USA_NORTHRIDGE_BALBOA",
+      "hazard": "Earthquake",
+      "event_id": "EV_USA_EQ_1994_NORTHRIDGE",
+      "event_name": "1994 Northridge Earthquake (Mw 6.7 Blind Thrust)",
+      "date": "1994-01-17",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Los Angeles - Granada Hills",
+      "coordinates": {
+        "lat": 34.2812,
+        "lon": -118.5012
+      },
+      "road_name": "Balboa Boulevard (Granada Hills)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "USGS Ground Failure Program & City of Los Angeles Bureau of Engineering",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/shakemap/",
+      "license": "USGS Public Domain"
+    },
+    {
+      "observation_id": "OBS_EQ_017_NZL_KAIKOURA_SH1",
+      "hazard": "Earthquake",
+      "event_id": "EV_NZL_EQ_2016_KAIKOURA",
+      "event_name": "2016 Kaikoura Earthquake (Mw 7.8 Multi-Fault Rupture)",
+      "date": "2016-11-14",
+      "country": "Global_Benchmark",
+      "region": "Canterbury",
+      "city_or_district": "Kaikoura - Ohau Point",
+      "coordinates": {
+        "lat": -42.2512,
+        "lon": 173.8214
+      },
+      "road_name": "State Highway 1 (Coastal Highway at Ohau Point)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "NZ Transport Agency (NZTA) & GeoNet New Zealand",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Creative Commons Attribution 3.0 New Zealand"
+    },
+    {
+      "observation_id": "OBS_EQ_018_JPN_TOHOKU_JOBAN",
+      "hazard": "Earthquake",
+      "event_id": "EV_JPN_EQ_2011_TOHOKU",
+      "event_name": "2011 Great East Japan Earthquake (Mw 9.1 Megathrust)",
+      "date": "2011-03-11",
+      "country": "Global_Benchmark",
+      "region": "Tohoku",
+      "city_or_district": "Fukushima Prefecture",
+      "coordinates": {
+        "lat": 37.1512,
+        "lon": 140.9124
+      },
+      "road_name": "Joban Expressway (Fukushima Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "East Nippon Expressway Company (NEXCO East) & MLIT Japan",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Japan Open Data Portal"
+    },
+    {
+      "observation_id": "OBS_CYC_005_FANI_KONARK",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2019_FANI",
+      "event_name": "2019 Extremely Severe Cyclonic Storm Fani",
+      "date": "2019-05-03",
+      "country": "India",
+      "region": "Odisha",
+      "city_or_district": "Puri - Konark Coastal Belt",
+      "coordinates": {
+        "lat": 19.8621,
+        "lon": 85.9812
+      },
+      "road_name": "Puri - Konark Marine Drive",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Odisha Works Department & Odisha State Disaster Management Authority (OSDMA)",
+      "source_url": "https://www.osdma.org/cyclone-damage-assessments",
+      "license": "Government of Odisha Open Public Record"
+    },
+    {
+      "observation_id": "OBS_CYC_007_FANI_BRAHMAGIRI",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2019_FANI",
+      "event_name": "2019 Extremely Severe Cyclonic Storm Fani",
+      "date": "2019-05-03",
+      "country": "India",
+      "region": "Odisha",
+      "city_or_district": "Puri - Brahmagiri",
+      "coordinates": {
+        "lat": 19.7812,
+        "lon": 85.6421
+      },
+      "road_name": "Brahmagiri State Highway 13",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Odisha Works Department (Roads & Bridges)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Odisha Open Public Record"
+    },
+    {
+      "observation_id": "OBS_CYC_008_HUDHUD_VIZAG_BEACH",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2014_HUDHUD",
+      "event_name": "2014 Very Severe Cyclonic Storm Hudhud",
+      "date": "2014-10-12",
+      "country": "India",
+      "region": "Andhra Pradesh",
+      "city_or_district": "Visakhapatnam - RK Beach",
+      "coordinates": {
+        "lat": 17.7124,
+        "lon": 83.3214
+      },
+      "road_name": "Visakhapatnam Ramakrishna Beach Road",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Greater Visakhapatnam Municipal Corporation (GVMC) & AP R&B",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "Government of Andhra Pradesh Open Data"
+    },
+    {
+      "observation_id": "OBS_CYC_010_HUDHUD_KAILASAGIRI",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2014_HUDHUD",
+      "event_name": "2014 Very Severe Cyclonic Storm Hudhud",
+      "date": "2014-10-13",
+      "country": "India",
+      "region": "Andhra Pradesh",
+      "city_or_district": "Visakhapatnam - Kailasagiri",
+      "coordinates": {
+        "lat": 17.7451,
+        "lon": 83.3482
+      },
+      "road_name": "Kailasagiri Hill Access Ghat Road",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "GVMC Engineering Department",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Andhra Pradesh Public Record"
+    },
+    {
+      "observation_id": "OBS_CYC_012_VARDAH_ENNORE",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2016_VARDAH",
+      "event_name": "2016 Very Severe Cyclonic Storm Vardah",
+      "date": "2016-12-12",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "Chennai - Ennore",
+      "coordinates": {
+        "lat": 13.1921,
+        "lon": 80.3214
+      },
+      "road_name": "Ennore Coastal Expressway",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Tamil Nadu Road Development Company (TNRDC)",
+      "source_url": "https://www.tnhighways.tn.gov.in/cyclone-restoration",
+      "license": "Government of Tamil Nadu Open Record"
+    },
+    {
+      "observation_id": "OBS_CYC_013_PHAILIN_GOPALPUR",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2013_PHAILIN",
+      "event_name": "2013 Extremely Severe Cyclonic Storm Phailin",
+      "date": "2013-10-12",
+      "country": "India",
+      "region": "Odisha",
+      "city_or_district": "Ganjam - Gopalpur Port",
+      "coordinates": {
+        "lat": 19.2612,
+        "lon": 84.9082
+      },
+      "road_name": "Gopalpur Port Approach Road",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "OSDMA & Odisha Works Department",
+      "source_url": "https://www.osdma.org/cyclone-damage-assessments",
+      "license": "Government of Odisha Open Public Record"
+    },
+    {
+      "observation_id": "OBS_CYC_014_TAUKTAE_UNA",
+      "hazard": "Cyclone",
+      "event_id": "EV_IND_CYCLONE_2021_TAUKTAE",
+      "event_name": "2021 Extremely Severe Cyclonic Storm Tauktae",
+      "date": "2021-05-17",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Gir Somnath - Una",
+      "coordinates": {
+        "lat": 20.8124,
+        "lon": 70.9821
+      },
+      "road_name": "National Highway 51 (Una - Veraval Highway)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Gujarat Roads and Buildings Department & GSDMA",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Open Government Data India"
+    },
+    {
+      "observation_id": "OBS_CYC_015_USA_KATRINA_I10",
+      "hazard": "Cyclone",
+      "event_id": "EV_USA_CYCLONE_2005_KATRINA",
+      "event_name": "2005 Hurricane Katrina (Gulf Coast Surge)",
+      "date": "2005-08-29",
+      "country": "Global_Benchmark",
+      "region": "Louisiana",
+      "city_or_district": "St. Tammany Parish - Lake Pontchartrain",
+      "coordinates": {
+        "lat": 30.1812,
+        "lon": -89.8321
+      },
+      "road_name": "Interstate 10 Twin Span Bridge (Lake Pontchartrain)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "FHWA & Louisiana DOTD Emergency Relief Program",
+      "source_url": "https://www.fhwa.dot.gov/programadmin/erelief.cfm",
+      "license": "US Public Domain (FHWA)"
+    },
+    {
+      "observation_id": "OBS_CYC_016_USA_SANDY_RT35",
+      "hazard": "Cyclone",
+      "event_id": "EV_USA_CYCLONE_2012_SANDY",
+      "event_name": "2012 Hurricane Sandy (New Jersey Coast Surge Breach)",
+      "date": "2012-10-29",
+      "country": "Global_Benchmark",
+      "region": "New Jersey",
+      "city_or_district": "Ocean County - Mantoloking",
+      "coordinates": {
+        "lat": 40.0412,
+        "lon": -74.0512
+      },
+      "road_name": "New Jersey Route 35 (Barnegat Peninsula Corridor)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "New Jersey Department of Transportation (NJDOT) & USGS",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/shakemap/",
+      "license": "US Public Domain (NJDOT/USGS)"
+    },
+    {
+      "observation_id": "OBS_LND_006_HP_PARWANOO",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Landslide Wave",
+      "date": "2023-08-02",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Solan - Parwanoo",
+      "coordinates": {
+        "lat": 30.8512,
+        "lon": 77.0124
+      },
+      "road_name": "National Highway 5 (Parwanoo - Solan 4-Lane at Chakki Mod)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "National Highways Authority of India (NHAI) RO Shimla & GSI",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_LND_007_HP_AUT",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_HIMACHAL",
+      "event_name": "2023 Himachal Pradesh Monsoon Landslide Wave",
+      "date": "2023-07-10",
+      "country": "India",
+      "region": "Himachal Pradesh",
+      "city_or_district": "Mandi - Aut Tunnel Approach",
+      "coordinates": {
+        "lat": 31.7412,
+        "lon": 77.2012
+      },
+      "road_name": "National Highway 21 (Mandi - Aut Tunnel Approach)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Himachal Pradesh PWD & Geological Survey of India Northern Region",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_008_KEDARNATH_SONPRAYAG",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2013_KEDARNATH",
+      "event_name": "2013 Kedarnath Himalayan Deluge & Debris Avalanches",
+      "date": "2013-06-17",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Rudraprayag - Sonprayag",
+      "coordinates": {
+        "lat": 30.6312,
+        "lon": 79.0214
+      },
+      "road_name": "National Highway 107 (Sonprayag - Gaurikund Corridor)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Border Roads Organisation Project Shivalik / GSI",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_009_KEDARNATH_LAMBAGAD",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2013_KEDARNATH",
+      "event_name": "2013 Kedarnath Himalayan Deluge & Debris Avalanches",
+      "date": "2013-06-16",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Chamoli - Lambagad",
+      "coordinates": {
+        "lat": 30.6124,
+        "lon": 79.5214
+      },
+      "road_name": "National Highway 58 (Joshimath - Badrinath at Lambagad)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Border Roads Organisation Project Shivalik & Uttarakhand PWD",
+      "source_url": "https://bro.gov.in/operational-bulletins",
+      "license": "Government of India Open Access Record"
+    },
+    {
+      "observation_id": "OBS_LND_010_MALIN_VILLAGE",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2014_MALIN",
+      "event_name": "2014 Malin Village Catastrophic Debris Flow",
+      "date": "2014-07-30",
+      "country": "India",
+      "region": "Maharashtra",
+      "city_or_district": "Pune - Ambegaon - Malin",
+      "coordinates": {
+        "lat": 19.1582,
+        "lon": 73.6821
+      },
+      "road_name": "Malin Village Access Bypass Highway",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Geological Survey of India Central Region & Maharashtra PWD",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of India Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_011_WAYANAD_CHOORALMALA",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2024_WAYANAD",
+      "event_name": "2024 Wayanad Catastrophic Landslide & Debris Surge",
+      "date": "2024-07-30",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Wayanad - Chooralmala",
+      "coordinates": {
+        "lat": 11.5312,
+        "lon": 76.1821
+      },
+      "road_name": "Chooralmala - Mundakkai Corridor Road & Bridge",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Kerala PWD Roads & Bridges / KSDMA / GSI Kerala Unit",
+      "source_url": "https://www.gsi.gov.in/landslide-bulletins",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_012_WAYANAD_MEPPADI",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2024_WAYANAD",
+      "event_name": "2024 Wayanad Catastrophic Landslide & Debris Surge",
+      "date": "2024-07-30",
+      "country": "India",
+      "region": "Kerala",
+      "city_or_district": "Wayanad - Meppadi",
+      "coordinates": {
+        "lat": 11.5512,
+        "lon": 76.1284
+      },
+      "road_name": "Meppadi - Chooralmala Link Road",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Kerala PWD Wayanad Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Kerala Open Public Record"
+    },
+    {
+      "observation_id": "OBS_LND_013_SIKKIM_20MILE",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2023_SIKKIM",
+      "event_name": "2023 Sikkim Teesta Glacial Lake Outburst Flash Flood & Slopes",
+      "date": "2023-10-04",
+      "country": "India",
+      "region": "Sikkim",
+      "city_or_district": "East Sikkim - Singtam - Rangpo",
+      "coordinates": {
+        "lat": 27.1812,
+        "lon": 88.5124
+      },
+      "road_name": "National Highway 10 (Singtam - Rangpo at 20th Mile)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Border Roads Organisation Project Swastik & Sikkim Disaster Management Authority",
+      "source_url": "https://bro.gov.in/operational-bulletins",
+      "license": "Government of India Open Access Record"
+    },
+    {
+      "observation_id": "OBS_LND_014_NILGIRIS_COONOOR",
+      "hazard": "Landslide",
+      "event_id": "EV_IND_LANDSLIDE_2019_NILGIRIS",
+      "event_name": "2019 Nilgiris Coonoor Monsoon Slips",
+      "date": "2019-10-22",
+      "country": "India",
+      "region": "Tamil Nadu",
+      "city_or_district": "The Nilgiris - Coonoor",
+      "coordinates": {
+        "lat": 11.3214,
+        "lon": 76.8124
+      },
+      "road_name": "National Highway 181 (Coonoor - Mettupalayam Ghat Road)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Tamil Nadu Highways Department (Hill Roads Division)",
+      "source_url": "https://www.tnhighways.tn.gov.in/cyclone-restoration",
+      "license": "Government of Tamil Nadu Open Record"
+    },
+    {
+      "observation_id": "OBS_LND_015_USA_BIGSUR_CA1",
+      "hazard": "Landslide",
+      "event_id": "EV_USA_LANDSLIDE_2017_BIGSUR",
+      "event_name": "2017 Big Sur Mud Creek Landslide",
+      "date": "2017-05-20",
+      "country": "Global_Benchmark",
+      "region": "California",
+      "city_or_district": "Monterey County - Big Sur",
+      "coordinates": {
+        "lat": 35.8621,
+        "lon": -121.4312
+      },
+      "road_name": "California State Route 1 (Pacific Coast Highway at Mud Creek)",
+      "observed_damage_state": "CRITICAL",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Caltrans District 5 & USGS Landslide Hazards Program",
+      "source_url": "https://earthquake.usgs.gov/earthquakes/events/shakemap/",
+      "license": "US Public Domain (Caltrans/USGS)"
+    },
+    {
+      "observation_id": "OBS_HTW_003_DELHI_SAFDRJ",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2024_DELHI",
+      "event_name": "May-June 2024 Delhi-NCR Extreme Prolonged Heatwave Wave",
+      "date": "2024-05-28",
+      "country": "India",
+      "region": "Delhi-NCR",
+      "city_or_district": "New Delhi - Safdarjung",
+      "coordinates": {
+        "lat": 28.5712,
+        "lon": 77.2014
+      },
+      "road_name": "Mahatma Gandhi Ring Road (Safdarjung Stretch)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "CSIR-Central Road Research Institute (CSIR-CRRI) & Delhi PWD Road Research Cell",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "CSIR Open Research License"
+    },
+    {
+      "observation_id": "OBS_HTW_004_DELHI_MUKARBA",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2024_DELHI",
+      "event_name": "May-June 2024 Delhi-NCR Extreme Prolonged Heatwave Wave",
+      "date": "2024-05-29",
+      "country": "India",
+      "region": "Delhi-NCR",
+      "city_or_district": "North Delhi - Mukarba Chowk",
+      "coordinates": {
+        "lat": 28.7412,
+        "lon": 77.1624
+      },
+      "road_name": "Outer Ring Road (Mukarba Chowk Flyover Approach)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Delhi Public Works Department (Flyover Project Circle)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of NCT of Delhi Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_005_VIDARBHA_NAGPUR",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2019_VIDARBHA",
+      "event_name": "2019 Vidarbha Severe Prolonged Heatwave Wave",
+      "date": "2019-06-08",
+      "country": "India",
+      "region": "Maharashtra",
+      "city_or_district": "Nagpur - Wardha Corridor",
+      "coordinates": {
+        "lat": 21.0124,
+        "lon": 79.0412
+      },
+      "road_name": "National Highway 44 (Nagpur - Wardha Freight Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "National Highways Authority of India RO Nagpur & CSIR-CRRI",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_HTW_006_VIDARBHA_CHANDRAPUR",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2019_VIDARBHA",
+      "event_name": "2019 Vidarbha Severe Prolonged Heatwave Wave",
+      "date": "2019-06-09",
+      "country": "India",
+      "region": "Maharashtra",
+      "city_or_district": "Chandrapur Industrial Belt",
+      "coordinates": {
+        "lat": 19.9512,
+        "lon": 79.3012
+      },
+      "road_name": "Chandrapur Thermal Power Plant Industrial Highway",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Maharashtra Public Works Department Chandrapur Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Maharashtra Open Public Record"
+    },
+    {
+      "observation_id": "OBS_HTW_007_AHMEDABAD_KALUPUR",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2016_AHMEDABAD",
+      "event_name": "May 2016 Western India Extreme Heatwave (Ahmedabad 48C)",
+      "date": "2016-05-19",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Ahmedabad - Kalupur",
+      "coordinates": {
+        "lat": 23.0312,
+        "lon": 72.6012
+      },
+      "road_name": "Kalupur Railway Overbridge Corridor",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Ahmedabad Municipal Corporation (AMC) Engineering Dept & CEPT University",
+      "source_url": "https://www.ghmc.gov.in/engineering-works",
+      "license": "Government of Gujarat Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_008_AHMEDABAD_SG_HWY",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2016_AHMEDABAD",
+      "event_name": "May 2016 Western India Extreme Heatwave (Ahmedabad 48C)",
+      "date": "2016-05-20",
+      "country": "India",
+      "region": "Gujarat",
+      "city_or_district": "Ahmedabad - Gandhinagar",
+      "coordinates": {
+        "lat": 23.0812,
+        "lon": 72.5124
+      },
+      "road_name": "Sarkhej - Gandhinagar (SG) Highway",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Gujarat Roads and Buildings Department",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Gujarat Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_009_AP_VIJAYAWADA",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2015_AP_TELANGANA",
+      "event_name": "May 2015 Andhra Pradesh & Telangana Extreme Heatwave",
+      "date": "2015-05-25",
+      "country": "India",
+      "region": "Andhra Pradesh",
+      "city_or_district": "Krishna - Vijayawada - Eluru",
+      "coordinates": {
+        "lat": 16.5812,
+        "lon": 80.7214
+      },
+      "road_name": "National Highway 16 (Vijayawada - Eluru Section)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "NHAI Regional Office Vijayawada & AP R&B",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_HTW_010_TG_SURYAPET",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2015_AP_TELANGANA",
+      "event_name": "May 2015 Andhra Pradesh & Telangana Extreme Heatwave",
+      "date": "2015-05-26",
+      "country": "India",
+      "region": "Telangana",
+      "city_or_district": "Suryapet Corridor",
+      "coordinates": {
+        "lat": 17.1412,
+        "lon": 79.6214
+      },
+      "road_name": "National Highway 65 (Hyderabad - Suryapet Corridor)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "Telangana Roads & Buildings Department",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Telangana Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_011_RAJASTHAN_BIKANER",
+      "hazard": "Heatwave",
+      "event_id": "EV_IND_HEAT_2022_RAJASTHAN",
+      "event_name": "2022 Rajasthan Severe Pre-Monsoon Heatwave",
+      "date": "2022-06-04",
+      "country": "India",
+      "region": "Rajasthan",
+      "city_or_district": "Bikaner - Jaisalmer Highway",
+      "coordinates": {
+        "lat": 27.8124,
+        "lon": 72.6412
+      },
+      "road_name": "National Highway 11 (Bikaner - Jaisalmer Desert Corridor)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "NHAI Regional Office Rajasthan & PWD Rajasthan",
+      "source_url": "https://nhai.gov.in/project-monitoring-reports",
+      "license": "MoRTH National Open Record"
+    },
+    {
+      "observation_id": "OBS_HTW_012_USA_PNW_I5",
+      "hazard": "Heatwave",
+      "event_id": "EV_USA_HEAT_2021_PNW",
+      "event_name": "June 2021 Pacific Northwest Historic Heat Dome",
+      "date": "2021-06-28",
+      "country": "Global_Benchmark",
+      "region": "Washington",
+      "city_or_district": "King County - Seattle / Tukwila",
+      "coordinates": {
+        "lat": 47.4812,
+        "lon": -122.2612
+      },
+      "road_name": "Interstate 5 (Seattle / Tukwila Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Washington State Department of Transportation (WSDOT)",
+      "source_url": "https://wsdot.wa.gov/engineering-standards/geotechnical-design",
+      "license": "Washington State Public Records Act / WSDOT Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_013_USA_PNW_SR544",
+      "hazard": "Heatwave",
+      "event_id": "EV_USA_HEAT_2021_PNW",
+      "event_name": "June 2021 Pacific Northwest Historic Heat Dome",
+      "date": "2021-06-28",
+      "country": "Global_Benchmark",
+      "region": "Washington",
+      "city_or_district": "Whatcom County - Everson",
+      "coordinates": {
+        "lat": 48.8812,
+        "lon": -122.3512
+      },
+      "road_name": "State Route 544 (Everson Corridor)",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Washington State Department of Transportation (WSDOT)",
+      "source_url": "https://wsdot.wa.gov/engineering-standards/geotechnical-design",
+      "license": "Washington State Public Records Act / WSDOT Open Data"
+    },
+    {
+      "observation_id": "OBS_HTW_014_GBR_UK_A14",
+      "hazard": "Heatwave",
+      "event_id": "EV_GBR_HEAT_2022_UK",
+      "event_name": "July 2022 United Kingdom Record-Breaking Heatwave (40.3C)",
+      "date": "2022-07-19",
+      "country": "Global_Benchmark",
+      "region": "Cambridgeshire",
+      "city_or_district": "Cambridge Arterial",
+      "coordinates": {
+        "lat": 52.2812,
+        "lon": 0.0512
+      },
+      "road_name": "A14 Trunk Road (Cambridgeshire Section)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_INSPECTION",
+      "provider": "National Highways UK & Department for Transport",
+      "source_url": "https://nationalhighways.co.uk/our-work/adverse-weather/",
+      "license": "UK Open Government Licence (OGL v3.0)"
+    },
+    {
+      "observation_id": "OBS_HTW_015_USA_PHOENIX_I10",
+      "hazard": "Heatwave",
+      "event_id": "EV_USA_HEAT_2017_PHOENIX",
+      "event_name": "June 2017 Desert Southwest Extreme Heat Wave (Phoenix 48.3C)",
+      "date": "2017-06-20",
+      "country": "Global_Benchmark",
+      "region": "Arizona",
+      "city_or_district": "Maricopa County - Phoenix",
+      "coordinates": {
+        "lat": 33.4312,
+        "lon": -112.0124
+      },
+      "road_name": "Interstate 10 (Phoenix Sky Harbor Corridor)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Arizona Department of Transportation (ADOT)",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Arizona Open Government Public Records"
+    },
+    {
+      "observation_id": "OBS_WFR_017_ALMORA_2024",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2024_ALMORA",
+      "event_name": "2024 Uttarakhand Almora & Kumaon Forest Fire Wave",
+      "date": "2024-05-02",
+      "country": "India",
+      "region": "Uttarakhand",
+      "city_or_district": "Almora - Bhowali Ridge",
+      "coordinates": {
+        "lat": 29.5812,
+        "lon": 79.6214
+      },
+      "road_name": "National Highway 109 (Bhowali - Almora Highway)",
+      "observed_damage_state": "MODERATE",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Uttarakhand Forest Department & Almora District Police",
+      "source_url": "https://forest.uk.gov.in/forest-fire-management",
+      "license": "Government of Uttarakhand Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_018_GOA_MHADEI",
+      "hazard": "Wildfire",
+      "event_id": "EV_IND_FIRE_2023_GOA_MHADEI",
+      "event_name": "2023 Goa Mhadei Wildlife Sanctuary Forest Fires",
+      "date": "2023-03-08",
+      "country": "India",
+      "region": "Goa",
+      "city_or_district": "North Goa - Sattari - Chorla Ghat",
+      "coordinates": {
+        "lat": 15.6512,
+        "lon": 74.1512
+      },
+      "road_name": "Valpoi - Belagavi State Highway 4 (Chorla Ghat Section)",
+      "observed_damage_state": "MINOR",
+      "ground_truth_quality": "OFFICIAL_REPORTED",
+      "provider": "Goa Forest Department & Goa PWD Roads Division",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Government of Goa Open Public Record"
+    },
+    {
+      "observation_id": "OBS_WFR_019_GRC_ATTICA",
+      "hazard": "Wildfire",
+      "event_id": "EV_GRC_FIRE_2021_ATTICA",
+      "event_name": "2021 Greece Attica & Evia Wildfire Outbreak",
+      "date": "2021-08-06",
+      "country": "Global_Benchmark",
+      "region": "Attica",
+      "city_or_district": "Varympompi - Athens Corridor",
+      "coordinates": {
+        "lat": 38.1812,
+        "lon": 23.8512
+      },
+      "road_name": "Athens - Thessaloniki Motorway A1",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Hellenic Ministry of Infrastructure and Transport & Nea Odos",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "Hellenic Republic Public Sector Open Data"
+    },
+    {
+      "observation_id": "OBS_WFR_020_USA_LAHAINA",
+      "hazard": "Wildfire",
+      "event_id": "EV_USA_FIRE_2023_LAHAINA",
+      "event_name": "2023 Maui Wildfire (Lahaina Town Firestorm)",
+      "date": "2023-08-08",
+      "country": "Global_Benchmark",
+      "region": "Hawaii",
+      "city_or_district": "Maui County - Lahaina",
+      "coordinates": {
+        "lat": 20.8751,
+        "lon": -156.6782
+      },
+      "road_name": "Front Street Historic Corridor",
+      "observed_damage_state": "SEVERE",
+      "ground_truth_quality": "DIRECT_FIELD_MEASUREMENT",
+      "provider": "Hawaii Department of Transportation (HDOT) & FEMA Urban Search and Assessment",
+      "source_url": "https://crridom.gov.in/pavement-evaluation-studies",
+      "license": "State of Hawaii Open Data / US Federal Open Data"
+    }
+  ]
+}

@@ -216,10 +216,11 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
       }
     }
 
-    // 2. Topography & Hydraulic Slope from Context Nodes
+    // 2. Topography, Hydraulic Slope & Relative Elevation from Context Nodes
     const el = context?.elevation_m ?? 210.0;
     const slope = Math.max(0.001, Math.min(0.20, context?.slope ?? 0.015));
     const riverDistM = Math.max(10, context?.riverDistanceMeters ?? 5000);
+    const regionalMeanElevationM = context?.regionalMeanElevationM ?? context?.cityMeanElevationM;
 
     // 3. Topographic Wetness Index: TWI = ln(a / tan(beta)) (Beven & Kirkby 1979)
     const catchmentAreaProxy = context?.catchmentAreaProxy ?? (context?.isBridge ? 5000 : 250);
@@ -227,8 +228,16 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     const normalizedTwi = Math.max(0.0, Math.min(1.0, (twi - 4.0) / 10.0));
 
     // 4. Elevation Depression Index (Low-lying basins relative to regional topography)
-    // Depressions pool water when gravity drainage gradient is low
-    const elevationDepressionIndex = Math.max(0.0, Math.min(1.0, (1.0 - slope / 0.05) * 0.6 + normalizedTwi * 0.4));
+    // Depressions pool water when gravity drainage gradient is low and location is depressed relative to regional datum.
+    // Normalized symmetrically around regional mean: [0.0 = elevated ridge, 0.5 = regional datum, 1.0 = deep depression]
+    const slopeDrainageFactor = Math.max(0.0, Math.min(1.0, (1.0 - slope / 0.05)));
+    const relativeDepressionFactor = regionalMeanElevationM !== undefined
+      ? Math.max(0.0, Math.min(1.0, 0.5 + (regionalMeanElevationM - el) / 100.0))
+      : 0.0;
+    const elevationDepressionIndex = Math.max(
+      0.0,
+      Math.min(1.0, slopeDrainageFactor * 0.55 + normalizedTwi * 0.25 + (regionalMeanElevationM !== undefined ? relativeDepressionFactor * 0.20 : 0.0))
+    );
 
     // 5. River Proximity Surcharge
     const riverSurcharge = riverDistM < 2500 ? (1.0 - riverDistM / 2500) * 0.40 : 0.0;
@@ -564,7 +573,8 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     if (isAffected) {
       const baseRci = 85;
       const severityDrop = damageState === 'collapsed' ? 0.85 : damageState === 'severe' ? 0.55 : damageState === 'moderate' ? 0.30 : 0.12;
-      rciDrop = Math.round(baseRci * severityDrop * Math.max(0.2, scenario.normalizedIntensity || 0.5));
+      const depthPenalty = Math.min(0.20, (intensity.water_depth_m || 0) * 0.25);
+      rciDrop = Math.round(baseRci * (severityDrop + depthPenalty) * Math.max(0.2, scenario.normalizedIntensity || 0.5));
     }
     const newRci = Math.max(5, 85 - rciDrop);
 
