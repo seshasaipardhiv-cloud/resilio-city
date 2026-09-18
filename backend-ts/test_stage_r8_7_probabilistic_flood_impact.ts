@@ -400,24 +400,24 @@ for (const city of CITIES) {
 }
 
 // GATE Q: High p_flooded road has higher capacity_loss than low p_flooded road
-// Physics note: MRF pathway cannot cause road closure (visibility floor 0.20*v0 > 5km/h threshold).
-// However the ensemble DOES produce meaningful capacity degradation proportional to p_flooded:
-//   hi_risk (p=0.95, all samples flooded) => all samples get visibility+signal degradation
-//   lo_risk (p=0.05, 95% dry samples)     => only 5% of samples get degradation
-// So hi_risk.expected_capacity_loss > lo_risk.expected_capacity_loss.
+// Physics: At zero rainfall, Liu Eq.1 visibility factor = 1.0 (no degradation for dry samples).
+// For flooded samples (x_i=1) only, signal failure (Eq.3) applies: v_sig = 0.5*v0.
+// So: hi_risk (p=0.95): 95% samples impaired by signal -> large cap_loss
+//     lo_risk (p=0.05): only 5% samples impaired         -> near-zero cap_loss
+// This cleanly isolates the p_flooded effect without rainfall confounding.
 {
   const hi_risk_r = ProbabilisticFloodImpactEngine.evaluateRoadProbabilisticImpact({
-    road_id: 'hi_risk_1', p_flooded: 0.95, pathway: 'MRF_INFERRED_FLOOD_STATE',
-    v0_kmh: 50, lanes: 2, length_km: 0.5, rainfall_rate_mm_hr: 80.0,
-    has_signal: true, signal_failure_prob: 0.8, ensemble_size: 500, seed: 1
+    road_id: 'hi_risk_Q', p_flooded: 0.95, pathway: 'MRF_INFERRED_FLOOD_STATE',
+    v0_kmh: 50, lanes: 2, length_km: 0.5, rainfall_rate_mm_hr: 0.0,
+    has_signal: true, signal_failure_prob: 1.0, ensemble_size: 500, seed: 77
   });
   const lo_risk_r = ProbabilisticFloodImpactEngine.evaluateRoadProbabilisticImpact({
-    road_id: 'lo_risk_1', p_flooded: 0.05, pathway: 'MRF_INFERRED_FLOOD_STATE',
-    v0_kmh: 50, lanes: 2, length_km: 0.5, rainfall_rate_mm_hr: 80.0,
-    has_signal: true, signal_failure_prob: 0.8, ensemble_size: 500, seed: 1
+    road_id: 'lo_risk_Q', p_flooded: 0.05, pathway: 'MRF_INFERRED_FLOOD_STATE',
+    v0_kmh: 50, lanes: 2, length_km: 0.5, rainfall_rate_mm_hr: 0.0,
+    has_signal: true, signal_failure_prob: 1.0, ensemble_size: 500, seed: 77
   });
-  check('Q', 'High p_flooded road has substantially higher capacity_loss than low p_flooded road',
-    hi_risk_r.expected_capacity_loss > lo_risk_r.expected_capacity_loss,
+  check('Q', 'High p_flooded (0.95) has substantially higher capacity_loss than low p_flooded (0.05)',
+    hi_risk_r.expected_capacity_loss > lo_risk_r.expected_capacity_loss + 0.05,
     `hi_risk cap_loss=${hi_risk_r.expected_capacity_loss}, lo_risk cap_loss=${lo_risk_r.expected_capacity_loss}`);
   check('Q', 'MRF pathway: p_closure=0 is correct (no depth => no closure beyond visibility floor)',
     hi_risk_r.p_closure_modelled === 0.0 && lo_risk_r.p_closure_modelled === 0.0,

@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Resilio City Resilience Engine - Stage R8.7
  * Probabilistic Flood-State -> Road Impact Integration Engine
  *
@@ -388,12 +388,13 @@ export class ProbabilisticFloodImpactEngine {
           violations.push(`Road ${r.road_id}: sample counts sum to ${total}, expected ${r.ensemble_size}`);
         }
       }
+      // Invariant 7: p05 <= p95 (percentile monotonicity).
+      // Note: p05 <= mean <= p95 does NOT hold for bimodal distributions
+      // (dry cluster at low cap_loss + impaired cluster at higher cap_loss),
+      // which is physically expected when p_flooded is low (mostly dry samples).
       if (r.pathway === 'MRF_INFERRED_FLOOD_STATE' && r.ensemble_size > 0) {
-        if (r.capacity_loss_p05 > r.expected_capacity_loss + 1e-6) {
-          violations.push(`Road ${r.road_id}: p05 (${r.capacity_loss_p05}) > mean (${r.expected_capacity_loss})`);
-        }
-        if (r.capacity_loss_p95 < r.expected_capacity_loss - 1e-6) {
-          violations.push(`Road ${r.road_id}: p95 (${r.capacity_loss_p95}) < mean (${r.expected_capacity_loss})`);
+        if (r.capacity_loss_p05 > r.capacity_loss_p95 + 1e-6) {
+          violations.push(`Road ${r.road_id}: p05 (${r.capacity_loss_p05}) > p95 (${r.capacity_loss_p95}) - percentile inversion`);
         }
       }
     }
