@@ -69,6 +69,9 @@ export interface SpatialFloodDepthSample {
   median_depth_m?: number | undefined;
   max_depth_m?: number | undefined;
   source_coverage?: number | undefined;
+  event_id?: string | undefined;
+  evaluation_mode?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | undefined;
+  prediction_or_observation_status?: string | undefined;
   basin_metadata?: {
     basin_name: string;
     regional_datum_elevation_m: number;
@@ -248,6 +251,9 @@ export class FloodDepthProvider {
           median_depth_m: evidence.median_depth_m,
           max_depth_m: evidence.max_depth_m,
           source_coverage: evidence.source_coverage,
+          event_id: evidence.event_id,
+          evaluation_mode: evidence.evaluation_mode,
+          prediction_or_observation_status: evidence.prediction_or_observation_status,
           basin_metadata: this.config?.basin_metadata
         };
       }
@@ -307,6 +313,10 @@ export class FloodDepthProvider {
             ? 'OBSERVED'
             : 'PROXY';
 
+        const evalMode = this.config.source_type === 'HYDRAULIC_MODEL' || this.config.source_type === 'HYDRAULIC_MODEL_OUTPUT'
+          ? 'HYDRAULIC_MODEL_PREDICTION'
+          : 'OBSERVATION_LOOKUP';
+
         return {
           road_id,
           water_depth_m: Number(sampledDepth.toFixed(3)),
@@ -326,6 +336,9 @@ export class FloodDepthProvider {
           median_depth_m: sampledDepth,
           max_depth_m: sampledDepth,
           source_coverage: 1.0,
+          event_id: this.config.source_identifier ?? 'CUSTOM_LAYER',
+          evaluation_mode: evalMode,
+          prediction_or_observation_status: evalMode,
           basin_metadata: this.config.basin_metadata
         };
       }
@@ -353,6 +366,9 @@ export class FloodDepthProvider {
         median_depth_m: fallbackProxyDepth,
         max_depth_m: fallbackProxyDepth,
         source_coverage: 1.0,
+        event_id: 'NOMINAL_SCENARIO_PROXY',
+        evaluation_mode: 'MODELLED_PREDICTION',
+        prediction_or_observation_status: 'MODELLED_PREDICTION',
         basin_metadata: {
           basin_name: this.config?.basin_metadata?.basin_name ?? 'Regional Catchment',
           regional_datum_elevation_m: this.config?.basin_metadata?.regional_datum_elevation_m ?? 200.0,
@@ -378,6 +394,9 @@ export class FloodDepthProvider {
       median_depth_m: 0,
       max_depth_m: 0,
       source_coverage: 0,
+      event_id: 'NONE',
+      evaluation_mode: 'MODELLED_PREDICTION',
+      prediction_or_observation_status: 'UNAVAILABLE',
       basin_metadata: this.config?.basin_metadata
     };
   }

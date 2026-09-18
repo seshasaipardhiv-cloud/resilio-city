@@ -1,0 +1,107 @@
+[
+  {
+    "city": "Hyderabad",
+    "depth_status": "MODELLED_PROXY",
+    "independent_prediction_available": true,
+    "calibration_status": "PARTIAL_OBSERVATIONAL_EVIDENCE",
+    "validation_status": "NO_PREDICTIVE_VALIDATION",
+    "holdout_status": "SPATIAL_HOLDOUT_EVALUATED_N_1",
+    "sample_size": 2,
+    "metrics": {
+      "bias_m": null,
+      "mae_m": null,
+      "rmse_m": null,
+      "status": "INSUFFICIENT_DATA",
+      "reason": "Sample size N=2 < 5 strictly triggers MINIMUM_SAMPLE_SIZE_GUARD_N_LT_5"
+    },
+    "limitations": [
+      "In-situ observations limited to Begumpet (0.95m) and Tolichowki (1.25m)",
+      "Continuous sensor telemetry across street network unavailable",
+      "Model relies on regional Musi River catchment proxy for all unobserved roads"
+    ]
+  },
+  {
+    "city": "Mumbai",
+    "depth_status": "MODELLED_PROXY",
+    "independent_prediction_available": true,
+    "calibration_status": "PARTIAL_OBSERVATIONAL_EVIDENCE",
+    "validation_status": "NO_PREDICTIVE_VALIDATION",
+    "holdout_status": "SPATIAL_HOLDOUT_EVALUATED_N_1",
+    "sample_size": 2,
+    "metrics": {
+      "bias_m": null,
+      "mae_m": null,
+      "rmse_m": null,
+      "status": "INSUFFICIENT_DATA",
+      "reason": "Sample size N=2 < 5 strictly triggers MINIMUM_SAMPLE_SIZE_GUARD_N_LT_5"
+    },
+    "limitations": [
+      "In-situ waterlogging registers limited to Bandra WEH (0.35m) and Andheri SV Road (0.55m)",
+      "Tidal backwater interaction and complex pump station dynamics not fully resolved",
+      "Model relies on Mithi River catchment proxy for all unobserved roads"
+    ]
+  },
+  {
+    "city": "Bengaluru",
+    "depth_status": "MODELLED_PROXY",
+    "independent_prediction_available": false,
+    "calibration_status": "NO_CALIBRATION",
+    "validation_status": "NO_PREDICTIVE_VALIDATION",
+    "holdout_status": "NO_HOLDOUT_DATA",
+    "sample_size": 0,
+    "metrics": {
+      "bias_m": null,
+      "mae_m": null,
+      "rmse_m": null,
+      "status": "NO_PREDICTIVE_VALIDATION",
+      "reason": "Zero in-situ ground-truth depth observations available; arbitrary calibration prohibited"
+    },
+    "limitations": [
+      "Zero ground-truth depth observations registered in open municipal records",
+      "Model operates entirely on Vrishabhavathi / Bellandur valley catchment proxy fallback",
+      "Zero-fabrication invariant prevents synthetic point creation"
+    ]
+  },
+  {
+    "city": "Madurai",
+    "depth_status": "MODELLED_PROXY",
+    "independent_prediction_available": false,
+    "calibration_status": "NO_CALIBRATION",
+    "validation_status": "NO_PREDICTIVE_VALIDATION",
+    "holdout_status": "NO_HOLDOUT_DATA",
+    "sample_size": 0,
+    "metrics": {
+      "bias_m": null,
+      "mae_m": null,
+      "rmse_m": null,
+      "status": "NO_PREDICTIVE_VALIDATION",
+      "reason": "Zero in-situ ground-truth depth observations available; arbitrary calibration prohibited"
+    },
+    "limitations": [
+      "Zero ground-truth depth observations registered",
+      "Model operates entirely on Vaigai River lowland catchment proxy fallback",
+      "Zero-fabrication invariant prevents synthetic point creation"
+    ]
+  },
+  {
+    "city": "Pune",
+    "depth_status": "MODELLED_PROXY",
+    "independent_prediction_available": false,
+    "calibration_status": "NO_CALIBRATION",
+    "validation_status": "NO_PREDICTIVE_VALIDATION",
+    "holdout_status": "NO_HOLDOUT_DATA",
+    "sample_size": 0,
+    "metrics": {
+      "bias_m": null,
+      "mae_m": null,
+      "rmse_m": null,
+      "status": "NO_PREDICTIVE_VALIDATION",
+      "reason": "Zero in-situ ground-truth depth observations available; arbitrary calibration prohibited"
+    },
+    "limitations": [
+      "Zero ground-truth depth observations registered",
+      "Model operates entirely on Mula-Mutha confluence catchment proxy fallback",
+      "Zero-fabrication invariant prevents synthetic point creation"
+    ]
+  }
+]

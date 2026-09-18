@@ -122,6 +122,8 @@ export interface RoadSegmentDepthExtraction {
   status: FloodEvidenceStatus | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
   dsm_dtm_adjusted: boolean;
   relative_elevation_m?: number;
+  evaluation_mode?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION';
+  prediction_or_observation_status?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | 'UNAVAILABLE' | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
   provenance: {
     source_id: string;
     source_type: FloodEvidenceStatus;
@@ -796,6 +798,8 @@ export class FloodEvidenceProvider {
     resolution: string;
     uncertainty: number;
     status: FloodEvidenceStatus | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
+    evaluation_mode?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION';
+    prediction_or_observation_status?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | 'UNAVAILABLE' | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
   } {
     const ts = typeof time === 'string' ? time : new Date().toISOString();
 
@@ -815,7 +819,9 @@ export class FloodEvidenceProvider {
           timestamp: obs.observed_at,
           resolution: '1m-field-survey',
           uncertainty: 0.03,
-          status: 'OBSERVED'
+          status: 'OBSERVED',
+          evaluation_mode: 'OBSERVATION_LOOKUP',
+          prediction_or_observation_status: 'OBSERVATION_LOOKUP'
         };
       }
     }
@@ -838,7 +844,9 @@ export class FloodEvidenceProvider {
                 timestamp: ts,
                 resolution: `${poly.spatial_resolution_m}m`,
                 uncertainty: poly.uncertainty_sd_m,
-                status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY'
+                status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY',
+                evaluation_mode: 'OBSERVATION_LOOKUP',
+                prediction_or_observation_status: 'OBSERVATION_LOOKUP'
               };
             }
 
@@ -853,7 +861,9 @@ export class FloodEvidenceProvider {
               timestamp: ts,
               resolution: `${poly.spatial_resolution_m}m`,
               uncertainty: poly.uncertainty_sd_m,
-              status: layer.source_type
+              status: layer.source_type,
+              evaluation_mode: 'OBSERVATION_LOOKUP',
+              prediction_or_observation_status: 'OBSERVATION_LOOKUP'
             };
           }
         }
@@ -879,7 +889,9 @@ export class FloodEvidenceProvider {
               timestamp: ts,
               resolution: `${poly.spatial_resolution_m}m`,
               uncertainty: poly.uncertainty_sd_m,
-              status: 'HYDRAULIC_MODEL'
+              status: 'HYDRAULIC_MODEL',
+              evaluation_mode: 'HYDRAULIC_MODEL_PREDICTION',
+              prediction_or_observation_status: 'HYDRAULIC_MODEL_PREDICTION'
             };
           }
         }
@@ -905,7 +917,9 @@ export class FloodEvidenceProvider {
               timestamp: ts,
               resolution: `${poly.spatial_resolution_m}m`,
               uncertainty: poly.uncertainty_sd_m,
-              status: 'VALIDATED_CITY_EVENT_DATA'
+              status: 'VALIDATED_CITY_EVENT_DATA',
+              evaluation_mode: 'OBSERVATION_LOOKUP',
+              prediction_or_observation_status: 'OBSERVATION_LOOKUP'
             };
           }
         }
@@ -930,7 +944,9 @@ export class FloodEvidenceProvider {
                 timestamp: ts,
                 resolution: `${poly.spatial_resolution_m}m`,
                 uncertainty: poly.uncertainty_sd_m,
-                status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY'
+                status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY',
+                evaluation_mode: 'OBSERVATION_LOOKUP',
+                prediction_or_observation_status: 'OBSERVATION_LOOKUP'
               };
             }
             return {
@@ -942,7 +958,9 @@ export class FloodEvidenceProvider {
               timestamp: ts,
               resolution: `${poly.spatial_resolution_m}m`,
               uncertainty: poly.uncertainty_sd_m,
-              status: 'DERIVED_FROM_OBSERVATION'
+              status: 'DERIVED_FROM_OBSERVATION',
+              evaluation_mode: 'OBSERVATION_LOOKUP',
+              prediction_or_observation_status: 'OBSERVATION_LOOKUP'
             };
           }
         }
@@ -959,7 +977,9 @@ export class FloodEvidenceProvider {
       timestamp: ts,
       resolution: 'N/A',
       uncertainty: 0.0,
-      status: 'UNAVAILABLE'
+      status: 'UNAVAILABLE',
+      evaluation_mode: 'MODELLED_PREDICTION',
+      prediction_or_observation_status: 'UNAVAILABLE'
     };
   }
 
@@ -1050,6 +1070,8 @@ export class FloodEvidenceProvider {
           timestamp,
           status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY',
           dsm_dtm_adjusted: false,
+          evaluation_mode: 'OBSERVATION_LOOKUP',
+          prediction_or_observation_status: 'DEPTH_UNAVAILABLE_EXTENT_ONLY',
           provenance: {
             source_id: bestSourceId,
             source_type: bestSourceType,
@@ -1073,6 +1095,8 @@ export class FloodEvidenceProvider {
       // Aggregation rule: Median depth determines dynamic link capacity, Max depth determines passability/closure
       const effectiveDepth = Number(medianDepth.toFixed(3));
 
+      const evalMode = bestSourceType === 'HYDRAULIC_MODEL' ? 'HYDRAULIC_MODEL_PREDICTION' : 'OBSERVATION_LOOKUP';
+
       return {
         road_id,
         min_depth_m: Number(minDepth.toFixed(3)),
@@ -1087,6 +1111,8 @@ export class FloodEvidenceProvider {
         timestamp,
         status: bestSourceType,
         dsm_dtm_adjusted: false,
+        evaluation_mode: evalMode,
+        prediction_or_observation_status: evalMode,
         provenance: {
           source_id: bestSourceId,
           source_type: bestSourceType,
@@ -1120,6 +1146,8 @@ export class FloodEvidenceProvider {
         timestamp,
         status: 'MODELLED_PROXY',
         dsm_dtm_adjusted: false,
+        evaluation_mode: 'MODELLED_PREDICTION',
+        prediction_or_observation_status: 'MODELLED_PREDICTION',
         provenance: {
           source_id: 'MODELLED_PROXY_FALLBACK',
           source_type: 'MODELLED_PROXY',
@@ -1152,6 +1180,8 @@ export class FloodEvidenceProvider {
       timestamp,
       status: 'UNAVAILABLE',
       dsm_dtm_adjusted: false,
+      evaluation_mode: 'MODELLED_PREDICTION',
+      prediction_or_observation_status: 'UNAVAILABLE',
       provenance: {
         source_id: 'FLOOD_EVIDENCE_UNAVAILABLE',
         source_type: 'UNAVAILABLE',
