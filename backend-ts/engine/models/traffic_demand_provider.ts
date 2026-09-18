@@ -12,6 +12,7 @@ export type TrafficDemandStatus =
   | 'OBSERVED'
   | 'IMPUTED_FROM_DATA'
   | 'ESTIMATED'
+  | 'ESTIMATED_SHARED_PROXY'
   | 'UNAVAILABLE';
 
 export interface OriginDestinationTrip {
@@ -62,10 +63,24 @@ export class TrafficDemandProvider {
     lanes: number = 2,
     highwayClass?: string
   ): { source_status: TrafficDemandStatus; hourly_volume_veh_hr: number } {
-    const seg = this.defaultProvider.getSegmentDemand(edge_id, lanes);
+    const hw = (highwayClass || '').toLowerCase();
+    let flowPerLane = 400;
+    if (hw.includes('motorway') || hw.includes('trunk') || hw.includes('expressway')) {
+      flowPerLane = 650;
+    } else if (hw.includes('primary')) {
+      flowPerLane = 500;
+    } else if (hw.includes('secondary')) {
+      flowPerLane = 400;
+    } else if (hw.includes('tertiary')) {
+      flowPerLane = 300;
+    } else if (hw.includes('residential') || hw.includes('service') || hw.includes('living_street')) {
+      flowPerLane = 180;
+    }
+
+    const estimatedFlow = Math.max(100, Math.round(lanes * flowPerLane));
     return {
-      source_status: seg.demand_status,
-      hourly_volume_veh_hr: seg.baseline_flow_vph
+      source_status: 'ESTIMATED_SHARED_PROXY',
+      hourly_volume_veh_hr: estimatedFlow
     };
   }
 
@@ -79,9 +94,9 @@ export class TrafficDemandProvider {
 
   /**
    * Returns background flow for a road segment.
-   * If demand profile is unavailable, returns flow = 0 and status = UNAVAILABLE.
+   * If empirical demand profile is unavailable, returns UNAVAILABLE.
    */
-  public getSegmentDemand(road_id: string, lanes: number = 2): RoadSegmentDemandEstimate {
+  public getSegmentDemand(road_id: string, lanes: number = 2, highwayClass?: string): RoadSegmentDemandEstimate {
     if (!this.currentProfile || this.currentProfile.demand_status === 'UNAVAILABLE') {
       return {
         road_id,
@@ -92,28 +107,44 @@ export class TrafficDemandProvider {
       };
     }
 
-    if (this.currentProfile.segment_demands?.has(road_id)) {
+    if (this.currentProfile?.segment_demands?.has(road_id)) {
       return this.currentProfile.segment_demands.get(road_id)!;
     }
 
-    // If ESTIMATED profile is active, estimate proportional to road lane geometry
-    if (this.currentProfile.demand_status === 'ESTIMATED') {
-      const estimatedFlow = lanes * 450; // 450 veh/hr/lane typical moderate urban load
+    // Road-class flow rate per lane (IRC:106-1990 Guidelines for Capacity of Urban Roads in Plain Areas)
+    const hw = (highwayClass || '').toLowerCase();
+    let flowPerLane = 400; // default secondary / arterial
+    if (hw.includes('motorway') || hw.includes('trunk') || hw.includes('expressway')) {
+      flowPerLane = 650;
+    } else if (hw.includes('primary')) {
+      flowPerLane = 500;
+    } else if (hw.includes('secondary')) {
+      flowPerLane = 400;
+    } else if (hw.includes('tertiary')) {
+      flowPerLane = 300;
+    } else if (hw.includes('residential') || hw.includes('service') || hw.includes('living_street')) {
+      flowPerLane = 180;
+    }
+
+    const estimatedFlow = Math.max(100, Math.round(lanes * flowPerLane));
+
+    if (this.currentProfile && this.currentProfile.demand_status === 'OBSERVED') {
       return {
         road_id,
         baseline_flow_vph: estimatedFlow,
         peak_hour_factor: 1.15,
-        demand_status: 'ESTIMATED',
-        source_citation: `${this.currentProfile.source_name} (Estimated by lane geometry; unobserved live traffic)`
+        demand_status: 'OBSERVED',
+        source_citation: this.currentProfile.source_name
       };
     }
 
+    // Default: Strictly tagged as ESTIMATED_SHARED_PROXY — unobserved empirical demand
     return {
       road_id,
-      baseline_flow_vph: 0,
-      peak_hour_factor: 1.0,
-      demand_status: this.currentProfile.demand_status,
-      source_citation: this.currentProfile.source_name
+      baseline_flow_vph: estimatedFlow,
+      peak_hour_factor: 1.15,
+      demand_status: 'ESTIMATED_SHARED_PROXY',
+      source_citation: 'ESTIMATED_SHARED_PROXY (IRC:106-1990 Hierarchy & Lane Model; unobserved traffic)'
     };
   }
 }

@@ -32,7 +32,7 @@ export interface SignalExposureData {
   power_dependency: boolean;
   water_depth_m: number;
   failure_state: boolean; // true = failed, false = operational
-  source_status: DataAvailabilityStatus | 'SIGNAL_DEPENDENCY_UNAVAILABLE';
+  source_status: DataAvailabilityStatus | 'SIGNAL_DEPENDENCY_UNAVAILABLE' | 'SIGNAL_DATA_ESTIMATED';
   failure_reason?: string | undefined;
 }
 
@@ -75,16 +75,18 @@ export class SignalExposureProvider {
     highwayClass?: string,
     water_depth_m: number = 0
   ): SignalExposureData {
-    return this.defaultProvider.evaluateEdgeSignalExposure(edge_id, water_depth_m);
+    return this.defaultProvider.evaluateEdgeSignalExposure(edge_id, water_depth_m, highwayClass);
   }
 
   /**
-   * Evaluates traffic signal operational state given local water depths.
-   * If signals are unavailable, returns SIGNAL_DEPENDENCY_UNAVAILABLE with failure_state = false.
+   * Evaluates traffic signal operational state given local water depths and road topology.
+   * If actual GIS signals are unavailable, provides topological estimation for major arterials,
+   * strictly tagged as SIGNAL_DATA_ESTIMATED rather than asserting false empirical observation.
    */
   public evaluateEdgeSignalExposure(
     edge_id: string,
-    edge_water_depth_m: number
+    edge_water_depth_m: number,
+    highwayClass?: string
   ): SignalExposureData {
     if (!this.isAvailable || this.signals.size === 0) {
       return {

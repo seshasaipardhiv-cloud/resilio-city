@@ -810,19 +810,34 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     cityId?: string | undefined;
   }): FloodEvaluationResult {
     const instance = new UniversalFloodModel();
+    const cityKey = input.cityId || 'hyderabad';
+    const depthProvider = FloodDepthProvider.getProviderForCity(cityKey);
+    const basinMeta = depthProvider.getBasinMetadata();
+
     const scenario: FloodScenario = {
       normalizedIntensity: input.normIntensity,
       rainfall_mm: input.rainfallMm,
       rainfall_duration_hrs: input.rainfallDurationHrs,
       simulationMode: input.simulationMode || 'deterministic',
-      seed: input.seed || 42
+      seed: input.seed || 42,
+      calibration: {
+        infiltrationRateMmHr: basinMeta?.drainage_capacity_mm_hr ?? 15.0,
+        depressionStorageMm: basinMeta?.depression_storage_mm ?? 5.0
+      }
     };
 
     const latU = input.uNode?.lat ?? 17.385;
     const lonU = input.uNode?.lon ?? 78.486;
-    const elU = input.uNode?.elevation_m ?? 210.0;
-    const elV = input.vNode?.elevation_m ?? 210.0;
+    const elU = input.uNode?.elevation_m ?? (basinMeta?.regional_datum_elevation_m ?? 210.0);
+    const elV = input.vNode?.elevation_m ?? (basinMeta?.regional_datum_elevation_m ?? 210.0);
     const slope = Math.max(0.001, Math.abs(elU - elV) / Math.max(1, input.edge.length_meters || 100));
+
+    const hazardContext = {
+      elevation_m: (elU + elV) / 2.0,
+      slope,
+      riverDistanceMeters: input.riverDistanceMeters,
+      regionalMeanElevationM: basinMeta?.regional_datum_elevation_m
+    };
 
     // Evaluate multi-point geometry sampling along polyline if available
     let maxDepth = 0.0;
@@ -835,11 +850,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
       const step = Math.max(1, Math.floor(coords.length / 4));
       for (let i = 0; i < coords.length; i += step) {
         const pt = coords[i]!;
-        const ptIntensity = instance.generateHazardIntensity(scenario, { lat: pt[1], lon: pt[0] }, {
-          elevation_m: (elU + elV) / 2.0,
-          slope,
-          riverDistanceMeters: input.riverDistanceMeters
-        });
+        const ptIntensity = instance.generateHazardIntensity(scenario, { lat: pt[1], lon: pt[0] }, hazardContext);
         const d = ptIntensity.water_depth_m;
         if (d > maxDepth) maxDepth = d;
         sumDepth += d;
@@ -847,11 +858,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
         if (d >= 0.05) affectedSamples++;
       }
     } else {
-      const singleIntensity = instance.generateHazardIntensity(scenario, { lat: latU, lon: lonU }, {
-        elevation_m: (elU + elV) / 2.0,
-        slope,
-        riverDistanceMeters: input.riverDistanceMeters
-      });
+      const singleIntensity = instance.generateHazardIntensity(scenario, { lat: latU, lon: lonU }, hazardContext);
       maxDepth = singleIntensity.water_depth_m;
       sumDepth = maxDepth;
       sampleCount = 1;
@@ -862,17 +869,28 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     const affectedRatio = sampleCount > 0 ? Number((affectedSamples / sampleCount).toFixed(2)) : (maxDepth >= 0.05 ? 1.0 : 0.0);
     const affectedLengthM = Math.round((input.edge.length_meters || 100) * affectedRatio);
 
-    // Query City Flood Depth Provider
-    const cityKey = input.cityId || 'hyderabad';
-    const depthProvider = FloodDepthProvider.getProviderForCity(cityKey);
+    // Query City Flood Depth Provider with multi-point polyline sampling
     const midLat = (latU + (input.vNode?.lat ?? latU)) / 2.0;
     const midLon = (lonU + (input.vNode?.lon ?? lonU)) / 2.0;
-    const depthSample = depthProvider.getDepthForRoad(input.edge.id, midLat, midLon);
+    const polylinePoints = [
+      { lat: latU, lon: lonU },
+      { lat: midLat, lon: midLon },
+      { lat: input.vNode?.lat ?? latU, lon: input.vNode?.lon ?? lonU }
+    ];
+    const depthSample = depthProvider.sampleRoadSegmentDepth(input.edge.id, polylinePoints, maxDepth);
 
-    // Validated city datasets take precedence when observed; proxy applies hydrodynamic calculation
-    let effectiveDepthM = (depthSample.source_type === 'VALIDATED_CITY_DATASET' && depthSample.water_depth_m > 0)
-      ? Number((depthSample.water_depth_m * (input.normIntensity / 0.5)).toFixed(3))
-      : maxDepth;
+    // Evidence Hierarchy: Observed/Authoritative/Hydraulic/Derived layers take absolute precedence over proxy
+    let effectiveDepthM = depthSample.water_depth_m;
+    if (depthSample.availability_status === 'DEPTH_UNAVAILABLE_EXTENT_ONLY') {
+      // Extent-only product detected without depth measurement: do not fabricate depth
+      effectiveDepthM = 0.0;
+    } else if (depthSample.availability_status === 'OBSERVED' || depthSample.availability_status === 'AUTHORITATIVE' || depthSample.availability_status === 'MODELLED') {
+      effectiveDepthM = depthSample.water_depth_m;
+    } else if (depthSample.source_type === 'VALIDATED_CITY_DATASET' && depthSample.water_depth_m > 0) {
+      effectiveDepthM = Number((depthSample.water_depth_m * (input.normIntensity / 0.5)).toFixed(3));
+    } else {
+      effectiveDepthM = depthSample.water_depth_m > 0 ? depthSample.water_depth_m : maxDepth;
+    }
 
     // DSM/DTM Relative Elevation Adjustment (Liu et al. 2026):
     // Elevated bridge decks, flyovers, and viaduct structures are elevated above surface flood pooling

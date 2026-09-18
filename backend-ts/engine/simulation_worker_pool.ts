@@ -21,6 +21,7 @@ import { Liu2026FloodTransportEngine, LiuLinkParameters } from './models/liu_202
 import { Wu2026ConnectivityEngine, WuConnectivityAssessmentResult } from './models/wu_2026_connectivity_engine.js';
 import { SignalExposureProvider, SignalExposureData } from './models/signal_exposure_provider.js';
 import { TrafficDemandProvider } from './models/traffic_demand_provider.js';
+import { CityFingerprintHelper } from './city_fingerprint_helper.js';
 
 export const ROAD_BATCH_SIZE = 10;
 export const MAX_SIMULATION_WORKERS = Math.max(2, Math.min(16, Number(process.env.MAX_SIMULATION_WORKERS) || 6));
@@ -142,6 +143,9 @@ export interface SimulationPipelineResult {
   heatwave_result?: HeatwaveRoadNetworkResult | undefined;
   liu_dta?: any | undefined;
   wu_connectivity?: any | undefined;
+  network_hash?: string | undefined;
+  result_fingerprint?: string | undefined;
+  forensic_meta?: any | undefined;
   execution_meta: {
     batch_size: number;
     total_batches: number;
@@ -1405,7 +1409,13 @@ export class SimulationWorkerPool {
     // ── Liu (2026) DTA/LTM & Wu (2026) Post-Disaster Restoration Sequencing ──
     let liuDtaResult: any = undefined;
     let wuConnectivityResult: any = undefined;
+    let forensicMeta: any = undefined;
     const depthProvider = FloodDepthProvider.getProviderForCity(cityId);
+
+    const networkHash = CityFingerprintHelper.computeNetworkHash(nodes, edges);
+    const demandProfile = CityFingerprintHelper.computeDemandProfile(edges, (id, lanes, hw) =>
+      TrafficDemandProvider.getTrafficDemand(id, lanes, hw)
+    );
 
     if (hazardKey.includes('flood') || hazardKey.includes('rain') || hazardKey.includes('water')) {
       const candidateEdges = edges.filter(e => allAffectedRoadIds.includes(e.id)).slice(0, 30);
@@ -1423,6 +1433,14 @@ export class SimulationWorkerPool {
         const rainfallDuration = Math.max(1, params.rainfallDurationHrs || envTelemetry.rainfall_duration_hrs || 6.0);
         const peakRainRate = envTelemetry.rainfall_mm ? envTelemetry.rainfall_mm / rainfallDuration : normIntensity * 25.0;
 
+        // Inflow demand mapped per link based on highway class & lanes
+        const inflows = new Map<string, number>();
+        for (const e of ltmEdges) {
+          const hwClass = (e as any).highway_class || (e as any).highway || 'residential';
+          const dem = TrafficDemandProvider.getTrafficDemand(e.id, Math.max(1, e.lanes || 2), hwClass);
+          inflows.set(e.id, Math.round(dem.hourly_volume_veh_hr * 0.5)); // 30-min time step volume
+        }
+
         // 5 Temporal Timesteps: t0 (pre-storm baseline), t1 (moderate onset), t2 (heavy storm), t3 (peak inundation), t4 (recession)
         const timeSteps = [0, 1, 2, 3, 4].map(stepIdx => {
           const timeMinutes = stepIdx * 30; // 0, 30, 60, 90, 120 mins
@@ -1438,7 +1456,9 @@ export class SimulationWorkerPool {
             const vN = nodes[e.target];
             const midLat = ((uN?.lat ?? 17.38) + (vN?.lat ?? 17.38)) / 2.0;
             const midLon = ((uN?.lon ?? 78.48) + (vN?.lon ?? 78.48)) / 2.0;
-            const baseSample = depthProvider.getDepthForRoad(e.id, midLat, midLon);
+            const edgeUpdate = allDetailedUpdates.find(u => u.id === e.id);
+            const evaluatedDepth = edgeUpdate?.hazard_specific_metrics?.water_depth_m ?? 0.0;
+            const baseSample = depthProvider.getDepthForRoad(e.id, midLat, midLon, evaluatedDepth);
             const steppedDepth = Number((baseSample.water_depth_m * depthMultiplier * (normIntensity / 0.5)).toFixed(3));
             depthSamples.set(e.id, {
               ...baseSample,
@@ -1454,7 +1474,8 @@ export class SimulationWorkerPool {
             time_minutes: timeMinutes,
             rainfall_rate_mm_hr: rainRate,
             depth_samples: depthSamples,
-            signal_exposures: signalExposures
+            signal_exposures: signalExposures,
+            inflows
           };
         });
 
@@ -1478,6 +1499,50 @@ export class SimulationWorkerPool {
       const wuAssessment = Wu2026ConnectivityEngine.evaluateRestorationSequencing(nodes, edges, impassableEdgeIds, 30);
       wuConnectivityResult = wuAssessment;
       console.log(`[Wu2026ConnectivityEngine] Evaluated post-flood connectivity: E(G0) = ${wuAssessment.baseline_efficiency_normal.toFixed(5)}, E(G_flood) = ${wuAssessment.flooded_efficiency.toFixed(5)}, Connectivity Loss = ${(wuAssessment.connectivity_loss_ratio * 100).toFixed(2)}%, Top restoration candidate: ${wuAssessment.restoration_priorities[0]?.road_id || 'none'}`);
+
+      // Forensic Signal and Demand Accounting
+      let totalSignals = 0;
+      let failedSignals = 0;
+      for (const e of edges) {
+        const hwClass = (e as any).highway_class || (e as any).highway || 'residential';
+        const depth = allDetailedUpdates.find(u => u.id === e.id)?.hazard_specific_metrics?.water_depth_m ?? 0;
+        const sig = SignalExposureProvider.getSignalExposure(e.id, hwClass, depth);
+        if (sig.source_status !== 'SIGNAL_DEPENDENCY_UNAVAILABLE' && sig.signal_id !== `SIG_NONE_${e.id}`) {
+          totalSignals++;
+          if (sig.failure_state) failedSignals++;
+        }
+      }
+
+      const resultFingerprint = CityFingerprintHelper.generateResultFingerprint({
+        city_id: cityId,
+        network_hash: networkHash,
+        rainfall: envTelemetry.rainfall_mm || 0,
+        duration: envTelemetry.rainfall_duration_hrs || 6.0,
+        flooded_edge_count: affectedEdgesCount,
+        peak_delay_sec_km: liuDtaResult?.peak_network_delay_sec_km ?? 0,
+        resilience_index: liuDtaResult?.resilience_index ?? 1.0,
+        connectivity_loss_ratio: wuConnectivityResult?.connectivity_loss_ratio ?? 0
+      });
+
+      forensicMeta = {
+        city_id: cityId,
+        network_hash: networkHash,
+        flood_source: depthProvider.getSourceName(),
+        flood_source_id: depthProvider.getSourceIdentifier(),
+        rainfall: envTelemetry.rainfall_mm || 0,
+        duration: envTelemetry.rainfall_duration_hrs || 6.0,
+        flooded_edges: affectedEdgesCount,
+        flooded_fraction: Number((affectedEdgesCount / totalEdges).toFixed(4)),
+        traffic_demand_hash: demandProfile.demandHash,
+        total_demand: demandProfile.totalDemand,
+        signal_count: totalSignals,
+        failed_signal_count: failedSignals,
+        liu_engine_invoked: Boolean(liuDtaResult),
+        wu_engine_invoked: Boolean(wuConnectivityResult),
+        result_fingerprint: resultFingerprint
+      };
+
+      CityFingerprintHelper.emitForensicLog(forensicMeta);
     }
 
     const simEntry = {
@@ -1551,6 +1616,9 @@ export class SimulationWorkerPool {
       summary,
       liu_dta: liuDtaResult,
       wu_connectivity: wuConnectivityResult,
+      network_hash: networkHash,
+      result_fingerprint: forensicMeta?.result_fingerprint,
+      forensic_meta: forensicMeta,
       provenance_meta: (hazardKey.includes('earthquake') || hazardKey.includes('seismic')) ? {
         hazard_model: 'Boore-Atkinson (2008) NGA-West1 GMPE (Model-Based Scenario Estimate)',
         hazard_model_version: '2.1.0-scientific',
@@ -1579,8 +1647,9 @@ export class SimulationWorkerPool {
         source_reference: 'Liu et al. (2026). IJDRR 134:106024; Wu et al. (2026). RESS 274:112459',
         scientific_basis: 'Analytical integration of rainfall visibility reduction (Liu Eq. 1), flood depth speed curve (Liu Eq. 2), signal failure dependency (Liu Eq. 3), combined speed (Liu Eq. 4), triangular fundamental diagram capacity (Liu Eq. 5), Link Transmission Model queue spillover (Liu Eq. 6-13), network delay metrics (Liu Eq. 14-16), resilience index R_theta (Liu Eq. 17), and scenario-specific post-disaster restoration sequencing Delta E_r (Wu et al. 2026)',
         flood_depth_source_type: depthProvider.getSourceType(),
+        flood_depth_source_id: depthProvider.getSourceIdentifier(),
         flood_depth_dataset: depthProvider.getSourceName(),
-        calibration_status: 'OBSERVATION_CALIBRATED_WITH_DISJOINT_HOLDOUT',
+        calibration_status: 'REAL_CITY_EXECUTION | MODELLED_PROXY_ESTIMATE',
         equations_executed: [
           'Eq. 1: Rainfall visibility operating speed v_vis = f(v0, R)',
           'Eq. 2: Flooded water depth speed v_flood = f(v0, d)',
@@ -1599,8 +1668,9 @@ export class SimulationWorkerPool {
         ],
         data_availability: {
           flood_depth: depthProvider.getSourceType(),
-          traffic_demand: 'OBSERVED | IMPUTED_FROM_DATA | ESTIMATED | UNAVAILABLE',
-          signal_infrastructure: 'OBSERVED | DERIVED | ESTIMATED | UNAVAILABLE'
+          flood_depth_source_id: depthProvider.getSourceIdentifier(),
+          traffic_demand: 'ESTIMATED_SHARED_PROXY',
+          signal_infrastructure: 'SIGNAL_DATA_ESTIMATED'
         },
         limitations: [
           'Hydrodynamic water depth generated via upstream FloodDepthProvider; Liu framework resolves transport consequence',
