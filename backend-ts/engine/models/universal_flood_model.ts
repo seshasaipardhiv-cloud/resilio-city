@@ -213,6 +213,12 @@ export interface FloodEvaluationResult {
     signal_is_failed?: boolean | undefined;
     traffic_demand_status?: string | undefined;
     traffic_demand_vph?: number | undefined;
+    // Bayesian MRF Spatial Inundation Fields (Cao et al. 2026)
+    flood_probability?: number | undefined;
+    posterior_flood_state?: 0 | 1 | undefined;
+    mrf_invoked?: boolean | undefined;
+    mrf_r_hat?: number | undefined;
+    depth_status?: string | undefined;
   };
   provenance: ModelProvenance;
 }
@@ -877,12 +883,12 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
       { lat: midLat, lon: midLon },
       { lat: input.vNode?.lat ?? latU, lon: input.vNode?.lon ?? lonU }
     ];
-    const depthSample = depthProvider.sampleRoadSegmentDepth(input.edge.id, polylinePoints, maxDepth);
+    const depthSample = depthProvider.sampleRoadSegmentDepth(input.edge.id, polylinePoints, maxDepth, 'PEAK', cityKey);
 
     // Evidence Hierarchy: Observed/Authoritative/Hydraulic/Derived layers take absolute precedence over proxy
     let effectiveDepthM = depthSample.water_depth_m;
-    if (depthSample.availability_status === 'DEPTH_UNAVAILABLE_EXTENT_ONLY') {
-      // Extent-only product detected without depth measurement: do not fabricate depth
+    if (input.simulationMode !== 'deterministic' && (depthSample.availability_status === 'DEPTH_UNAVAILABLE_EXTENT_ONLY' || depthSample.availability_status === 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE')) {
+      // Extent-only or MRF probability without continuous depth measurement: do not fabricate depth
       effectiveDepthM = 0.0;
     } else if (depthSample.availability_status === 'OBSERVED' || depthSample.availability_status === 'AUTHORITATIVE' || depthSample.availability_status === 'MODELLED') {
       effectiveDepthM = depthSample.water_depth_m;
@@ -974,6 +980,12 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
         flood_depth_source_type: depthSample.source_type,
         flood_depth_dataset: depthSample.source,
         flood_depth_uncertainty_m: depthSample.uncertainty.standard_deviation_m,
+        // Bayesian MRF Spatial Inundation State (Cao et al. 2026)
+        flood_probability: depthSample.flood_probability ?? (effectiveDepthM >= 0.05 ? 1.0 : 0.0),
+        posterior_flood_state: depthSample.posterior_flood_state ?? (effectiveDepthM >= 0.05 ? 1 : 0),
+        mrf_invoked: Boolean(depthSample.mrf_metadata?.invoked),
+        mrf_r_hat: depthSample.mrf_metadata?.r_hat,
+        depth_status: depthSample.availability_status,
         // Signal & Demand Provenance
         signal_exposure_status: signalData.source_status,
         signal_is_failed: signalData.failure_state,

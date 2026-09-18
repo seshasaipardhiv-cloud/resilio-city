@@ -76,6 +76,13 @@ export interface SpatialFloodDepthSample {
   flood_probability?: number | undefined;
   posterior_flood_state?: 0 | 1 | undefined;
   inundation_inference_method?: 'MRF_INFERRED' | 'OBSERVED_INUNDATION' | 'MODELLED_DEPTH' | 'UNAVAILABLE' | undefined;
+  mrf_metadata?: {
+    invoked: boolean;
+    chains: number;
+    iterations: number;
+    r_hat: number;
+    cell_id: string;
+  } | undefined;
   basin_metadata?: {
     basin_name: string;
     regional_datum_elevation_m: number;
@@ -188,10 +195,12 @@ export class FloodDepthProvider {
     road_id: string,
     locationOrPolyline: { lat: number; lon: number } | Array<{ lat: number; lon: number }>,
     fallbackProxyDepth?: number,
-    phase: FloodTemporalPhase = 'PEAK'
+    phase: FloodTemporalPhase = 'PEAK',
+    cityIdOverride?: string
   ): SpatialFloodDepthSample {
     const points = Array.isArray(locationOrPolyline) ? locationOrPolyline : [locationOrPolyline];
     const timestamp = new Date().toISOString();
+    const effectiveCityId = cityIdOverride;
 
     // ── Tier 1-4: Query Spatial Flood Evidence Provider First ─────────────────
     try {
@@ -199,10 +208,12 @@ export class FloodDepthProvider {
         road_id,
         points,
         timestamp,
-        phase
+        phase,
+        fallbackProxyDepth,
+        effectiveCityId
       );
 
-      // If spatial evidence exists (Tiers 1 to 4)
+      // If spatial evidence exists (Tiers 1 to 4 or MRF probabilistic inundation)
       if (evidence.status !== 'UNAVAILABLE' && evidence.status !== 'MODELLED_PROXY') {
         let mappedStatus: DataAvailabilityStatus = 'PROXY';
         if (evidence.source_type === 'OBSERVED') mappedStatus = 'OBSERVED';
@@ -211,6 +222,7 @@ export class FloodDepthProvider {
         else if (evidence.source_type === 'VALIDATED_CITY_EVENT_DATA') mappedStatus = 'OBSERVED';
         else if (evidence.source_type === 'DERIVED_FROM_OBSERVATION') mappedStatus = 'ESTIMATED';
         if (evidence.status === 'DEPTH_UNAVAILABLE_EXTENT_ONLY') mappedStatus = 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
+        if (evidence.status === 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE') mappedStatus = 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE';
 
         // Apply DSM/DTM adjustment if available
         let finalDepth = evidence.effective_depth_m;
@@ -258,6 +270,10 @@ export class FloodDepthProvider {
           event_id: evidence.event_id,
           evaluation_mode: evidence.evaluation_mode,
           prediction_or_observation_status: evidence.prediction_or_observation_status,
+          flood_probability: evidence.flood_probability,
+          posterior_flood_state: evidence.posterior_flood_state,
+          inundation_inference_method: evidence.flood_probability !== undefined ? 'MRF_INFERRED' : undefined,
+          mrf_metadata: evidence.mrf_metadata,
           basin_metadata: this.config?.basin_metadata
         };
       }

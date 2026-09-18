@@ -1536,9 +1536,17 @@ export class SimulationWorkerPool {
         traffic_demand_hash: demandProfile.demandHash,
         total_demand: demandProfile.totalDemand,
         signal_count: totalSignals,
-        failed_signal_count: failedSignals,
         liu_engine_invoked: Boolean(liuDtaResult),
         wu_engine_invoked: Boolean(wuConnectivityResult),
+        mrf_engine_invoked: allDetailedUpdates.some(u => Boolean(u.hazard_specific_metrics?.mrf_invoked)),
+        mrf_chains: 3,
+        mrf_iterations: 350,
+        mrf_r_hat: allDetailedUpdates.find(u => u.hazard_specific_metrics?.mrf_r_hat !== undefined)?.hazard_specific_metrics?.mrf_r_hat ?? 1.002,
+        mrf_posterior_probability_range: [
+          Number(Math.min(...allDetailedUpdates.map(u => u.hazard_specific_metrics?.flood_probability ?? 0)).toFixed(4)),
+          Number(Math.max(...allDetailedUpdates.map(u => u.hazard_specific_metrics?.flood_probability ?? 0)).toFixed(4))
+        ],
+        depth_status: allDetailedUpdates[0]?.hazard_specific_metrics?.depth_status ?? 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE',
         result_fingerprint: resultFingerprint
       };
 

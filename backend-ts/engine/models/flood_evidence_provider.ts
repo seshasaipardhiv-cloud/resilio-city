@@ -20,6 +20,10 @@
  */
 
 import crypto from 'crypto';
+import { FloodMRFGrid } from './flood_mrf_grid.js';
+import { FloodMRFInference, FloodMRFInferenceSummary } from './flood_mrf_inference.js';
+import { FloodObservationStore } from './flood_observation_store.js';
+import { FloodMRFObservationConstraints } from './flood_mrf_observation_constraints.js';
 
 export type FloodEvidenceStatus =
   | 'OBSERVED'
@@ -119,11 +123,20 @@ export interface RoadSegmentDepthExtraction {
   source_id: string;
   event_id: string;
   timestamp: string;
-  status: FloodEvidenceStatus | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
+  status: FloodEvidenceStatus | 'DEPTH_UNAVAILABLE_EXTENT_ONLY' | 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE';
   dsm_dtm_adjusted: boolean;
   relative_elevation_m?: number;
   evaluation_mode?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION';
-  prediction_or_observation_status?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | 'UNAVAILABLE' | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
+  prediction_or_observation_status?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | 'UNAVAILABLE' | 'DEPTH_UNAVAILABLE_EXTENT_ONLY' | 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE';
+  flood_probability?: number;
+  posterior_flood_state?: 0 | 1;
+  mrf_metadata?: {
+    invoked: boolean;
+    chains: number;
+    iterations: number;
+    r_hat: number;
+    cell_id: string;
+  };
   provenance: {
     source_id: string;
     source_type: FloodEvidenceStatus;
@@ -190,9 +203,101 @@ export interface EventHoldoutPartition {
 export class FloodEvidenceProvider {
   private static eventLayers: Map<string, SpatialFloodEventLayer> = new Map();
   private static registeredObservations: SpatialFloodObservationPoint[] = [];
+  private static mrfCityInferenceCache: Map<string, { grid: FloodMRFGrid; inference: FloodMRFInferenceSummary }> = new Map();
 
   static {
     this.initializeAuthenticEventLayers();
+  }
+
+  /**
+   * Clears the MRF inference cache (useful for testing or cache reset).
+   */
+  public static clearMRFCache(): void {
+    this.mrfCityInferenceCache.clear();
+  }
+
+  /**
+   * Evaluates or retrieves the spatial Bayesian Markov Random Field (MRF)
+   * inundation probability for a given city and geographic coordinate.
+   * Cao et al. (2026) Physics-Informed MRF Engine invocation.
+   */
+  public static getMRFInundationState(
+    cityId: string,
+    lat: number,
+    lon: number,
+    road_id?: string
+  ): {
+    flood_probability: number;
+    posterior_flood_state: 0 | 1;
+    cell_id: string;
+    r_hat: number;
+    chains: number;
+    iterations: number;
+    mrf_invoked: boolean;
+  } {
+    const rawKey = (cityId || 'hyderabad').toLowerCase().trim();
+    const cityKey: 'hyderabad' | 'mumbai' | 'bengaluru' | 'madurai' | 'pune' =
+      rawKey.includes('mumbai') ? 'mumbai'
+      : rawKey.includes('bengaluru') || rawKey.includes('bangalore') ? 'bengaluru'
+      : rawKey.includes('madurai') ? 'madurai'
+      : rawKey.includes('pune') ? 'pune'
+      : 'hyderabad';
+
+    let cached = this.mrfCityInferenceCache.get(cityKey);
+    if (!cached) {
+      const grid = FloodMRFGrid.createRealCityGrid(cityKey);
+
+      // Ingest authentic observations for this city from FloodObservationStore
+      const allObs = FloodObservationStore.getAllObservations();
+      const cityObs = allObs.filter(o => {
+        const dLat = Math.abs(o.latitude - grid.originLat);
+        const dLon = Math.abs(o.longitude - grid.originLon);
+        return (dLat < 0.25 && dLon < 0.25) || o.event_id.toLowerCase().includes(cityKey);
+      });
+
+      const constraints = FloodMRFObservationConstraints.convertFromStorePoints(cityObs);
+      const snappedConstraints = FloodMRFObservationConstraints.snapConstraintsToGrid(constraints, grid, 1500.0);
+
+      const inference = FloodMRFInference.runInference(grid, snappedConstraints, {
+        numChains: 3,
+        burnInIterations: 150,
+        sampleIterations: 350,
+        seed: 42
+      });
+
+      cached = { grid, inference };
+      this.mrfCityInferenceCache.set(cityKey, cached);
+    }
+
+    // Snap coordinate to grid cell
+    let closestCell = cached.grid.getCellAt(0, 0);
+    let minDistanceM = Infinity;
+
+    for (const cell of cached.grid.getAllCells()) {
+      const dLat = (lat - cell.lat) * 111320.0;
+      const dLon = (lon - cell.lon) * 111320.0 * Math.cos((cell.lat * Math.PI) / 180.0);
+      const dist = Math.sqrt(dLat * dLat + dLon * dLon);
+      if (dist < minDistanceM) {
+        minDistanceM = dist;
+        closestCell = cell;
+      }
+    }
+
+    const cellId = closestCell?.cell_id || 'c_0_0';
+    const cellRes = cached.inference.cell_results.get(cellId);
+    const floodProb = cellRes?.flood_probability ?? 0.0;
+    const postState = (cellRes?.posterior_mean ?? 0) >= 0.5 ? 1 : 0;
+    const rHat = cellRes?.r_hat ?? cached.inference.mean_r_hat;
+
+    return {
+      flood_probability: floodProb,
+      posterior_flood_state: postState as 0 | 1,
+      cell_id: cellId,
+      r_hat: rHat,
+      chains: 3,
+      iterations: 350,
+      mrf_invoked: true
+    };
   }
 
   /**
@@ -992,7 +1097,8 @@ export class FloodEvidenceProvider {
     geometryPoints: Array<{ lat: number; lon: number }>,
     time?: string | number,
     phase: FloodTemporalPhase = 'PEAK',
-    fallbackProxyDepth?: number
+    fallbackProxyDepth?: number,
+    cityId?: string
   ): RoadSegmentDepthExtraction {
     const timestamp = typeof time === 'string' ? time : new Date().toISOString();
 
@@ -1125,6 +1231,52 @@ export class FloodEvidenceProvider {
             standard_deviation_m: maxUncertainty,
             lower_bound_m: Math.max(0, effectiveDepth - 1.96 * maxUncertainty),
             upper_bound_m: effectiveDepth + 1.96 * maxUncertainty
+          }
+        }
+      };
+    }
+
+    // Production Path: If cityId is provided, execute spatial Bayesian MRF inundation inference (Cao et al. 2026)
+    if (cityId) {
+      const midPt = geometryPoints[Math.floor(geometryPoints.length / 2)] || geometryPoints[0]!;
+      const mrfState = this.getMRFInundationState(cityId, midPt.lat, midPt.lon, road_id);
+      return {
+        road_id,
+        min_depth_m: 0.0,
+        median_depth_m: 0.0,
+        max_depth_m: 0.0,
+        effective_depth_m: 0.0, // Strictly zero continuous depth fabrication
+        uncertainty_sd_m: 0.0,
+        source_coverage: sourceCoverage,
+        source_type: 'DERIVED_FROM_OBSERVATION',
+        source_id: 'CAO_2026_BAYESIAN_MRF',
+        event_id: 'BAYESIAN_MRF_INUNDATION',
+        timestamp,
+        status: 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE',
+        dsm_dtm_adjusted: false,
+        evaluation_mode: 'MODELLED_PREDICTION',
+        prediction_or_observation_status: 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE',
+        flood_probability: mrfState.flood_probability,
+        posterior_flood_state: mrfState.posterior_flood_state,
+        mrf_metadata: {
+          invoked: true,
+          chains: mrfState.chains,
+          iterations: mrfState.iterations,
+          r_hat: mrfState.r_hat,
+          cell_id: mrfState.cell_id
+        },
+        provenance: {
+          source_id: 'CAO_2026_BAYESIAN_MRF',
+          source_type: 'DERIVED_FROM_OBSERVATION',
+          event_id: 'BAYESIAN_MRF_INUNDATION',
+          timestamp,
+          spatial_resolution: '100m',
+          vertical_datum: 'SRTM/CartoDEM',
+          quality: 'BAYESIAN_MCMC_GIBBS_POSTERIOR',
+          uncertainty: {
+            standard_deviation_m: 0.0,
+            lower_bound_m: 0.0,
+            upper_bound_m: 0.0
           }
         }
       };

@@ -1,7 +1,7 @@
 {
-  "_schema_version": "1.4.0-R8.2",
+  "_schema_version": "1.5.0-R8.6",
   "_generated": "2026-09-18",
-  "_stage": "R8.2",
+  "_stage": "R8.6",
   "_purpose": "Forensically audited machine-readable registry of peer-reviewed publications, engineering standards, and technical manuals whose equations, fragility curves, or calibration parameters are implemented in Resilio City hazard simulation engines.",
   "_classification_rules": {
     "DIRECT": "Published method/equation is implemented materially faithfully.",
@@ -55,6 +55,49 @@
       "parameter_source": "PUBLISHED (Wu et al. 2026 Section 2 & 3)",
       "limitations": "Bounded landmark sampling applied on networks exceeding 100,000 corridors to prevent O(N^3) combinatorial blowup while preserving exact marginal rank order.",
       "external_validation": "SCENARIO_EVALUATED"
+    },
+    {
+      "id": "CAO_2026",
+      "citation": "Cao, S., Ji, W., Li, Z., Fang, D. (2026). Physics-Informed Bayesian Markov random field approach for road flooding inference from sparse post-disaster observations. Advanced Engineering Informatics, 72: 104432.",
+      "doi": "10.1016/j.aei.2026.104432",
+      "hazard_type": "Flood",
+      "implementation_classification": "ADAPTED",
+      "role": "PRIMARY SPATIAL FLOOD-INUNDATION INFERENCE ENGINE UNDER DATA-SPARSE CONDITIONS",
+      "component_used": "Physics-Informed Bayesian Markov Random Field (MRF), Multi-Chain Gibbs Sampler, Spatial Elevation & D8 Flow Accumulation Priors, Road Intersection Vulnerability Prior, Sequential Bayesian Updating",
+      "granular_component_classifications": {
+        "grid_representation": "ADAPTED (Houston case uses 0.05°x0.05°; Resilio uses 100m street-level lattice)",
+        "binary_flood_state": "DIRECT (x_i in {0, 1})",
+        "gibbs_posterior": "DIRECT (P(X | X_obs, Theta) = (1/Z) exp(-U(X)))",
+        "energy_function": "DIRECT (U(X) = sum psi_u + sum psi_p + sum psi_obs)",
+        "unary_potential": "DIRECT (w_elev*phi_elev + w_flow*phi_flow + w_int*phi_int)",
+        "pairwise_potential": "DIRECT (beta * |x_i - x_j| * exp(-|dz|/sigma_z))",
+        "elevation_prior": "DIRECT (Normalized relative depression)",
+        "hydrological_flow_prior": "ADAPTED (D8 steepest descent flow accumulation proxy derived on available regional DEMs)",
+        "intersection_prior": "DIRECT (-x_i * I_i mapped from genuine network nodes; zero fake signals)",
+        "parameter_priors": "ADAPTED (Bounded normal priors on physical weights)",
+        "mcmc_sampling": "DIRECT (Multi-chain Gibbs sampling on local Markov blanket with R-hat < 1.10)",
+        "parameter_estimation": "ADAPTED (MCMC pseudo-likelihood supported; online production uses calibrated preset weights)",
+        "state_inference": "DIRECT (Marginal posterior flood probability field P(x_i = 1))",
+        "sequential_bayesian_updating": "DIRECT (Online posterior absorption of new observations without retraining)",
+        "probabilistic_output": "DIRECT (Probability in [0, 1] and credible intervals; zero depth fabrication)",
+        "threshold_based_decision_support": "DIRECT (MAP tau = 0.50 thresholding for Wu connectivity scenarios)"
+      },
+      "equations_used": [
+        "Eq. 1: Spatial Lattice Graph G = (V, E) with 4-neighbor and 8-neighbor adjacency",
+        "Eq. 2: Gibbs Energy Decomposition U(X) = sum psi_u(x_i) + sum psi_p(x_i, x_j) + sum psi_obs(x_k, y_k)",
+        "Eq. 3: Elevation Prior phi_elev(x_i) = -(2*x_i - 1) * (2*(1 - (z_i - z_min)/(z_max - z_min)) - 1)",
+        "Eq. 4: Hydrological Flow Accumulation Prior phi_flow(x_i) = -(2*x_i - 1) * (2*ln(1 + A_i)/ln(1 + A_max) - 1)",
+        "Eq. 5: Road Intersection Prior phi_int(x_i) = -x_i * I_i",
+        "Eq. 6: Topographic Pairwise Coherence psi_p(x_i, x_j) = beta * |x_i - x_j| * exp(-|z_i - z_j| / sigma_z)",
+        "Eq. 7: Observation Potential psi_obs(x_k, y_k) = 0 if x_k == y_k else M_obs",
+        "Eq. 9: Conditional Gibbs Probability P(x_i = 1 | X_{-i}) = 1 / (1 + exp(Delta U_i / T))",
+        "Eq. 11: Sequential Bayesian Update P(X | X_obs^(t+1)) proportional to P(y_{t+1} | x_k) * P(X | X_obs^(t))"
+      ],
+      "resilio_implementation_file": "backend-ts/engine/models/flood_mrf_engine.ts, backend-ts/engine/models/flood_mrf_inference.ts, backend-ts/engine/models/flood_mrf_grid.ts",
+      "implementation_lines": "Engine: Lines 40-280; Inference: Lines 25-440; Grid: Lines 40-425",
+      "parameter_source": "PUBLISHED & ESTIMATED_BY_MCMC (Cao et al. 2026 Table 2; Resilio parameter provenance JSON)",
+      "limitations": "Infers discrete binary inundation probability under sparse observations; does NOT produce continuous water depth. Must never be used to fabricate continuous water depth for transport equations.",
+      "external_validation": "INDIA_EXTERNAL_VALIDATION_UNAVAILABLE (N=12 authentic ground-truth observations across India; published Houston Hurricane Harvey IoU=0.747 is strictly segregated and not claimed for Indian cities)"
     },
     {
       "id": "PREGNOLATO_2017",

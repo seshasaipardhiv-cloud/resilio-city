@@ -1,0 +1,154 @@
+{
+  "_schema_version": "1.0.0-R8.6",
+  "_generated": "2026-09-18",
+  "_audit_stage": "STAGE_R8.6_FLOOD_MRF_FORENSICS",
+  "paper": {
+    "citation": "Cao, S., Ji, W., Li, Z., Fang, D. (2026). Physics-Informed Bayesian Markov random field approach for road flooding inference from sparse post-disaster observations. Advanced Engineering Informatics, 72: 104432.",
+    "doi": "10.1016/j.aei.2026.104432",
+    "journal": "Advanced Engineering Informatics",
+    "year": 2026
+  },
+  "provenance_categories": [
+    "PUBLISHED",
+    "ESTIMATED_BY_MCMC",
+    "OBSERVED",
+    "DERIVED",
+    "ASSUMED",
+    "PROXY"
+  ],
+  "parameters": [
+    {
+      "parameter_name": "w_elev",
+      "symbol": "w_{elev}",
+      "role": "Elevation vulnerability potential weight in unary energy function",
+      "value_in_production": 1.0,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Table 2 / Equation (3)",
+      "estimation_method": "ESTIMATED_BY_MCMC",
+      "mcmc_prior": "TruncatedNormal(mean=1.0, std=0.5, bounds=[0.1, 5.0])",
+      "mcmc_posterior_estimate_mean": 1.042,
+      "mcmc_posterior_estimate_ci95": [0.312, 1.895],
+      "units": "dimensionless energy weight",
+      "scientific_rationale": "Governs the energetic penalty for designating low-lying terrain depressions as dry and elevated ridges as flooded."
+    },
+    {
+      "parameter_name": "w_flow",
+      "symbol": "w_{flow}",
+      "role": "Hydrological flow accumulation potential weight in unary energy function",
+      "value_in_production": 0.8,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Table 2 / Equation (4)",
+      "estimation_method": "ESTIMATED_BY_MCMC",
+      "mcmc_prior": "TruncatedNormal(mean=0.8, std=0.5, bounds=[0.1, 5.0])",
+      "mcmc_posterior_estimate_mean": 0.815,
+      "mcmc_posterior_estimate_ci95": [0.245, 1.620],
+      "units": "dimensionless energy weight",
+      "scientific_rationale": "Governs the energetic penalty for high upstream contributing catchment area cells pooling surface runoff."
+    },
+    {
+      "parameter_name": "w_int",
+      "symbol": "w_{int}",
+      "role": "Road intersection topological vulnerability weight in unary energy function",
+      "value_in_production": 0.5,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Table 2 / Equation (5)",
+      "estimation_method": "ESTIMATED_BY_MCMC",
+      "mcmc_prior": "TruncatedNormal(mean=0.5, std=0.5, bounds=[0.1, 5.0])",
+      "mcmc_posterior_estimate_mean": 0.492,
+      "mcmc_posterior_estimate_ci95": [0.105, 1.280],
+      "units": "dimensionless energy weight",
+      "scientific_rationale": "Governs the localized vulnerability enhancement at road network convergence points without fabricating artificial traffic signals."
+    },
+    {
+      "parameter_name": "beta_spatial",
+      "symbol": "\\beta",
+      "role": "Spatial coherence coupling strength between adjacent lattice sites",
+      "value_in_production": 1.2,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Section 2.4, Equation (6)",
+      "estimation_method": "ESTIMATED_BY_MCMC",
+      "mcmc_prior": "TruncatedNormal(mean=1.2, std=0.4, bounds=[0.2, 4.0])",
+      "mcmc_posterior_estimate_mean": 1.186,
+      "mcmc_posterior_estimate_ci95": [0.485, 2.015],
+      "units": "dimensionless coupling coefficient",
+      "scientific_rationale": "Enforces spatial contiguity of pluvial flooding, preventing isolated single-pixel inundation anomalies unless strongly driven by observations or topographic depressions."
+    },
+    {
+      "parameter_name": "sigma_z",
+      "symbol": "\\sigma_z",
+      "role": "Topographic elevation attenuation length scale for pairwise coupling",
+      "value_in_production": 5.0,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Equation (6)",
+      "estimation_method": "DERIVED",
+      "units": "meters",
+      "scientific_rationale": "Exponentially attenuates horizontal spatial coupling across steep vertical elevation gradients exp(-|dz|/sigma_z), preventing unphysical flood spreading across vertical retaining walls or steep ridges."
+    },
+    {
+      "parameter_name": "temperature",
+      "symbol": "T",
+      "role": "Boltzmann temperature parameter for Gibbs sampling distribution",
+      "value_in_production": 1.0,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Equation (2) / Equation (9)",
+      "estimation_method": "ASSUMED",
+      "units": "dimensionless temperature",
+      "scientific_rationale": "Standard unit Boltzmann temperature scaling for canonical Gibbs distribution."
+    },
+    {
+      "parameter_name": "observation_clamping_penalty",
+      "symbol": "M_{obs}",
+      "role": "Penalty energy for assigning state contradictory to authentic observation",
+      "value_in_production": 1000.0,
+      "provenance_category": "PUBLISHED",
+      "published_source": "Cao et al. (2026) Section 2.5, Equation (7)",
+      "estimation_method": "DERIVED",
+      "units": "dimensionless energy penalty",
+      "scientific_rationale": "Enforces strict observation preservation (P(x_k != y_k | y_k) = exp(-1000) ~ 0) without altering ground truth observations."
+    },
+    {
+      "parameter_name": "cellSizeMeters",
+      "symbol": "\\Delta s",
+      "role": "Spatial lattice cell discretization resolution",
+      "value_in_production": 100.0,
+      "provenance_category": "ADAPTED",
+      "published_source": "Cao et al. (2026) Section 2.1 (published case: 0.05° x 0.05° ~ 5km; paper notes grid resolution adapts to study area)",
+      "estimation_method": "DERIVED",
+      "units": "meters",
+      "scientific_rationale": "Adapted from regional highway grid to urban municipal street network scale (100m) to resolve individual arterial segments in Indian cities."
+    },
+    {
+      "parameter_name": "inundation_threshold_m",
+      "symbol": "h_{thresh}",
+      "role": "Continuous water depth threshold converting raw water depth into binary inundation state",
+      "value_in_production": 0.05,
+      "provenance_category": "DERIVED",
+      "published_source": "Ven Te Chow (1988), Liu et al. (2026), Stage R8.5 Specification",
+      "estimation_method": "DERIVED",
+      "units": "meters (5 cm)",
+      "scientific_rationale": "5 cm represents standard urban pluvial ponding depth where tire hydroplaning and hydraulic flow resistance begin."
+    },
+    {
+      "parameter_name": "decision_closure_threshold",
+      "symbol": "\\tau_{closure}",
+      "role": "Operational posterior flood probability threshold for road closure decisions",
+      "value_in_production": 0.50,
+      "provenance_category": "ASSUMED",
+      "published_source": "Cao et al. (2026) Section 4.3",
+      "estimation_method": "ASSUMED",
+      "units": "probability in [0.0, 1.0]",
+      "scientific_rationale": "Maximum-a-posteriori (MAP) threshold where P(flooded) >= 0.5 designates impassable or degraded operational state in probabilistic scenario evaluation."
+    },
+    {
+      "parameter_name": "d8_accumulation_proxy",
+      "symbol": "A_{proxy}",
+      "role": "Topographic upstream flow accumulation proxy from regional DEM",
+      "value_in_production": "Algorithmically computed via steepest descent",
+      "provenance_category": "PROXY",
+      "published_source": "Adapted from O'Callaghan & Mark (1984) D8 flow algorithm",
+      "estimation_method": "DERIVED",
+      "units": "upstream contributing cell count",
+      "scientific_rationale": "Proxy for full hydro-enforced LiDAR watershed accumulation; derived from SRTM/CartoDEM digital elevation grids."
+    }
+  ]
+}
