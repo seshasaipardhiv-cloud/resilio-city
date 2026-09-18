@@ -55,6 +55,20 @@ export class TrafficDemandProvider {
     this.currentProfile = null;
   }
 
+  private static defaultProvider = new TrafficDemandProvider();
+
+  public static getTrafficDemand(
+    edge_id: string,
+    lanes: number = 2,
+    highwayClass?: string
+  ): { source_status: TrafficDemandStatus; hourly_volume_veh_hr: number } {
+    const seg = this.defaultProvider.getSegmentDemand(edge_id, lanes);
+    return {
+      source_status: seg.demand_status,
+      hourly_volume_veh_hr: seg.baseline_flow_vph
+    };
+  }
+
   public getDemandStatus(): TrafficDemandStatus {
     return this.currentProfile?.demand_status ?? 'UNAVAILABLE';
   }

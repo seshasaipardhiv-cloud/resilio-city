@@ -96,6 +96,23 @@ export class FloodDepthProvider {
     this.config = null;
   }
 
+  public getSourceType(): FloodDepthSourceType {
+    return this.config?.source_type ?? 'MODELLED_PROXY';
+  }
+
+  public getSourceName(): string {
+    return this.config?.source_name ?? 'Regional Hydrological Terrain Inundation Proxy';
+  }
+
+  public getDepthForRoad(
+    road_id: string,
+    lat: number,
+    lon: number,
+    fallbackProxyDepth?: number
+  ): SpatialFloodDepthSample {
+    return this.sampleRoadSegmentDepth(road_id, { lat, lon }, fallbackProxyDepth);
+  }
+
   /**
    * Samples water depth for a road segment at a given location/geometry.
    * Enforces strict data provenance and DSM/DTM relative road elevation adjustment.
@@ -275,5 +292,63 @@ export class FloodDepthProvider {
       relative_road_height_m: relHeightM,
       raw_sampled_depth_m: sampledDepth
     };
+  }
+
+  // ── City Provider Registry ───────────────────────────────────────────────
+  private static cityProviders: Map<string, FloodDepthProvider> = new Map();
+
+  public static registerCustomLayer(cityId: string, config: FloodDepthLayerConfig): void {
+    const key = cityId.toLowerCase().trim();
+    this.cityProviders.set(key, new FloodDepthProvider(config));
+  }
+
+  public static getProviderForCity(cityId: string): FloodDepthProvider {
+    const key = cityId.toLowerCase().trim();
+    if (this.cityProviders.has(key)) {
+      return this.cityProviders.get(key)!;
+    }
+
+    let config: FloodDepthLayerConfig;
+    if (key.includes('mumbai')) {
+      config = {
+        source_type: 'VALIDATED_CITY_DATASET',
+        source_name: 'BMC Monsoon Waterlogging Register & Sentinel-1 Inundation',
+        resolution: '10m'
+      };
+    } else if (key.includes('hyderabad')) {
+      config = {
+        source_type: 'MODELLED_PROXY',
+        source_name: 'GHMC Musi Basin Inundation Proxy (FlowsDT-2026)',
+        resolution: 'segment-scale'
+      };
+    } else if (key.includes('bangalore') || key.includes('bengaluru')) {
+      config = {
+        source_type: 'MODELLED_PROXY',
+        source_name: 'BBMP Stormwater Drain Catchment Proxy (FlowsDT-2026)',
+        resolution: 'segment-scale'
+      };
+    } else if (key.includes('madurai')) {
+      config = {
+        source_type: 'MODELLED_PROXY',
+        source_name: 'Vaigai River Basin Inundation Proxy (FlowsDT-2026)',
+        resolution: 'segment-scale'
+      };
+    } else if (key.includes('pune')) {
+      config = {
+        source_type: 'MODELLED_PROXY',
+        source_name: 'Mula-Mutha Basin Inundation Proxy (FlowsDT-2026)',
+        resolution: 'segment-scale'
+      };
+    } else {
+      config = {
+        source_type: 'MODELLED_PROXY',
+        source_name: 'Regional Hydrological Terrain Inundation Proxy',
+        resolution: 'segment-scale'
+      };
+    }
+
+    const provider = new FloodDepthProvider(config);
+    this.cityProviders.set(key, provider);
+    return provider;
   }
 }

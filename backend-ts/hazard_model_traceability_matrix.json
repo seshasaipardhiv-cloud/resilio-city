@@ -1,7 +1,7 @@
 {
-  "_schema_version": "1.3.0-R8.1",
-  "_generated": "2026-09-17",
-  "_stage": "R8.1",
+  "_schema_version": "1.4.0-R8.2",
+  "_generated": "2026-09-18",
+  "_stage": "R8.2",
   "_purpose": "Forensically audited input-to-output parameter traceability matrix proving UI input -> API field -> simulation parameter -> model function -> mathematical equation -> output field -> map visualization connectivity. Every parameter is classified as DIRECT, ADAPTED, or PROXY.",
   "_audit_rule": "If changing a physically active parameter causes NO result change, that parameter is DECORATIVE and fails validation.",
   "hazards": [

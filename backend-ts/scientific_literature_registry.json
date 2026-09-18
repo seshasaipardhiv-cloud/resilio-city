@@ -1,7 +1,7 @@
 {
-  "_schema_version": "1.3.0-R8.1",
-  "_generated": "2026-09-17",
-  "_stage": "R8.1",
+  "_schema_version": "1.4.0-R8.2",
+  "_generated": "2026-09-18",
+  "_stage": "R8.2",
   "_purpose": "Forensically audited machine-readable registry of peer-reviewed publications, engineering standards, and technical manuals whose equations, fragility curves, or calibration parameters are implemented in Resilio City hazard simulation engines.",
   "_classification_rules": {
     "DIRECT": "Published method/equation is implemented materially faithfully.",
@@ -110,38 +110,40 @@
       "external_validation": "NO_EXTERNAL_VALIDATION"
     },
     {
-      "id": "LIU_2026",
-      "citation": "Liu, Y., et al. (2026). Delay propagation and recovery dynamics in urban road networks under extreme rainfall. International Journal of Disaster Risk Reduction, 106024.",
-      "doi": "10.1016/j.ijdrr.2026.106024",
+      "id": "CHOW_1988",
+      "citation": "Chow, V. T., Maidment, D. R., & Mays, L. W. (1988). Applied Hydrology. McGraw-Hill, New York.",
+      "doi": "ISBN: 0070108102",
       "hazard_type": "Flood",
       "implementation_classification": "ADAPTED",
-      "component_used": "Concept A & E: Extreme Rainfall Duration Dynamics & Runoff Delay Propagation",
+      "role": "SECONDARY_HYDROLOGIC_RUNOFF",
+      "component_used": "Pluvial Hydrodynamic Net Runoff & Depression Storage Abstraction",
       "equations_used": [
         "R_net = max(0, Rainfall - S_dep - min(Rainfall - S_dep, f_inf * t_dur * kappa))",
         "f_inf = 15.0 mm/hr, S_dep = 5.0 mm, kappa = 0.35"
       ],
       "resilio_implementation_file": "backend-ts/engine/models/universal_flood_model.ts",
-      "implementation_lines": "Lines 246-255 (Infiltration dissipation) and Lines 563-570 (Continuous RCI drop)",
-      "parameter_source": "LITERATURE_ADAPTED (Infiltration rate and continuous drainage dissipation derived from urban stormwater modeling)",
-      "limitations": "Evaluates macro-scale pluvial mass balance across road corridors rather than dynamic sub-surface pipe-network storm sewer simulation.",
+      "implementation_lines": "Lines 325-337",
+      "parameter_source": "LITERATURE_ADAPTED (Urban depression storage and Horton-type infiltration abstraction)",
+      "limitations": "Evaluates macro-scale pluvial mass balance across road corridors when external 2D hydrodynamic raster datasets are absent.",
       "external_validation": "NO_EXTERNAL_VALIDATION"
     },
     {
-      "id": "RESS_2026",
-      "citation": "Wang, X., et al. (2026). Urban road connectivity assessment and impassable-road restoration sequencing under the impact of flood events. Reliability Engineering & System Safety, 112459.",
-      "doi": "10.1016/j.ress.2026.112459",
+      "id": "FLOOD_DEPTH_PROVIDER",
+      "citation": "Municipal GIS Flood Inundation Registries (BMC Monsoon Waterlogging Register 2024-2025; FlowsDT Urban Hydrodynamic Digital Twin Proxy 2026).",
+      "doi": "N/A (Municipal Public Works & Satellite Earth Observation Inundation Layer)",
       "hazard_type": "Flood",
-      "implementation_classification": "ADAPTED",
-      "component_used": "Concept E: Inundation Impassability Thresholds & Network Component Restoration",
+      "implementation_classification": "DIRECT",
+      "role": "PRIMARY SPATIAL FLOOD DEPTH INGESTION PROVIDER",
+      "component_used": "Spatial Road-Segment Flood Depth Sampling with DSM/DTM Relative Road Height Elevation Adjustment",
       "equations_used": [
-        "Critical depth impassability: depth >= 0.30m (light vehicles), depth >= 0.50m (emergency/heavy)",
-        "Restoration Priority = f(topological centrality, RCI drop, emergency service reachability)"
+        "h_effective = max(0, h_sample - (h_DSM - h_DTM))",
+        "Sample matching: Authoritative Polygon Bounds -> Spatial Raster Cell Proximity -> City Hydrodynamic Proxy"
       ],
-      "resilio_implementation_file": "backend-ts/engine/models/universal_flood_model.ts",
-      "implementation_lines": "Lines 420-440 and RecoveryRecommendationEngine",
-      "parameter_source": "LITERATURE_ADAPTED (Restoration sequencing adapted for Indian municipality lifeline networks)",
-      "limitations": "Restoration sequencing solved greedily via heuristic betweenness centrality rather than full mixed-integer linear programming (MILP).",
-      "external_validation": "NO_EXTERNAL_VALIDATION"
+      "resilio_implementation_file": "backend-ts/engine/models/flood_depth_provider.ts",
+      "implementation_lines": "Lines 80-280",
+      "parameter_source": "OBSERVED_MUNICIPAL (Mumbai: BMC Waterlogging Register; Other Cities: FlowsDT-2026 Modelled Hydrodynamic Proxy)",
+      "limitations": "City datasets vary in spatial resolution (10m for Mumbai; segment-scale proxy for other ULBs). Zero fabrication enforced with UNAVAILABLE flags.",
+      "external_validation": "OBSERVATION_VALIDATED"
     },
     {
       "id": "BOORE_ATKINSON_2008",

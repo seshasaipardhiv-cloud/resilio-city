@@ -197,6 +197,22 @@ export interface FloodEvaluationResult {
     p_structural_damage?: number | undefined;
     operational_closure_state: 'OPEN' | 'DEGRADED' | 'CLOSED';
     physical_pavement_state: 'INTACT' | 'DEGRADED' | 'WASHED_OUT';
+    // Liu et al. (2026) Multi-Factor Operating Metrics
+    v_vis_km_h?: number | undefined;
+    v_flood_km_h?: number | undefined;
+    v_sig_km_h?: number | undefined;
+    effective_speed_kmh?: number | undefined;
+    dynamic_capacity_vph?: number | undefined;
+    base_capacity_vph?: number | undefined;
+    capacity_loss_pct?: number | undefined;
+    // Data Availability & Provider Provenance
+    flood_depth_source_type?: string | undefined;
+    flood_depth_dataset?: string | undefined;
+    flood_depth_uncertainty_m?: number | undefined;
+    signal_exposure_status?: string | undefined;
+    signal_is_failed?: boolean | undefined;
+    traffic_demand_status?: string | undefined;
+    traffic_demand_vph?: number | undefined;
   };
   provenance: ModelProvenance;
 }
@@ -771,13 +787,15 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     riverDistanceMeters?: number | undefined;
     simulationMode?: SimulationMode | undefined;
     seed?: number | undefined;
+    cityId?: string | undefined;
   }): FloodEvaluationResult {
     return UniversalFloodModel.evaluateRoadSegment(input);
   }
 
   /**
    * Static convenience evaluator for single road segments, providing 100% backward
-   * compatibility with FloodModel and SimulationWorkerPool.
+   * compatibility with FloodModel and SimulationWorkerPool, executing the real
+   * FloodDepthProvider and Liu et al. (2026) multi-factor speed and dynamic capacity equations.
    */
   public static evaluateRoadSegment(input: {
     edge: GraphEdge;
@@ -789,6 +807,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     riverDistanceMeters?: number | undefined;
     simulationMode?: SimulationMode | undefined;
     seed?: number | undefined;
+    cityId?: string | undefined;
   }): FloodEvaluationResult {
     const instance = new UniversalFloodModel();
     const scenario: FloodScenario = {
@@ -813,7 +832,6 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
 
     const coords = input.edge.polyline;
     if (coords && Array.isArray(coords) && coords.length >= 2) {
-      // Sample start, intermediate points, and end (up to 5 points to bound compute)
       const step = Math.max(1, Math.floor(coords.length / 4));
       for (let i = 0; i < coords.length; i += step) {
         const pt = coords[i]!;
@@ -844,17 +862,62 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     const affectedRatio = sampleCount > 0 ? Number((affectedSamples / sampleCount).toFixed(2)) : (maxDepth >= 0.05 ? 1.0 : 0.0);
     const affectedLengthM = Math.round((input.edge.length_meters || 100) * affectedRatio);
 
-    // Build intensity based on geometry-sampled max depth
+    // Query City Flood Depth Provider
+    const cityKey = input.cityId || 'hyderabad';
+    const depthProvider = FloodDepthProvider.getProviderForCity(cityKey);
+    const midLat = (latU + (input.vNode?.lat ?? latU)) / 2.0;
+    const midLon = (lonU + (input.vNode?.lon ?? lonU)) / 2.0;
+    const depthSample = depthProvider.getDepthForRoad(input.edge.id, midLat, midLon);
+
+    // Validated city datasets take precedence when observed; proxy applies hydrodynamic calculation
+    let effectiveDepthM = (depthSample.source_type === 'VALIDATED_CITY_DATASET' && depthSample.water_depth_m > 0)
+      ? Number((depthSample.water_depth_m * (input.normIntensity / 0.5)).toFixed(3))
+      : maxDepth;
+
+    // DSM/DTM Relative Elevation Adjustment (Liu et al. 2026):
+    // Elevated bridge decks, flyovers, and viaduct structures are elevated above surface flood pooling
+    const isBridgeOrFlyover = Boolean(input.edge.is_bridge || input.edge.type === 'flyover' || input.edge.type === 'bridge_deck');
+    if (isBridgeOrFlyover) {
+      const bridgeClearanceM = 1.5;
+      effectiveDepthM = Math.max(0.0, Number((effectiveDepthM - bridgeClearanceM).toFixed(3)));
+    }
+
+    // Build intensity based on effective water depth
     const primaryIntensity = instance.generateHazardIntensity(scenario, { lat: latU, lon: lonU }, {
       elevation_m: (elU + elV) / 2.0,
       slope,
       riverDistanceMeters: input.riverDistanceMeters
     });
-    // Set effective water depth to maxDepth along corridor geometry
-    primaryIntensity.water_depth_m = maxDepth;
-    primaryIntensity.hazard_product_dv = Number((maxDepth * primaryIntensity.flow_velocity_m_s).toFixed(3));
+    primaryIntensity.water_depth_m = effectiveDepthM;
+    primaryIntensity.hazard_product_dv = Number((effectiveDepthM * primaryIntensity.flow_velocity_m_s).toFixed(3));
+
+    // Signal & Traffic Demand Providers
+    const highwayClass = (input.edge as any).highway_class || (input.edge as any).highway || 'residential';
+    const signalData = SignalExposureProvider.getSignalExposure(input.edge.id, highwayClass, effectiveDepthM);
+    const demandData = TrafficDemandProvider.getTrafficDemand(input.edge.id, input.edge.lanes || 2, highwayClass);
+
+    // Liu et al. (2026) Multi-Factor Operating Speed & Capacity (Eq 1 - Eq 5)
+    const normalV0 = input.edge.speed_limit_kmh || 50.0;
+    const rainfallDuration = Math.max(1, input.rainfallDurationHrs || 6);
+    const rainfallRateMmHr = input.rainfallMm !== undefined ? input.rainfallMm / rainfallDuration : (input.normIntensity * 120.0 / rainfallDuration);
+
+    // Liu Eq. 1: Rainfall visibility reduction
+    const vVis = Liu2026FloodTransportEngine.computeRainfallVisibilitySpeed(normalV0, rainfallRateMmHr);
+    // Liu Eq. 2: Flooded water depth speed
+    const vFlood = Liu2026FloodTransportEngine.computeFloodedSpeed(normalV0, effectiveDepthM, 30.0);
+    // Liu Eq. 3: Signal failure dependency
+    const vSig = Liu2026FloodTransportEngine.computeSignalSpeed(normalV0, signalData.failure_state);
+    // Liu Eq. 4: Combined restrictive operating speed
+    const vEff = Liu2026FloodTransportEngine.computeCombinedOperatingSpeed(vVis, vFlood, vSig);
+
+    // Liu Eq. 5: Dynamic link capacity via triangular fundamental diagram
+    const lanes = Math.max(1, input.edge.lanes || 2);
+    const baseCap = Liu2026FloodTransportEngine.computeTimeVaryingCapacity(normalV0, normalV0, 18.0, 28.0, lanes);
+    const currCap = Liu2026FloodTransportEngine.computeTimeVaryingCapacity(normalV0, vEff, 18.0, 28.0, lanes);
 
     const exposure = instance.calculateExposure(input.edge, input.uNode, input.vNode);
+    (exposure as any).isSignalFailed = signalData.failure_state;
+    (exposure as any).hasSignal = signalData.power_dependency;
     const impact = instance.evaluateRoadImpact(exposure, primaryIntensity, scenario, scenario.simulationMode, scenario.seed);
 
     // Map to legacy damage state enum
@@ -874,21 +937,39 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
       closure_probability: impact.closureProbability,
       capacity_multiplier: impact.capacityMultiplier,
       speed_multiplier: impact.speedMultiplier,
-      water_depth_m: maxDepth,
+      water_depth_m: effectiveDepthM,
       flow_velocity_m_s: primaryIntensity.flow_velocity_m_s,
       flood_duration_hrs: primaryIntensity.flood_duration_hrs,
       hazard_product_dv: primaryIntensity.hazard_product_dv,
       affected_length_m: affectedLengthM,
       affected_length_ratio: affectedRatio,
       hazard_specific_metrics: {
+        // Liu et al. (2026) Multi-Factor Operating Metrics (Eq 1 - Eq 5)
+        v_vis_km_h: vVis,
+        v_flood_km_h: vFlood,
+        v_sig_km_h: vSig,
+        effective_speed_kmh: vEff,
+        dynamic_capacity_vph: Math.round(currCap),
+        base_capacity_vph: Math.round(baseCap),
+        capacity_loss_pct: baseCap > 0 ? Number(((1.0 - currCap / baseCap) * 100).toFixed(1)) : 0,
+        // Flood Depth Provider Provenance
+        flood_depth_source_type: depthSample.source_type,
+        flood_depth_dataset: depthSample.source,
+        flood_depth_uncertainty_m: depthSample.uncertainty.standard_deviation_m,
+        // Signal & Demand Provenance
+        signal_exposure_status: signalData.source_status,
+        signal_is_failed: signalData.failure_state,
+        traffic_demand_status: demandData.source_status,
+        traffic_demand_vph: demandData.hourly_volume_veh_hr,
+        // Hydrodynamic Intensity Fields
         twi: primaryIntensity.twi,
         normalized_twi: Number(((primaryIntensity.twi - 4.0) / 10.0).toFixed(3)),
         slope: primaryIntensity.slope,
         catchment_area_proxy_sq_m: 250,
         elevation_depression_index: primaryIntensity.elevation_depression_index,
         river_distance_meters: Math.round(input.riverDistanceMeters ?? 5000),
-        estimated_inundation_depth_cm: Math.round(maxDepth * 100),
-        water_depth_m: maxDepth,
+        estimated_inundation_depth_cm: Math.round(effectiveDepthM * 100),
+        water_depth_m: effectiveDepthM,
         flow_velocity_m_s: primaryIntensity.flow_velocity_m_s,
         flow_velocity_ms: primaryIntensity.flow_velocity_m_s,
         flood_duration_hrs: primaryIntensity.flood_duration_hrs,
@@ -901,12 +982,18 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
         physical_pavement_state: impact.damageState === 'collapsed' ? 'WASHED_OUT' : impact.structuralState === 'DEGRADED' ? 'DEGRADED' : 'INTACT'
       },
       provenance: {
-        model_name: 'Topographic Wetness Index (TWI) & 2026 Hydrodynamic Inundation Digital Twin',
-        version: '2.0.0-scientific',
-        fallback_from: 'HEC-RAS (hydraulic cross-section geometry and gauge hydrographs unavailable for Indian cities)',
-        input_datasets: ['SRTM 90m DEM elevation proxy', 'BIS / IMD Rainfall Climatology', 'OSM Waterway Network Topology'],
+        model_name: 'Liu (2026) & Wu (2026) Multi-Factor Flood Transport & Connectivity Resilience Framework',
+        version: '3.0.0-r8.2-production',
+        fallback_from: 'HEC-RAS 2D (hydraulic cross-section geometry and gauge hydrographs unavailable for Indian cities)',
+        input_datasets: [
+          `Flood Depth: ${depthSample.source} (${depthSample.source_type})`,
+          `Signal Exposure: ${signalData.source_status}`,
+          `Traffic Demand: ${demandData.source_status}`,
+          'SRTM 90m DEM elevation proxy',
+          'OSM Waterway Network Topology'
+        ],
         prediction_timestamp: new Date().toISOString(),
-        uncertainty_bounds: '±20% at 78% confidence (transferability limited without municipal sewer GIS)'
+        uncertainty_bounds: `±${(depthSample.uncertainty.standard_deviation_m * 100).toFixed(0)}cm depth uncertainty at 80% confidence`
       }
     };
   }

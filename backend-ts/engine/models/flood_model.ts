@@ -30,6 +30,7 @@ export interface FloodEvaluationInput {
   riverDistanceMeters?: number | undefined;
   simulationMode?: 'deterministic' | 'monte_carlo' | undefined;
   seed?: number | undefined;
+  cityId?: string | undefined;
 }
 
 export type FloodEvaluationResult = UniversalFloodEvaluationResult;

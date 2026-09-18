@@ -68,6 +68,16 @@ export class SignalExposureProvider {
     this.isAvailable = false;
   }
 
+  private static defaultProvider = new SignalExposureProvider();
+
+  public static getSignalExposure(
+    edge_id: string,
+    highwayClass?: string,
+    water_depth_m: number = 0
+  ): SignalExposureData {
+    return this.defaultProvider.evaluateEdgeSignalExposure(edge_id, water_depth_m);
+  }
+
   /**
    * Evaluates traffic signal operational state given local water depths.
    * If signals are unavailable, returns SIGNAL_DEPENDENCY_UNAVAILABLE with failure_state = false.
