@@ -44,7 +44,8 @@ export type DataAvailabilityStatus =
   | 'ESTIMATED'
   | 'PROXY'
   | 'UNAVAILABLE'
-  | 'DEPTH_UNAVAILABLE_EXTENT_ONLY';
+  | 'DEPTH_UNAVAILABLE_EXTENT_ONLY'
+  | 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE';
 
 export interface SpatialFloodDepthSample {
   road_id: string;
@@ -72,6 +73,9 @@ export interface SpatialFloodDepthSample {
   event_id?: string | undefined;
   evaluation_mode?: 'OBSERVATION_LOOKUP' | 'MODELLED_PREDICTION' | 'HYDRAULIC_MODEL_PREDICTION' | undefined;
   prediction_or_observation_status?: string | undefined;
+  flood_probability?: number | undefined;
+  posterior_flood_state?: 0 | 1 | undefined;
+  inundation_inference_method?: 'MRF_INFERRED' | 'OBSERVED_INUNDATION' | 'MODELLED_DEPTH' | 'UNAVAILABLE' | undefined;
   basin_metadata?: {
     basin_name: string;
     regional_datum_elevation_m: number;

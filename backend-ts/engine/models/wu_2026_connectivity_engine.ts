@@ -273,6 +273,98 @@ export class Wu2026ConnectivityEngine {
   }
 
   /**
+   * Wu et al. (2026) Probabilistic Closure Scenario Analysis (Stage R8.5)
+   *
+   * When continuous water depth is unavailable and only MRF flood probability is available,
+   * evaluates expected connectivity loss and restoration sequencing over Monte Carlo scenario draws:
+   * P_e(closed) -> draws S scenarios -> expected Delta E_r.
+   *
+   * @param nodes Graph nodes
+   * @param allEdges Complete edge list
+   * @param edgeClosureProbabilities Map of road_id -> P(closed) in [0.0, 1.0]
+   * @param numScenarios Number of Monte Carlo scenario draws (default: 15)
+   * @param seed Random seed for repeatable scenario generation
+   */
+  public static evaluateProbabilisticRestorationSequencing(
+    nodes: Record<string, GraphNode> | GraphNode[],
+    allEdges: GraphEdge[],
+    edgeClosureProbabilities: Map<string, number>,
+    numScenarios: number = 15,
+    seed: number = 42
+  ): {
+    expected_connectivity_loss_ratio: number;
+    scenario_count: number;
+    probabilistic_rankings: Array<{
+      road_id: string;
+      highway_class: string;
+      closure_probability: number;
+      expected_delta_efficiency: number;
+      restoration_rank: number;
+    }>;
+  } {
+    let rngState = seed % 2147483647;
+    if (rngState <= 0) rngState += 2147483646;
+    const nextRand = () => {
+      rngState = (rngState * 16807) % 2147483647;
+      return (rngState - 1) / 2147483646;
+    };
+
+    let totalConnLoss = 0.0;
+    const roadDeltaSum = new Map<string, number>();
+
+    // Candidate roads that have non-zero closure probability
+    const candidateRoads = allEdges.filter(e => (edgeClosureProbabilities.get(e.id) ?? 0) > 0);
+
+    for (const r of candidateRoads) {
+      roadDeltaSum.set(r.id, 0.0);
+    }
+
+    for (let s = 0; s < numScenarios; s++) {
+      const scenarioImpassable = new Set<string>();
+      for (const [roadId, pClose] of edgeClosureProbabilities.entries()) {
+        if (nextRand() < pClose) {
+          scenarioImpassable.add(roadId);
+        }
+      }
+
+      const res = this.evaluateRestorationSequencing(nodes, allEdges, scenarioImpassable, 20);
+      totalConnLoss += res.connectivity_loss_ratio;
+
+      for (const rankItem of res.restoration_priorities) {
+        if (roadDeltaSum.has(rankItem.road_id)) {
+          roadDeltaSum.set(rankItem.road_id, roadDeltaSum.get(rankItem.road_id)! + rankItem.delta_efficiency);
+        }
+      }
+    }
+
+    const expectedLoss = numScenarios > 0 ? totalConnLoss / numScenarios : 0.0;
+
+    const probRankings = candidateRoads.map(r => {
+      const sumDelta = roadDeltaSum.get(r.id) ?? 0.0;
+      const expDelta = numScenarios > 0 ? sumDelta / numScenarios : 0.0;
+      const hwClass = (r as any).highway_class || (r as any).highway || 'secondary';
+      return {
+        road_id: r.id,
+        highway_class: hwClass,
+        closure_probability: Number((edgeClosureProbabilities.get(r.id) ?? 0).toFixed(4)),
+        expected_delta_efficiency: Number(expDelta.toFixed(6)),
+        restoration_rank: 0
+      };
+    });
+
+    probRankings.sort((a, b) => b.expected_delta_efficiency - a.expected_delta_efficiency);
+    probRankings.forEach((r, idx) => {
+      r.restoration_rank = idx + 1;
+    });
+
+    return {
+      expected_connectivity_loss_ratio: Number(expectedLoss.toFixed(4)),
+      scenario_count: numScenarios,
+      probabilistic_rankings: probRankings
+    };
+  }
+
+  /**
    * Fast Dijkstra implementation using a binary min-heap priority queue
    */
   private static dijkstraShortestPaths(

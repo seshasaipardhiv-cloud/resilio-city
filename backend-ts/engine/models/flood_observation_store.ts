@@ -316,6 +316,13 @@ export class FloodObservationStore {
   }
 
   /**
+   * Retrieves all authentic observation points stored in the registry.
+   */
+  public static getAllObservations(): PartitionedObservationPoint[] {
+    return Array.from(this.observations.values());
+  }
+
+  /**
    * Queries observations matching optional filters and exclusion masks.
    */
   public static queryObservations(filter: ObservationQueryFilter = {}): PartitionedObservationPoint[] {

@@ -62,6 +62,8 @@ export interface LiuLinkDynamicState {
   is_closed: boolean;
   is_flood_affected: boolean;
   is_spillover_affected: boolean;
+  depth_status?: 'AVAILABLE' | 'UNAVAILABLE' | undefined;
+  flood_probability?: number | undefined;
 }
 
 export interface LiuNetworkResilienceResult {
@@ -425,12 +427,19 @@ export class Liu2026FloodTransportEngine {
         // ───────────────────────────────────────────────────────────────────────
         const depthSample = step.depth_samples.get(link.road_id) || defaultDepthSample;
         const signalExp = step.signal_exposures.get(link.road_id) || defaultSignal;
-        const waterDepthM = depthSample.water_depth_m;
+
+        const isDepthUnavailable = depthSample.availability_status === 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE'
+          || depthSample.availability_status === 'DEPTH_UNAVAILABLE_EXTENT_ONLY'
+          || depthSample.source_type === 'UNAVAILABLE';
+
+        const waterDepthM = isDepthUnavailable ? 0.0 : depthSample.water_depth_m;
+        const depthStatus: 'AVAILABLE' | 'UNAVAILABLE' = isDepthUnavailable ? 'UNAVAILABLE' : 'AVAILABLE';
+        const floodProb = depthSample.flood_probability;
 
         // Liu Eq. 1: Visibility speed
         const vVis = this.computeRainfallVisibilitySpeed(v0, step.rainfall_rate_mm_hr);
-        // Liu Eq. 2: Flooded speed
-        const vFlood = this.computeFloodedSpeed(v0, waterDepthM);
+        // Liu Eq. 2: Flooded speed (uses actual depth if available; does NOT fabricate depth if unavailable)
+        const vFlood = isDepthUnavailable ? v0 : this.computeFloodedSpeed(v0, waterDepthM);
         // Liu Eq. 3: Signal speed
         const vSig = this.computeSignalSpeed(v0, signalExp.failure_state);
         // Liu Eq. 4: Combined operating speed
@@ -438,8 +447,14 @@ export class Liu2026FloodTransportEngine {
         // Liu Eq. 5: Time-varying capacity
         const capFlooded = this.computeTimeVaryingCapacity(v0, vEff, w, rhoCrit, link.lanes);
 
-        const isClosed = vEff <= 0.001 || waterDepthM >= (Liu2026FloodTransportEngine.CRITICAL_DEPTH_CM / 100.0);
-        const isFloodAffected = waterDepthM > 0.01 || step.rainfall_rate_mm_hr > 20;
+        // Section 17/18 rule: If continuous depth is unavailable, NEVER silently close road from invented 0.3m depth
+        const isClosed = isDepthUnavailable
+          ? vEff <= 0.001
+          : (vEff <= 0.001 || waterDepthM >= (Liu2026FloodTransportEngine.CRITICAL_DEPTH_CM / 100.0));
+
+        const isFloodAffected = isDepthUnavailable
+          ? ((floodProb ?? 0) > 0.5 || step.rainfall_rate_mm_hr > 20)
+          : (waterDepthM > 0.01 || step.rainfall_rate_mm_hr > 20);
 
         // LTM Vehicle transfer
         const floodInflow = step.inflows?.get(link.road_id) ?? link.lanes * 350 * dt_hours;
@@ -484,7 +499,9 @@ export class Liu2026FloodTransportEngine {
           segment_delay_sec_per_km: Number(segDelaySecKm.toFixed(2)),
           is_closed: isClosed,
           is_flood_affected: isFloodAffected,
-          is_spillover_affected: !isFloodAffected && segDelaySecKm > 30.0
+          is_spillover_affected: !isFloodAffected && segDelaySecKm > 30.0,
+          depth_status: depthStatus,
+          flood_probability: floodProb
         };
 
         floodedRunMap.get(link.road_id)!.push(floodedState);
