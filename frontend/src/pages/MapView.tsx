@@ -13,6 +13,7 @@ import { MunicipalResilienceDashboard } from '../components/MunicipalResilienceD
 import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
 import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
+import { ProbabilisticConnectivityHUD } from '../components/ProbabilisticConnectivityHUD';
 import { API } from '../utils/api';
 
 interface Props {
@@ -243,6 +244,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showObservabilityPanel, setShowObservabilityPanel] = useState<boolean>(false);
   const [showRoadTimelinePanel, setShowRoadTimelinePanel] = useState<boolean>(false);
   const [emergencyRoutingOrigin, setEmergencyRoutingOrigin] = useState<{ lat: number; lon: number } | null>(null);
+  // Stage R8.7: Probabilistic Connectivity HUD state
+  const [showProbabilisticHUD, setShowProbabilisticHUD] = useState<boolean>(true);
 
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
@@ -1759,7 +1762,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         analysis: anaData || analysis,
         repair_report: null,
         cascade_analysis: r.data?.cascade_analysis || null,
-        summary: r.data?.summary || `${hazard} at ${(intensity*100).toFixed(0)}%`
+        summary: r.data?.summary || `${hazard} at ${(intensity*100).toFixed(0)}%`,
+        probabilistic_connectivity: r.data?.probabilistic_connectivity || null,
+        liu_dta: r.data?.liu_dta || null,
+        wu_connectivity: r.data?.wu_connectivity || null
       };
       if (r.data?.cascade_analysis) {
         setCascadeAnalysis(r.data.cascade_analysis);
@@ -4362,9 +4368,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     </span>
                     <span style={{ color: 'rgba(160,200,230,0.5)', fontSize: 11 }}>{s.t}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: 14 }}>
+                  <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
                     <span>GCC: <b style={{ color: '#00d4ff' }}>{s.GCC}%</b></span>
                     <span>Reach: <b style={{ color: '#00ff9d' }}>{s.Reach}%</b></span>
+                    {s.probabilistic_connectivity && (
+                      <span>E[C_loss]: <b style={{ color: '#ffd93d', fontFamily: 'monospace' }}>{(s.probabilistic_connectivity.expected_connectivity_loss * 100).toFixed(1)}%</b></span>
+                    )}
                   </div>
                   <div style={{ marginTop: 5 }}>
                     <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.4)', marginBottom: 3 }}>
@@ -4575,6 +4584,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               <button onClick={() => setActiveEventIdx(null)} style={{ background: 'none', border: 'none', color: 'rgba(160,200,230,0.5)', cursor: 'pointer', fontSize: 16 }}>✕</button>
             </div>
           )}
+
+          {/* Stage R8.7: Network Probabilistic Impact HUD (Wu et al. 2026 + Cao et al. 2026) */}
+          {showProbabilisticHUD && (activeEventIdx !== null || simHistory.length > 0) && (() => {
+            const activeSim = activeEventIdx !== null ? simHistory[activeEventIdx] : (simHistory.length ? simHistory[simHistory.length - 1] : null);
+            if (!activeSim) return null;
+            const isFlood = String(activeSim.hazard).toLowerCase().includes('flood');
+            const conn = activeSim.probabilistic_connectivity;
+            if (!isFlood && !conn) return null;
+
+            return (
+              <div style={{ position: 'absolute', top: activeEventIdx !== null ? 64 : 14, left: '50%', transform: 'translateX(-50%)', zIndex: 15 }}>
+                <ProbabilisticConnectivityHUD
+                  connectivity={conn}
+                  hazardName={activeSim.hazard}
+                  onClose={() => setShowProbabilisticHUD(false)}
+                />
+              </div>
+            );
+          })()}
 
           <DeckGL
             viewState={viewState}
@@ -5846,6 +5874,48 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               ))}
             </div>
           </div>
+
+          {/* Stage R8.7: Probabilistic Network Connectivity Loss (Wu et al. 2026) */}
+          {simHistory.length > 0 && (() => {
+            const activeSim = activeEventIdx !== null ? simHistory[activeEventIdx] : simHistory[simHistory.length - 1];
+            const conn = activeSim?.probabilistic_connectivity;
+            const isFlood = String(activeSim?.hazard).toLowerCase().includes('flood');
+            if (!isFlood && !conn) return null;
+
+            return (
+              <div style={{ padding: '14px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+                <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span>🌐 Probabilistic Connectivity</span>
+                  <span style={{ fontSize: 9, fontFamily: 'monospace', color: conn ? '#00ff9d' : '#ffd93d', padding: '1px 5px', borderRadius: 3, background: 'rgba(255,255,255,0.06)' }}>
+                    {conn ? 'S=100 ENSEMBLE' : 'UNAVAILABLE'}
+                  </span>
+                </div>
+                {conn ? (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
+                      <span style={{ color: 'rgba(160,200,230,0.7)' }}>Expected Loss E[C_loss]:</span>
+                      <b style={{ fontFamily: 'monospace', color: conn.expected_connectivity_loss > 0.2 ? '#ff3b6b' : conn.expected_connectivity_loss > 0.05 ? '#ffd93d' : '#00ff9d' }}>
+                        {(conn.expected_connectivity_loss * 100).toFixed(1)}%
+                      </b>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginBottom: 6 }}>
+                      <span style={{ color: 'rgba(160,200,230,0.6)' }}>90% Confidence Band:</span>
+                      <span style={{ fontFamily: 'monospace', color: '#00d4ff' }}>
+                        {(conn.connectivity_loss_p05 * 100).toFixed(1)}% – {(conn.connectivity_loss_p95 * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                    <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.5)', lineHeight: 1.4 }}>
+                      Wu et al. (2026) global network efficiency expectation over 100 Bernoulli graph realizations.
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 10.5, color: 'rgba(160,200,230,0.5)', fontStyle: 'italic' }}>
+                    Probabilistic impact data unavailable for this simulation.
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div style={{ padding: '14px' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12 }}>🌐 Network Health</div>

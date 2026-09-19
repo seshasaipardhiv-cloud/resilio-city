@@ -70,13 +70,20 @@ import {
   WuConnectivityAssessmentResult,
   RestorationCandidateRanking
 } from './wu_2026_connectivity_engine.js';
+import {
+  ProbabilisticFloodImpactEngine,
+  FloodDataPathway,
+  ProbabilisticFloodRoadResult,
+  ProbabilisticConnectivityResult
+} from './probabilistic_flood_impact_engine.js';
 
 export {
   FloodDepthProvider,
   SignalExposureProvider,
   TrafficDemandProvider,
   Liu2026FloodTransportEngine,
-  Wu2026ConnectivityEngine
+  Wu2026ConnectivityEngine,
+  ProbabilisticFloodImpactEngine
 };
 
 export type {
@@ -219,6 +226,19 @@ export interface FloodEvaluationResult {
     mrf_invoked?: boolean | undefined;
     mrf_r_hat?: number | undefined;
     depth_status?: string | undefined;
+    // Stage R8.7 Probabilistic Flood Impact Metrics (Bernoulli Ensemble S=100)
+    expected_capacity_loss?: number | undefined;
+    capacity_loss_p05?: number | undefined;
+    capacity_loss_p95?: number | undefined;
+    n_dry_samples?: number | undefined;
+    n_impaired_samples?: number | undefined;
+    n_closed_samples?: number | undefined;
+    ensemble_size?: number | undefined;
+    dominant_state?: 'ROAD_OPEN' | 'ROAD_IMPAIRED' | 'ROAD_CLOSED' | undefined;
+    p_closure_modelled?: number | undefined;
+    expected_speed_reduction?: number | undefined;
+    impact_derivation?: string | undefined;
+    data_source_labels?: string[] | undefined;
   };
   provenance: ModelProvenance;
 }
@@ -944,6 +964,27 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     (exposure as any).hasSignal = signalData.power_dependency;
     const impact = instance.evaluateRoadImpact(exposure, primaryIntensity, scenario, scenario.simulationMode, scenario.seed);
 
+    // Stage R8.7: Probabilistic Flood Impact Engine evaluation (Bernoulli Ensemble S=100)
+    const floodPathway: FloodDataPathway = 
+      (depthSample.availability_status === 'OBSERVED' || depthSample.source_type === 'OBSERVED') ? 'OBSERVED_DEPTH' :
+      (depthSample.availability_status === 'AUTHORITATIVE' || depthSample.source_type === 'HYDRAULIC_MODEL' || depthSample.source_type === 'HYDRAULIC_MODEL_OUTPUT') ? 'HYDRAULIC_DEPTH' :
+      (depthSample.mrf_metadata?.invoked || depthSample.availability_status === 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE') ? 'MRF_INFERRED_FLOOD_STATE' : 'UNAVAILABLE';
+
+    const probImpact = ProbabilisticFloodImpactEngine.evaluateRoadProbabilisticImpact({
+      road_id: input.edge.id,
+      p_flooded: depthSample.flood_probability ?? (effectiveDepthM >= 0.05 ? 1.0 : 0.0),
+      pathway: floodPathway,
+      v0_kmh: normalV0,
+      lanes,
+      length_km: Math.max(0.05, (input.edge.length_meters || 100) / 1000),
+      rainfall_rate_mm_hr: rainfallRateMmHr,
+      has_signal: signalData.power_dependency,
+      signal_failure_prob: signalData.failure_state ? 1.0 : 0.0,
+      mrf_r_hat: depthSample.mrf_metadata?.r_hat,
+      ensemble_size: 100,
+      seed: scenario.seed
+    });
+
     // Map to legacy damage state enum
     const legacyDamageState: 'none' | 'flooded' | 'subsided' =
       impact.isClosed ? 'flooded' : impact.damageState === 'moderate' || impact.damageState === 'minor' ? 'flooded' : 'none';
@@ -976,6 +1017,19 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
         dynamic_capacity_vph: Math.round(currCap),
         base_capacity_vph: Math.round(baseCap),
         capacity_loss_pct: baseCap > 0 ? Number(((1.0 - currCap / baseCap) * 100).toFixed(1)) : 0,
+        // Stage R8.7 Probabilistic Flood Impact Metrics (Bernoulli Ensemble S=100)
+        expected_capacity_loss: probImpact.expected_capacity_loss,
+        capacity_loss_p05: probImpact.capacity_loss_p05,
+        capacity_loss_p95: probImpact.capacity_loss_p95,
+        n_dry_samples: probImpact.n_dry_samples,
+        n_impaired_samples: probImpact.n_impaired_samples,
+        n_closed_samples: probImpact.n_closed_samples,
+        ensemble_size: probImpact.ensemble_size,
+        dominant_state: probImpact.dominant_state,
+        p_closure_modelled: probImpact.p_closure_modelled,
+        expected_speed_reduction: probImpact.expected_speed_reduction,
+        impact_derivation: probImpact.impact_derivation,
+        data_source_labels: probImpact.data_source_labels,
         // Flood Depth Provider Provenance
         flood_depth_source_type: depthSample.source_type,
         flood_depth_dataset: depthSample.source,

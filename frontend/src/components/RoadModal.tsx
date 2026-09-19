@@ -8,6 +8,7 @@ import { ObservabilityPanel } from './ObservabilityPanel';
 import { RoadRiskExplainabilityPanel } from './RoadRiskExplainabilityPanel';
 import { EmergencyRoutingPanel } from './EmergencyRoutingPanel';
 import { ScientificValidationPanel } from './ScientificValidationPanel';
+import { EnsembleUncertaintyBreakdown } from './RoadConditionModal';
 
 const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
@@ -1517,6 +1518,14 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 ))}
               </div>
             )}
+
+            {/* Stage R8.7: Ensemble Uncertainty Breakdown (Cao et al. 2026 + Liu et al. 2026) */}
+            {(() => {
+              const floodMetrics = p.hazard_specific_metrics || latestSimulation?.edge_updates?.find((u: any) => u.id === p.id || u.edge_id === p.id || u.id === p.osm_id)?.hazard_specific_metrics;
+              const isFloodSim = String(latestSimulation?.hazard).toLowerCase().includes('flood') || p.water_depth_m !== undefined || floodMetrics?.expected_capacity_loss !== undefined || floodMetrics?.flood_probability !== undefined;
+              if (!isFloodSim && !floodMetrics?.expected_capacity_loss) return null;
+              return <EnsembleUncertaintyBreakdown metrics={floodMetrics} />;
+            })()}
 
             {/* Stage 3 Cyclone / Extreme-Wind Simulation Impact (RESILIO HYBRID MODEL) */}
             {(p.hazard_specific_metrics?.wind_speed_kmh !== undefined || p.hazard_specific_metrics?.rcii !== undefined || p.hazard_specific_metrics?.vmax_ms !== undefined || String(latestSimulation?.hazard).toLowerCase().includes('cyclone')) && (() => {

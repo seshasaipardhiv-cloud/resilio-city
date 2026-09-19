@@ -19,6 +19,12 @@ import { MemoryBudgetManager } from './memory_budget_manager.js';
 import { FloodDepthProvider, SpatialFloodDepthSample } from './models/flood_depth_provider.js';
 import { Liu2026FloodTransportEngine, LiuLinkParameters } from './models/liu_2026_flood_transport_engine.js';
 import { Wu2026ConnectivityEngine, WuConnectivityAssessmentResult } from './models/wu_2026_connectivity_engine.js';
+import {
+  ProbabilisticFloodImpactEngine,
+  ProbabilisticFloodRoadResult,
+  ProbabilisticConnectivityResult,
+  FloodDataPathway
+} from './models/probabilistic_flood_impact_engine.js';
 import { SignalExposureProvider, SignalExposureData } from './models/signal_exposure_provider.js';
 import { TrafficDemandProvider } from './models/traffic_demand_provider.js';
 import { CityFingerprintHelper } from './city_fingerprint_helper.js';
@@ -143,6 +149,7 @@ export interface SimulationPipelineResult {
   heatwave_result?: HeatwaveRoadNetworkResult | undefined;
   liu_dta?: any | undefined;
   wu_connectivity?: any | undefined;
+  probabilistic_connectivity?: ProbabilisticConnectivityResult | null | undefined;
   network_hash?: string | undefined;
   result_fingerprint?: string | undefined;
   forensic_meta?: any | undefined;
@@ -1409,6 +1416,7 @@ export class SimulationWorkerPool {
     // ── Liu (2026) DTA/LTM & Wu (2026) Post-Disaster Restoration Sequencing ──
     let liuDtaResult: any = undefined;
     let wuConnectivityResult: any = undefined;
+    let probabilisticConnectivity: ProbabilisticConnectivityResult | null = null;
     let forensicMeta: any = undefined;
     const depthProvider = FloodDepthProvider.getProviderForCity(cityId);
 
@@ -1499,6 +1507,41 @@ export class SimulationWorkerPool {
       const wuAssessment = Wu2026ConnectivityEngine.evaluateRestorationSequencing(nodes, edges, impassableEdgeIds, 30);
       wuConnectivityResult = wuAssessment;
       console.log(`[Wu2026ConnectivityEngine] Evaluated post-flood connectivity: E(G0) = ${wuAssessment.baseline_efficiency_normal.toFixed(5)}, E(G_flood) = ${wuAssessment.flooded_efficiency.toFixed(5)}, Connectivity Loss = ${(wuAssessment.connectivity_loss_ratio * 100).toFixed(2)}%, Top restoration candidate: ${wuAssessment.restoration_priorities[0]?.road_id || 'none'}`);
+
+      // Wu et al. (2026) + Cao et al. (2026) Stage R8.7 Probabilistic Connectivity Ensemble
+      const floodRoadResults: ProbabilisticFloodRoadResult[] = allDetailedUpdates
+        .filter(u => u.hazard_specific_metrics?.expected_capacity_loss !== undefined)
+        .map(u => ({
+          road_id: u.id,
+          pathway: (u.hazard_specific_metrics?.depth_status === 'OBSERVED' ? 'OBSERVED_DEPTH' : u.hazard_specific_metrics?.depth_status === 'AUTHORITATIVE' ? 'HYDRAULIC_DEPTH' : u.hazard_specific_metrics?.mrf_invoked ? 'MRF_INFERRED_FLOOD_STATE' : 'UNAVAILABLE') as FloodDataPathway,
+          p_closure_modelled: u.hazard_specific_metrics?.p_closure_modelled ?? 0,
+          expected_capacity_loss: u.hazard_specific_metrics?.expected_capacity_loss ?? 0,
+          expected_speed_reduction: u.hazard_specific_metrics?.expected_speed_reduction ?? 0,
+          closure_probability_variance: 0,
+          capacity_loss_p05: u.hazard_specific_metrics?.capacity_loss_p05 ?? 0,
+          capacity_loss_p95: u.hazard_specific_metrics?.capacity_loss_p95 ?? 0,
+          n_dry_samples: u.hazard_specific_metrics?.n_dry_samples ?? 100,
+          n_impaired_samples: u.hazard_specific_metrics?.n_impaired_samples ?? 0,
+          n_closed_samples: u.hazard_specific_metrics?.n_closed_samples ?? 0,
+          ensemble_size: u.hazard_specific_metrics?.ensemble_size ?? 100,
+          dominant_state: (u.hazard_specific_metrics?.dominant_state ?? 'ROAD_OPEN') as any,
+          expected_v_eff_kmh: u.hazard_specific_metrics?.effective_speed_kmh ?? 50,
+          expected_capacity_vph: u.hazard_specific_metrics?.dynamic_capacity_vph ?? 2000,
+          input_p_flooded: u.hazard_specific_metrics?.flood_probability ?? 0,
+          mrf_r_hat: u.hazard_specific_metrics?.mrf_r_hat,
+          impact_derivation: u.hazard_specific_metrics?.impact_derivation ?? 'MODELLED_PROBABILISTIC_CLOSURE',
+          data_source_labels: u.hazard_specific_metrics?.data_source_labels ?? []
+        }));
+
+      if (floodRoadResults.length > 0) {
+        probabilisticConnectivity = ProbabilisticFloodImpactEngine.evaluateNetworkConnectivityEnsemble(
+          floodRoadResults,
+          totalEdges,
+          100,
+          params.seed || 42
+        );
+        console.log(`[ProbabilisticFloodImpactEngine] Evaluated network connectivity ensemble (S=100): E[C_loss] = ${(probabilisticConnectivity.expected_connectivity_loss * 100).toFixed(2)}% [p05=${(probabilisticConnectivity.connectivity_loss_p05 * 100).toFixed(2)}%, p95=${(probabilisticConnectivity.connectivity_loss_p95 * 100).toFixed(2)}%]`);
+      }
 
       // Forensic Signal and Demand Accounting
       let totalSignals = 0;
@@ -1624,6 +1667,7 @@ export class SimulationWorkerPool {
       summary,
       liu_dta: liuDtaResult,
       wu_connectivity: wuConnectivityResult,
+      probabilistic_connectivity: probabilisticConnectivity,
       network_hash: networkHash,
       result_fingerprint: forensicMeta?.result_fingerprint,
       forensic_meta: forensicMeta,
