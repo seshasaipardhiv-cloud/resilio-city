@@ -380,10 +380,12 @@ async function runStageR89TestSuite(): Promise<void> {
   // GATE 13: Genuine Missing-Data Non-Fabrication Guard
   // ──────────────────────────────────────────────────────────────────────────
   console.log('\n--- GATE 13: Genuine Missing-Data Non-Fabrication Guard ---');
+  const cellG13 = hydGrid.getCellAt(5, 5)!;
   const minimalSubmission: CitizenTelemetrySubmissionInput = {
+    observation_id: 'OBS_MINIMAL_G13',
     city_id: 'hyderabad',
-    latitude: 17.3850,
-    longitude: 78.4867,
+    latitude: cellG13.lat,
+    longitude: cellG13.lon,
     condition: 'NOT_FLOODED'
   };
   const resG13 = await CitizenTelemetryEngine.ingestAndProcessObservation(minimalSubmission);
