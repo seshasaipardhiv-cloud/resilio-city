@@ -4986,11 +4986,22 @@ app.post(['/api/cities/:cityId/recommended-budget', '/cities/:cityId/recommended
     }
   }
 
+  const mode = (req.body?.mode === 'probabilistic' || req.query['mode'] === 'probabilistic') ? 'probabilistic' : 'deterministic';
+  const hazardType = String(req.body?.hazard_type || req.query['hazard_type'] || 'FLOOD');
+
   const planResult = RecommendedBudgetPlanEngine.computeRecommendedBudget({
     city_id: cityId,
     scenario_id: scenarioId,
     available_budget_inr: budgetInr,
-    candidate_roads: candidateInputs
+    candidate_roads: candidateInputs,
+    mode,
+    hazard_type: hazardType,
+    probabilistic_context: {
+      nodes: (snapshot?.nodes as any),
+      allEdges: (snapshot?.edges as any),
+      ensemble_size: Number(req.body?.ensemble_size) || 100,
+      seed: Number(req.body?.seed) || 42
+    }
   });
 
   res.json(planResult);

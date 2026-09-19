@@ -25,6 +25,10 @@ import {
   ProbabilisticConnectivityResult,
   FloodDataPathway
 } from './models/probabilistic_flood_impact_engine.js';
+import {
+  ProbabilisticRestorationEngine,
+  ProbabilisticRestorationPlan
+} from './models/probabilistic_restoration_engine.js';
 import { SignalExposureProvider, SignalExposureData } from './models/signal_exposure_provider.js';
 import { TrafficDemandProvider } from './models/traffic_demand_provider.js';
 import { CityFingerprintHelper } from './city_fingerprint_helper.js';
@@ -150,6 +154,7 @@ export interface SimulationPipelineResult {
   liu_dta?: any | undefined;
   wu_connectivity?: any | undefined;
   probabilistic_connectivity?: ProbabilisticConnectivityResult | null | undefined;
+  probabilistic_restoration?: ProbabilisticRestorationPlan | null | undefined;
   network_hash?: string | undefined;
   result_fingerprint?: string | undefined;
   forensic_meta?: any | undefined;
@@ -1417,6 +1422,7 @@ export class SimulationWorkerPool {
     let liuDtaResult: any = undefined;
     let wuConnectivityResult: any = undefined;
     let probabilisticConnectivity: ProbabilisticConnectivityResult | null = null;
+    let probabilisticRestoration: ProbabilisticRestorationPlan | null = null;
     let forensicMeta: any = undefined;
     const depthProvider = FloodDepthProvider.getProviderForCity(cityId);
 
@@ -1541,6 +1547,24 @@ export class SimulationWorkerPool {
           params.seed || 42
         );
         console.log(`[ProbabilisticFloodImpactEngine] Evaluated network connectivity ensemble (S=100): E[C_loss] = ${(probabilisticConnectivity.expected_connectivity_loss * 100).toFixed(2)}% [p05=${(probabilisticConnectivity.connectivity_loss_p05 * 100).toFixed(2)}%, p95=${(probabilisticConnectivity.connectivity_loss_p95 * 100).toFixed(2)}%]`);
+
+        // Stage R8.8 Probabilistic Sequential Restoration Sequencing
+        const restorationCandidates = floodRoadResults.slice(0, 20).map(r => ({
+          road_id: r.road_id,
+          p_closure: r.p_closure_modelled
+        }));
+        probabilisticRestoration = ProbabilisticRestorationEngine.evaluateSequentialRestoration({
+          city_id: cityId,
+          hazard_type: 'FLOOD',
+          nodes,
+          allEdges: edges,
+          candidates: restorationCandidates,
+          floodRoadResults,
+          budget_inr: 500_000_000, // ₹50 Cr reference municipal budget
+          ensemble_size: 100,
+          seed: params.seed || 42
+        });
+        console.log(`[ProbabilisticRestorationEngine] Evaluated sequential restoration plan: ${probabilisticRestoration.total_steps_executed} steps executed, allocated ₹${probabilisticRestoration.total_allocated_cr.toFixed(2)} Cr, recovery ratio ${probabilisticRestoration.recovery_ratio_pct.toFixed(2)}%`);
       }
 
       // Forensic Signal and Demand Accounting
@@ -1668,6 +1692,7 @@ export class SimulationWorkerPool {
       liu_dta: liuDtaResult,
       wu_connectivity: wuConnectivityResult,
       probabilistic_connectivity: probabilisticConnectivity,
+      probabilistic_restoration: probabilisticRestoration,
       network_hash: networkHash,
       result_fingerprint: forensicMeta?.result_fingerprint,
       forensic_meta: forensicMeta,

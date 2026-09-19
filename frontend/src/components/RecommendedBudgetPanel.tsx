@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { ProbabilisticRestorationPanel } from './ProbabilisticRestorationPanel';
+import type { ProbabilisticRestorationPlan } from '../types/probabilistic_restoration_types';
 
 export interface RecommendedRepairInterventionItem {
   road_id: string;
@@ -64,6 +66,8 @@ export interface BudgetPlanData {
   };
   generated_at: string;
   model_versions: Record<string, string>;
+  probabilistic_restoration?: ProbabilisticRestorationPlan;
+  restoration_mode?: 'deterministic' | 'probabilistic';
 }
 
 export interface MacroBudgetReport {
@@ -117,7 +121,7 @@ interface RecommendedBudgetPanelProps {
   onViewExplanation?: (roadId: string) => void;
 }
 
-type TabType = 'OVERVIEW' | 'INTERVENTIONS' | 'UNSELECTED' | 'GOVERNANCE';
+type TabType = 'OVERVIEW' | 'INTERVENTIONS' | 'PROBABILISTIC_RESTORATION' | 'UNSELECTED' | 'GOVERNANCE';
 
 export const RecommendedBudgetPanel: React.FC<RecommendedBudgetPanelProps> = ({
   cityId,
@@ -162,7 +166,8 @@ export const RecommendedBudgetPanel: React.FC<RecommendedBudgetPanelProps> = ({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         scenario_id: scenarioId,
-        available_budget_inr: budgetInr
+        available_budget_inr: budgetInr,
+        mode: 'probabilistic'
       })
     })
       .then((res) => {
@@ -761,6 +766,7 @@ export const RecommendedBudgetPanel: React.FC<RecommendedBudgetPanelProps> = ({
           {[
             { id: 'OVERVIEW', label: '📊 Strategy & Frontier', count: null },
             { id: 'INTERVENTIONS', label: '🛣️ Priority Corridors', count: planData?.selected_count },
+            { id: 'PROBABILISTIC_RESTORATION', label: '⚡ Probabilistic Sequencing (Wu 2026)', count: planData?.probabilistic_restoration?.steps?.length },
             { id: 'UNSELECTED', label: '📋 Unselected Candidates', count: planData?.unselected_interventions?.length },
             { id: 'GOVERNANCE', label: '📜 Rate Schedule & Specs', count: null }
           ].map((t) => (
@@ -857,6 +863,12 @@ export const RecommendedBudgetPanel: React.FC<RecommendedBudgetPanelProps> = ({
             <div style={{ padding: '16px', background: 'rgba(255, 59, 107, 0.12)', border: '1px solid #ff3b6b', borderRadius: '12px', color: '#ff6b8b', fontSize: '11.5px' }}>
               <b>Optimization Notice:</b> {error}
             </div>
+          ) : activeTab === 'PROBABILISTIC_RESTORATION' ? (
+            <ProbabilisticRestorationPanel
+              plan={planData?.probabilistic_restoration}
+              loading={loading}
+              onSelectRoad={onSelectRoad}
+            />
           ) : activeTab === 'OVERVIEW' ? (
             /* ─────────────────────────────────────────────────────────── */
             /* TAB 1: STRATEGY & FRONTIER                                 */
