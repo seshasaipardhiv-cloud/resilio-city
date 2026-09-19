@@ -14,6 +14,9 @@ import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
 import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
 import { ProbabilisticConnectivityHUD } from '../components/ProbabilisticConnectivityHUD';
+import { CitizenObservationHistoryPanel } from '../components/CitizenObservationHistoryPanel';
+import { CitizenInundationForm } from '../components/CitizenInundationForm';
+import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
 interface Props {
@@ -246,6 +249,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [emergencyRoutingOrigin, setEmergencyRoutingOrigin] = useState<{ lat: number; lon: number } | null>(null);
   // Stage R8.7: Probabilistic Connectivity HUD state
   const [showProbabilisticHUD, setShowProbabilisticHUD] = useState<boolean>(true);
+
+  // Stage R8.9: Citizen Inundation Telemetry state
+  const [showCitizenObsHistory, setShowCitizenObsHistory] = useState<boolean>(false);
+  const [showCitizenInundationForm, setShowCitizenInundationForm] = useState<boolean>(false);
+  const [citizenObsMarkers, setCitizenObsMarkers] = useState<CitizenInundationObservation[]>([]);
+  const [focusedCitizenObs, setFocusedCitizenObs] = useState<CitizenInundationObservation | null>(null);
 
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
