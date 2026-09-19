@@ -74,6 +74,7 @@ import { EmergencyServiceAreaEngine } from './engine/emergency/emergency_service
 import { InterventionEffectEngine } from './engine/validation/intervention_effect_engine.js';
 import { CitizenTelemetryEngine } from './engine/models/citizen_telemetry_engine.js';
 import { FloodEvidenceProvider } from './engine/models/flood_evidence_provider.js';
+import { CompoundCascadeEngine } from './engine/models/compound_cascade_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -5649,6 +5650,48 @@ app.post(['/api/cities/:cityId/recompute-restoration', '/cities/:cityId/recomput
     });
   } catch (err: any) {
     res.status(500).json({ success: false, message: 'Failed to trigger restoration recomputation' });
+  }
+});
+
+// ── STAGE R9.1: COMPOUND & CASCADING DISASTER FORENSICS VISUALIZATION CONTRACT ─
+app.get(['/api/cities/:cityId/compound-cascade', '/cities/:cityId/compound-cascade'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const scenarioId = req.query['scenarioId'] ? String(req.query['scenarioId']) : 'cyclone_storm_surge_cascade';
+    const durationHours = req.query['durationHours'] ? Number(req.query['durationHours']) : 48;
+    const selectedHour = req.query['hour'] ? Number(req.query['hour']) : 12;
+
+    const payload = CompoundCascadeEngine.generateVisualizationPayload({
+      cityId,
+      scenarioId,
+      durationHours,
+      selectedHour
+    });
+
+    res.json({
+      success: true,
+      ...payload
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'COMPOUND_CASCADE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+app.get(['/api/cities/:cityId/compound-cascade/scenarios', '/cities/:cityId/compound-cascade/scenarios', '/api/compound-cascade/scenarios'], (_req: Request, res: Response): void => {
+  try {
+    const scenarios = CompoundCascadeEngine.getSupportedScenarios();
+    res.json({
+      success: true,
+      count: scenarios.length,
+      scenarios
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
   }
 });
 

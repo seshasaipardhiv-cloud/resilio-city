@@ -16,6 +16,7 @@ import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
 import { ProbabilisticConnectivityHUD } from '../components/ProbabilisticConnectivityHUD';
 import { CitizenObservationHistoryPanel } from '../components/CitizenObservationHistoryPanel';
 import { CitizenInundationForm } from '../components/CitizenInundationForm';
+import { CompoundCascadeForensicPanel } from '../components/CompoundCascadeForensicPanel';
 import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
@@ -256,6 +257,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [citizenObsMarkers, setCitizenObsMarkers] = useState<CitizenInundationObservation[]>([]);
   const [focusedCitizenObs, setFocusedCitizenObs] = useState<CitizenInundationObservation | null>(null);
 
+  // Stage R9.1: Compound & Cascading Disaster Forensics state
+  const [showCompoundCascadePanel, setShowCompoundCascadePanel] = useState<boolean>(false);
+  const [compoundCascadeHour, setCompoundCascadeHour] = useState<number>(12);
+
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
@@ -273,7 +278,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetShowCitizenObsHistory = setShowCitizenObsHistory;
     (window as any).__resilioSetShowCitizenInundationForm = setShowCitizenInundationForm;
     (window as any).__resilioSetCitizenObsMarkers = setCitizenObsMarkers;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers]);
+    // Stage R9.1: Compound Cascade test hooks
+    (window as any).__resilioSetShowCompoundCascade = setShowCompoundCascadePanel;
+    (window as any).__resilioSetCompoundCascadeHour = setCompoundCascadeHour;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour]);
 
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
@@ -3470,6 +3478,29 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showCitizenObsHistory ? 'drop-shadow(0 0 6px rgba(167,139,250,0.8))' : 'none' }}>📋</span> Obs. History
+        </button>
+
+        {/* ── STAGE R9.1: COMPOUND & CASCADING DISASTER FORENSICS BUTTON ── */}
+        <button
+          id="btn-compound-cascade-toggle"
+          data-testid="btn-compound-cascade-toggle"
+          onClick={() => setShowCompoundCascadePanel(s => !s)}
+          style={{
+            background: showCompoundCascadePanel
+              ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(168,85,247,0.2) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showCompoundCascadePanel
+              ? '1px solid rgba(0,212,255,0.7)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showCompoundCascadePanel ? '#00d4ff' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showCompoundCascadePanel ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showCompoundCascadePanel ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>⚡</span> Compound Cascade (R9.1)
         </button>
 
         <button
@@ -6880,6 +6911,18 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </div>
           </div>
         </div>
+      )}
+
+      {/* ── STAGE R9.1: COMPOUND & CASCADING DISASTER FORENSIC DRAWER ── */}
+      {showCompoundCascadePanel && (
+        <CompoundCascadeForensicPanel
+          cityId={cityId}
+          backendUrl={API}
+          onClose={() => setShowCompoundCascadePanel(false)}
+          onTimeChange={(hour) => {
+            setCompoundCascadeHour(hour);
+          }}
+        />
       )}
 
       {/* ── TOAST ── */}
