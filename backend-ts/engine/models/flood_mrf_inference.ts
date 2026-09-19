@@ -23,12 +23,16 @@ import { FloodObservationConstraint } from './flood_mrf_observation_constraints.
 import { FloodMRFEngine, MRFModelWeights, MRFBaseline } from './flood_mrf_engine.js';
 
 export interface MCMCInferenceOptions {
-  numChains?: number;           // Number of parallel MCMC chains (default: 3)
-  burnInIterations?: number;    // Burn-in iterations to discard (default: 150)
-  sampleIterations?: number;    // Post-burn-in sampling iterations per chain (default: 350)
-  weights?: MRFModelWeights;    // Hyperparameters
-  baseline?: MRFBaseline;       // Baseline configuration (default: BASELINE_3_FULL_MODEL)
-  seed?: number;                // Pseudo-random seed for deterministic repeatability
+  numChains?: number | undefined;           // Number of parallel MCMC chains (default: 3)
+  burnInIterations?: number | undefined;    // Burn-in iterations to discard (default: 150)
+  sampleIterations?: number | undefined;    // Post-burn-in sampling iterations per chain (default: 350)
+  weights?: MRFModelWeights | undefined;    // Hyperparameters
+  baseline?: MRFBaseline | undefined;       // Baseline configuration (default: BASELINE_3_FULL_MODEL)
+  seed?: number | undefined;                // Pseudo-random seed for deterministic repeatability
+  posterior_version_id?: string | undefined;// Stage R8.9 posterior version ID
+  previous_version_id?: string | undefined; // Stage R8.9 parent posterior version ID
+  triggering_observation_id?: string | undefined; // Stage R8.9 triggering observation
+  city_key?: string | undefined;            // City identifier
 }
 
 export interface GelmanRubinDiagnostic {
@@ -89,6 +93,13 @@ export interface FloodMRFInferenceSummary {
   baseline_used: MRFBaseline;
   depth_fabrication_prevented: boolean;
   cell_results: Map<string, FloodMRFCellInferenceResult>;
+  // Stage R8.9 Sequential Posterior Versioning & Lineage
+  posterior_version_id?: string | undefined;
+  previous_version_id?: string | undefined;
+  version_timestamp?: string | undefined;
+  triggering_observation_id?: string | undefined;
+  active_constraints_map?: Map<string, FloodObservationConstraint> | undefined;
+  update_status?: 'PUBLISHED' | 'NON_CONVERGED' | 'INITIAL' | undefined;
 }
 
 // Simple deterministic PRNG for repeatable MCMC
@@ -275,7 +286,7 @@ export class FloodMRFInference {
     const meanRHat = totalCells > 0 ? sumRHat / totalCells : 1.0;
 
     return {
-      city_key: 'custom',
+      city_key: options.city_key ?? 'custom',
       grid_rows: grid.rows,
       grid_cols: grid.columns,
       total_cells: totalCells,
@@ -286,7 +297,13 @@ export class FloodMRFInference {
       all_converged: allConverged,
       baseline_used: baseline,
       depth_fabrication_prevented: true,
-      cell_results: cellResults
+      cell_results: cellResults,
+      posterior_version_id: options.posterior_version_id ?? 'post_v0',
+      previous_version_id: options.previous_version_id,
+      version_timestamp: new Date().toISOString(),
+      triggering_observation_id: options.triggering_observation_id,
+      active_constraints_map: constraints,
+      update_status: allConverged ? 'PUBLISHED' : 'NON_CONVERGED'
     };
   }
 
@@ -391,21 +408,27 @@ export class FloodMRFInference {
     // 1. Build updated constraint set
     const updatedConstraints = new Map<string, FloodObservationConstraint>();
 
-    // Copy previous constraints
-    for (const cell of grid.getAllCells()) {
-      const prevResult = currentInference.cell_results.get(cell.cell_id);
-      if (prevResult && prevResult.model_status === 'OBSERVED' && prevResult.observed_state !== null) {
-        updatedConstraints.set(cell.cell_id, {
-          observation_id: `prev_${cell.cell_id}`,
-          event_id: 'prior_event',
-          lat: cell.lat,
-          lon: cell.lon,
-          flooded_state: prevResult.observed_state,
-          timestamp: new Date().toISOString(),
-          source: 'PRIOR_OBSERVATION',
-          quality: 1.0,
-          grid_cell_id: cell.cell_id
-        });
+    // Copy previous constraints from currentInference.active_constraints_map if present, else synthesize from cell results
+    if (currentInference.active_constraints_map) {
+      for (const [cid, c] of currentInference.active_constraints_map.entries()) {
+        updatedConstraints.set(cid, { ...c });
+      }
+    } else {
+      for (const cell of grid.getAllCells()) {
+        const prevResult = currentInference.cell_results.get(cell.cell_id);
+        if (prevResult && prevResult.model_status === 'OBSERVED' && prevResult.observed_state !== null) {
+          updatedConstraints.set(cell.cell_id, {
+            observation_id: `prev_${cell.cell_id}`,
+            event_id: 'prior_event',
+            lat: cell.lat,
+            lon: cell.lon,
+            flooded_state: prevResult.observed_state,
+            timestamp: new Date().toISOString(),
+            source: 'PRIOR_OBSERVATION',
+            quality: 1.0,
+            grid_cell_id: cell.cell_id
+          });
+        }
       }
     }
 
@@ -429,11 +452,18 @@ export class FloodMRFInference {
       updatedConstraints.set(targetCellId, newConstraint);
     }
 
+    const prevVer = currentInference.posterior_version_id || 'post_v0';
+    const newVer = options.posterior_version_id || `post_${Date.now()}`;
+
     // 2. Execute sequential Bayesian inference with updated constraint
     const updatedInference = this.runInference(grid, updatedConstraints, {
       ...options,
       burnInIterations: options.burnInIterations ?? 100, // Faster relaxation
-      sampleIterations: options.sampleIterations ?? 250
+      sampleIterations: options.sampleIterations ?? 250,
+      posterior_version_id: newVer,
+      previous_version_id: prevVer,
+      triggering_observation_id: newConstraint.observation_id,
+      city_key: currentInference.city_key
     });
 
     return updatedInference;

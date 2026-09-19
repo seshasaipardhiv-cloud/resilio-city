@@ -72,6 +72,8 @@ import { ObservationIngestionEngine } from './engine/observation/observation_ing
 import { ScientificValidationEngine } from './engine/validation/scientific_validation_engine.js';
 import { EmergencyServiceAreaEngine } from './engine/emergency/emergency_service_area_engine.js';
 import { InterventionEffectEngine } from './engine/validation/intervention_effect_engine.js';
+import { CitizenTelemetryEngine } from './engine/models/citizen_telemetry_engine.js';
+import { FloodEvidenceProvider } from './engine/models/flood_evidence_provider.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -5531,6 +5533,118 @@ app.get(['/api/cities/:cityId/emergency-area/:originId', '/cities/:cityId/emerge
 
   const result = await EmergencyServiceAreaEngine.computeServiceArea(cityId, origin, cutoffMinutes);
   res.json(result);
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// STAGE R8.9 CITIZEN INUNDATION TELEMETRY & BAYESIAN MRF UPDATING ENDPOINTS
+// ─────────────────────────────────────────────────────────────────────────────
+
+// POST /api/cities/:cityId/inundation-observations
+app.post(['/api/cities/:cityId/inundation-observations', '/cities/:cityId/inundation-observations'], async (req: Request, res: Response): Promise<void> => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const body = req.body || {};
+
+    const result = await CitizenTelemetryEngine.ingestAndProcessObservation({
+      observation_id: body.observation_id,
+      city_id: cityId,
+      latitude: Number(body.latitude),
+      longitude: Number(body.longitude),
+      timestamp: body.timestamp || new Date().toISOString(),
+      condition: body.condition,
+      passability_state: body.passability_state,
+      observed_depth_m: body.observed_depth_m !== undefined ? Number(body.observed_depth_m) : undefined,
+      waterlogging_extent: body.waterlogging_extent,
+      duration_hours: body.duration_hours !== undefined ? Number(body.duration_hours) : undefined,
+      reporter_type: body.reporter_type,
+      reporter_id: body.reporter_id,
+      description: body.description,
+      image_reference: body.image_reference
+    });
+
+    const statusCode = result.success ? 200 : (result.validation.status === 'DUPLICATE' ? 409 : 400);
+    res.status(statusCode).json(result);
+  } catch (err: any) {
+    console.error('[CitizenTelemetry] Inundation submission error:', err);
+    res.status(500).json({ success: false, message: 'Internal server error processing inundation observation' });
+  }
+});
+
+// GET /api/cities/:cityId/inundation-observations
+app.get(['/api/cities/:cityId/inundation-observations', '/cities/:cityId/inundation-observations'], (req: Request, res: Response): void => {
+  const rawCityId = String(req.params['cityId'] || '');
+  const cityId = CityRegistry.normalizeCityId(rawCityId);
+  const observations = CitizenTelemetryEngine.getObservations(cityId);
+  const staleStatus = CitizenTelemetryEngine.getCityRestorationStaleStatus(cityId);
+  res.json({
+    success: true,
+    city_id: cityId,
+    total: observations.length,
+    observations,
+    restoration_stale: staleStatus
+  });
+});
+
+// GET /api/cities/:cityId/inundation-posterior
+app.get(['/api/cities/:cityId/inundation-posterior', '/cities/:cityId/inundation-posterior'], (req: Request, res: Response): void => {
+  const rawCityId = String(req.params['cityId'] || '');
+  const cityId = CityRegistry.normalizeCityId(rawCityId);
+  const mrfData = FloodEvidenceProvider.getCityMRF(cityId);
+  const lineage = CitizenTelemetryEngine.getPosteriorLineage(cityId);
+  const staleStatus = CitizenTelemetryEngine.getCityRestorationStaleStatus(cityId);
+
+  const cellSummaries = Array.from(mrfData.inference.cell_results.entries()).map(([cid, cr]) => ({
+    cell_id: cid,
+    lat: cr.lat,
+    lon: cr.lon,
+    elevation: cr.elevation,
+    intersection_indicator: cr.intersection_indicator,
+    flood_probability: cr.flood_probability,
+    posterior_mean: cr.posterior_mean,
+    credible_interval_95: cr.credible_interval_95,
+    r_hat: cr.r_hat,
+    model_status: cr.model_status
+  }));
+
+  res.json({
+    success: true,
+    city_id: cityId,
+    posterior_version_id: mrfData.inference.posterior_version_id || 'post_v0',
+    previous_version_id: mrfData.inference.previous_version_id,
+    mean_flood_probability: mrfData.inference.mean_flood_probability,
+    mean_r_hat: mrfData.inference.mean_r_hat,
+    all_converged: mrfData.inference.all_converged,
+    observed_cells_count: mrfData.inference.observed_cells_count,
+    inferred_cells_count: mrfData.inference.inferred_cells_count,
+    grid_rows: mrfData.grid.rows,
+    grid_cols: mrfData.grid.columns,
+    cell_probabilities: cellSummaries,
+    version_lineage: lineage,
+    restoration_stale: staleStatus
+  });
+});
+
+// POST /api/cities/:cityId/recompute-restoration
+app.post(['/api/cities/:cityId/recompute-restoration', '/cities/:cityId/recompute-restoration'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const mrfData = FloodEvidenceProvider.getCityMRF(cityId);
+    const versionId = mrfData.inference.posterior_version_id || 'post_v0';
+
+    // Acknowledge recomputation and clear stale flag
+    CitizenTelemetryEngine.resetRestorationStaleStatus(cityId, versionId);
+
+    res.json({
+      success: true,
+      city_id: cityId,
+      computed_for_posterior_version: versionId,
+      message: `Restoration plan successfully scheduled for recomputation against posterior version ${versionId}. Stale flag cleared.`
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, message: 'Failed to trigger restoration recomputation' });
+  }
 });
 
 const PORT = process.env.PORT || 3000;

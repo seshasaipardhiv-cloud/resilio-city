@@ -234,6 +234,7 @@ export class FloodEvidenceProvider {
     chains: number;
     iterations: number;
     mrf_invoked: boolean;
+    posterior_version_id?: string | undefined;
   } {
     const rawKey = (cityId || 'hyderabad').toLowerCase().trim();
     const cityKey: 'hyderabad' | 'mumbai' | 'bengaluru' | 'madurai' | 'pune' =
@@ -296,8 +297,46 @@ export class FloodEvidenceProvider {
       r_hat: rHat,
       chains: 3,
       iterations: 350,
-      mrf_invoked: true
+      mrf_invoked: true,
+      posterior_version_id: cached.inference.posterior_version_id || 'post_v0'
     };
+  }
+
+  /**
+   * Retrieves the active MRF grid and inference summary for a given city.
+   */
+  public static getCityMRF(cityKey: string): { grid: FloodMRFGrid; inference: FloodMRFInferenceSummary } {
+    const rawKey = (cityKey || 'hyderabad').toLowerCase().trim();
+    const key: 'hyderabad' | 'mumbai' | 'bengaluru' | 'madurai' | 'pune' =
+      rawKey.includes('mumbai') ? 'mumbai'
+      : rawKey.includes('bengaluru') || rawKey.includes('bangalore') ? 'bengaluru'
+      : rawKey.includes('madurai') ? 'madurai'
+      : rawKey.includes('pune') ? 'pune'
+      : 'hyderabad';
+
+    // Ensure initialized
+    this.getMRFInundationState(key, 0, 0);
+    return this.mrfCityInferenceCache.get(key)!;
+  }
+
+  /**
+   * Atomically updates the active MRF posterior for a given city following
+   * a validated sequential Bayesian telemetry update.
+   */
+  public static updateCityMRFPosterior(
+    cityKey: string,
+    grid: FloodMRFGrid,
+    updatedSummary: FloodMRFInferenceSummary
+  ): void {
+    const rawKey = (cityKey || 'hyderabad').toLowerCase().trim();
+    const key: 'hyderabad' | 'mumbai' | 'bengaluru' | 'madurai' | 'pune' =
+      rawKey.includes('mumbai') ? 'mumbai'
+      : rawKey.includes('bengaluru') || rawKey.includes('bangalore') ? 'bengaluru'
+      : rawKey.includes('madurai') ? 'madurai'
+      : rawKey.includes('pune') ? 'pune'
+      : 'hyderabad';
+
+    this.mrfCityInferenceCache.set(key, { grid, inference: updatedSummary });
   }
 
   /**
