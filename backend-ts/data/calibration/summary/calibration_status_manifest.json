@@ -1,6 +1,6 @@
 {
   "manifest_version": "1.0.0-r1",
-  "generated_at": "2026-09-17T06:15:45.960Z",
+  "generated_at": "2026-09-19T16:37:50.132Z",
   "overall_status": "STAGE_R1_EMPIRICALLY_VERIFIED",
   "hazards": {
     "EARTHQUAKE": {

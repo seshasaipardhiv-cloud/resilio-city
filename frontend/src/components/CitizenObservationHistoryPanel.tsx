@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Resilio City — Stage R8.9
  * CitizenObservationHistoryPanel — Municipal forensic drawer
  *
@@ -97,8 +97,8 @@ export const CitizenObservationHistoryPanel: React.FC<CitizenObservationHistoryP
     setLoading(true); setError(null);
     try {
       const [obsRes, postRes] = await Promise.all([
-        fetch(${backendUrl}/api/cities//inundation-observations),
-        fetch(${backendUrl}/api/cities//inundation-posterior)
+        fetch(`${backendUrl}/api/cities/${cityId}/inundation-observations`),
+        fetch(`${backendUrl}/api/cities/${cityId}/inundation-posterior`)
       ]);
       const obsJson = await obsRes.json();
       const postJson = await postRes.json();
@@ -131,12 +131,12 @@ export const CitizenObservationHistoryPanel: React.FC<CitizenObservationHistoryP
   const tabStyle = (active: boolean): React.CSSProperties => ({
     padding: '7px 16px', borderRadius: 8, fontSize: 12, fontWeight: 700, letterSpacing: 0.5, cursor: 'pointer',
     background: active ? 'rgba(0,212,255,0.15)' : 'transparent',
-    border: 1px solid ,
+    border: active ? '1px solid rgba(0,212,255,0.4)' : '1px solid rgba(255,255,255,0.06)',
     color: active ? '#00d4ff' : 'rgba(180,200,230,0.5)', transition: 'all 0.2s'
   });
 
   return (
-    <div id= citizen-obs-history-panel style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 1800, width: 620, background: 'linear-gradient(180deg, rgba(6,10,25,0.99) 0%, rgba(4,7,18,0.99) 100%)', borderLeft: '1px solid rgba(0,212,255,0.2)', boxShadow: '-20px 0 60px rgba(0,0,0,0.7)', display: 'flex', flexDirection: 'column', fontFamily: 'Space Grotesk, Inter, system-ui, sans-serif', color: '#e0edff' }}>
+    <div id="citizen-obs-history-panel" style={{ position: 'fixed', top: 0, right: 0, bottom: 0, zIndex: 1800, width: 620, background: 'linear-gradient(180deg, rgba(6,10,25,0.99) 0%, rgba(4,7,18,0.99) 100%)', borderLeft: '1px solid rgba(0,212,255,0.2)', boxShadow: '-20px 0 60px rgba(0,0,0,0.7)', display: 'flex', flexDirection: 'column', fontFamily: 'Space Grotesk, Inter, system-ui, sans-serif', color: '#e0edff' }}>
       {/* Header */}
       <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid rgba(0,212,255,0.12)', background: 'linear-gradient(135deg, rgba(0,212,255,0.05), rgba(0,100,200,0.03))', flexShrink: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -155,7 +155,7 @@ export const CitizenObservationHistoryPanel: React.FC<CitizenObservationHistoryP
               })}
             </div>
           </div>
-          <button id=citizen-history-close-btn onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(100,150,200,0.7)', cursor: 'pointer', fontSize: 20, padding: 4 }}>X</button>
+          <button id="citizen-history-close-btn" onClick={onClose} style={{ background: 'none', border: 'none', color: 'rgba(100,150,200,0.7)', cursor: 'pointer', fontSize: 20, padding: 4 }}>X</button>
         </div>
         {restorationStale && (
           <div style={{ marginTop: 12, padding: '8px 14px', borderRadius: 8, background: 'rgba(255,140,0,0.1)', border: '1px solid rgba(255,140,0,0.3)', fontSize: 11, color: '#ff8c00' }}>
@@ -169,10 +169,10 @@ export const CitizenObservationHistoryPanel: React.FC<CitizenObservationHistoryP
           </div>
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-          <button id=tab-observations style={tabStyle(activeTab === 'OBSERVATIONS')} onClick={() => setActiveTab('OBSERVATIONS')}>
+          <button id="tab-observations" style={tabStyle(activeTab === 'OBSERVATIONS')} onClick={() => setActiveTab('OBSERVATIONS')}>
             Observations ({observations.length})
           </button>
-          <button id=tab-lineage style={tabStyle(activeTab === 'LINEAGE')} onClick={() => setActiveTab('LINEAGE')}>
+          <button id="tab-lineage" style={tabStyle(activeTab === 'LINEAGE')} onClick={() => setActiveTab('LINEAGE')}>
             Posterior Lineage ({posteriorLineage.length})
           </button>
         </div>
@@ -192,7 +192,7 @@ export const CitizenObservationHistoryPanel: React.FC<CitizenObservationHistoryP
       ) : (
         <LineageTab lineage={posteriorLineage} />
       )}
-      <style>{@keyframes spin { to { transform: rotate(360deg); } }}</style>
+      <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
     </div>
   );
 };
@@ -214,17 +214,17 @@ function ObservationsTab({ observations, total, condFilter, setCondFilter, statu
       <div style={{ padding: '10px 24px', display: 'flex', gap: 10, alignItems: 'center', flexShrink: 0, borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
         <span style={{ fontSize: 10, color: 'rgba(160,200,230,0.5)', textTransform: 'uppercase' }}>Filter:</span>
         <select style={sel} value={condFilter} onChange={e => setCondFilter(e.target.value as any)}>
-          <option value=ALL>All Conditions</option>
-          <option value=FLOODED>Flooded</option>
-          <option value=NOT_FLOODED>Not Flooded</option>
-          <option value=WATERLOGGED_IMPASSABLE>Waterlogged Impassable</option>
-          <option value=WATERLOGGED_PASSABLE>Waterlogged Passable</option>
+          <option value="ALL">All Conditions</option>
+          <option value="FLOODED">Flooded</option>
+          <option value="NOT_FLOODED">Not Flooded</option>
+          <option value="WATERLOGGED_IMPASSABLE">Waterlogged Impassable</option>
+          <option value="WATERLOGGED_PASSABLE">Waterlogged Passable</option>
         </select>
         <select style={sel} value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)}>
-          <option value=ALL>All Statuses</option>
-          <option value=PUBLISHED>Published</option>
-          <option value=PENDING>Pending</option>
-          <option value=INVALID>Invalid/Rejected</option>
+          <option value="ALL">All Statuses</option>
+          <option value="PUBLISHED">Published</option>
+          <option value="PENDING">Pending</option>
+          <option value="INVALID">Invalid/Rejected</option>
         </select>
         <span style={{ fontSize: 10, color: 'rgba(160,200,230,0.4)', marginLeft: 'auto' }}>Showing {observations.length} / {total}</span>
       </div>
@@ -252,12 +252,12 @@ function ObservationCard({ obs, onSelect }: { obs: CitizenInundationObservation;
   const temp = temporalBadge(obs.temporal_status);
   return (
     <div
-      id={obs-card-}
+      id={`obs-card-${obs.observation_id}`}
       data-observation-id={obs.observation_id}
       data-validation-status={obs.validation_status}
       data-provenance={obs.provenance}
       onClick={() => setExpanded(e => !e)}
-      style={{ background: 'rgba(8,15,32,0.8)', border: 1px solid , borderRadius: 10, padding: '10px 14px', cursor: 'pointer', borderLeft: 3px solid  }}
+      style={{ background: 'rgba(8,15,32,0.8)', border: '1px solid rgba(0,212,255,0.1)', borderRadius: 10, padding: '10px 14px', cursor: 'pointer', borderLeft: `3px solid ${cond.color}` }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -299,7 +299,7 @@ function ObservationCard({ obs, onSelect }: { obs: CitizenInundationObservation;
 function LineageTab({ lineage }: { lineage: PosteriorVersionRecord[] }) {
   if (lineage.length === 0) return (
     <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 40, textAlign: 'center', color: 'rgba(160,200,230,0.4)', fontSize: 13 }}>
-      <div><div style={{ fontSize: 28, marginBottom: 12 }}>Chain</div>No posterior version history yet. Submit an observation to trigger the first Bayesian update.</div>
+      <div><div style={{ fontSize: 28, marginBottom: 12 }}>⛓</div>No posterior version history yet. Submit an observation to trigger the first Bayesian update.</div>
     </div>
   );
   return (
@@ -318,8 +318,8 @@ function LineageCard({ ver, isLatest }: { ver: PosteriorVersionRecord; isLatest:
   const cc = ver.is_converged ? '#00ff9d' : '#f87171';
   const uc = ver.update_status === 'PUBLISHED' ? '#00ff9d' : ver.update_status === 'NON_CONVERGED' ? '#f87171' : '#6b7280';
   return (
-    <div id={lineage-card-} data-version-id={ver.version_id} data-update-status={ver.update_status}
-      style={{ background: isLatest ? 'rgba(0,212,255,0.05)' : 'rgba(8,15,32,0.6)', border: 1px solid , borderRadius: 10, padding: '12px 14px' }}>
+    <div id={`lineage-card-${ver.version_id}`} data-version-id={ver.version_id} data-update-status={ver.update_status}
+      style={{ background: isLatest ? 'rgba(0,212,255,0.05)' : 'rgba(8,15,32,0.6)', border: isLatest ? '1px solid rgba(0,212,255,0.3)' : '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '12px 14px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ fontFamily: 'monospace', fontSize: 12, color: '#a78bfa', fontWeight: 700 }}>{ver.version_id}</span>
@@ -339,7 +339,7 @@ function LineageCard({ ver, isLatest }: { ver: PosteriorVersionRecord; isLatest:
         </div>
         <div style={{ textAlign: 'center', padding: '6px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 6 }}>
           <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.5)', textTransform: 'uppercase', marginBottom: 2 }}>Converged</div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: cc }}>{ver.is_converged ? 'YES' : 'NO (R-hat &gt;= 1.10)'}</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: cc }}>{ver.is_converged ? 'YES' : 'NO (R-hat >= 1.10)'}</div>
         </div>
       </div>
       <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.4)', fontFamily: 'monospace' }}>

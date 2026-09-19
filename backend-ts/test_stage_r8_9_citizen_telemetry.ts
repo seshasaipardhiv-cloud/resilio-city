@@ -89,7 +89,7 @@ async function runStageR89Tests(): Promise<void> {
   console.log('\n--- GATE C: FLOODED Observation Ingested ---');
   let result1: CitizenTelemetryProcessingResult | undefined;
   try {
-    result1 = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    result1 = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
       latitude: LAT_VALID,
       longitude: LON_VALID,
@@ -97,7 +97,7 @@ async function runStageR89Tests(): Promise<void> {
       reporter_type: 'CITIZEN_PORTAL',
       confidence_score: 0.85,
       description: 'NH-44 flyover underpass fully inundated — standing water > ankle depth',
-    } as any);
+    });
     assert(result1.success === true, `success must be true, got: ${result1.success} — ${result1.message}`);
     pass('GATE C', 'FLOODED Observation Ingested', `status=${result1.observation.validation_status} message="${result1.message.substring(0, 80)}"`);
   } catch (err: any) {
@@ -189,15 +189,15 @@ async function runStageR89Tests(): Promise<void> {
   console.log('\n--- GATE I: Explicit Depth Preserved Verbatim ---');
   let result2: CitizenTelemetryProcessingResult | undefined;
   try {
-    result2 = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    result2 = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
-      latitude: LAT_VALID - 0.005,
-      longitude: LON_VALID + 0.005,
+      latitude: LAT_VALID - 0.003,
+      longitude: LON_VALID + 0.003,
       condition: 'WATERLOGGED_IMPASSABLE',
       reporter_type: 'FIELD_VOLUNTEER',
       observed_depth_m: 0.45,
       confidence_score: 0.90,
-    } as any);
+    });
     const depth = result2.observation.observed_depth_m;
     assert(result2.success === true, `Ingestion must succeed: ${result2.message}`);
     assert(depth !== undefined && Math.abs(depth - 0.45) < 0.001, `Depth must be exactly 0.45m, got ${depth}`);
@@ -211,14 +211,14 @@ async function runStageR89Tests(): Promise<void> {
   // ────────────────────────────────────────────────────────────────
   console.log('\n--- GATE J: NOT_FLOODED Accepted ---');
   try {
-    const result3 = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    const result3 = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
       latitude: LAT_VALID + 0.010,
       longitude: LON_VALID + 0.010,
       condition: 'NOT_FLOODED',
       reporter_type: 'CITIZEN_MOBILE',
       confidence_score: 0.70,
-    } as any);
+    });
     assert(result3.success === true, `NOT_FLOODED must be accepted: ${result3.message}`);
     pass('GATE J', 'NOT_FLOODED Accepted', `status=${result3.observation.validation_status}`);
   } catch (err: any) {
@@ -230,13 +230,13 @@ async function runStageR89Tests(): Promise<void> {
   // ────────────────────────────────────────────────────────────────
   console.log('\n--- GATE K: Out-of-City Coordinate Rejected ---');
   try {
-    const resultInvalid = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    const resultInvalid = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
       latitude: 51.5074,   // London
       longitude: -0.1278,
       condition: 'FLOODED',
       reporter_type: 'CITIZEN_PORTAL',
-    } as any);
+    });
     const rejected = !resultInvalid.success || resultInvalid.observation.validation_status === 'INVALID_COORDINATE';
     assert(rejected, `Out-of-city coordinate must be rejected — got success=${resultInvalid.success} status=${resultInvalid.observation.validation_status}`);
     pass('GATE K', 'Out-of-City Coordinate Rejected', `success=${resultInvalid.success}, status=${resultInvalid.observation.validation_status}`);
@@ -249,15 +249,15 @@ async function runStageR89Tests(): Promise<void> {
   // ────────────────────────────────────────────────────────────────
   console.log('\n--- GATE L: WATERLOGGED_PASSABLE Accepted ---');
   try {
-    const result4 = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    const result4 = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
-      latitude: LAT_VALID + 0.020,
-      longitude: LON_VALID - 0.008,
+      latitude: LAT_VALID + 0.005,
+      longitude: LON_VALID - 0.005,
       condition: 'WATERLOGGED_PASSABLE',
       reporter_type: 'MUNICIPAL_WARD_ENGINEER',
       confidence_score: 0.95,
       passability_state: 'IMPAIRED',
-    } as any);
+    });
     assert(result4.success === true, `WATERLOGGED_PASSABLE must be accepted: ${result4.message}`);
     pass('GATE L', 'WATERLOGGED_PASSABLE Accepted', `status=${result4.observation.validation_status}`);
   } catch (err: any) {
@@ -270,14 +270,14 @@ async function runStageR89Tests(): Promise<void> {
   console.log('\n--- GATE M: Duplicate Detection ---');
   try {
     // Submit the same location twice within seconds
-    const dupResult = await CitizenTelemetryEngine.ingestAndProcessObservation(CITY_ID, {
+    const dupResult = await CitizenTelemetryEngine.ingestAndProcessObservation({
       city_id: CITY_ID,
       latitude: LAT_VALID,
       longitude: LON_VALID,
       condition: 'FLOODED',
       reporter_type: 'CITIZEN_PORTAL',
       confidence_score: 0.85,
-    } as any);
+    });
     // Either success=false (rejected) OR it is flagged as duplicate
     const isDuplicate =
       !dupResult.success ||

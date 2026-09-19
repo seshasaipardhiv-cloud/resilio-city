@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Resilio City — Stage R8.9
  * CitizenInundationForm
  *
@@ -95,7 +95,7 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
         const d = parseFloat(observedDepthM);
         if (!isNaN(d) && d >= 0 && d <= 20) body.observed_depth_m = d;
       }
-      const res = await fetch(${backendUrl}/api/cities//citizen-inundation, {
+      const res = await fetch(`${backendUrl}/api/cities/${cityId}/citizen-inundation`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body)
@@ -118,7 +118,7 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
   if (result && result.success) return <SuccessCard result={result} onReset={() => setResult(null)} />;
 
   return (
-    <form id= citizen-inundation-form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+    <form id="citizen-inundation-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
       {/* Scientific preamble */}
       <div style={{ padding: '12px 16px', background: 'rgba(0,212,255,0.04)', border: '1px solid rgba(0,212,255,0.12)', borderRadius: 10, fontSize: 12, color: 'rgba(0,200,255,0.7)', lineHeight: 1.6 }}>
         Your observation will be validated and ingested into the Bayesian Markov Random Field flood inference model (Cao et al. 2026).
@@ -139,13 +139,13 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
           {CONDITIONS.map(c => (
             <button
               key={c.value}
-              type=button
-              id={condition-btn-}
+              type="button"
+              id={`condition-btn-${c.value.toLowerCase()}`}
               onClick={() => setCondition(c.value)}
               style={{
                 padding: '10px 14px', borderRadius: 8, cursor: 'pointer', textAlign: 'left',
-                background: condition === c.value ? ${c.color}20 : 'rgba(10,20,40,0.7)',
-                border: 1px solid ,
+                background: condition === c.value ? `${c.color}20` : 'rgba(10,20,40,0.7)',
+                border: condition === c.value ? `1px solid ${c.color}` : '1px solid rgba(0,212,255,0.1)',
                 color: condition === c.value ? c.color : 'rgba(180,200,230,0.7)',
                 transition: 'all 0.2s', fontFamily: 'Space Grotesk, sans-serif'
               }}
@@ -161,17 +161,17 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         <div>
           <label style={labelStyle}>Latitude (Decimal Degrees) *</label>
-          <input id=obs-lat type=number step=0.00001 min=6 max=38 required value={lat}
+          <input id="obs-lat" type="number" step="0.00001" min={6} max={38} required value={lat}
             onChange={e => setLat(e.target.value)}
-            placeholder=e.g. 17.38500
+            placeholder="e.g. 17.38500"
             style={inputStyle}
           />
         </div>
         <div>
           <label style={labelStyle}>Longitude (Decimal Degrees) *</label>
-          <input id=obs-lon type=number step=0.00001 min=67 max=98 required value={lon}
+          <input id="obs-lon" type="number" step="0.00001" min={67} max={98} required value={lon}
             onChange={e => setLon(e.target.value)}
-            placeholder=e.g. 78.48670
+            placeholder="e.g. 78.48670"
             style={inputStyle}
           />
         </div>
@@ -183,7 +183,7 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
       {/* Reporter type */}
       <div>
         <label style={labelStyle}>Reporter Type *</label>
-        <select id=reporter-type value={reporterType} onChange={e => setReporterType(e.target.value as ReporterType)}
+        <select id="reporter-type" value={reporterType} onChange={e => setReporterType(e.target.value as ReporterType)}
           style={{ ...inputStyle, cursor: 'pointer' }}>
           {REPORTER_TYPES.map(r => <option key={r.value} value={r.value}>{r.label}</option>)}
         </select>
@@ -195,31 +195,31 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
           <div>
             <label style={labelStyle}>Waterlogging Extent</label>
             <select value={waterloggingExtent} onChange={e => setWaterloggingExtent(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
-              <option value=>Select extent</option>
- <option value=LOCALIZED>Localized (section only)</option>
- <option value=WIDESPREAD>Widespread (full road)</option>
- </select>
- </div>
- <div>
- <label style={labelStyle}>Duration (Hours)</label>
- <input type=number step=0.5 min=0 max=168 value={durationHours}
- onChange={e => setDurationHours(e.target.value)}
- placeholder=e.g. 3.5
- style={inputStyle}
- />
- </div>
- </div>
- )}
+              <option value="">Select extent</option>
+              <option value="LOCALIZED">Localized (section only)</option>
+              <option value="WIDESPREAD">Widespread (full road)</option>
+            </select>
+          </div>
+          <div>
+            <label style={labelStyle}>Duration (Hours)</label>
+            <input type="number" step="0.5" min={0} max={168} value={durationHours}
+              onChange={e => setDurationHours(e.target.value)}
+              placeholder="e.g. 3.5"
+              style={inputStyle}
+            />
+          </div>
+        </div>
+      )}
 
- {/* Passability state */}
- {condition && condition !== 'NOT_FLOODED' && (
- <div>
- <label style={labelStyle}>Passability State</label>
- <select value={passabilityState} onChange={e => setPassabilityState(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
- <option value=>Not specified</option>
-            <option value=OPEN>OPEN — vehicles can pass</option>
-            <option value=IMPAIRED>IMPAIRED — restricted movement</option>
-            <option value=CLOSED>CLOSED — road blocked</option>
+      {/* Passability state */}
+      {condition && condition !== 'NOT_FLOODED' && (
+        <div>
+          <label style={labelStyle}>Passability State</label>
+          <select value={passabilityState} onChange={e => setPassabilityState(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+            <option value="">Not specified</option>
+            <option value="OPEN">OPEN — vehicles can pass</option>
+            <option value="IMPAIRED">IMPAIRED — restricted movement</option>
+            <option value="CLOSED">CLOSED — road blocked</option>
           </select>
         </div>
       )}
@@ -227,16 +227,16 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
       {/* Depth — strictly optional */}
       <div style={{ padding: '12px 14px', background: 'rgba(255,215,0,0.04)', border: '1px solid rgba(255,215,0,0.1)', borderRadius: 8 }}>
         <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', marginBottom: 0 }}>
-          <input type=checkbox checked={provideDepth} onChange={e => setProvideDepth(e.target.checked)}
+          <input type="checkbox" checked={provideDepth} onChange={e => setProvideDepth(e.target.checked)}
             style={{ accentColor: '#ffd700', width: 14, height: 14 }} />
           <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,215,0,0.8)' }}>I can provide an observed water depth (optional)</span>
         </label>
         {provideDepth && (
           <div style={{ marginTop: 10 }}>
             <label style={{ ...labelStyle, color: 'rgba(255,215,0,0.6)' }}>Observed Depth (metres) — as directly measured or visually estimated</label>
-            <input id=obs-depth type=number step=0.01 min=0 max=20 value={observedDepthM}
+            <input id="obs-depth" type="number" step="0.01" min={0} max={20} value={observedDepthM}
               onChange={e => setObservedDepthM(e.target.value)}
-              placeholder=e.g. 0.45
+              placeholder="e.g. 0.45"
               style={{ ...inputStyle, width: '50%', border: '1px solid rgba(255,215,0,0.3)' }}
             />
             <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.4)', marginTop: 4 }}>
@@ -254,7 +254,7 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
       {/* Confidence & description */}
       <div>
         <label style={labelStyle}>Observation Confidence: {(confidenceScore * 100).toFixed(0)}%</label>
-        <input type=range min=0.3 max=1.0 step=0.05 value={confidenceScore}
+        <input type="range" min={0.3} max={1.0} step={0.05} value={confidenceScore}
           onChange={e => setConfidenceScore(parseFloat(e.target.value))}
           style={{ width: '100%', accentColor: '#00d4ff', cursor: 'pointer' }}
         />
@@ -269,20 +269,20 @@ export const CitizenInundationForm: React.FC<CitizenInundationFormProps> = ({
           value={description}
           onChange={e => setDescription(e.target.value)}
           rows={3}
-          placeholder=Describe what you observed: road width affected vehicle type that passed nearby landmarks etc.
+          placeholder="Describe what you observed: road width affected vehicle type that passed nearby landmarks etc."
           style={{ ...inputStyle, resize: 'vertical', minHeight: 80 }}
         />
       </div>
 
       {/* Submit */}
       <button
-        id=submit-inundation-obs-btn
-        type=submit
+        id="submit-inundation-obs-btn"
+        type="submit"
         disabled={loading || !condition}
         style={{
           padding: '14px', borderRadius: 10,
           background: loading ? 'rgba(0,100,150,0.3)' : condition ? 'linear-gradient(135deg, rgba(0,212,255,0.2), rgba(0,100,200,0.15))' : 'rgba(100,100,100,0.2)',
-          border: 1px solid ,
+          border: condition ? '1px solid rgba(0,212,255,0.5)' : '1px solid rgba(255,255,255,0.1)',
           color: condition ? '#00d4ff' : 'rgba(160,200,230,0.4)',
           fontFamily: 'Space Grotesk, sans-serif', fontWeight: 800, fontSize: 14,
           cursor: loading || !condition ? 'not-allowed' : 'pointer',
@@ -307,7 +307,7 @@ function SuccessCard({ result, onReset }: { result: CitizenTelemetryProcessingRe
   const isPublished = obs.validation_status === 'PUBLISHED';
 
   return (
-    <div id=inundation-success-card style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div id="inundation-success-card" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div style={{ textAlign: 'center', padding: '24px 0 8px' }}>
         <div style={{ fontSize: 48, marginBottom: 12 }}>{isPublished ? 'OK' : 'ACCEPTED'}</div>
         <div style={{ fontWeight: 900, fontSize: 20, color: isPublished ? '#00ff9d' : '#fbbf24', marginBottom: 8 }}>
@@ -352,13 +352,13 @@ function SuccessCard({ result, onReset }: { result: CitizenTelemetryProcessingRe
           </div>
           <div style={{ marginTop: 8, fontSize: 10, color: 'rgba(160,200,230,0.5)' }}>
             {ver.is_converged
-              ? MCMC converged (R-hat < 1.10).  grid cells updated. Posterior published.
-              : MCMC did NOT converge (R-hat >= 1.10). Prior posterior preserved. Observation retained for audit.}
+              ? 'MCMC converged (R-hat < 1.10). Grid cells updated. Posterior published.'
+              : 'MCMC did NOT converge (R-hat >= 1.10). Prior posterior preserved. Observation retained for audit.'}
           </div>
           {result.r8_7_summary && (
             <div style={{ marginTop: 8, padding: '8px 10px', background: 'rgba(56,189,248,0.05)', borderRadius: 6, fontSize: 10, color: 'rgba(56,189,248,0.7)' }}>
               R8.7 Network Impact: E[Connectivity Loss] = {(result.r8_7_summary.expected_connectivity_loss*100).toFixed(1)}%
-              (p05={( result.r8_7_summary.connectivity_loss_p05*100).toFixed(1)}%, p95={( result.r8_7_summary.connectivity_loss_p95*100).toFixed(1)}%) · S={result.r8_7_summary.ensemble_size}
+              (p05={(result.r8_7_summary.connectivity_loss_p05*100).toFixed(1)}%, p95={(result.r8_7_summary.connectivity_loss_p95*100).toFixed(1)}%) · S={result.r8_7_summary.ensemble_size}
             </div>
           )}
           {result.r8_8_restoration_stale && (
@@ -381,7 +381,7 @@ function SuccessCard({ result, onReset }: { result: CitizenTelemetryProcessingRe
         </div>
       )}
 
-      <button onClick={onReset} id=obs-submit-another-btn style={{ padding: '12px', borderRadius: 8, background: 'rgba(0,212,255,0.1)', border: '1px solid rgba(0,212,255,0.3)', color: '#00d4ff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
+      <button onClick={onReset} id="obs-submit-another-btn" style={{ padding: '12px', borderRadius: 8, background: 'rgba(0,212,255,0.1)', border: '1px solid rgba(0,212,255,0.3)', color: '#00d4ff', fontFamily: 'Space Grotesk, sans-serif', fontWeight: 700, fontSize: 13, cursor: 'pointer' }}>
         Submit Another Observation
       </button>
     </div>

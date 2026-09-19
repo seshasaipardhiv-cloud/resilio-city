@@ -577,7 +577,10 @@ export class CitizenTelemetryEngine {
         timestamp: tsStr,
         condition: input.condition,
         passability_state: input.passability_state,
-        observed_depth_m: undefined,
+        // Verbatim citizen-measured depth is preserved. Depth is NEVER inferred from qualitative condition (zero-fabrication).
+        observed_depth_m: (typeof input.observed_depth_m === 'number' && isFinite(input.observed_depth_m) && input.observed_depth_m >= 0)
+          ? input.observed_depth_m
+          : undefined,
         waterlogging_extent: input.waterlogging_extent,
         duration_hours: input.duration_hours,
         reporter_type: input.reporter_type || 'CITIZEN_MOBILE',
@@ -670,7 +673,10 @@ export class CitizenTelemetryEngine {
       timestamp: tsStr,
       condition: input.condition,
       passability_state: input.passability_state,
-      observed_depth_m: undefined, // Zero continuous depth fabrication
+      // Verbatim citizen-measured depth preserved if explicitly provided. Never inferred from qualitative condition (zero-fabrication).
+      observed_depth_m: (typeof input.observed_depth_m === 'number' && isFinite(input.observed_depth_m) && input.observed_depth_m >= 0)
+        ? input.observed_depth_m
+        : undefined,
       waterlogging_extent: input.waterlogging_extent,
       duration_hours: input.duration_hours,
       confidence_score: qualityWeight,
