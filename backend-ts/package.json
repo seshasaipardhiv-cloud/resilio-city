@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --max-old-space-size=8192 server.js",
     "build": "tsc",
-    "dev": "node --max-old-space-size=8192 --loader ts-node/esm server.ts",
+    "dev": "tsx --max-old-space-size=8192 server.ts",
     "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",
     "wildfire:prepare": "npx tsx scripts/prepare_wildfire_dataset.ts",
     "wildfire:train-external": "npx tsx scripts/prepare_wildfire_dataset.ts --train",
@@ -38,6 +38,7 @@
     "@types/node": "^26.1.1",
     "puppeteer-core": "^25.10.0",
     "ts-node": "^10.9.2",
+    "tsx": "^4.23.13",
     "typescript": "^7.0.2"
   }
 }
