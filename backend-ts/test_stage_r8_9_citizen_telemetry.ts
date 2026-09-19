@@ -407,12 +407,13 @@ async function runStageR89TestSuite(): Promise<void> {
   // GATE 14: Conflicting Citizen Observations Flagging & Balanced Evidence
   // ──────────────────────────────────────────────────────────────────────────
   console.log('\n--- GATE 14: Conflicting Observations Handling ---');
-  // First: Report Flooded at location
+  // First: Report Flooded at location (cell_6_6)
+  const cellG14 = hydGrid.getCellAt(6, 6)!;
   await CitizenTelemetryEngine.ingestAndProcessObservation({
     observation_id: 'OBS_CONFLICT_FLOODED',
     city_id: 'hyderabad',
-    latitude: 17.3860,
-    longitude: 78.4880,
+    latitude: cellG14.lat,
+    longitude: cellG14.lon,
     condition: 'FLOODED'
   });
 
@@ -420,8 +421,8 @@ async function runStageR89TestSuite(): Promise<void> {
   const resConflict = await CitizenTelemetryEngine.ingestAndProcessObservation({
     observation_id: 'OBS_CONFLICT_DRY',
     city_id: 'hyderabad',
-    latitude: 17.3860,
-    longitude: 78.4880,
+    latitude: cellG14.lat,
+    longitude: cellG14.lon,
     condition: 'NOT_FLOODED'
   });
 
