@@ -5539,8 +5539,13 @@ app.get(['/api/cities/:cityId/emergency-area/:originId', '/cities/:cityId/emerge
 // STAGE R8.9 CITIZEN INUNDATION TELEMETRY & BAYESIAN MRF UPDATING ENDPOINTS
 // ─────────────────────────────────────────────────────────────────────────────
 
-// POST /api/cities/:cityId/inundation-observations
-app.post(['/api/cities/:cityId/inundation-observations', '/cities/:cityId/inundation-observations'], async (req: Request, res: Response): Promise<void> => {
+// POST /api/cities/:cityId/inundation-observations (also aliased as /citizen-inundation)
+app.post([
+  '/api/cities/:cityId/inundation-observations',
+  '/cities/:cityId/inundation-observations',
+  '/api/cities/:cityId/citizen-inundation',
+  '/cities/:cityId/citizen-inundation'
+], async (req: Request, res: Response): Promise<void> => {
   try {
     const rawCityId = String(req.params['cityId'] || '');
     const cityId = CityRegistry.normalizeCityId(rawCityId);
