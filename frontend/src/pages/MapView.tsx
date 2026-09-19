@@ -269,7 +269,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetShowObservabilityPanel = setShowObservabilityPanel;
     (window as any).__resilioSetShowRoadTimelinePanel = setShowRoadTimelinePanel;
     (window as any).__resilioSetEmergencyRoutingOrigin = setEmergencyRoutingOrigin;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin]);
+    // Stage R8.9: Citizen Inundation Telemetry test hooks
+    (window as any).__resilioSetShowCitizenObsHistory = setShowCitizenObsHistory;
+    (window as any).__resilioSetShowCitizenInundationForm = setShowCitizenInundationForm;
+    (window as any).__resilioSetCitizenObsMarkers = setCitizenObsMarkers;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers]);
+
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
   useEffect(() => {
@@ -3420,6 +3425,51 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Budget Optimizer
+        </button>
+
+        {/* ── STAGE R8.9: CITIZEN INUNDATION TELEMETRY BUTTONS ── */}
+        <button
+          id="btn-citizen-inundation-form"
+          data-testid="btn-citizen-inundation-form"
+          onClick={() => setShowCitizenInundationForm(s => !s)}
+          style={{
+            background: showCitizenInundationForm
+              ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(0,80,200,0.2) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showCitizenInundationForm
+              ? '1px solid rgba(0,212,255,0.7)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showCitizenInundationForm ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showCitizenInundationForm ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span> Report Flood
+        </button>
+
+        <button
+          id="btn-citizen-obs-history"
+          data-testid="btn-citizen-obs-history"
+          onClick={() => setShowCitizenObsHistory(s => !s)}
+          style={{
+            background: showCitizenObsHistory
+              ? 'linear-gradient(135deg, rgba(167,139,250,0.3) 0%, rgba(124,58,237,0.2) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showCitizenObsHistory
+              ? '1px solid rgba(167,139,250,0.7)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showCitizenObsHistory ? '0 0 18px rgba(167,139,250,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showCitizenObsHistory ? 'drop-shadow(0 0 6px rgba(167,139,250,0.8))' : 'none' }}>📋</span> Obs. History
         </button>
 
         <button
@@ -6778,6 +6828,57 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               setSelectedExplanationRoadId(null);
             }}
           />
+        </div>
+      )}
+
+      {/* ── STAGE R8.9: CITIZEN INUNDATION TELEMETRY FORENSIC HISTORY DRAWER ── */}
+      {showCitizenObsHistory && (
+        <CitizenObservationHistoryPanel
+          cityId={cityId}
+          backendUrl={API}
+          onClose={() => setShowCitizenObsHistory(false)}
+          onSelectObservation={(obs) => {
+            setFocusedCitizenObs(obs);
+            setShowCitizenObsHistory(false);
+            showToast(`📍 Citizen observation focused: ${obs.condition} at ${obs.latitude.toFixed(4)},${obs.longitude.toFixed(4)}`, 'info');
+          }}
+        />
+      )}
+
+      {/* ── STAGE R8.9: CITIZEN INUNDATION FORM MODAL ── */}
+      {showCitizenInundationForm && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 1700, background: 'rgba(0,0,0,0.8)', backdropFilter: 'blur(12px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ width: '100%', maxWidth: 580, background: 'linear-gradient(180deg, rgba(6,10,25,0.99) 0%, rgba(4,7,18,0.99) 100%)', border: '1px solid rgba(0,212,255,0.2)', borderRadius: 20, overflow: 'hidden', boxShadow: '0 24px 80px rgba(0,0,0,0.7)', maxHeight: '90vh', overflowY: 'auto' }}>
+            {/* Modal header */}
+            <div style={{ padding: '20px 24px 16px', borderBottom: '1px solid rgba(0,212,255,0.1)', background: 'linear-gradient(135deg, rgba(0,212,255,0.06), rgba(0,80,160,0.04))', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span style={{ fontSize: 24 }}>🌊</span>
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: 16, color: '#00d4ff', fontFamily: 'Space Grotesk, sans-serif' }}>Report Flood / Inundation Observation</div>
+                  <div style={{ fontSize: 11, color: 'rgba(0,180,220,0.5)', marginTop: 2 }}>Citizen Telemetry → Bayesian MRF Update Pipeline (R8.9)</div>
+                </div>
+              </div>
+              <button onClick={() => setShowCitizenInundationForm(false)} id="citizen-form-close-btn" style={{ background: 'none', border: 'none', color: 'rgba(100,150,200,0.7)', cursor: 'pointer', fontSize: 22, padding: 4 }}>✕</button>
+            </div>
+            {/* Modal body */}
+            <div style={{ padding: '20px 24px 28px', fontFamily: 'Space Grotesk, sans-serif' }}>
+              <CitizenInundationForm
+                cityId={cityId}
+                backendUrl={API}
+                prefilledLat={focusedCitizenObs?.latitude}
+                prefilledLon={focusedCitizenObs?.longitude}
+                onSuccess={(result) => {
+                  showToast(`🌊 Observation submitted: ${result.observation.validation_status}`, result.observation.validation_status === 'PUBLISHED' ? 'success' : 'info');
+                  // Refresh observation markers
+                  fetch(`${API}/api/cities/${cityId}/inundation-observations`)
+                    .then(r => r.json())
+                    .then(d => { if (d.success) setCitizenObsMarkers(d.observations || []); })
+                    .catch(() => {});
+                  setShowCitizenInundationForm(false);
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
 
