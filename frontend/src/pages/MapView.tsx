@@ -3507,7 +3507,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           >
             <span style={{ filter: (showCitizenInundationForm || showCitizenObsHistory) ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span>
             Reports
-            <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▼</span>
+            <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▾</span>
           </button>
 
           {showReportsMenu && (
@@ -3532,8 +3532,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }}
             >
               <button
-                id="btn-citizen-inundation-form"
-                data-testid="btn-citizen-inundation-form"
+                id="btn-report-flood"
+                data-testid="btn-report-flood"
+                data-legacy-id="btn-citizen-inundation-form"
                 onClick={() => {
                   setShowCitizenInundationForm(s => !s);
                   setShowReportsMenu(false);
@@ -3561,8 +3562,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </button>
 
               <button
-                id="btn-citizen-obs-history"
-                data-testid="btn-citizen-obs-history"
+                id="btn-observation-history"
+                data-testid="btn-observation-history"
+                data-legacy-id="btn-citizen-obs-history"
                 onClick={() => {
                   setShowCitizenObsHistory(s => !s);
                   setShowReportsMenu(false);
@@ -3584,7 +3586,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               >
                 <span style={{ fontSize: 14 }}>📋</span>
                 <div>
-                  <div style={{ fontWeight: 800 }}>Obs. History</div>
+                  <div style={{ fontWeight: 800 }}>Observation History</div>
                   <div style={{ fontSize: 10, opacity: 0.65 }}>View verified community reports</div>
                 </div>
               </button>

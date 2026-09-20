@@ -265,14 +265,14 @@ try {
       {/* Refactored Reports Popover */}
       <div style={{ position: 'relative' }}>
         <button id="btn-reports-menu-toggle" data-testid="btn-reports-menu-toggle">
-          <span>🌊</span> Reports <span>▼</span>
+          <span>🌊</span> Reports <span>▾</span>
         </button>
         <div id="reports-popover-menu" data-testid="reports-popover-menu">
-          <button id="btn-citizen-inundation-form" data-testid="btn-citizen-inundation-form">
+          <button id="btn-report-flood" data-testid="btn-report-flood" data-legacy-id="btn-citizen-inundation-form">
             Report Flood
           </button>
-          <button id="btn-citizen-obs-history" data-testid="btn-citizen-obs-history">
-            Obs. History
+          <button id="btn-observation-history" data-testid="btn-observation-history" data-legacy-id="btn-citizen-obs-history">
+            Observation History
           </button>
         </div>
       </div>
@@ -285,8 +285,9 @@ try {
 
   assert(toolbarMockMarkup.includes('id="btn-reports-menu-toggle"'), 'Toolbar contains btn-reports-menu-toggle');
   assert(toolbarMockMarkup.includes('id="reports-popover-menu"'), 'Toolbar contains reports-popover-menu');
-  assert(toolbarMockMarkup.includes('id="btn-citizen-inundation-form"'), 'Popover preserves btn-citizen-inundation-form');
-  assert(toolbarMockMarkup.includes('id="btn-citizen-obs-history"'), 'Popover preserves btn-citizen-obs-history');
+  assert(toolbarMockMarkup.includes('id="btn-report-flood"'), 'Popover contains btn-report-flood');
+  assert(toolbarMockMarkup.includes('id="btn-observation-history"'), 'Popover contains btn-observation-history');
+  assert(toolbarMockMarkup.includes('Observation History'), 'Popover displays Observation History');
   assert(toolbarMockMarkup.includes('id="btn-municipal-data-sources-toggle"'), 'Toolbar contains btn-municipal-data-sources-toggle');
 
 } catch (err: any) {
