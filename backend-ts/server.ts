@@ -75,6 +75,8 @@ import { InterventionEffectEngine } from './engine/validation/intervention_effec
 import { CitizenTelemetryEngine } from './engine/models/citizen_telemetry_engine.js';
 import { FloodEvidenceProvider } from './engine/models/flood_evidence_provider.js';
 import { CompoundCascadeEngine } from './engine/models/compound_cascade_engine.js';
+import { AdaptationInterventionEngine } from './engine/models/adaptation_intervention_engine.js';
+import { AdaptationScenarioTimelineEngine } from './engine/models/adaptation_scenario_timeline_engine.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -5692,6 +5694,253 @@ app.get(['/api/cities/:cityId/compound-cascade/scenarios', '/cities/:cityId/comp
     });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── STAGE R10: INFRASTRUCTURE ADAPTATION & POLICY INTERVENTION SIMULATOR ───────
+app.get(['/api/adaptation/interventions', '/api/cities/:cityId/adaptation/interventions', '/cities/:cityId/adaptation/interventions'], (_req: Request, res: Response): void => {
+  try {
+    const catalog = AdaptationInterventionEngine.getCatalog();
+    res.json({
+      success: true,
+      count: catalog.length,
+      catalog,
+      interventions: catalog,
+      supported_count: catalog.filter(c => c.status === 'AVAILABLE').length,
+      unsupported_count: catalog.filter(c => c.status === 'NOT_AVAILABLE_FOR_ADAPTATION_SIMULATION').length
+    });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post(['/api/cities/:cityId/adaptation/simulate', '/cities/:cityId/adaptation/simulate'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      interventionId,
+      scenarioId = 'cyclone_storm_surge_cascade',
+      customParameters,
+      targetCorridorIds,
+      targetLengthM,
+      discountRate,
+      ensembleSize,
+      seed
+    } = req.body || {};
+
+    if (!interventionId) {
+      res.status(400).json({ success: false, error: 'Missing required field: interventionId' });
+      return;
+    }
+
+    const result = AdaptationInterventionEngine.simulateIntervention({
+      cityId,
+      scenarioId,
+      interventionId,
+      customParameters,
+      targetCorridorIds,
+      targetLengthM,
+      discountRate,
+      ensembleSize,
+      seed
+    });
+
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (err: any) {
+    const statusCode = err.message.includes('NOT_AVAILABLE_FOR_ADAPTATION_SIMULATION') ? 422 : 500;
+    res.status(statusCode).json({
+      success: false,
+      error: 'ADAPTATION_SIMULATION_ERROR',
+      message: err.message
+    });
+  }
+});
+
+app.post(['/api/cities/:cityId/adaptation/interaction', '/cities/:cityId/adaptation/interaction'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      interventionAId,
+      interventionBId,
+      targetCorridorIds,
+      targetLengthM
+    } = req.body || {};
+
+    if (!interventionAId || !interventionBId) {
+      res.status(400).json({ success: false, error: 'Missing required fields: interventionAId and interventionBId' });
+      return;
+    }
+
+    const result = AdaptationInterventionEngine.testInterventionInteraction({
+      cityId,
+      interventionAId,
+      interventionBId,
+      targetCorridorIds,
+      targetLengthM
+    });
+
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'ADAPTATION_INTERACTION_ERROR',
+      message: err.message
+    });
+  }
+});
+
+app.post(['/api/cities/:cityId/adaptation/portfolio', '/cities/:cityId/adaptation/portfolio'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      budgetCapCr = 10.0,
+      candidates = [],
+      objective = 'MAXIMIZE_RESILIENCE_GAIN'
+    } = req.body || {};
+
+    const result = AdaptationInterventionEngine.solvePortfolio({
+      cityId,
+      budgetCapCr: Number(budgetCapCr),
+      candidates,
+      objective
+    });
+
+    res.json({
+      success: true,
+      ...result
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'ADAPTATION_PORTFOLIO_ERROR',
+      message: err.message
+    });
+  }
+});
+
+// ── STAGE R10.1: ADAPTATION SCENARIO TIMELINE & COUNTERFACTUAL DIGITAL TWIN ───
+app.post(['/api/cities/:cityId/adaptation/scenarios', '/cities/:cityId/adaptation/scenarios'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr,
+      targetLengthM,
+      discountRate,
+      seed
+    } = req.body || {};
+
+    const bundle = AdaptationScenarioTimelineEngine.generateScenarioBundle({
+      cityId,
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr: portfolioBudgetCapCr !== undefined ? Number(portfolioBudgetCapCr) : undefined,
+      targetLengthM: targetLengthM !== undefined ? Number(targetLengthM) : undefined,
+      discountRate: discountRate !== undefined ? Number(discountRate) : undefined,
+      seed: seed !== undefined ? Number(seed) : undefined
+    });
+
+    res.json({
+      success: true,
+      bundle
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'ADAPTATION_SCENARIO_BUNDLE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+app.post(['/api/cities/:cityId/adaptation/scenarios/compare', '/cities/:cityId/adaptation/scenarios/compare'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      bundle,
+      year = 5,
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr
+    } = req.body || {};
+
+    const activeBundle = bundle || AdaptationScenarioTimelineEngine.generateScenarioBundle({
+      cityId,
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr
+    });
+
+    const comparison = AdaptationScenarioTimelineEngine.compareScenariosAtYear({
+      bundle: activeBundle,
+      year: Number(year)
+    });
+
+    res.json({
+      success: true,
+      ...comparison
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'ADAPTATION_SCENARIO_COMPARE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+app.post(['/api/cities/:cityId/adaptation/scenarios/decision-support', '/cities/:cityId/adaptation/scenarios/decision-support'], (req: Request, res: Response): void => {
+  try {
+    const rawCityId = String(req.params['cityId'] || '');
+    const cityId = CityRegistry.normalizeCityId(rawCityId);
+    const {
+      bundle,
+      objective = 'MAXIMIZE_NETWORK_RECOVERY',
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr
+    } = req.body || {};
+
+    const activeBundle = bundle || AdaptationScenarioTimelineEngine.generateScenarioBundle({
+      cityId,
+      hazardScenario,
+      primaryInterventionId,
+      secondaryInterventionId,
+      portfolioBudgetCapCr
+    });
+
+    const ranking = AdaptationScenarioTimelineEngine.evaluateDecisionSupport({
+      bundle: activeBundle,
+      objective
+    });
+
+    res.json({
+      success: true,
+      ...ranking
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'ADAPTATION_DECISION_SUPPORT_ERROR',
+      message: err.message
+    });
   }
 });
 

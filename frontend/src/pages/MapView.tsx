@@ -17,6 +17,8 @@ import { ProbabilisticConnectivityHUD } from '../components/ProbabilisticConnect
 import { CitizenObservationHistoryPanel } from '../components/CitizenObservationHistoryPanel';
 import { CitizenInundationForm } from '../components/CitizenInundationForm';
 import { CompoundCascadeForensicPanel } from '../components/CompoundCascadeForensicPanel';
+import { AdaptationInterventionPanel } from '../components/AdaptationInterventionPanel';
+import { AdaptationScenarioForensicPanel } from '../components/AdaptationScenarioForensicPanel';
 import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
@@ -261,6 +263,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showCompoundCascadePanel, setShowCompoundCascadePanel] = useState<boolean>(false);
   const [compoundCascadeHour, setCompoundCascadeHour] = useState<number>(12);
 
+  // Stage R10: Infrastructure Adaptation & Policy Intervention Simulator state
+  const [showAdaptationPanel, setShowAdaptationPanel] = useState<boolean>(false);
+
+  // Stage R10.1: Adaptation Scenario Timeline & Counterfactual Digital Twin state
+  const [showAdaptationScenarioPanel, setShowAdaptationScenarioPanel] = useState<boolean>(false);
+  const [adaptationScenarioYear, setAdaptationScenarioYear] = useState<number>(5);
+
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
@@ -281,7 +290,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     // Stage R9.1: Compound Cascade test hooks
     (window as any).__resilioSetShowCompoundCascade = setShowCompoundCascadePanel;
     (window as any).__resilioSetCompoundCascadeHour = setCompoundCascadeHour;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour]);
+    // Stage R10: Adaptation Intervention test hooks
+    (window as any).__resilioSetShowAdaptationPanel = setShowAdaptationPanel;
+    // Stage R10.1: Adaptation Scenario test hooks
+    (window as any).__resilioSetShowAdaptationScenarioPanel = setShowAdaptationScenarioPanel;
+    (window as any).__resilioSetAdaptationScenarioYear = setAdaptationScenarioYear;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear]);
 
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
@@ -3501,6 +3515,52 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showCompoundCascadePanel ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>⚡</span> Compound Cascade (R9.1)
+        </button>
+
+        {/* ── STAGE R10: INFRASTRUCTURE ADAPTATION & POLICY INTERVENTIONS BUTTON ── */}
+        <button
+          id="btn-adaptation-interventions-toggle"
+          data-testid="btn-adaptation-interventions-toggle"
+          onClick={() => setShowAdaptationPanel(s => !s)}
+          style={{
+            background: showAdaptationPanel
+              ? 'linear-gradient(135deg, rgba(16,185,129,0.35) 0%, rgba(59,130,246,0.25) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showAdaptationPanel
+              ? '1px solid rgba(16,185,129,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showAdaptationPanel ? '#10b981' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showAdaptationPanel ? '0 0 18px rgba(16,185,129,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showAdaptationPanel ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>🛡️</span> Adaptation Simulator (R10)
+        </button>
+
+        {/* ── STAGE R10.1: ADAPTATION SCENARIO TIMELINE & COUNTERFACTUAL BUTTON ── */}
+        <button
+          id="btn-adaptation-scenarios-toggle"
+          data-testid="btn-adaptation-scenarios-toggle"
+          onClick={() => setShowAdaptationScenarioPanel(s => !s)}
+          style={{
+            background: showAdaptationScenarioPanel
+              ? 'linear-gradient(135deg, rgba(59,130,246,0.35) 0%, rgba(168,85,247,0.25) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showAdaptationScenarioPanel
+              ? '1px solid rgba(59,130,246,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showAdaptationScenarioPanel ? '#60a5fa' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showAdaptationScenarioPanel ? '0 0 18px rgba(59,130,246,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showAdaptationScenarioPanel ? 'drop-shadow(0 0 6px rgba(59,130,246,0.8))' : 'none' }}>⏱️</span> Counterfactual Scenarios (R10.1)
         </button>
 
         <button
@@ -6921,6 +6981,27 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           onClose={() => setShowCompoundCascadePanel(false)}
           onTimeChange={(hour) => {
             setCompoundCascadeHour(hour);
+          }}
+        />
+      )}
+
+      {/* ── STAGE R10: INFRASTRUCTURE ADAPTATION & POLICY INTERVENTION DRAWER ── */}
+      {showAdaptationPanel && (
+        <AdaptationInterventionPanel
+          cityId={cityId}
+          backendUrl={API}
+          onClose={() => setShowAdaptationPanel(false)}
+        />
+      )}
+
+      {/* ── STAGE R10.1: ADAPTATION SCENARIO TIMELINE & COUNTERFACTUAL DRAWER ── */}
+      {showAdaptationScenarioPanel && (
+        <AdaptationScenarioForensicPanel
+          cityId={cityId}
+          backendUrl={API}
+          onClose={() => setShowAdaptationScenarioPanel(false)}
+          onTimeChange={(year) => {
+            setAdaptationScenarioYear(year);
           }}
         />
       )}
