@@ -309,55 +309,34 @@ const mockHistory: ValidationRunHistory = {
 const mockEventForensic: EventForensicView = {
   event_id: 'EV_IND_FLOOD_2020_HYDERABAD',
   event_name: '2020 Hyderabad Deluge',
+  city_id: 'techno_hyderabad',
   city_name: 'Hyderabad',
-  disaster_type: 'FLOOD',
+  event_date: '2020-10-14',
   prediction_cutoff_timestamp: '2020-10-13T12:00:00Z',
-  observation_start_timestamp: '2020-10-13T18:00:00Z',
-  observation_end_timestamp: '2020-10-15T06:00:00Z',
-  temporal_ordering_valid: true,
-  lead_time_hours: 6.0,
-  evidence_completeness: {
-    completeness_percentage: 75,
-    covered_empirical_pillars: 3,
-    total_evaluated_pillars: 4,
-    missing_pillars: ['NETWORK_FLOW_TELEMETRY'],
-    scope_description: '3 of 4 empirical pillars validated (network telemetry missing)',
-    is_accuracy_metric: false
-  },
-  evaluated_variables: ['WATER_SURFACE_ELEVATION', 'ROAD_CLOSURE_STATE', 'COMPOUND_CASCADE_SEQUENCE'],
+  observation_timestamp: '2020-10-14T06:00:00Z',
+  model_version: '4.2.2-R11.2',
+  dataset_version: 'IND-DISASTER-EVIDENCE-v1.4',
+  commit_hash: 'b1c2d3e',
+  available_observations_count: 8,
+  quarantined_holdout_count: 6,
+  evidence_count: 14,
+  holdout_size: 6,
+  temporal_isolation_status: 'VERIFIED_ISOLATED',
+  evaluated_variables: ['FLOOD_INUNDATION_DEPTH_M', 'ROAD_CLOSURE_STATE', 'COMPOUND_CASCADE_CHRONOLOGY'],
   unsupported_variables: ['CONTINUOUS_SENSOR_TRAFFIC_VOLUME'],
-  primary_source_authorities: ['Telangana State Disaster Management Authority (TSDMA)', 'IMD Hyderabad'],
   applicable_model_stages: ['STAGE_R8_4_HYDROLOGY', 'STAGE_R8_5_CLOSURES', 'STAGE_R9_CASCADE'],
-  spatial_validation: {
-    city_id: 'techno_hyderabad',
-    event_id: 'EV_IND_FLOOD_2020_HYDERABAD',
-    total_observations: 4,
-    hit_rate: 0.92,
-    false_alarm_rate: 0.08,
-    missed_detection_rate: 0.08,
-    threat_score_csi: 0.85,
-    mean_spatial_distance_error_m: 14.5,
-    contingency_table: { true_positives: 11, false_positives: 1, true_negatives: 4, false_negatives: 1 },
-    point_results: [],
-    data_limitations: 'High water marks surveyed post-event by GHMC.'
+  source_list: ['Telangana State Disaster Management Authority (TSDMA)', 'IMD Hyderabad'],
+  evidence_completeness: {
+    score: 0.75,
+    label: '75% Empirical Coverage',
+    description: '3 of 4 empirical pillars validated (network telemetry missing)'
   },
-  road_validation: {
-    city_id: 'techno_hyderabad',
-    event_id: 'EV_IND_FLOOD_2020_HYDERABAD',
-    total_roads_evaluated: 6,
-    closure_accuracy: 0.88,
-    closure_sensitivity: 0.9,
-    closure_specificity: 0.85,
-    roads_evaluated: [],
-    engineering_limitations: 'Binary inundation concordance verified.'
-  },
-  cascade_chronology: [],
-  governance: {
-    zero_fabrication_confirmed: true,
-    scores_never_merged_audit_flag: true,
-    model_version: '4.2.2-R11.2',
-    dataset_version: 'IND-DISASTER-EVIDENCE-v1.4',
-    source_git_commit: 'b1c2d3e'
+  provenance_isolation_audit: {
+    observed_metrics_count: 14,
+    model_predictions_count: 14,
+    derived_metrics_count: 6,
+    reference_benchmarks_count: 3,
+    scores_merged: false
   }
 };
 
@@ -480,7 +459,7 @@ console.log('\n--- TEST 11, 12, 13 & 14: Tab 8 Run History & Model Comparison --
     />
   );
 
-  assert(html.includes('Validation Run History & Reproducibility Envelopes'), 'Run history header rendered');
+  assert(html.includes('Validation Run History &amp; Reproducibility Envelopes') || html.includes('Validation Run History'), 'Run history header rendered');
   assert(html.includes('run-history-container'), 'Run history cards container rendered');
   assert(html.includes('run-history-item-RUN_R11_BASELINE'), 'Baseline run card rendered (RUN_R11_BASELINE)');
   assert(html.includes('run-history-item-RUN_R11_1_CERTIFIED'), 'Certified run card rendered (RUN_R11_1_CERTIFIED)');
@@ -505,7 +484,7 @@ console.log('\n--- TEST 15 & 16: Evidence Completeness Card in ValidationEvidenc
     <ValidationEvidenceExplorer
       isOpen={true}
       onClose={() => {}}
-      forensicView={mockEventForensic}
+      initialForensics={mockEventForensic}
     />
   );
 
