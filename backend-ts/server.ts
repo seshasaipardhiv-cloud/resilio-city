@@ -5911,12 +5911,14 @@ app.post(['/api/cities/:cityId/adaptation/scenarios/decision-support', '/cities/
     const cityId = CityRegistry.normalizeCityId(rawCityId);
     const {
       bundle,
-      objective = 'MAXIMIZE_NETWORK_RECOVERY',
+      objective: reqObjective,
+      primary_objective: reqPrimaryObjective,
       hazardScenario,
       primaryInterventionId,
       secondaryInterventionId,
       portfolioBudgetCapCr
     } = req.body || {};
+    const objective = reqObjective || reqPrimaryObjective || 'MAXIMIZE_NETWORK_RECOVERY';
 
     const activeBundle = bundle || AdaptationScenarioTimelineEngine.generateScenarioBundle({
       cityId,
