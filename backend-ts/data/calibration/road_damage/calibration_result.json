@@ -11,7 +11,7 @@
   "events_train": [],
   "events_val": [],
   "events_holdout": [],
-  "fit_timestamp": "2026-09-20T09:26:20.891Z",
+  "fit_timestamp": "2026-09-20T13:15:59.181Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "sha256-unmeasured-fixtures",
   "status_rationale": "Demo fixtures in repo lack ground-truth physical millimeter depth gauge measurements (flagged NOT_MEASURED). Calibration target POTHOLE_DEPTH is marked NOT_PERFORMED to maintain scientific integrity."

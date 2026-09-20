@@ -78,6 +78,7 @@ import { CompoundCascadeEngine } from './engine/models/compound_cascade_engine.j
 import { AdaptationInterventionEngine } from './engine/models/adaptation_intervention_engine.js';
 import { AdaptationScenarioTimelineEngine } from './engine/models/adaptation_scenario_timeline_engine.js';
 import { ModelValidationEngine } from './engine/models/model_validation_engine.js';
+import { MunicipalDataSourceRegistry } from './engine/models/municipal_data_source_registry.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -6280,6 +6281,220 @@ app.post(['/api/validation/partition-audit', '/validation/partition-audit'], (re
     res.status(500).json({
       success: false,
       error: 'PARTITION_AUDIT_ERROR',
+      message: err.message
+    });
+  }
+});
+
+// ============================================================================
+// STAGE R12 — MUNICIPAL DATA INTEGRATION & LIVE EVIDENCE INGESTION ENDPOINTS
+// ============================================================================
+
+/**
+ * 1. GET /api/data-sources — List all registered municipal data sources with freshness
+ */
+app.get(['/api/data-sources', '/data-sources'], (_req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const sources = registry.getAllSources().map(s => ({
+      ...s,
+      freshness: registry.getSourceFreshness(s.source_id)
+    }));
+    res.json({
+      success: true,
+      count: sources.length,
+      sources
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'DATA_SOURCES_FETCH_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 2. GET /api/data-sources/status — Aggregated health and operational status
+ */
+app.get(['/api/data-sources/status', '/data-sources/status'], (_req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const sources = registry.getAllSources();
+    const statusCounts: Record<string, number> = {};
+    const freshnessCounts: Record<string, number> = {};
+    for (const s of sources) {
+      statusCounts[s.status] = (statusCounts[s.status] || 0) + 1;
+      const f = registry.getSourceFreshness(s.source_id);
+      freshnessCounts[f] = (freshnessCounts[f] || 0) + 1;
+    }
+    res.json({
+      success: true,
+      total_sources: sources.length,
+      by_status: statusCounts,
+      by_freshness: freshnessCounts,
+      ingestion_engine_ready: true,
+      network_validation_readiness: 'INSUFFICIENT_OBSERVATIONAL_DATA',
+      zero_synthetic_guarantee: true
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'DATA_SOURCES_STATUS_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 3. POST /api/data-sources/:sourceId/fetch — Fetch from external source with authentic credential gating
+ */
+app.post(['/api/data-sources/:sourceId/fetch', '/data-sources/:sourceId/fetch'], async (req: Request, res: Response): Promise<void> => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const sourceId = String(req.params.sourceId);
+    const fetchResult = await registry.fetchExternalSourceData(sourceId);
+    if (!fetchResult.success) {
+      res.status(fetchResult.status === 'SOURCE_NOT_FOUND' ? 404 : 403).json(fetchResult);
+      return;
+    }
+    res.json(fetchResult);
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'EXTERNAL_FETCH_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 4. POST /api/data-ingestion/validate — Pre-flight validate municipal records without committing
+ */
+app.post(['/api/data-ingestion/validate', '/data-ingestion/validate'], (req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const { source_id, records } = req.body || {};
+    if (!source_id || !Array.isArray(records)) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_REQUEST_BODY',
+        message: 'source_id and records array are required.'
+      });
+      return;
+    }
+    const result = registry.validateRawRecords(source_id, records);
+    res.json({
+      success: true,
+      result
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'INGESTION_VALIDATION_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 5. POST /api/data-ingestion/ingest — Ingest raw batch into two-layer registry
+ */
+app.post(['/api/data-ingestion/ingest', '/data-ingestion/ingest'], (req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const { source_id, records } = req.body || {};
+    if (!source_id || !Array.isArray(records)) {
+      res.status(400).json({
+        success: false,
+        error: 'INVALID_REQUEST_BODY',
+        message: 'source_id and records array are required.'
+      });
+      return;
+    }
+    const result = registry.ingestRawBatch(source_id, records);
+    res.json({
+      success: true,
+      result
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'INGESTION_EXECUTION_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 6. GET /api/evidence/coverage — Operational evidence coverage breakdown
+ */
+app.get(['/api/evidence/coverage', '/evidence/coverage'], (_req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const coverage = registry.getEvidenceCoverageBreakdown();
+    res.json({
+      success: true,
+      coverage
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'EVIDENCE_COVERAGE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 7. GET /api/evidence/source/:sourceId — Get evidence records and provenance for a source
+ */
+app.get(['/api/evidence/source/:sourceId', '/evidence/source/:sourceId'], (req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const sourceId = String(req.params.sourceId);
+    const source = registry.getSourceById(sourceId);
+    if (!source) {
+      res.status(404).json({
+        success: false,
+        error: 'SOURCE_NOT_FOUND',
+        message: `Source "${sourceId}" not registered.`
+      });
+      return;
+    }
+    const observations = registry.getObservationsBySource(sourceId);
+    const freshness = registry.getSourceFreshness(sourceId);
+    res.json({
+      success: true,
+      source,
+      freshness,
+      observations_count: observations.length,
+      observations
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'SOURCE_EVIDENCE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 8. GET /api/network-readiness — Network Validation Readiness evaluation
+ */
+app.get(['/api/network-readiness', '/network-readiness'], (_req: Request, res: Response): void => {
+  try {
+    const registry = MunicipalDataSourceRegistry.getInstance();
+    const readiness = registry.getNetworkValidationReadiness();
+    res.json({
+      success: true,
+      readiness
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'NETWORK_READINESS_ERROR',
       message: err.message
     });
   }
