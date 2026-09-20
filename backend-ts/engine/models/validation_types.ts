@@ -172,6 +172,7 @@ export interface ProbabilityCalibrationReport {
     positive_ratio: number;
     negative_ratio: number;
   };
+  metric_applicability_status?: 'FULLY_APPLICABLE' | 'SINGLE_CLASS_SUPPRESSED' | 'INSUFFICIENT_SAMPLE_SIZE';
 }
 
 /**
@@ -328,14 +329,28 @@ export interface EventForensicView {
   city_name: string;
   event_date: string;
   prediction_cutoff_timestamp: string;
+  prediction_cutoff?: string; // Stage R11.2 alias
   observation_timestamp: string;
   model_version: string;
   dataset_version: string;
   commit_hash: string;
   available_observations_count: number;
   quarantined_holdout_count: number;
+  evidence_count?: number; // Stage R11.2 total evidence
+  holdout_size?: number; // Stage R11.2 holdout count
+  temporal_isolation_status?: 'VERIFIED_ISOLATED' | 'LEAKAGE_DETECTED';
   evaluated_variables: string[];
+  available_variables?: string[]; // Stage R11.2 alias
   unsupported_variables: string[];
+  missing_variables?: string[]; // Stage R11.2 missing variables
+  validation_coverage?: Record<'flood' | 'road' | 'network' | 'cascade' | 'adaptation', EmpiricalValidationAvailability>;
+  applicable_model_stages?: string[];
+  source_list?: string[];
+  evidence_completeness?: {
+    score: number; // 0.0 to 1.0 descriptive coverage
+    label: string;
+    description: string;
+  };
   provenance_isolation_audit: {
     observed_metrics_count: number;
     model_predictions_count: number;
@@ -410,4 +425,166 @@ export interface BacktestExecutionResult {
     zero_synthetic_observations: boolean;
     deterministic_reproducibility: boolean;
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STAGE R11.2: CANONICAL EVIDENCE REGISTRY & PRODUCTION CERTIFICATION TYPES
+// ═══════════════════════════════════════════════════════════════════════════
+
+export type EvidencePartition = 'TRAINING_CALIBRATION' | 'VALIDATION' | 'REFERENCE_BENCHMARK';
+
+/**
+ * Standardized authentic evidence item for Canonical Evidence Registry.
+ */
+export interface ValidationEvidenceItem {
+  evidence_id: string;
+  event_id: string;
+  city: string;
+  date_time: string; // ISO-8601 UTC
+  variable: string;
+  value: number | string | boolean;
+  unit: string;
+  source: string;
+  source_type: string; // e.g. 'MUNICIPAL_TELEMETRY', 'NHAI_INSPECTION', 'POLICE_ADVISORY', 'REMOTE_SENSING'
+  provenance_tier: ProvenanceClassification; // Strictly OBSERVED | MODELLED | DERIVED | REFERENCE_BENCHMARK
+  observation_method: string;
+  spatial_resolution: string;
+  temporal_resolution: string;
+  quality_status: GroundTruthQuality;
+  license: string;
+  dataset_version: string;
+  partition: EvidencePartition;
+}
+
+/**
+ * Canonical evidence registry catalog.
+ */
+export interface ValidationEvidenceRegistry {
+  registry_version: string;
+  total_evidence_items: number;
+  items: ValidationEvidenceItem[];
+  items_by_class: Record<ProvenanceClassification, number>;
+  items_by_partition: Record<EvidencePartition, number>;
+  items_by_variable: Record<string, number>;
+  governance: {
+    zero_synthetic_observations: boolean;
+    disjoint_provenance_enforced: boolean;
+  };
+}
+
+/**
+ * Explicit Network Validation Gap Coverage report.
+ */
+export interface NetworkValidationCoverage {
+  status: 'INSUFFICIENT_OBSERVATIONAL_DATA';
+  available_network_observations_count: number; // Strictly 0
+  missing_network_variables: string[];
+  required_fields_for_future_validation: string[];
+  events_that_could_support_network_validation: string[];
+  why_current_events_are_insufficient: string;
+  data_limitations: string;
+  zero_fabrication_confirmed: boolean;
+}
+
+/**
+ * Validation coverage scorecard row per event.
+ */
+export interface ValidationCoverageScorecardRow {
+  event_id: string;
+  event_name: string;
+  city_name: string;
+  flood: EmpiricalValidationAvailability;
+  road: EmpiricalValidationAvailability;
+  network: EmpiricalValidationAvailability;
+  cascade: EmpiricalValidationAvailability;
+  adaptation: EmpiricalValidationAvailability;
+  evidence_completeness_ratio: number; // 0.0 to 1.0 descriptive coverage
+  evidence_completeness_label: string; // e.g. "3/4 domains verified (75%)"
+}
+
+/**
+ * Overall Validation Coverage Scorecard matrix.
+ */
+export interface ValidationCoverageScorecard {
+  matrix: ValidationCoverageScorecardRow[];
+  total_events: number;
+  summary_counts: {
+    available: number;
+    partial: number;
+    insufficient: number;
+    not_implemented: number;
+  };
+  governance_notice: string;
+}
+
+/**
+ * Validation Run Reproducibility Metadata.
+ */
+export interface ValidationRunMetadata {
+  validation_run_id: string;
+  model_version: string;
+  dataset_version: string;
+  source_registry_version: string;
+  git_commit: string;
+  event_ids: string[];
+  parameter_version: string;
+  timestamp: string; // ISO-8601 UTC
+  prediction_cutoff_timestamp?: string | undefined;
+  results_summary?: {
+    flood_hit_rate?: number | undefined;
+    road_concordance_rate?: number | undefined;
+    brier_score?: number | undefined;
+    ece?: number | undefined;
+    cascade_order_concordance?: number | undefined;
+  } | undefined;
+}
+
+/**
+ * Validation Run History.
+ */
+export interface ValidationRunHistory {
+  runs: ValidationRunMetadata[];
+  active_run_id: string;
+  total_recorded_runs: number;
+}
+
+/**
+ * Metric comparison row between two runs.
+ */
+export interface MetricComparisonItem {
+  metric_name: string;
+  value_a: number | string | null;
+  value_b: number | string | null;
+  absolute_change: number | null;
+  applicability: 'APPLICABLE' | 'SINGLE_CLASS_SUPPRESSED' | 'INSUFFICIENT_DATA';
+}
+
+/**
+ * Model Version Comparison Result.
+ */
+export interface ValidationRunComparison {
+  run_a_id: string;
+  run_b_id: string;
+  model_version_a: string;
+  model_version_b: string;
+  comparability_status: 'COMPARABLE' | 'INCOMPATIBLE_EVENT_MISMATCH' | 'INCOMPATIBLE_OBSERVATION_MISMATCH' | 'INCOMPATIBLE_CUTOFF_MISMATCH';
+  is_comparable: boolean;
+  event_id: string;
+  metrics: MetricComparisonItem[];
+  diagnostic_message: string;
+}
+
+/**
+ * Partition Holdout Integrity Audit Result.
+ */
+export interface PartitionIntegrityAudit {
+  is_valid: boolean;
+  partition_leakage_detected: boolean;
+  future_observation_detected: boolean;
+  future_parameter_detected: boolean;
+  dataset_mismatch_detected: boolean;
+  model_mismatch_detected: boolean;
+  errors: string[];
+  total_observations_audited: number;
+  audit_timestamp: string;
 }

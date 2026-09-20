@@ -6160,6 +6160,131 @@ app.get(['/api/validation/events/:eventId/forensics', '/validation/events/:event
   }
 });
 
+/**
+ * 8. GET /api/validation/registry — Canonical Validation Evidence Registry
+ */
+app.get(['/api/validation/registry', '/validation/registry'], (_req: Request, res: Response): void => {
+  try {
+    const registry = ModelValidationEngine.getCanonicalEvidenceRegistry();
+    res.json({
+      success: true,
+      registry
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'EVIDENCE_REGISTRY_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 9. GET /api/validation/network-coverage — Explicit Network Validation Gap Coverage
+ */
+app.get(['/api/validation/network-coverage', '/validation/network-coverage'], (_req: Request, res: Response): void => {
+  try {
+    const networkCoverage = ModelValidationEngine.getNetworkValidationCoverage();
+    res.json({
+      success: true,
+      network_coverage: networkCoverage
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'NETWORK_COVERAGE_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 10. GET /api/validation/scorecard — Empirical Validation Coverage Scorecard Matrix
+ */
+app.get(['/api/validation/scorecard', '/validation/scorecard'], (_req: Request, res: Response): void => {
+  try {
+    const scorecard = ModelValidationEngine.getValidationCoverageScorecard();
+    res.json({
+      success: true,
+      scorecard
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'VALIDATION_SCORECARD_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 11. POST /api/validation/compare — Compare Two Validation Runs
+ */
+app.post(['/api/validation/compare', '/validation/compare'], (req: Request, res: Response): void => {
+  try {
+    const { run_a, run_b } = req.body || {};
+    if (!run_a || !run_b) {
+      res.status(400).json({
+        success: false,
+        error: 'MISSING_RUN_PAYLOAD',
+        message: 'run_a and run_b metadata objects are required for comparison.'
+      });
+      return;
+    }
+
+    const comparison = ModelValidationEngine.compareValidationRuns(run_a, run_b);
+    res.json({
+      success: true,
+      comparison
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'RUN_COMPARISON_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 12. GET /api/validation/history — Reproducible Validation Run History
+ */
+app.get(['/api/validation/history', '/validation/history'], (_req: Request, res: Response): void => {
+  try {
+    const history = ModelValidationEngine.getValidationRunHistory();
+    res.json({
+      success: true,
+      history
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'RUN_HISTORY_ERROR',
+      message: err.message
+    });
+  }
+});
+
+/**
+ * 13. POST /api/validation/partition-audit — Holdout Partition Integrity Audit
+ */
+app.post(['/api/validation/partition-audit', '/validation/partition-audit'], (req: Request, res: Response): void => {
+  try {
+    const options = req.body || {};
+    const audit = ModelValidationEngine.auditHoldoutPartitionIntegrity(options);
+    res.json({
+      success: true,
+      audit
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      error: 'PARTITION_AUDIT_ERROR',
+      message: err.message
+    });
+  }
+});
+
 const PORT = process.env.PORT || 3000;
 app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`🚀 Resilio City API v4 (National Digital Twin) running on http://0.0.0.0:${PORT}`);
