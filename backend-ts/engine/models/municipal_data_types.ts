@@ -113,6 +113,8 @@ export interface RawMunicipalRecord {
 
 export interface SpatialMappingDetails {
   mapping_status: SpatialMappingStatus;
+  spatial_tier?: 'METROPOLITAN_CANONICAL' | 'OFF_GRID' | 'UNMAPPED';
+  mrf_grid_cell?: { grid_i: number; grid_j: number };
   mapped_road_id?: string;
   mapped_cell_id?: string;
   mapped_asset_id?: string;

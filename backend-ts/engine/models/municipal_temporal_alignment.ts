@@ -15,6 +15,7 @@ export interface TemporalAlignmentResult {
   timezone: string;
   temporal_resolution: string;
   epoch_ms: number;
+  temporal_validity: 'TEMPORALLY_VALID' | 'TEMPORAL_OUT_OF_BOUNDS_FUTURE' | 'INVALID_FORMAT' | 'HISTORICAL_UNDERFLOW';
   error?: string;
 }
 
@@ -39,6 +40,7 @@ export class MunicipalTemporalAlignment {
         timezone: 'UNKNOWN',
         temporal_resolution: 'UNKNOWN',
         epoch_ms: 0,
+        temporal_validity: 'INVALID_FORMAT',
         error: 'TIMESTAMP_IS_EMPTY'
       };
     }
@@ -79,6 +81,7 @@ export class MunicipalTemporalAlignment {
         timezone: detectedTimezone,
         temporal_resolution: options.default_resolution || 'UNKNOWN',
         epoch_ms: 0,
+        temporal_validity: 'INVALID_FORMAT',
         error: `INVALID_TIMESTAMP_FORMAT: Unable to parse "${rawStr}" as valid date.`
       };
     }
@@ -94,6 +97,7 @@ export class MunicipalTemporalAlignment {
         timezone: detectedTimezone,
         temporal_resolution: options.default_resolution || 'UNKNOWN',
         epoch_ms: epochMs,
+        temporal_validity: 'HISTORICAL_UNDERFLOW',
         error: `HISTORICAL_UNDERFLOW: Timestamp "${rawStr}" precedes Unix epoch (1970).`
       };
     }
@@ -110,6 +114,7 @@ export class MunicipalTemporalAlignment {
         timezone: detectedTimezone,
         temporal_resolution: options.default_resolution || 'INSTANTANEOUS',
         epoch_ms: epochMs,
+        temporal_validity: 'TEMPORAL_OUT_OF_BOUNDS_FUTURE',
         error: `TEMPORAL_OUT_OF_BOUNDS_FUTURE: Observation timestamp ${parsedDate.toISOString()} is in the future relative to system clock.`
       };
     }
@@ -132,7 +137,8 @@ export class MunicipalTemporalAlignment {
       original_timestamp: rawStr,
       timezone: detectedTimezone,
       temporal_resolution: resolution,
-      epoch_ms: epochMs
+      epoch_ms: epochMs,
+      temporal_validity: 'TEMPORALLY_VALID'
     };
   }
 }

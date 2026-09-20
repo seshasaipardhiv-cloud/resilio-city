@@ -246,7 +246,7 @@ async function runStageR12Tests() {
     // Out-of-bounds coordinate (Equator / Null Island)
     const outAlign = MunicipalSpatialAlignment.align(0.0, 0.0);
     assert.strictEqual(outAlign.success, false);
-    assert.strictEqual(outAlign.city_id, 'UNKNOWN_MUNICIPALITY');
+    assert.strictEqual(outAlign.city_id, 'OUTSIDE_MUNICIPAL_JURISDICTION');
     assert.strictEqual(outAlign.mapping.mapping_status, 'UNMAPPED_OBSERVATION');
 
     pass('06', 'Spatial Alignment, Metropolitan Bounds & 5x5 Lattice Mapping', 'Lattice coordinates & bounded alignment verified');
@@ -279,8 +279,8 @@ async function runStageR12Tests() {
       'CORRIDOR_MATCHED'
     );
     assert.strictEqual(outOfRangeObs.status, 'OUT_OF_RANGE');
-    assert.strictEqual(outOfRangeObs.model_eligibility, 'NOT_ELIGIBLE');
-    assert(outOfRangeObs.summary.range_check.passed === false);
+    assert.strictEqual(outOfRangeObs.model_eligibility, 'MODEL_INELIGIBLE');
+    assert.strictEqual(outOfRangeObs.summary.range_valid, false);
 
     // Unmapped observation
     const unmappedObs = MunicipalQualityControl.evaluate(
@@ -293,7 +293,7 @@ async function runStageR12Tests() {
       'UNMAPPED_OBSERVATION'
     );
     assert.strictEqual(unmappedObs.status, 'UNMAPPED');
-    assert.strictEqual(unmappedObs.model_eligibility, 'NOT_ELIGIBLE');
+    assert.strictEqual(unmappedObs.model_eligibility, 'MODEL_INELIGIBLE');
 
     // Duplicate detection
     const existingContext = [{
@@ -315,8 +315,8 @@ async function runStageR12Tests() {
       existingContext
     );
     assert.strictEqual(duplicateObs.status, 'DUPLICATE');
-    assert.strictEqual(duplicateObs.model_eligibility, 'NOT_ELIGIBLE');
-    assert(duplicateObs.summary.duplicate_check.passed === false);
+    assert.strictEqual(duplicateObs.model_eligibility, 'MODEL_INELIGIBLE');
+    assert.strictEqual(duplicateObs.summary.is_duplicate, true);
 
     pass('07', 'Multi-Gate Quality Control Execution', 'Schema, Range, Temporal, Spatial, Duplicate & Outlier gates enforced');
   } catch (err: any) {
@@ -519,10 +519,11 @@ async function runStageR12Tests() {
   try {
     // R8.5 MRF Grid
     const mrfGrid = new FloodMRFGrid({
-      grid_dim: 5,
-      center_lat: 17.4399,
-      center_lon: 78.3822,
-      cell_size_deg: 0.01
+      rows: 5,
+      columns: 5,
+      cellSizeMeters: 500,
+      originLat: 17.4399,
+      originLon: 78.3822
     });
     assert.strictEqual(mrfGrid.getAllCells().length, 25, 'R8.5: 5x5 MRF grid cells intact');
 
@@ -552,8 +553,8 @@ async function runStageR12Tests() {
 
     // R11 & R11.2 Model Validation
     const validationScorecard = ModelValidationEngine.getValidationCoverageScorecard();
-    assert(validationScorecard.models_evaluated >= 7, 'R11.2: Validation scorecard models evaluated');
-    assert.strictEqual(validationScorecard.network_observational_data_status, 'INSUFFICIENT', 'R11.2: Network status invariant');
+    assert.strictEqual(validationScorecard.total_events, 6, 'R11.2: Validation scorecard evaluates 6 events');
+    assert(validationScorecard.matrix.every(r => r.network === 'INSUFFICIENT_OBSERVATIONAL_DATA'), 'R11.2: Network status invariant');
 
     pass('15', 'Cross-Stage Regressions (R8.5 - R11.2 Baselines)', 'All prior scientific modules functioning without regression');
   } catch (err: any) {

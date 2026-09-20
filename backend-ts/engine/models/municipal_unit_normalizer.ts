@@ -38,8 +38,8 @@ export class MunicipalUnitNormalizer {
     const cleanUnit = (rawUnit || '').trim().toLowerCase();
     const cleanVar = (variable || '').trim().toUpperCase();
 
-    // 1. Categorical / Boolean variables
-    if (typeof rawValue === 'boolean' || cleanVar.includes('PASSABILITY') || cleanVar.includes('CLOSURE_STATE') || cleanVar.includes('STATUS')) {
+    // 1. Categorical / Boolean / State variables
+    if (typeof rawValue === 'boolean' || cleanVar.includes('PASSABILITY') || cleanVar.includes('CLOSURE_STATE') || cleanVar.includes('STATUS') || cleanVar.includes('STATE') || cleanVar.includes('WATERLOGGING') || cleanVar.includes('CITIZEN')) {
       return this.normalizeCategorical(rawValue, rawUnit);
     }
 
@@ -124,6 +124,18 @@ export class MunicipalUnitNormalizer {
         normalized_unit: 'boolean',
         original_value: rawValue,
         original_unit: rawUnit || 'boolean',
+        conversion_factor: 1.0,
+        conversion_formula: 'identity'
+      };
+    }
+
+    if (typeof rawValue === 'number') {
+      return {
+        success: true,
+        normalized_value: rawValue,
+        normalized_unit: rawUnit || 'LEVEL',
+        original_value: rawValue,
+        original_unit: rawUnit || 'LEVEL',
         conversion_factor: 1.0,
         conversion_formula: 'identity'
       };

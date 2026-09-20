@@ -119,7 +119,7 @@ export class MunicipalSpatialAlignment {
         city_name: 'Unknown',
         latitude: lat,
         longitude: lon,
-        mapping: { mapping_status: 'UNMAPPED_OBSERVATION' },
+        mapping: { mapping_status: 'UNMAPPED_OBSERVATION', spatial_tier: 'UNMAPPED' },
         error: `COORDINATE_OUT_OF_GLOBAL_BOUNDS: (${lat}, ${lon}) exceeds valid WGS84 range.`
       };
     }
@@ -152,7 +152,7 @@ export class MunicipalSpatialAlignment {
         city_name: 'Outside Monitored Municipalities',
         latitude: lat,
         longitude: lon,
-        mapping: { mapping_status: 'UNMAPPED_OBSERVATION' },
+        mapping: { mapping_status: 'UNMAPPED_OBSERVATION', spatial_tier: 'UNMAPPED' },
         error: `SPATIAL_CONTAINMENT_FAILED: Point (${lat}, ${lon}) does not fall inside any monitored municipal boundary.`
       };
     }
@@ -172,16 +172,14 @@ export class MunicipalSpatialAlignment {
     }
 
     const mapping: SpatialMappingDetails = {
-      mapping_status: 'MAPPED'
+      mapping_status: 'MAPPED',
+      spatial_tier: 'METROPOLITAN_CANONICAL'
     };
 
     if (closestRoad && minRoadDist <= 100) {
       mapping.mapped_road_id = closestRoad.road_id;
       mapping.mapped_asset_id = closestRoad.road_name;
       mapping.distance_to_asset_m = Math.round(minRoadDist * 10) / 10;
-    } else {
-      // Unmapped road asset — preserve original coordinates without arbitrary snapping
-      mapping.mapping_status = 'UNMAPPED_OBSERVATION';
     }
 
     // 4. Calculate Flood MRF lattice cell index (5x5 grid across bounding box)
@@ -189,6 +187,7 @@ export class MunicipalSpatialAlignment {
     const r = Math.min(4, Math.max(0, Math.floor(((maxLat - lat) / (maxLat - minLat)) * 5)));
     const c = Math.min(4, Math.max(0, Math.floor(((lon - minLon) / (maxLon - minLon)) * 5)));
     mapping.mapped_cell_id = `CELL_${matchedCity.city_id}_R${r}_C${c}`;
+    mapping.mrf_grid_cell = { grid_i: r, grid_j: c };
 
     return {
       success: true,

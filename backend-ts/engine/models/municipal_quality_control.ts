@@ -60,7 +60,11 @@ export class MunicipalQualityControl {
     PUMP_DISCHARGE: { min: 0, max: 200.0, unit: 'm3/s' },
 
     // Temperature in °C
-    TEMPERATURE: { min: -20.0, max: 65.0, unit: 'C' }
+    TEMPERATURE: { min: -20.0, max: 65.0, unit: 'C' },
+
+    // Citizen waterlogging states (0-5)
+    WATERLOGGING: { min: 0, max: 5, unit: 'LEVEL' },
+    CITIZEN: { min: 0, max: 5, unit: 'LEVEL' }
   };
 
   /**

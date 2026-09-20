@@ -20,6 +20,7 @@ import { CompoundCascadeForensicPanel } from '../components/CompoundCascadeForen
 import { AdaptationInterventionPanel } from '../components/AdaptationInterventionPanel';
 import { AdaptationScenarioForensicPanel } from '../components/AdaptationScenarioForensicPanel';
 import { ValidationDashboard } from '../components/ValidationDashboard';
+import { MunicipalDataSourcesPanel } from '../components/MunicipalDataSourcesPanel';
 import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
@@ -272,6 +273,31 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [adaptationScenarioYear, setAdaptationScenarioYear] = useState<number>(5);
   const [showValidationDashboard, setShowValidationDashboard] = useState<boolean>(false);
 
+  // Stage R12: Municipal Data Sources & Ingestion State + Refactored Reports Menu
+  const [showReportsMenu, setShowReportsMenu] = useState<boolean>(false);
+  const reportsMenuRef = useRef<HTMLDivElement>(null);
+  const [showMunicipalDataPanel, setShowMunicipalDataPanel] = useState<boolean>(false);
+
+  // Keyboard (Escape) & Click-Outside Handler for Reports Menu
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && showReportsMenu) {
+        setShowReportsMenu(false);
+      }
+    };
+    const handleClickOutside = (e: MouseEvent) => {
+      if (reportsMenuRef.current && !reportsMenuRef.current.contains(e.target as Node)) {
+        setShowReportsMenu(false);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [showReportsMenu]);
+
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
     (window as any).__resilioSetSelectedRoad = setSelectedRoad;
@@ -299,7 +325,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetAdaptationScenarioYear = setAdaptationScenarioYear;
     // Stage R11: Model Validation Dashboard test hook
     (window as any).__resilioSetShowValidationDashboard = setShowValidationDashboard;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear, setShowValidationDashboard]);
+    // Stage R12: Municipal Data Integration & Reports Menu test hooks
+    (window as any).__resilioSetShowReportsMenu = setShowReportsMenu;
+    (window as any).__resilioSetShowMunicipalDataPanel = setShowMunicipalDataPanel;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear, setShowValidationDashboard, setShowReportsMenu, setShowMunicipalDataPanel]);
 
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
@@ -3453,50 +3482,115 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Budget Optimizer
         </button>
 
-        {/* ── STAGE R8.9: CITIZEN INUNDATION TELEMETRY BUTTONS ── */}
-        <button
-          id="btn-citizen-inundation-form"
-          data-testid="btn-citizen-inundation-form"
-          onClick={() => setShowCitizenInundationForm(s => !s)}
-          style={{
-            background: showCitizenInundationForm
-              ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(0,80,200,0.2) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showCitizenInundationForm
-              ? '1px solid rgba(0,212,255,0.7)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showCitizenInundationForm ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showCitizenInundationForm ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span> Report Flood
-        </button>
+        {/* ── STAGE R12: REFACTORED REPORTS POPOVER MENU (SECTION 23) ── */}
+        <div ref={reportsMenuRef} style={{ position: 'relative', display: 'inline-block', flexShrink: 0 }}>
+          <button
+            id="btn-reports-menu-toggle"
+            data-testid="btn-reports-menu-toggle"
+            onClick={() => setShowReportsMenu(s => !s)}
+            aria-haspopup="true"
+            aria-expanded={showReportsMenu}
+            style={{
+              background: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
+                ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(124,58,237,0.25) 100%)'
+                : 'rgba(255,255,255,0.07)',
+              border: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
+                ? '1px solid rgba(0,212,255,0.7)'
+                : '1px solid rgba(255,255,255,0.14)',
+              color: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '#00d4ff' : 'rgba(220,235,250,0.85)',
+              padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+              fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+              display: 'flex', alignItems: 'center', gap: 7,
+              boxShadow: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
+              whiteSpace: 'nowrap', flexShrink: 0
+            }}
+          >
+            <span style={{ filter: (showCitizenInundationForm || showCitizenObsHistory) ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span>
+            Reports
+            <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▼</span>
+          </button>
 
-        <button
-          id="btn-citizen-obs-history"
-          data-testid="btn-citizen-obs-history"
-          onClick={() => setShowCitizenObsHistory(s => !s)}
-          style={{
-            background: showCitizenObsHistory
-              ? 'linear-gradient(135deg, rgba(167,139,250,0.3) 0%, rgba(124,58,237,0.2) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showCitizenObsHistory
-              ? '1px solid rgba(167,139,250,0.7)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showCitizenObsHistory ? '0 0 18px rgba(167,139,250,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showCitizenObsHistory ? 'drop-shadow(0 0 6px rgba(167,139,250,0.8))' : 'none' }}>📋</span> Obs. History
-        </button>
+          {showReportsMenu && (
+            <div
+              id="reports-popover-menu"
+              data-testid="reports-popover-menu"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 8px)',
+                left: 0,
+                minWidth: 220,
+                background: 'rgba(10, 20, 35, 0.95)',
+                backdropFilter: 'blur(16px)',
+                border: '1px solid rgba(0, 212, 255, 0.3)',
+                borderRadius: 14,
+                padding: '8px',
+                boxShadow: '0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 212, 255, 0.15)',
+                zIndex: 2000,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6
+              }}
+            >
+              <button
+                id="btn-citizen-inundation-form"
+                data-testid="btn-citizen-inundation-form"
+                onClick={() => {
+                  setShowCitizenInundationForm(s => !s);
+                  setShowReportsMenu(false);
+                }}
+                style={{
+                  background: showCitizenInundationForm
+                    ? 'linear-gradient(135deg, rgba(0,212,255,0.35) 0%, rgba(0,80,200,0.25) 100%)'
+                    : 'rgba(255,255,255,0.06)',
+                  border: showCitizenInundationForm
+                    ? '1px solid rgba(0,212,255,0.7)'
+                    : '1px solid rgba(255,255,255,0.1)',
+                  color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.9)',
+                  padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
+                  fontSize: 12, fontWeight: 700,
+                  display: 'flex', alignItems: 'center', gap: 9,
+                  textAlign: 'left', width: '100%',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span style={{ fontSize: 14 }}>🌊</span>
+                <div>
+                  <div style={{ fontWeight: 800 }}>Report Flood</div>
+                  <div style={{ fontSize: 10, opacity: 0.65 }}>Submit citizen depth observation</div>
+                </div>
+              </button>
+
+              <button
+                id="btn-citizen-obs-history"
+                data-testid="btn-citizen-obs-history"
+                onClick={() => {
+                  setShowCitizenObsHistory(s => !s);
+                  setShowReportsMenu(false);
+                }}
+                style={{
+                  background: showCitizenObsHistory
+                    ? 'linear-gradient(135deg, rgba(167,139,250,0.35) 0%, rgba(124,58,237,0.25) 100%)'
+                    : 'rgba(255,255,255,0.06)',
+                  border: showCitizenObsHistory
+                    ? '1px solid rgba(167,139,250,0.7)'
+                    : '1px solid rgba(255,255,255,0.1)',
+                  color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.9)',
+                  padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
+                  fontSize: 12, fontWeight: 700,
+                  display: 'flex', alignItems: 'center', gap: 9,
+                  textAlign: 'left', width: '100%',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span style={{ fontSize: 14 }}>📋</span>
+                <div>
+                  <div style={{ fontWeight: 800 }}>Obs. History</div>
+                  <div style={{ fontSize: 10, opacity: 0.65 }}>View verified community reports</div>
+                </div>
+              </button>
+            </div>
+          )}
+        </div>
 
         {/* ── STAGE R9.1: COMPOUND & CASCADING DISASTER FORENSICS BUTTON ── */}
         <button
@@ -3588,6 +3682,29 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showValidationDashboard ? 'drop-shadow(0 0 6px rgba(139,92,246,0.8))' : 'none' }}>📊</span> Model Validation (R11)
+        </button>
+
+        {/* ── STAGE R12: MUNICIPAL DATA INTEGRATION & LIVE EVIDENCE INGESTION BUTTON ── */}
+        <button
+          id="btn-municipal-data-sources-toggle"
+          data-testid="btn-municipal-data-sources-toggle"
+          onClick={() => setShowMunicipalDataPanel(s => !s)}
+          style={{
+            background: showMunicipalDataPanel
+              ? 'linear-gradient(135deg, rgba(56,189,248,0.35) 0%, rgba(59,130,246,0.25) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showMunicipalDataPanel
+              ? '1px solid rgba(56,189,248,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showMunicipalDataPanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showMunicipalDataPanel ? '0 0 18px rgba(56,189,248,0.35)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showMunicipalDataPanel ? 'drop-shadow(0 0 6px rgba(56,189,248,0.9))' : 'none' }}>📡</span> Municipal Data (R12)
         </button>
 
         <button
@@ -7039,6 +7156,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           isOpen={showValidationDashboard}
           onClose={() => setShowValidationDashboard(false)}
           activeCityId={cityId}
+        />
+      )}
+
+      {/* ── STAGE R12: MUNICIPAL DATA INTEGRATION & LIVE EVIDENCE INGESTION DRAWER ── */}
+      {showMunicipalDataPanel && (
+        <MunicipalDataSourcesPanel
+          onClose={() => setShowMunicipalDataPanel(false)}
+          apiBaseUrl={API}
         />
       )}
 
