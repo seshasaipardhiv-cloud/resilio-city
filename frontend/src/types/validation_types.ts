@@ -458,6 +458,9 @@ export interface ValidationRunMetadata {
   git_commit: string;
   event_ids: string[];
   parameter_version: string;
+  flood_engine_version?: string | undefined;
+  flood_parameter_version?: string | undefined;
+  flood_literature_registry_version?: string | undefined;
   timestamp: string;
   prediction_cutoff_timestamp?: string | undefined;
   results_summary?: {

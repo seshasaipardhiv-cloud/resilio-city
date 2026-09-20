@@ -57,6 +57,11 @@ import {
   PartitionIntegrityAudit,
   EvidencePartition
 } from './validation_types.js';
+import {
+  FLOOD_ENGINE_VERSION,
+  FLOOD_PARAMETER_VERSION,
+  FLOOD_LITERATURE_REGISTRY_VERSION
+} from './flood_version_registry.js';
 
 export class ModelValidationEngine {
   public static readonly MODEL_VERSION = '4.2.0-R11';
@@ -2256,6 +2261,9 @@ export class ModelValidationEngine {
         model_version: '4.2.0-R11',
         dataset_version: 'IND-DISASTER-EVIDENCE-v1.4',
         source_registry_version: 'IND-DISASTER-EVIDENCE-REGISTRY-v1.0',
+        flood_engine_version: FLOOD_ENGINE_VERSION,
+        flood_parameter_version: FLOOD_PARAMETER_VERSION,
+        flood_literature_registry_version: FLOOD_LITERATURE_REGISTRY_VERSION,
         git_commit: '42226b9',
         event_ids: [
           'EV_IND_FLOOD_2020_HYDERABAD',
@@ -2281,6 +2289,9 @@ export class ModelValidationEngine {
         model_version: '4.2.0-R11',
         dataset_version: 'IND-DISASTER-EVIDENCE-v1.4',
         source_registry_version: 'IND-DISASTER-EVIDENCE-REGISTRY-v1.4',
+        flood_engine_version: FLOOD_ENGINE_VERSION,
+        flood_parameter_version: FLOOD_PARAMETER_VERSION,
+        flood_literature_registry_version: FLOOD_LITERATURE_REGISTRY_VERSION,
         git_commit: '42226b9',
         event_ids: [
           'EV_IND_FLOOD_2020_HYDERABAD',
@@ -2306,6 +2317,9 @@ export class ModelValidationEngine {
         model_version: '4.2.0-R11',
         dataset_version: 'IND-DISASTER-EVIDENCE-v1.4',
         source_registry_version: 'IND-DISASTER-EVIDENCE-REGISTRY-v2.0',
+        flood_engine_version: FLOOD_ENGINE_VERSION,
+        flood_parameter_version: FLOOD_PARAMETER_VERSION,
+        flood_literature_registry_version: FLOOD_LITERATURE_REGISTRY_VERSION,
         git_commit: '42226b9',
         event_ids: [
           'EV_IND_FLOOD_2020_HYDERABAD',

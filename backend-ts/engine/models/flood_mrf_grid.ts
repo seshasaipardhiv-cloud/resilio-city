@@ -33,6 +33,7 @@ export interface FloodGridCell {
   slope: number;                     // Surface slope gradient in degrees
   flow_direction: number;            // D8 flow direction (0=sink/flat, 1=E, 2=NE, 3=N, 4=NW, 5=W, 6=SW, 7=S, 8=SE)
   flow_accumulation_proxy: number;   // Upstream contributing cell count (>= 1.0)
+  d8_flow_accumulation?: number | undefined; // Alias for D8 upstream contributing cell count
   intersection_indicator: 0 | 1;     // 1 if genuine road network intersection exists in cell, 0 otherwise
   observation_status: GridObservationStatus;
   observed_flood_state: 0 | 1 | null; // 1=flooded, 0=not flooded, null=unobserved
@@ -186,6 +187,31 @@ export class FloodMRFGrid {
   }
 
   /**
+   * Finds the spatially closest cell in the grid for given geographic coordinates.
+   * Also ensures d8_flow_accumulation property mirrors flow_accumulation_proxy.
+   */
+  public findClosestCell(lat: number, lon: number): FloodGridCell | null {
+    let closest: FloodGridCell | null = null;
+    let minDistSq = Infinity;
+
+    for (const cell of this.cells.values()) {
+      const dLat = cell.lat - lat;
+      const dLon = cell.lon - lon;
+      const distSq = dLat * dLat + dLon * dLon;
+      if (distSq < minDistSq) {
+        minDistSq = distSq;
+        closest = cell;
+      }
+    }
+
+    if (closest && closest.d8_flow_accumulation === undefined) {
+      closest.d8_flow_accumulation = closest.flow_accumulation_proxy;
+    }
+
+    return closest;
+  }
+
+  /**
    * Assigns elevation profile across grid cells and recomputes slopes & flow routing.
    */
   public setElevationProfile(elevations: number[][]): void {
@@ -322,6 +348,27 @@ export class FloodMRFGrid {
   }
 
   /**
+   * Finds the spatially closest cell to a given coordinate.
+   */
+  public findClosestCell(lat: number, lon: number): FloodGridCell | null {
+    let closestCell: FloodGridCell | null = null;
+    let minDistanceM = Infinity;
+
+    for (const cell of this.cells.values()) {
+      const dLat = (lat - cell.lat) * 111320.0;
+      const dLon = (lon - cell.lon) * 111320.0 * Math.cos((cell.lat * Math.PI) / 180.0);
+      const dist = Math.sqrt(dLat * dLat + dLon * dLon);
+
+      if (dist < minDistanceM) {
+        minDistanceM = dist;
+        closestCell = cell;
+      }
+    }
+
+    return closestCell;
+  }
+
+  /**
    * Factory: Generates a realistic real-city grid for one of the 5 Indian cities.
    * Incorporates authentic datum elevations, genuine river/depression corridors,
    * and realistic road intersections.
@@ -420,5 +467,12 @@ export class FloodMRFGrid {
     grid.mapRoadIntersections(mockNodes);
 
     return grid;
+  }
+
+  /**
+   * Convenience factory: creates Hyderabad lattice grid.
+   */
+  public static createHyderabadLattice(rows: number = 8, cols: number = 8, cellSizeM: number = 100): FloodMRFGrid {
+    return FloodMRFGrid.createRealCityGrid('hyderabad', rows, cols, cellSizeM);
   }
 }

@@ -76,6 +76,19 @@ import {
   ProbabilisticFloodRoadResult,
   ProbabilisticConnectivityResult
 } from './probabilistic_flood_impact_engine.js';
+import {
+  FLOOD_ENGINE_VERSION,
+  FLOOD_PARAMETER_VERSION,
+  FLOOD_LITERATURE_REGISTRY_VERSION,
+  getFloodVersionMetadata,
+  FloodVersionMetadata
+} from './flood_version_registry.js';
+import {
+  RainfallFrequencyProvider,
+  RainfallFrequencyRequest,
+  RainfallFrequencyResult
+} from './rainfall_frequency_provider.js';
+import { FloodMRFGrid } from './flood_mrf_grid.js';
 
 export {
   FloodDepthProvider,
@@ -83,7 +96,12 @@ export {
   TrafficDemandProvider,
   Liu2026FloodTransportEngine,
   Wu2026ConnectivityEngine,
-  ProbabilisticFloodImpactEngine
+  ProbabilisticFloodImpactEngine,
+  RainfallFrequencyProvider,
+  FLOOD_ENGINE_VERSION,
+  FLOOD_PARAMETER_VERSION,
+  FLOOD_LITERATURE_REGISTRY_VERSION,
+  getFloodVersionMetadata
 };
 
 export type {
@@ -96,7 +114,10 @@ export type {
   LiuLinkDynamicState,
   LiuNetworkResilienceResult,
   WuConnectivityAssessmentResult,
-  RestorationCandidateRanking
+  RestorationCandidateRanking,
+  FloodVersionMetadata,
+  RainfallFrequencyRequest,
+  RainfallFrequencyResult
 };
 
 export type FloodSimulationModeType = 'hazard_field' | 'hydrodynamic' | 'scenario';
@@ -119,6 +140,7 @@ export interface FloodScenario {
   river_discharge_proxy?: number | undefined;   // 0.0 to 1.0 relative channel fullness
   coastal_level_m?: number | undefined;         // Tide/surge baseline in meters
   storm_surge_m?: number | undefined;           // Cyclone/wind driven surge height
+  city_id?: string | undefined;
   
   // Physical Simulation Control
   simulation_duration_hrs?: number | undefined; // Time window for temporal recession analysis
@@ -134,8 +156,10 @@ export interface FloodScenario {
   // Scientific Calibration Parameters
   calibration?: {
     manningRoughness?: number | undefined;       // n: surface roughness (default: 0.020 for smooth urban asphalt)
-    depressionStorageMm?: number | undefined;    // Initial abstraction / depression loss (default: 5.0 mm)
+    depressionStorageMm?: number | undefined;    // Initial abstraction / depression loss (default: 2.0 mm for asphalt)
+    imperviousFraction?: number | undefined;     // Road corridor default impervious fraction (default: 0.90)
     infiltrationRateMmHr?: number | undefined;   // Effective urban infiltration/drainage rate (default: 15.0 mm/hr)
+    drainageCapacityMmHr?: number | undefined;   // Municipal curb inlet intake capacity (default: 15.0 mm/hr)
     criticalDepthPassengerM?: number | undefined;// Water depth causing passenger car impassability (default: 0.30 m)
     criticalDepthHeavyM?: number | undefined;    // Water depth causing heavy/emergency vehicle impassability (default: 0.50 m)
     criticalDvLimit?: number | undefined;        // Hydrodynamic stability limit d * v (default: 0.45 m^2/s)
@@ -158,6 +182,19 @@ export interface FloodHazardIntensity extends PhysicalHazardIntensity {
   effective_rainfall_mm: number;
   return_period_years?: number | undefined;
   mode: FloodSimulationModeType;
+
+  // Stage R12.2 Physics Modernization Fields
+  pluvial_net_runoff_mm?: number | undefined;
+  pluvial_model_type?: 'ADAPTED' | 'DIRECT' | 'PROXY' | undefined;
+  unrepresented_mechanisms?: string[] | undefined;
+  accumulation_source?: 'TOPOGRAPHIC_PRIOR_ACCUMULATION' | 'REGIONAL_PROXY_FALLBACK' | undefined;
+  is_observed_discharge?: boolean | undefined;
+  upslope_catchment_m2?: number | undefined;
+  rainfall_provenance_classification?: string | undefined;
+  rainfall_authority?: string | undefined;
+  engine_version?: string | undefined;
+  parameter_version?: string | undefined;
+  literature_registry_version?: string | undefined;
 }
 
 /**
@@ -249,22 +286,31 @@ export interface FloodEvaluationResult {
 export class UniversalFloodModel implements DisasterSimulationModel<FloodScenario, FloodHazardIntensity> {
   public readonly hazardType = 'Flood';
   public readonly modelId = 'resilio_universal_flood_2026_flowsdt';
-  public readonly modelVersion = '2.0.0-scientific';
+  public readonly modelVersion = FLOOD_ENGINE_VERSION;
 
   public readonly scientificProvenance = {
-    model_name: 'Liu (2026) & Wu (2026) Multi-Factor Flood Transport & Connectivity Resilience Framework',
-    version: '3.0.0-r8.1-scientific',
+    model_name: 'Liu (2026), Wu (2026) & FlowsDT Modernized Urban Flood Resilience Architecture',
+    version: FLOOD_ENGINE_VERSION,
+    engine_version: FLOOD_ENGINE_VERSION,
+    parameter_version: FLOOD_PARAMETER_VERSION,
+    literature_registry_version: FLOOD_LITERATURE_REGISTRY_VERSION,
     primary_mechanisms: [
       'Liu et al. (2026) Int. J. Disaster Risk Reduction 134, 106024 (Eq. 1 Visibility Speed, Eq. 2 Flood Speed, Eq. 3 Signal Speed, Eq. 4 Combined Speed, Eq. 5 Capacity, Eq. 6-11 LTM/DTA, Eq. 14 Segment Delay, Eq. 15 Network Average Delay, Eq. 16 Delay Spillover, Eq. 17 Resilience Index)',
-      'Wu et al. (2026) Reliability Engineering & System Safety 274, 112459 (Network Efficiency E(G), Connectivity Loss, Dynamic Restoration Sequencing Delta E_r)'
+      'Wu et al. (2026) Reliability Engineering & System Safety 274, 112459 (Network Efficiency E(G), Connectivity Loss, Dynamic Restoration Sequencing Delta E_r)',
+      'Cao et al. (2026) Advanced Engineering Informatics 72, 104432 (Physics-Informed Bayesian MRF, Elevation Prior, D8 Flow Accumulation Prior, Topographic Coherence)'
+    ],
+    modernized_physics_r12_2: [
+      'Pluvial Net Runoff: Urban mass balance with impervious fraction partitioning (f_imp=0.90) and curb inlet capture limit (ADAPTED; subsurface 1D pipe-network hydraulics unrepresented)',
+      'Topographic Wetness Index: Deterministic D8 flow accumulation derived from FloodMRFGrid topology (ADAPTED; Topographic Prior Accumulation, not observed hydrological flow)',
+      'Rainfall Frequency Provider: Authentic city-specific IDF tables (IMD/CWC/GHMC) with explicit RAINFALL_FREQUENCY_DATA_UNAVAILABLE and legacy fallback classification'
     ],
     subcomponents: [
       'Pregnolato et al. (2017) (Flooded speed curve subcomponent subsumed in Liu Eq. 2)',
-      'Shand et al. (2011) (Hydrodynamic vehicle stability d*v limit)'
+      'Shand et al. (2011) ARR Book 6 hydrodynamic vehicle stability d*v limit (FOUNDATIONAL_REFERENCE; Indian mixed-traffic caveat: two-wheelers/auto-rickshaws unstable at lower d*v ~ 0.20-0.25 m^2/s)'
     ],
     legacy_auxiliary: [
-      'Beven & Kirkby (1979) TWI Catchment Proxy (LEGACY_AUXILIARY / DATA_UNAVAILABLE_FALLBACK)',
-      'Chow (1988) Runoff Abstraction (LEGACY_AUXILIARY / DATA_UNAVAILABLE_FALLBACK)'
+      'Beven & Kirkby (1979) TWI Formulation (ln(a / tan beta); D8 flow accumulation replaces fixed 250m2 proxy)',
+      'Chow (1988) Runoff Abstraction (Subsumed by Stage R12.2 Urban Impervious-Pervious Mass Balance)'
     ],
     status: 'OBSERVATION_CALIBRATED_WITH_DISJOINT_HOLDOUT' as const,
     data_availability_states: {
@@ -277,11 +323,13 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     }
   };
 
-  // Published Scientific Literature Defaults
+  // Published Scientific Literature Defaults (Stage R12.2 Calibrated)
   public static readonly DEFAULT_CALIBRATION = {
     manningRoughness: 0.020,         // n for urban asphalt/concrete pavement (Chow 1959, USACE)
-    depressionStorageMm: 5.0,        // Initial surface depression retention (mm)
-    infiltrationRateMmHr: 15.0,      // Urban drainage capacity proxy (mm/hr)
+    depressionStorageMm: 2.0,        // Initial surface depression retention for asphalt (mm)
+    imperviousFraction: 0.90,        // Road corridor default impervious fraction (paved asphalt/concrete)
+    infiltrationRateMmHr: 15.0,      // Urban pervious infiltration capacity (mm/hr)
+    drainageCapacityMmHr: 15.0,      // Municipal curb inlet intake capacity (mm/hr)
     criticalDepthPassengerM: 0.30,   // 30 cm = passenger car passability limit (Pregnolato et al. 2017)
     criticalDepthHeavyM: 0.50,       // 50 cm = emergency / bus / truck impassability limit
     criticalDvLimit: 0.45,           // 0.45 m^2/s = hydrodynamic vehicle floating limit (Shand et al. 2011)
@@ -290,7 +338,7 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
 
   /**
    * Concept A: Generate Physical Hazard Intensity at a geographic location
-   * Calculates water depth, velocity, and duration without city-specific hardcoding.
+   * Calculates water depth, velocity, duration, D8 TWI, and pluvial net runoff.
    */
   public generateHazardIntensity(
     scenario: FloodScenario,
@@ -304,14 +352,28 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     // 1. Effective Rainfall & Storm Duration
     const durationHrs = scenario.rainfall_duration_hrs && scenario.rainfall_duration_hrs > 0 ? scenario.rainfall_duration_hrs : 6.0;
     let rainfallMm = scenario.rainfall_mm;
+    let rainfallProvenanceClassification = 'EXPLICIT_SCENARIO_RAINFALL';
+    let rainfallAuthority = 'SCENARIO_PARAMETER';
+
     if (rainfallMm === undefined || rainfallMm <= 0) {
-      // If rainfall not explicitly given, scale from return period or normalized intensity
+      // If rainfall not explicitly given, query RainfallFrequencyProvider
       if (scenario.return_period_years && scenario.return_period_years > 0) {
-        // Gumbel/IMD extreme rainfall proxy: R(T) = 50 + 35 * ln(T)
-        rainfallMm = Math.round(50.0 + 35.0 * Math.log(Math.max(1, scenario.return_period_years)));
+        const cityId = context?.city_id || scenario.city_id || scenario.scenario_id;
+        const rfResult = RainfallFrequencyProvider.getRainfallFrequency({
+          city_id: cityId,
+          return_period_years: scenario.return_period_years,
+          rainfall_duration_hrs: durationHrs,
+          allow_legacy_fallback: true
+        });
+
+        rainfallMm = rfResult.rainfall_mm ?? Math.round(50.0 + 35.0 * Math.log(Math.max(1, scenario.return_period_years)));
+        rainfallProvenanceClassification = rfResult.provenance.classification;
+        rainfallAuthority = rfResult.source;
       } else {
         // Scaled storm event: 40mm (low) to 220mm (extreme cloudburst)
         rainfallMm = Math.round(40.0 + norm * 180.0);
+        rainfallProvenanceClassification = 'NORMALIZED_INTENSITY_SCALED';
+        rainfallAuthority = 'RESILIO_HAZARD_NORMALIZATION';
       }
     }
 
@@ -322,8 +384,30 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
     const regionalMeanElevationM = context?.regionalMeanElevationM ?? context?.cityMeanElevationM;
 
     // 3. Topographic Wetness Index: TWI = ln(a / tan(beta)) (Beven & Kirkby 1979)
-    const catchmentAreaProxy = context?.catchmentAreaProxy ?? (context?.isBridge ? 5000 : 250);
-    const twi = Math.log(Math.max(10, catchmentAreaProxy) / slope);
+    // Stage R12.2 Modernization: Sample deterministic D8 flow accumulation when spatial grid context is present
+    let upslopeArea = 250;
+    let accumulationSource: 'TOPOGRAPHIC_PRIOR_ACCUMULATION' | 'REGIONAL_PROXY_FALLBACK' = 'REGIONAL_PROXY_FALLBACK';
+
+    if (context?.flow_accumulation_proxy !== undefined && context.flow_accumulation_proxy > 0) {
+      const cellDim = context.cellSizeMeters ?? 100.0;
+      upslopeArea = context.flow_accumulation_proxy * cellDim;
+      accumulationSource = 'TOPOGRAPHIC_PRIOR_ACCUMULATION';
+    } else if (context?.contributingAreaM2 !== undefined && context.contributingAreaM2 > 0) {
+      upslopeArea = context.contributingAreaM2;
+      accumulationSource = 'TOPOGRAPHIC_PRIOR_ACCUMULATION';
+    } else if (context?.grid && typeof context.grid.findClosestCell === 'function') {
+      const cell = context.grid.findClosestCell(location.lat, location.lon);
+      if (cell && cell.flow_accumulation_proxy > 0) {
+        upslopeArea = cell.flow_accumulation_proxy * (context.grid.cellSizeMeters ?? 100.0);
+        accumulationSource = 'TOPOGRAPHIC_PRIOR_ACCUMULATION';
+      }
+    } else if (context?.catchmentAreaProxy !== undefined) {
+      upslopeArea = context.catchmentAreaProxy;
+    } else if (context?.isBridge) {
+      upslopeArea = 5000;
+    }
+
+    const twi = Math.log(Math.max(10, upslopeArea) / slope);
     const normalizedTwi = Math.max(0.0, Math.min(1.0, (twi - 4.0) / 10.0));
 
     // 4. Elevation Depression Index (Low-lying basins relative to regional topography)
@@ -343,18 +427,46 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
 
     // 6. Net Water Accumulation Depth (meters)
     let waterDepthM = 0.0;
+    let netRunoffMm = 0.0;
+    let pluvialModelType: 'ADAPTED' | 'DIRECT' | 'PROXY' = 'ADAPTED';
+    const unrepresentedMechanisms: string[] = [
+      'subsurface_1d_pipe_network_hydraulics',
+      'manhole_surcharging_backwater',
+      'conduit_pressurized_flow'
+    ];
+
     if (floodMode === 'scenario') {
       // Scenario Mode: Directly parameterized depth scaled by storm duration intensity factor
+      pluvialModelType = 'DIRECT';
       const durationFactor = Math.max(0.4, Math.min(1.8, Math.pow(6.0 / Math.max(0.5, durationHrs), 0.35)));
       waterDepthM = Number(((rainfallMm / 150.0) * (0.20 + 0.80 * elevationDepressionIndex) * norm * 1.5 * durationFactor).toFixed(3));
+      netRunoffMm = Number((rainfallMm * 0.70).toFixed(1));
     } else {
-      // Hydrodynamic / Pluvial Mode:
-      // Net runoff = Rainfall - Depression Storage - Continuous Drainage/Infiltration
-      // Shorter duration cloudbursts overwhelm urban storm drains; longer durations allow steady evacuation (Chow 1988, FlowsDT 2026, Liu et al. 2026)
-      const depStorage = calib.depressionStorageMm ?? 5.0;
+      // Hydrodynamic / Pluvial Mode (Stage R12.2 Urban Pluvial Mass Balance with Impervious Partitioning)
+      // Classification: ADAPTED
+      // Mass Balance: R_net = max(0, Rainfall - S_dep - F_inf - D_drain)
+      const fImp = calib.imperviousFraction ?? 0.90;
+      const fPerv = Math.max(0.0, 1.0 - fImp);
+      const depStorageImp = 2.0;  // Asphalt pavement depression retention (mm)
+      const depStoragePerv = 5.0; // Pervious verge depression retention (mm)
+      const compositeDepStorage = calib.depressionStorageMm !== undefined
+        ? calib.depressionStorageMm
+        : (fImp * depStorageImp + fPerv * depStoragePerv);
+
+      // Infiltration occurs only on pervious fraction
       const infRate = calib.infiltrationRateMmHr ?? 15.0;
-      const drainedMm = Math.min(Math.max(0, rainfallMm - depStorage), infRate * durationHrs * 0.35);
-      const netRunoffMm = Math.max(0.0, rainfallMm - depStorage - drainedMm);
+      const perviousInfiltrationMm = Math.min(
+        rainfallMm * fPerv,
+        infRate * durationHrs * fPerv
+      );
+
+      // Storm drainage intake capacity (curb inlets and catch basins)
+      // Standard urban curb inlet capacity design: ~15 mm/hr evacuation rate
+      const stormDrainIntakeRateMmHr = calib.drainageCapacityMmHr ?? calib.infiltrationRateMmHr ?? 15.0;
+      const grossExcessMm = Math.max(0.0, rainfallMm - compositeDepStorage - perviousInfiltrationMm);
+      const drainedMm = Math.min(grossExcessMm, stormDrainIntakeRateMmHr * durationHrs * 0.40);
+      netRunoffMm = Number(Math.max(0.0, grossExcessMm - drainedMm).toFixed(1));
+
       if (netRunoffMm > 0) {
         // Pooling depth accumulation based on TWI and topographic depression
         const basePoolingM = (netRunoffMm / 1000.0) * (1.2 + 2.5 * elevationDepressionIndex + riverSurcharge);
@@ -389,7 +501,140 @@ export class UniversalFloodModel implements DisasterSimulationModel<FloodScenari
       elevation_depression_index: Number(elevationDepressionIndex.toFixed(3)),
       effective_rainfall_mm: rainfallMm,
       return_period_years: scenario.return_period_years,
-      mode: floodMode
+      mode: floodMode,
+
+      // Stage R12.2 Physics Modernization Attributes
+      pluvial_net_runoff_mm: netRunoffMm,
+      pluvial_model_type: pluvialModelType,
+      unrepresented_mechanisms: unrepresentedMechanisms,
+      accumulation_source: accumulationSource,
+      is_observed_discharge: false,
+      upslope_catchment_m2: upslopeArea,
+      rainfall_provenance_classification: rainfallProvenanceClassification,
+      rainfall_authority: rainfallAuthority,
+      engine_version: FLOOD_ENGINE_VERSION,
+      parameter_version: FLOOD_PARAMETER_VERSION,
+      literature_registry_version: FLOOD_LITERATURE_REGISTRY_VERSION
+    };
+  }
+
+  /**
+   * Stage R12.2 Programmatic Pluvial Net Runoff Evaluator.
+   * Partitions initial abstraction between impervious (0.90) and pervious (0.10) fractions,
+   * applies curb inlet drainage rate limit, and strictly labels subsurface pipe hydraulics as unrepresented.
+   */
+  public computePluvialNetRunoff(params: {
+    rainfall_mm: number;
+    duration_hours: number;
+    impervious_fraction?: number;
+    depression_storage_imp_mm?: number;
+    depression_storage_perv_mm?: number;
+    curb_drainage_rate_mm_hr?: number;
+  }): {
+    net_surface_accumulation_mm: number;
+    gross_surface_excess_mm: number;
+    curb_drainage_rate_mm_hr: number;
+    impervious_fraction: number;
+    subsurface_pipe_hydraulics_represented: boolean;
+    scientific_classification: 'ADAPTED' | 'DIRECT' | 'PROXY';
+    governing_literature: string;
+  } {
+    const dur = Math.max(0.1, params.duration_hours);
+    const fImp = params.impervious_fraction ?? 0.90;
+    const fPerv = Math.max(0.0, 1.0 - fImp);
+    const depImp = params.depression_storage_imp_mm ?? 2.0;
+    const depPerv = params.depression_storage_perv_mm ?? 5.0;
+    const curbRate = params.curb_drainage_rate_mm_hr ?? 15.0;
+
+    // Impervious excess: max(0, rainfall - depImp)
+    const excessImp = Math.max(0.0, params.rainfall_mm - depImp);
+    // Pervious excess: max(0, rainfall - depPerv)
+    const excessPerv = Math.max(0.0, params.rainfall_mm - depPerv);
+
+    const grossExcess = fImp * excessImp + fPerv * excessPerv;
+    // Total curb drainage evacuated over storm duration
+    const drained = Math.min(grossExcess, curbRate * dur);
+    const netRunoff = Math.max(0.0, grossExcess - drained);
+
+    return {
+      net_surface_accumulation_mm: Number(netRunoff.toFixed(1)),
+      gross_surface_excess_mm: Number(grossExcess.toFixed(1)),
+      curb_drainage_rate_mm_hr: curbRate,
+      impervious_fraction: fImp,
+      subsurface_pipe_hydraulics_represented: false,
+      scientific_classification: 'ADAPTED',
+      governing_literature: 'Chow et al. (1988) / Urban Pluvial Mass Balance with Impervious Partitioning'
+    };
+  }
+
+  /**
+   * Stage R12.2 Topographic Wetness Index with D8 Flow Accumulation.
+   * Samples deterministic upslope accumulation from FloodMRFGrid topology where available.
+   * Strictly distinguishes TOPOGRAPHIC_PRIOR_ACCUMULATION from observed hydrodynamic flow.
+   */
+  public computeTopographicWetnessIndex(
+    lat: number,
+    lon: number,
+    slope: number,
+    grid?: FloodMRFGrid
+  ): {
+    twi: number;
+    upslope_catchment_area_m2: number;
+    is_observed_discharge: boolean;
+    flow_accumulation_type: 'TOPOGRAPHIC_PRIOR_ACCUMULATION' | 'DEFAULT_PROXY';
+  } {
+    let upslopeArea = 250.0;
+    let flowType: 'TOPOGRAPHIC_PRIOR_ACCUMULATION' | 'DEFAULT_PROXY' = 'DEFAULT_PROXY';
+
+    if (grid && typeof grid.findClosestCell === 'function') {
+      const cell = grid.findClosestCell(lat, lon);
+      const accum = cell?.d8_flow_accumulation ?? cell?.flow_accumulation_proxy;
+      if (cell && accum !== undefined) {
+        const cellSizeM = (grid as any).cellSizeMeters || ((grid as any).cell_size_deg ? (grid as any).cell_size_deg * 111320 : 100);
+        const cellArea = cellSizeM * cellSizeM;
+        upslopeArea = Math.max(cellArea, accum * cellArea);
+        flowType = 'TOPOGRAPHIC_PRIOR_ACCUMULATION';
+      }
+    }
+
+    const safeSlope = Math.max(0.001, slope);
+    const twi = Math.log(upslopeArea / Math.tan(safeSlope));
+
+    return {
+      twi: Number(twi.toFixed(2)),
+      upslope_catchment_area_m2: Number(upslopeArea.toFixed(1)),
+      is_observed_discharge: false,
+      flow_accumulation_type: flowType
+    };
+  }
+
+  /**
+   * Stage R12.2 Vehicle Hydrodynamic Stability Evaluator.
+   * Uses Shand et al. (2011) ARR Project 10 as foundational reference (d*v limit: 0.45 m2/s).
+   * Documents Indian mixed-traffic caveat (two-wheelers / auto-rickshaws unstable at 0.20 - 0.25 m2/s).
+   */
+  public evaluateVehicleStability(
+    depthM: number,
+    velocityMs: number
+  ): {
+    dv_product: number;
+    is_international_standard_stable: boolean;
+    is_indian_mixed_traffic_stable: boolean;
+    governing_literature: string;
+    governing_caveat: string;
+  } {
+    const dv = Number((depthM * velocityMs).toFixed(3));
+    // Shand 2011 ARR Project 10 vehicle stability limit: d * v < 0.45 m2/s and depth < 0.50m
+    const intlStable = dv < 0.45 && depthM < 0.50;
+    // Indian mixed-traffic caveat: two-wheelers and auto-rickshaws become unstable at 0.20 - 0.25 m2/s
+    const indianStable = dv < 0.22 && depthM < 0.25;
+
+    return {
+      dv_product: dv,
+      is_international_standard_stable: intlStable,
+      is_indian_mixed_traffic_stable: indianStable,
+      governing_literature: 'Shand et al. (2011) ARR Project 10 [FOUNDATIONAL_REFERENCE]',
+      governing_caveat: 'Applicability Caveat: Shand 2011 criteria were calibrated on Australian passenger vehicles; two-wheelers and auto-rickshaws common in Indian municipal traffic lose stability at lower thresholds (d*v >= 0.20-0.25 m2/s).'
     };
   }
 

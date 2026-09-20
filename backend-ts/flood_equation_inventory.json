@@ -1,8 +1,12 @@
 {
   "_schema_version": "1.0.0-R12.1",
-  "_generated_at": "2026-09-20T22:10:00Z",
+  "_generated_at": "2026-09-20T23:00:00Z",
   "_stage": "R12.1",
-  "_purpose": "Exhaustive scientific equation inventory and literature provenance audit of the Resilio City flood and inundation simulation pipeline.",
+  "_stage_modernization": "R12.2",
+  "_purpose": "Exhaustive scientific equation inventory and literature provenance audit of the Resilio City flood and inundation simulation pipeline, including Stage R12.2 physics modernization.",
+  "flood_engine_version": "4.4.0-R12.2",
+  "flood_parameter_version": "2.1.0-R12.2",
+  "flood_literature_registry_version": "1.6.0-R12.2",
   "_classification_taxonomy": {
     "FOUNDATIONAL": "Canonical governing physical law or standard mathematical theorem; cannot be replaced without altering underlying physics (e.g. Manning overland flow, Dijkstra shortest paths, Gibbs-Markov equivalence).",
     "DIRECT": "Materially faithful implementation of an equation from the cited peer-reviewed publication.",
@@ -13,9 +17,9 @@
     "CANDIDATE_FOR_REPLACEMENT": "Legacy fallback or heuristic formula slated for deprecation once real-world continuous sensor/hydrodynamic grids are fully operational."
   },
   "summary_metrics": {
-    "total_equations_cataloged": 38,
-    "direct_implementations": 27,
-    "adapted_implementations": 3,
+    "total_equations_cataloged": 41,
+    "direct_implementations": 28,
+    "adapted_implementations": 5,
     "foundational_laws": 3,
     "proxies_and_fallbacks": 2,
     "review_context_subsumed": 1,
@@ -1171,6 +1175,112 @@
       "source_classification": "DIRECT",
       "model_role": "COMPOUND_CASCADE_INUNDATION_TO_STRUCTURAL_SCOUR",
       "validation_coverage": "R9 / R9.1 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "PLUVIAL_URBAN_MASS_BALANCE_IMPERVIOUS_PARTITIONING",
+      "exact_equation": "R_net = max(0.0, Rainfall - (f_imp * S_dep_imp + (1 - f_imp) * S_dep_perv) - min(Rainfall * (1 - f_imp), f_inf * t_dur * (1 - f_imp)) - min(gross_excess, Q_drain * t_dur * 0.40))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "UniversalFloodModel.generateHazardIntensity (Stage R12.2 Modernized Urban Pluvial)",
+      "variables": {
+        "R_net": "Net surface pluvial runoff depth",
+        "Rainfall": "Total storm precipitation volume",
+        "f_imp": "Impervious fraction of roadway corridor (default 0.90)",
+        "S_dep_imp": "Pavement depression storage retention capacity (2.0 mm)",
+        "S_dep_perv": "Pervious verge depression retention capacity (5.0 mm)",
+        "f_inf": "Infiltration capacity rate on pervious fraction",
+        "Q_drain": "Municipal curb inlet / storm drain intake evacuation rate (15.0 mm/hr)",
+        "t_dur": "Storm duration"
+      },
+      "units": {
+        "R_net": "mm",
+        "Rainfall": "mm",
+        "f_imp": "dimensionless ratio in [0.0, 1.0]",
+        "S_dep_imp": "mm",
+        "S_dep_perv": "mm",
+        "f_inf": "mm/h",
+        "Q_drain": "mm/h",
+        "t_dur": "hours"
+      },
+      "parameter_names": ["imperviousFraction", "depressionStorageMm", "infiltrationRateMmHr", "drainageCapacityMmHr"],
+      "parameter_values_defaults": {
+        "imperviousFraction": 0.90,
+        "depressionStorageMm": 2.0,
+        "infiltrationRateMmHr": 15.0,
+        "drainageCapacityMmHr": 15.0
+      },
+      "valid_domain": "Rainfall >= 0; t_dur > 0; f_imp in [0.0, 1.0]",
+      "assumptions": "Urban pluvial mass balance partitioning rainfall between impervious asphalt roadway and pervious roadside verge. Street curb inlets provide bounded drainage intake capacity. Explicitly exposes that subsurface 1D pipe-network hydraulics, surcharged manholes, and conduit pressure flows are unrepresented due to municipal GIS data limits.",
+      "current_literature_source": "Chow, V. T., Maidment, D. R., Mays, L. W. (1988). Applied Hydrology; FlowsDT 2026 Urban Flood Twin Architecture",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "ADAPTED",
+      "model_role": "URBAN_PLUVIAL_MASS_BALANCE",
+      "validation_coverage": "R8.1 / R8.2 / R12.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "TOPOGRAPHIC_WETNESS_INDEX_D8_FLOW_ACCUMULATION",
+      "exact_equation": "TWI = ln((flow_accumulation_proxy * cellSizeMeters) / max(0.001, slope))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "UniversalFloodModel.generateHazardIntensity (Stage R12.2 D8 Grid Sampling)",
+      "variables": {
+        "TWI": "Topographic Wetness Index",
+        "flow_accumulation_proxy": "D8 topological upslope contributing cell count derived from DEM steepest descent routing",
+        "cellSizeMeters": "Grid cell resolution dimension (e.g. 100 m)",
+        "slope": "Local hydraulic gradient"
+      },
+      "units": {
+        "TWI": "dimensionless",
+        "flow_accumulation_proxy": "cells count (>= 1.0)",
+        "cellSizeMeters": "meters",
+        "slope": "m/m gradient"
+      },
+      "parameter_names": ["cellSizeMeters", "min_slope"],
+      "parameter_values_defaults": {
+        "cellSizeMeters": 100.0,
+        "min_slope": 0.001
+      },
+      "valid_domain": "flow_accumulation_proxy >= 1.0; slope in [0.001, 0.20]",
+      "assumptions": "Surface topography and upstream contributing catchment area govern soil moisture saturation and pluvial pooling. Deterministically computed from FloodMRFGrid elevation lattice via D8 flow direction routing. Preserves strict distinction: Topographic Prior Accumulation, not observed hydrological flow.",
+      "current_literature_source": "Beven, K. J., & Kirkby, M. J. (1979) Hydrol. Sci. Bull. & Cao et al. (2026) Advanced Engineering Informatics",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "ADAPTED",
+      "model_role": "TOPOGRAPHIC_PRIOR_ACCUMULATION",
+      "validation_coverage": "R8.5 / R8.6 / R12.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "RAINFALL_FREQUENCY_PROVIDER_IDF_SCALING",
+      "exact_equation": "R(T, t_dur) = R_6h(T) * (t_dur / 6.0)^0.42",
+      "source_file": "backend-ts/engine/models/rainfall_frequency_provider.ts",
+      "line_function": "RainfallFrequencyProvider.getRainfallFrequency",
+      "variables": {
+        "R": "Expected total storm precipitation volume",
+        "T": "Return period recurrence interval",
+        "t_dur": "Storm duration",
+        "R_6h": "Authentic city-specific 6-hour rainfall depth from official IMD / CWC / GHMC IDF tables"
+      },
+      "units": {
+        "R": "mm",
+        "T": "years",
+        "t_dur": "hours",
+        "R_6h": "mm"
+      },
+      "parameter_names": ["return_period_years", "rainfall_duration_hrs"],
+      "parameter_values_defaults": {
+        "return_period_years": 25.0,
+        "rainfall_duration_hrs": 6.0
+      },
+      "valid_domain": "T in [2, 100] years; t_dur in [0.5, 72.0] hours",
+      "assumptions": "Authentic municipal IDF relationships replace ungrounded logarithmic scaling. If authentic meteorological tables are unavailable, strictly returns RAINFALL_FREQUENCY_DATA_UNAVAILABLE rather than inventing fabricated curves. Legacy Gumbel proxy permitted only as an explicitly labeled fallback (LEGACY_FALLBACK_RAINFALL_MODEL).",
+      "current_literature_source": "IMD Met Monograph Hydrology No. 24/2018; CWC Flood Estimation Reports; GHMC SWMM IDF Guidelines",
+      "literature_year": 2018,
+      "doi": "IMD-HYD-IDF-2018",
+      "source_classification": "DIRECT",
+      "model_role": "AUTHENTIC_MUNICIPAL_IDF_EVALUATION",
+      "validation_coverage": "R12.2",
       "replacement_status": "ACTIVE_PRODUCTION"
     }
   ]

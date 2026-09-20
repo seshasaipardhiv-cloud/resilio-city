@@ -7158,6 +7158,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           isOpen={showValidationDashboard}
           onClose={() => setShowValidationDashboard(false)}
           activeCityId={cityId}
+          onSelectCity={(newCityId) => {
+            if (onSwitchCity) {
+              onSwitchCity(newCityId, newCityId);
+            }
+          }}
         />
       )}
 

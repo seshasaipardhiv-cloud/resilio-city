@@ -529,6 +529,9 @@ export interface ValidationRunMetadata {
   event_ids: string[];
   parameter_version: string;
   timestamp: string; // ISO-8601 UTC
+  flood_engine_version?: string | undefined;
+  flood_parameter_version?: string | undefined;
+  flood_literature_registry_version?: string | undefined;
   prediction_cutoff_timestamp?: string | undefined;
   results_summary?: {
     flood_hit_rate?: number | undefined;
