@@ -170,6 +170,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
     return (
       <span
         data-testid={`badge-${val.toLowerCase()}`}
+        title={val}
         style={{
           fontSize: 10,
           padding: '3px 7px',
@@ -828,7 +829,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
                 <div style={{ background: 'rgba(0, 0, 0, 0.25)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 8, padding: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: '#f8fafc' }}>
-                      Reliability Diagram (Calibration Curve)
+                      Reliability Curve & Confidence Bins:
                     </div>
                     <span style={{ fontSize: 10, color: '#a78bfa', background: 'rgba(139, 92, 246, 0.15)', padding: '2px 6px', borderRadius: 4, fontWeight: 600 }}>
                       Pure SVG • Zero Interpolation
