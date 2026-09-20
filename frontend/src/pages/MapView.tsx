@@ -19,6 +19,7 @@ import { CitizenInundationForm } from '../components/CitizenInundationForm';
 import { CompoundCascadeForensicPanel } from '../components/CompoundCascadeForensicPanel';
 import { AdaptationInterventionPanel } from '../components/AdaptationInterventionPanel';
 import { AdaptationScenarioForensicPanel } from '../components/AdaptationScenarioForensicPanel';
+import { ValidationDashboard } from '../components/ValidationDashboard';
 import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
@@ -269,6 +270,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   // Stage R10.1: Adaptation Scenario Timeline & Counterfactual Digital Twin state
   const [showAdaptationScenarioPanel, setShowAdaptationScenarioPanel] = useState<boolean>(false);
   const [adaptationScenarioYear, setAdaptationScenarioYear] = useState<number>(5);
+  const [showValidationDashboard, setShowValidationDashboard] = useState<boolean>(false);
 
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
@@ -295,7 +297,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     // Stage R10.1: Adaptation Scenario test hooks
     (window as any).__resilioSetShowAdaptationScenarioPanel = setShowAdaptationScenarioPanel;
     (window as any).__resilioSetAdaptationScenarioYear = setAdaptationScenarioYear;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear]);
+    // Stage R11: Model Validation Dashboard test hook
+    (window as any).__resilioSetShowValidationDashboard = setShowValidationDashboard;
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear, setShowValidationDashboard]);
 
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
@@ -3561,6 +3565,29 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }}
         >
           <span style={{ filter: showAdaptationScenarioPanel ? 'drop-shadow(0 0 6px rgba(59,130,246,0.8))' : 'none' }}>⏱️</span> Counterfactual Scenarios (R10.1)
+        </button>
+
+        {/* ── STAGE R11: MODEL VALIDATION & BACKTESTING BUTTON ── */}
+        <button
+          id="btn-validation-dashboard-toggle"
+          data-testid="btn-validation-dashboard-toggle"
+          onClick={() => setShowValidationDashboard(s => !s)}
+          style={{
+            background: showValidationDashboard
+              ? 'linear-gradient(135deg, rgba(139,92,246,0.35) 0%, rgba(236,72,153,0.25) 100%)'
+              : 'rgba(255,255,255,0.07)',
+            border: showValidationDashboard
+              ? '1px solid rgba(139,92,246,0.8)'
+              : '1px solid rgba(255,255,255,0.14)',
+            color: showValidationDashboard ? '#c084fc' : 'rgba(220,235,250,0.85)',
+            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+            display: 'flex', alignItems: 'center', gap: 7,
+            boxShadow: showValidationDashboard ? '0 0 18px rgba(139,92,246,0.3)' : 'none',
+            whiteSpace: 'nowrap', flexShrink: 0
+          }}
+        >
+          <span style={{ filter: showValidationDashboard ? 'drop-shadow(0 0 6px rgba(139,92,246,0.8))' : 'none' }}>📊</span> Model Validation (R11)
         </button>
 
         <button
@@ -7003,6 +7030,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           onTimeChange={(year) => {
             setAdaptationScenarioYear(year);
           }}
+        />
+      )}
+
+      {/* ── STAGE R11: MODEL VALIDATION & HISTORICAL BACKTESTING DRAWER ── */}
+      {showValidationDashboard && (
+        <ValidationDashboard
+          isOpen={showValidationDashboard}
+          onClose={() => setShowValidationDashboard(false)}
+          activeCityId={cityId}
         />
       )}
 
