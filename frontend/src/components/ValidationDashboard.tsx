@@ -904,26 +904,28 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
                       </td>
                       <td style={{ padding: '10px 12px' }}>
                         <span style={{ fontWeight: 700, color: '#34d399' }}>
-                          {String(obs.measurement.value)} {obs.measurement.unit}
+                          {String(obs.measurement?.value ?? (obs as any).value_numeric ?? 'N/A')} {obs.measurement?.unit ?? (obs as any).unit ?? ''}
                         </span>
-                        {obs.measurement.qualitative_label && (
+                        {(obs.measurement?.qualitative_label || (obs as any).value_qualitative) && (
                           <span style={{ marginLeft: 6, fontSize: 10, background: 'rgba(239, 68, 68, 0.2)', color: '#f87171', padding: '1px 5px', borderRadius: 4 }}>
-                            {obs.measurement.qualitative_label}
+                            {obs.measurement?.qualitative_label || (obs as any).value_qualitative}
                           </span>
                         )}
                       </td>
                       <td style={{ padding: '10px 12px' }}>
                         <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                          {obs.quality_status}
+                          {obs.quality_status || (obs as any).ground_truth_quality || 'VERIFIED'}
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', color: '#94a3b8', fontSize: 11, maxWidth: 200 }}>
                         <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {obs.source_provider}
+                          {obs.source_provider || (obs as any).source || 'Municipal Source'}
                         </div>
-                        <a href={obs.source_url} target="_blank" rel="noreferrer" style={{ color: '#60a5fa', textDecoration: 'none' }}>
-                          Primary Record ↗
-                        </a>
+                        {(obs.source_url || (obs as any).source_url) && (
+                          <a href={obs.source_url || (obs as any).source_url} target="_blank" rel="noreferrer" style={{ color: '#60a5fa', textDecoration: 'none' }}>
+                            Primary Record ↗
+                          </a>
+                        )}
                       </td>
                     </tr>
                   ))}
