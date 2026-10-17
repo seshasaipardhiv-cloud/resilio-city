@@ -21,6 +21,7 @@ import { AdaptationInterventionPanel } from '../components/AdaptationInterventio
 import { AdaptationScenarioForensicPanel } from '../components/AdaptationScenarioForensicPanel';
 import { ValidationDashboard } from '../components/ValidationDashboard';
 import { MunicipalDataSourcesPanel } from '../components/MunicipalDataSourcesPanel';
+import { LiveMonitoringDashboard } from '../components/LiveMonitoringDashboard';
 import type { CitizenInundationObservation } from '../types/citizen_telemetry_types';
 import { API } from '../utils/api';
 
@@ -278,6 +279,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const reportsMenuRef = useRef<HTMLDivElement>(null);
   const [reportsMenuPos, setReportsMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [showMunicipalDataPanel, setShowMunicipalDataPanel] = useState<boolean>(false);
+  const [showLiveMonitoringDashboard, setShowLiveMonitoringDashboard] = useState<boolean>(false);
 
   // Stage R12.2: Global Top Toolbar Horizontal Scrolling Controls
   const topbarScrollContainerRef = useRef<HTMLDivElement>(null);
@@ -3847,6 +3849,30 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }}
             >
               <span style={{ filter: showMunicipalDataPanel ? 'drop-shadow(0 0 6px rgba(56,189,248,0.9))' : 'none' }}>📡</span> Municipal Data (R12)
+            </button>
+
+            {/* Live Monitoring (R13) */}
+            <button
+              id="btn-live-monitoring-toggle"
+              data-testid="btn-live-monitoring-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowLiveMonitoringDashboard(s => !s)}
+              style={{
+                background: showLiveMonitoringDashboard
+                  ? 'linear-gradient(135deg, rgba(239,68,68,0.35) 0%, rgba(245,158,11,0.25) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showLiveMonitoringDashboard
+                  ? '1px solid rgba(239,68,68,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showLiveMonitoringDashboard ? '#f87171' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showLiveMonitoringDashboard ? '0 0 18px rgba(239,68,68,0.35)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showLiveMonitoringDashboard ? 'drop-shadow(0 0 6px rgba(239,68,68,0.9))' : 'none' }}>🚨</span> Live Monitoring (R13)
             </button>
 
             {/* Pothole Layer */}
@@ -7422,6 +7448,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         <MunicipalDataSourcesPanel
           onClose={() => setShowMunicipalDataPanel(false)}
           apiBaseUrl={API}
+        />
+      )}
+
+      {/* ── STAGE R13: ALL-HAZARD LIVE MONITORING & EARLY WARNING MODAL ── */}
+      {showLiveMonitoringDashboard && (
+        <LiveMonitoringDashboard
+          onClose={() => setShowLiveMonitoringDashboard(false)}
+          apiBaseUrl={API}
+          activeCityId={cityId}
         />
       )}
 

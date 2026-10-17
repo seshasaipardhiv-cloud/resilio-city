@@ -1,0 +1,9 @@
+{
+  "last_test_result": {
+    "success": false,
+    "recipient": "seshasaipardhiv@gmail.com",
+    "message": "SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).",
+    "provider_type": "LOCAL_DEV_SIMULATOR",
+    "timestamp": "2026-10-17T18:02:26.132Z"
+  }
+}

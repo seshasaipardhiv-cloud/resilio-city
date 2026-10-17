@@ -79,6 +79,8 @@ import { AdaptationInterventionEngine } from './engine/models/adaptation_interve
 import { AdaptationScenarioTimelineEngine } from './engine/models/adaptation_scenario_timeline_engine.js';
 import { ModelValidationEngine } from './engine/models/model_validation_engine.js';
 import { MunicipalDataSourceRegistry } from './engine/models/municipal_data_source_registry.js';
+import { monitoringRouter } from './engine/monitoring/monitoring_routes.js';
+import { MonitoringScheduler } from './engine/monitoring/monitoring_scheduler.js';
 
 /**
  * Resilio City — GOATED Standalone TypeScript REST API Server
@@ -89,6 +91,7 @@ const app = express();
 app.use(cors());
 app.use(compression());
 app.use(express.json({ limit: '50mb' }));
+app.use(monitoringRouter);
 
 // ── In-memory global state ───────────────────────────────────────────────────
 let activeCity: {
@@ -6602,5 +6605,8 @@ app.listen(Number(PORT), '0.0.0.0', () => {
       }
     }
   }, 20_000).unref();
+
+  // Stage R13 All-Hazard Live Monitoring Background Worker
+  MonitoringScheduler.getInstance().start(60_000);
 });
 

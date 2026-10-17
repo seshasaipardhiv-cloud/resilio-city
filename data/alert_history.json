@@ -1,0 +1,218 @@
+[
+  {
+    "alert_id": "ALT_FLOOD_1792259825847_qi05",
+    "idempotency_key": "FLOOD::techno_hyderabad::RULE_FLOOD_IMD_RAINFALL_EXTREME",
+    "hazard_category": "FLOOD",
+    "severity": "EMERGENCY",
+    "action_type": "ESCALATION",
+    "title": "Extremely Heavy Rainfall Emergency (215.0 mm/24h)",
+    "description": "Authoritative meteorological telemetry indicates 24-hour cumulative precipitation of 215.0 mm exceeding IMD threshold criteria for emergency flood risk in Hyderabad.",
+    "city_id": "techno_hyderabad",
+    "city_name": "Hyderabad",
+    "region_name": "Telangana",
+    "latitude": 17.385,
+    "longitude": 78.4867,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_FLOOD_IMD_RAINFALL_EXTREME",
+    "triggering_rule_name": "IMD Heavy to Extremely Heavy Rainfall Threshold",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Surface Weather",
+    "observation_timestamp": "2026-10-17T17:57:05.847Z",
+    "received_timestamp": "2026-10-17T17:57:05.847Z",
+    "issued_at": "2026-10-17T17:57:05.847Z",
+    "valid_until": "2026-10-17T23:57:05.847Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "ACCUMULATED_RAINFALL_24H",
+      "value": 215,
+      "unit": "mm",
+      "threshold": "64.5 mm (Heavy), 115.5 mm (Very Heavy), 204.4 mm (Extremely Heavy)",
+      "raw_hash": "a1b2c3d4e5f6"
+    },
+    "uncertainty_notes": "Rainfall measured at physical AWS station. Spatial downscaling to municipal street corridors assumes uniform spatial catchment response.",
+    "recommended_actions": [
+      "Avoid low-lying underpasses and waterlogged arterial corridors.",
+      "Monitor municipal drainage updates."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-17T17:57:05.847Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule IMD Heavy to Extremely Heavy Rainfall Threshold. Variable: ACCUMULATED_RAINFALL_24H=80 mm",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-17T17:57:05.849Z",
+        "action": "ESCALATION",
+        "from_severity": "WARNING",
+        "to_severity": "EMERGENCY",
+        "reason": "Observation ACCUMULATED_RAINFALL_24H=215 escalated severity from WARNING to EMERGENCY.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_EARTHQUAKE_1792259825850_a50y",
+    "idempotency_key": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "hazard_category": "EARTHQUAKE",
+    "severity": "SEVERE",
+    "action_type": "RESOLVED",
+    "title": "M6.2 Seismic Event Detected near Delhi NCR",
+    "description": "USGS Seismological Network recorded M6.2 event at 28.614, 77.209. Depth: 12 km. Strong seismic event capable of severe structural damage in populated areas.",
+    "city_id": "delhi",
+    "city_name": "Delhi NCR",
+    "region_name": "National Territory",
+    "latitude": 28.6139,
+    "longitude": 77.209,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "triggering_rule_name": "USGS Authoritative Earthquake Magnitude Scale",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "source_provider": "USGS Seismology",
+    "observation_timestamp": "2026-10-17T17:57:05.850Z",
+    "received_timestamp": "2026-10-17T17:57:05.850Z",
+    "issued_at": "2026-10-17T17:57:05.850Z",
+    "valid_until": "2026-10-17T18:57:05.850Z",
+    "is_active": false,
+    "is_acknowledged": true,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "EARTHQUAKE_MAGNITUDE",
+      "value": 6.2,
+      "unit": "richter_magnitude",
+      "threshold": "M4.0 (Watch), M5.0 (Warning), M6.0 (Severe), M7.0+ (Emergency)",
+      "raw_hash": "f9e8d7c6b5a4"
+    },
+    "uncertainty_notes": "Seismic location and magnitude determined from automated waveform telemetry; subject to authoritative review by NCS / USGS seismologists.",
+    "recommended_actions": [
+      "Inspect buildings for load-bearing wall fractures before re-entry.",
+      "Avoid bridges and flyovers until cleared by engineers."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-17T17:57:05.850Z",
+        "action": "NEW",
+        "to_severity": "SEVERE",
+        "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=6.2 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-17T17:57:05.851Z",
+        "action": "UPDATE",
+        "to_severity": "SEVERE",
+        "reason": "Alert acknowledged by authorized operator: Chief Disaster Officer",
+        "actor": "ADMIN_USER"
+      },
+      {
+        "timestamp": "2026-10-17T17:57:05.851Z",
+        "action": "RESOLVED",
+        "to_severity": "SEVERE",
+        "reason": "Alert resolved by operator (Chief Disaster Officer): Structural safety cleared",
+        "actor": "ADMIN_USER"
+      }
+    ],
+    "acknowledged_by": "Chief Disaster Officer",
+    "acknowledged_at": "2026-10-17T17:57:05.851Z"
+  },
+  {
+    "alert_id": "ALT_EARTHQUAKE_1792260081763_5omf",
+    "idempotency_key": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "hazard_category": "EARTHQUAKE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "M5.7 Seismic Event Detected near Ahmedabad Region (48 km WNW of Khuzdar, Pakistan)",
+    "description": "USGS Seismological Network recorded M5.7 event at 28.018, 66.171. Depth: 10 km. Moderate earthquake causing noticeable shaking and damage to fragile masonry.",
+    "city_id": "ahmedabad",
+    "city_name": "Ahmedabad Region (48 km WNW of Khuzdar, Pakistan)",
+    "region_name": "National Territory",
+    "latitude": 28.0179,
+    "longitude": 66.1708,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "triggering_rule_name": "USGS Authoritative Earthquake Magnitude Scale",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "source_provider": "United States Geological Survey (USGS)",
+    "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u2y1",
+    "observation_timestamp": "2026-10-17T05:06:57.657Z",
+    "received_timestamp": "2026-10-17T18:05:17.091Z",
+    "issued_at": "2026-10-17T18:01:21.763Z",
+    "valid_until": "2026-10-17T19:01:21.763Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "EARTHQUAKE_MAGNITUDE",
+      "value": 5.7,
+      "unit": "richter_magnitude",
+      "threshold": "M4.0 (Watch), M5.0 (Warning), M6.0 (Severe), M7.0+ (Emergency)",
+      "raw_hash": "9094a3eb1fe29c12f74f5b830d65064fa8e11a360a4f55ad1821df8e6bea2ea7"
+    },
+    "uncertainty_notes": "Seismic location and magnitude determined from automated waveform telemetry; subject to authoritative review by NCS / USGS seismologists.",
+    "recommended_actions": [
+      "Be alert for aftershocks. Stay away from glass facades."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-17T18:01:21.763Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=5.7 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_EARTHQUAKE_1792260081765_1a9z",
+    "idempotency_key": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "hazard_category": "EARTHQUAKE",
+    "severity": "WATCH",
+    "action_type": "NEW",
+    "title": "M4.3 Seismic Event Detected near Delhi NCR Region (10 km SE of Rāmpur, India)",
+    "description": "USGS Seismological Network recorded M4.3 event at 31.393, 77.721. Depth: 25.839 km. Light to Moderate tremor recorded by global seismograph network.",
+    "city_id": "delhi",
+    "city_name": "Delhi NCR Region (10 km SE of Rāmpur, India)",
+    "region_name": "National Territory",
+    "latitude": 31.3927,
+    "longitude": 77.7206,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "triggering_rule_name": "USGS Authoritative Earthquake Magnitude Scale",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "source_provider": "United States Geological Survey (USGS)",
+    "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u2wp",
+    "observation_timestamp": "2026-10-16T23:06:28.245Z",
+    "received_timestamp": "2026-10-17T18:05:17.091Z",
+    "issued_at": "2026-10-17T18:01:21.765Z",
+    "valid_until": "2026-10-17T19:01:21.765Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "EARTHQUAKE_MAGNITUDE",
+      "value": 4.3,
+      "unit": "richter_magnitude",
+      "threshold": "M4.0 (Watch), M5.0 (Warning), M6.0 (Severe), M7.0+ (Emergency)",
+      "raw_hash": "446860ef8ba5cf468bf131a6060a3a8a958600602e2840078b5e796a0c339bc8"
+    },
+    "uncertainty_notes": "Seismic location and magnitude determined from automated waveform telemetry; subject to authoritative review by NCS / USGS seismologists.",
+    "recommended_actions": [
+      "Check surroundings for falling debris. Drop, Cover, and Hold On."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-17T18:01:21.765Z",
+        "action": "NEW",
+        "to_severity": "WATCH",
+        "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=4.3 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  }
+]

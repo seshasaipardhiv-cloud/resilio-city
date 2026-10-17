@@ -1,0 +1,64 @@
+[
+  {
+    "timestamp": "2026-10-17T17:57:05.847Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_FLOOD_1792259825847_qi05",
+      "idempotencyKey": "FLOOD::techno_hyderabad::RULE_FLOOD_IMD_RAINFALL_EXTREME",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T17:57:05.849Z",
+    "event": "ALERT_ESCALATED",
+    "details": {
+      "idempotencyKey": "FLOOD::techno_hyderabad::RULE_FLOOD_IMD_RAINFALL_EXTREME",
+      "from": "WARNING",
+      "to": "EMERGENCY"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T17:57:05.850Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792259825850_a50y",
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+      "severity": "SEVERE"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T17:57:05.851Z",
+    "event": "ALERT_ACKNOWLEDGED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792259825850_a50y",
+      "acknowledgedBy": "Chief Disaster Officer"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T17:57:05.851Z",
+    "event": "ALERT_RESOLVED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792259825850_a50y",
+      "resolvedBy": "Chief Disaster Officer",
+      "reason": "Structural safety cleared"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T18:01:21.763Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792260081763_5omf",
+      "idempotencyKey": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-10-17T18:01:21.765Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792260081765_1a9z",
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+      "severity": "WATCH"
+    }
+  }
+]
