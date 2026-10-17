@@ -542,6 +542,16 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
 
   // 2. If not ready, build and persist snapshot synchronously for this request
   if (!metadata) {
+    if (!SNAPSHOT_AUTO_BUILD) {
+      console.warn(`[City Loader] Snapshot absent for '${cityId}' and SNAPSHOT_AUTO_BUILD is false — returning 503 SNAPSHOT_UNAVAILABLE`);
+      res.status(503).json({
+        detail: `City snapshot for '${cityId}' is not available in production and on-demand graph generation is disabled to protect container memory.`,
+        error: 'SNAPSHOT_UNAVAILABLE',
+        city_data_status: 'SNAPSHOT_UNAVAILABLE',
+        city_id: cityId
+      });
+      return;
+    }
     try {
       console.log(`[City Loader] Preparing snapshot for '${cityId}'...`);
       await CitySnapshotService.buildAndPersistSnapshot(cityId, cityNameHint);
@@ -794,7 +804,7 @@ app.get(['/api/cities/:id/geojson', '/cities/:id/geojson', '/api/city/:id/geojso
 
   // 3. Fallback on-demand preparation
   const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
-  if (muniConfig) {
+  if (muniConfig && SNAPSHOT_AUTO_BUILD) {
     try {
       console.log(`[GeoJSON Endpoint] Preparing snapshot on-demand for '${cityId}'...`);
       await CitySnapshotService.buildAndPersistSnapshot(cityId, muniConfig.name || cityId);
@@ -1019,7 +1029,7 @@ app.all('/city/road/:road_id/resilient-emergency-route', async (req: Request, re
 
   // Make sure city simulation graph is loaded (Rule 7 & 8)
   let citySnapshot = CitySnapshotService.getSimulationGraph(requestedCityId);
-  if (!citySnapshot) {
+  if (!citySnapshot && SNAPSHOT_AUTO_BUILD) {
     citySnapshot = await CitySnapshotService.buildAndPersistSnapshot(requestedCityId);
   }
 
@@ -1109,6 +1119,14 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
     }
     let snapshot = CitySnapshotService.getSimulationGraph(requestedCityId);
     if (!snapshot) {
+      if (!SNAPSHOT_AUTO_BUILD) {
+        res.status(503).json({
+          error: 'SNAPSHOT_UNAVAILABLE',
+          city_data_status: 'SNAPSHOT_UNAVAILABLE',
+          detail: `Simulation graph for '${requestedCityId}' is not available on this server and SNAPSHOT_AUTO_BUILD is disabled.`
+        });
+        return;
+      }
       try {
         console.log(`[handleDisasterSim] Snapshot missing for '${requestedCityId}' - preparing synchronously...`);
         snapshot = await CitySnapshotService.buildAndPersistSnapshot(requestedCityId);
@@ -1387,6 +1405,10 @@ const handleWildfireLiveSim = async (req: Request, res: Response): Promise<void>
     }
     let snapshot = CitySnapshotService.getSimulationGraph(cityId);
     if (!snapshot) {
+      if (!SNAPSHOT_AUTO_BUILD) {
+        res.status(503).json({ error: 'SNAPSHOT_UNAVAILABLE', city_data_status: 'SNAPSHOT_UNAVAILABLE', detail: `Snapshot for '${cityId}' not available and SNAPSHOT_AUTO_BUILD is false.` });
+        return;
+      }
       try {
         snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
       } catch (err: any) {
@@ -1495,6 +1517,10 @@ const handleHeatwaveLiveSim = async (req: Request, res: Response): Promise<void>
   if (!activeCity || activeCity.city_id !== cityId || !activeCity.edges || !activeCity.edges.length) {
     let snapshot = CitySnapshotService.getSimulationGraph(cityId);
     if (!snapshot) {
+      if (!SNAPSHOT_AUTO_BUILD) {
+        res.status(503).json({ error: 'SNAPSHOT_UNAVAILABLE', city_data_status: 'SNAPSHOT_UNAVAILABLE', detail: `Snapshot for '${cityId}' not available and SNAPSHOT_AUTO_BUILD is false.` });
+        return;
+      }
       try {
         snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
       } catch (err: any) {
@@ -1863,7 +1889,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
 
   // 4. Resolve City Road Dataset
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) {
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) {
     snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   }
   if (!snapshot || !snapshot.edges || snapshot.edges.length === 0) {
@@ -2138,7 +2164,7 @@ app.get(['/city/:cityId/roads/search', '/api/cities/:cityId/roads/search'], asyn
   }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) {
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) {
     snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   }
 
@@ -2196,7 +2222,7 @@ app.get(['/city/:cityId/roads/suggestions', '/api/cities/:cityId/roads/suggestio
   }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) {
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) {
     snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   }
 
@@ -2240,7 +2266,7 @@ app.get(['/city/:cityId/budget/recommendation', '/api/cities/:cityId/budget/reco
   }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) {
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) {
     snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   }
 
@@ -2289,7 +2315,7 @@ app.get(['/api/cities/:cityId/road-conditions/coverage', '/cities/:cityId/road-c
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
 
   const canonicalCount = (snapshot && snapshot.edges) ? snapshot.edges.length : 0;
   const audit = RoadConditionIngestionEngine.auditCityCoverage(cityId, canonicalCount, snapshot?.city_name || cityId);
@@ -2353,7 +2379,7 @@ const handleRepairReport = async (req: Request, res: Response): Promise<void> =>
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
 
   if (!snapshot || !snapshot.edges) {
     res.status(404).json({ error: `No road network available for '${cityId}'.` });
@@ -2397,7 +2423,7 @@ app.get(['/api/cities/:cityId/road-corridors', '/cities/:cityId/road-corridors']
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   if (!snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
 
   const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
@@ -2440,7 +2466,7 @@ app.get(['/api/cities/:cityId/road-corridors/pothole-filter', '/cities/:cityId/r
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   if (!snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
 
   const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
@@ -2515,7 +2541,7 @@ app.get(['/api/cities/:cityId/road-corridors/:corridorId', '/cities/:cityId/road
   if (!cityId || !corridorId) { res.status(400).json({ error: 'Missing city_id or corridorId' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   if (!snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
 
   const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
@@ -2748,7 +2774,7 @@ const handleDamageFusionCity = async (req: Request, res: Response): Promise<void
   if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
 
   let snapshot = CitySnapshotService.getSimulationGraph(cityId);
-  if (!snapshot) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
+  if (!snapshot && SNAPSHOT_AUTO_BUILD) snapshot = await CitySnapshotService.buildAndPersistSnapshot(cityId);
   if (!snapshot?.edges) { res.status(404).json({ error: `No road network for '${cityId}'.` }); return; }
 
   const observations = RoadConditionIngestionEngine.getObservationsForCity(cityId);
@@ -3613,6 +3639,11 @@ app.all(['/api/cities/:cityId/emergency-routes', '/cities/:cityId/emergency-rout
     terminology_note: 'Routes are designated FASTEST_ROUTE, LOWEST_MODELED_RISK_ROUTE, and BALANCED_ROUTE based on mathematical Dijkstra graph optimization over verified municipal road network graph.'
   };
 
+  while (EMERGENCY_ROUTES_CACHE.size >= 5) {
+    const oldestKey = EMERGENCY_ROUTES_CACHE.keys().next().value;
+    if (oldestKey) EMERGENCY_ROUTES_CACHE.delete(oldestKey);
+    else break;
+  }
   EMERGENCY_ROUTES_CACHE.set(cacheKey, {
     city_id: cityId,
     origin_node_id: originNodeId,
@@ -4061,7 +4092,12 @@ app.get(['/api/cities/:cityId/resilience-dashboard', '/cities/:cityId/resilience
       }
     };
 
-    // Cache the fresh result
+    // Cache the fresh result (bounded to 5 cities to prevent memory accumulation)
+    while (DASHBOARD_CACHE.size >= 5) {
+      const oldestKey = DASHBOARD_CACHE.keys().next().value;
+      if (oldestKey) DASHBOARD_CACHE.delete(oldestKey);
+      else break;
+    }
     DASHBOARD_CACHE.set(cityId, { data: responseData, timestamp: Date.now() });
 
     res.json(responseData);
@@ -6552,4 +6588,19 @@ app.listen(Number(PORT), '0.0.0.0', () => {
       }
     }, 500);
   }
+
+  // Active Memory Watchdog: Periodically monitors RSS and reclaims caches when approaching threshold
+  setInterval(() => {
+    const mem = process.memoryUsage();
+    const rssMb = Math.round(mem.rss / 1024 / 1024);
+    if (rssMb > (MEMORY_PROTECTION_THRESHOLD_MB - 80)) {
+      console.warn(`[Memory Watchdog] RSS is ${rssMb}MB (approaching ${MEMORY_PROTECTION_THRESHOLD_MB}MB ceiling). Proactively clearing caches.`);
+      clearEmergencyRoutesCache();
+      clearDashboardCache();
+      if (typeof global.gc === 'function') {
+        try { global.gc(); } catch {}
+      }
+    }
+  }, 20_000).unref();
 });
+

@@ -115,6 +115,23 @@ export class CityRoadSearchIndex {
       return existing;
     }
 
+    // Bounded memory protection: keep at most 2 active road search indices in heap
+    while (CityRoadSearchIndex.indexCache.size >= 2) {
+      const oldestKey = CityRoadSearchIndex.indexCache.keys().next().value;
+      if (oldestKey) {
+        const idx = CityRoadSearchIndex.indexCache.get(oldestKey);
+        if (idx) {
+          idx.items.length = 0;
+          idx.idMap.clear();
+          idx.normalizedMap.clear();
+          idx.queryCache.clear();
+          idx.suggestionsMap.clear();
+          idx.suggestionsCache.clear();
+        }
+        CityRoadSearchIndex.indexCache.delete(oldestKey);
+      } else break;
+    }
+
     const index = new CityRoadSearchIndex(cityId, snapshotVersion);
     index.buildFromEdges(edges, nodes);
     CityRoadSearchIndex.indexCache.set(key, index);

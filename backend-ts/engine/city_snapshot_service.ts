@@ -382,14 +382,17 @@ export class CitySnapshotService {
     const gzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(cityId);
     const resolvedGzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(resolvedId);
     const effectiveGzPath = fs.existsSync(resolvedGzPath) ? resolvedGzPath : (fs.existsSync(gzPath) ? gzPath : null);
+    const rawExists = fs.existsSync(filePath);
 
-    // 2. Large City Fast Path: Prefer compressed display snapshot hydration to avoid reading 500MB+ raw JSON into V8 heap
-    if (isLargeCity && effectiveGzPath) {
+    // 2. Memory-Safe Snapshot Hydration:
+    // If raw JSON snapshot is absent on disk (e.g. on Render container where city_snapshots/ is ignored),
+    // OR if city is large, hydrate directly from compressed display snapshot (.geojson.gz)
+    if (effectiveGzPath && (!rawExists || isLargeCity)) {
       try {
         const snap = CitySnapshotService.hydrateFromCompressedDisplay(cityId, resolvedId, effectiveGzPath);
         if (snap) return snap;
       } catch (e: any) {
-        console.warn(`[CitySnapshotService] Compressed display hydration failed for large city, falling back to disk:`, e?.message);
+        console.warn(`[CitySnapshotService] Compressed display hydration failed, falling back to disk:`, e?.message);
       }
     }
 

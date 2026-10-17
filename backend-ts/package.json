@@ -5,9 +5,9 @@
   "description": "Standalone TypeScript REST API Server replacing FastAPI",
   "main": "server.js",
   "scripts": {
-    "start": "node --max-old-space-size=8192 server.js",
+    "start": "node server.js",
     "build": "tsc",
-    "dev": "tsx --max-old-space-size=8192 server.ts",
+    "dev": "tsx server.ts",
     "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",
     "wildfire:prepare": "npx tsx scripts/prepare_wildfire_dataset.ts",
     "wildfire:train-external": "npx tsx scripts/prepare_wildfire_dataset.ts --train",
