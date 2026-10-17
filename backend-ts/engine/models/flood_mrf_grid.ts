@@ -186,30 +186,6 @@ export class FloodMRFGrid {
     return this.neighborMap.get(cellId) || [];
   }
 
-  /**
-   * Finds the spatially closest cell in the grid for given geographic coordinates.
-   * Also ensures d8_flow_accumulation property mirrors flow_accumulation_proxy.
-   */
-  public findClosestCell(lat: number, lon: number): FloodGridCell | null {
-    let closest: FloodGridCell | null = null;
-    let minDistSq = Infinity;
-
-    for (const cell of this.cells.values()) {
-      const dLat = cell.lat - lat;
-      const dLon = cell.lon - lon;
-      const distSq = dLat * dLat + dLon * dLon;
-      if (distSq < minDistSq) {
-        minDistSq = distSq;
-        closest = cell;
-      }
-    }
-
-    if (closest && closest.d8_flow_accumulation === undefined) {
-      closest.d8_flow_accumulation = closest.flow_accumulation_proxy;
-    }
-
-    return closest;
-  }
 
   /**
    * Assigns elevation profile across grid cells and recomputes slopes & flow routing.
@@ -349,6 +325,7 @@ export class FloodMRFGrid {
 
   /**
    * Finds the spatially closest cell to a given coordinate.
+   * Also ensures d8_flow_accumulation property mirrors flow_accumulation_proxy.
    */
   public findClosestCell(lat: number, lon: number): FloodGridCell | null {
     let closestCell: FloodGridCell | null = null;
@@ -363,6 +340,10 @@ export class FloodMRFGrid {
         minDistanceM = dist;
         closestCell = cell;
       }
+    }
+
+    if (closestCell && closestCell.d8_flow_accumulation === undefined) {
+      closestCell.d8_flow_accumulation = closestCell.flow_accumulation_proxy;
     }
 
     return closestCell;
