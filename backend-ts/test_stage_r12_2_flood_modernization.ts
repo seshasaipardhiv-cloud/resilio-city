@@ -152,6 +152,35 @@ test('3.3 Spatial variation of D8 accumulation across grid coordinates', () => {
   assert(cellBottom!.flow_accumulation_proxy >= 1.0);
 });
 
+test('3.4 Changing elevation/topology changes D8 flow accumulation deterministically', () => {
+  const flatGrid = new FloodMRFGrid({
+    rows: 3,
+    columns: 3,
+    cellSizeMeters: 50,
+    originLat: 17.3850,
+    originLon: 78.4867
+  });
+  const flatBottom = flatGrid.getCellAt(2, 1);
+  assert.strictEqual(flatBottom?.flow_accumulation_proxy, 1.0);
+
+  const slopedGrid = new FloodMRFGrid({
+    rows: 3,
+    columns: 3,
+    cellSizeMeters: 50,
+    originLat: 17.3850,
+    originLon: 78.4867
+  });
+  slopedGrid.setElevationProfile([
+    [100, 100, 100],
+    [90, 90, 90],
+    [80, 80, 80]
+  ]);
+  const slopedBottom = slopedGrid.getCellAt(2, 1);
+  assert(slopedBottom !== undefined);
+  assert(slopedBottom!.flow_accumulation_proxy > 1.0, `Accumulation should be > 1.0, got ${slopedBottom!.flow_accumulation_proxy}`);
+  assert.notStrictEqual(flatBottom!.flow_accumulation_proxy, slopedBottom!.flow_accumulation_proxy, 'Changing elevation changes accumulation');
+});
+
 // ── TEST SUITE 4: RAINFALL FREQUENCY PROVIDER ──
 console.log('\n--- TEST SUITE 4: Rainfall Frequency Provider (Authentic Indian IDF) ---');
 
@@ -225,7 +254,9 @@ test('5.1 Shand 2011 stability evaluated with Indian mixed-traffic documentation
 console.log('\n--- TEST SUITE 6: Equation Inventory Catalog ---');
 
 test('6.1 flood_equation_inventory.json contains 41 equations with R12.2 additions', () => {
-  const p = path.resolve(process.cwd(), 'flood_equation_inventory.json');
+  const p = fs.existsSync(path.resolve(process.cwd(), 'flood_equation_inventory.json'))
+    ? path.resolve(process.cwd(), 'flood_equation_inventory.json')
+    : path.resolve(process.cwd(), 'backend-ts', 'flood_equation_inventory.json');
   const inv = JSON.parse(fs.readFileSync(p, 'utf-8'));
   assert.strictEqual(inv.equations.length, 41);
   assert(inv.equations.some((e: any) => e.equation_id === 'PLUVIAL_URBAN_MASS_BALANCE_IMPERVIOUS_PARTITIONING'));
