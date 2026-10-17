@@ -264,7 +264,7 @@ export class AuthoritativeHazardAdapters {
         const obsTime = cur.time ? new Date(cur.time).toISOString() : new Date().toISOString();
         const nowIso = new Date().toISOString();
 
-        // 1. Precipitation observation (FLOOD)
+        // 1. Precipitation observation (FLOOD PROXY)
         observations.push({
           observation_id: `OBS_PRECIP_${city.id}_${Date.now()}`,
           source_id: sourceId,
@@ -279,13 +279,13 @@ export class AuthoritativeHazardAdapters {
           unit: 'mm',
           observation_timestamp: obsTime,
           received_timestamp: nowIso,
-          provenance_type: 'MEASURED_OBSERVATION',
+          provenance_type: 'METEOROLOGICAL_FORECAST',
           raw_payload_hash: rawHash,
           qc_status: 'VALID',
-          metadata: { region: city.region, original_cur_precipitation: cur.precipitation }
+          metadata: { region: city.region, original_cur_precipitation: cur.precipitation, proxy_notice: 'Numerical weather prediction proxy; not a municipal ground-gauge inundation depth' }
         });
 
-        // 2. Wind speed observation (CYCLONE)
+        // 2. Wind speed observation (CYCLONE PROXY)
         observations.push({
           observation_id: `OBS_WIND_${city.id}_${Date.now()}`,
           source_id: sourceId,
@@ -300,10 +300,10 @@ export class AuthoritativeHazardAdapters {
           unit: 'km/h',
           observation_timestamp: obsTime,
           received_timestamp: nowIso,
-          provenance_type: 'MEASURED_OBSERVATION',
+          provenance_type: 'METEOROLOGICAL_FORECAST',
           raw_payload_hash: rawHash,
           qc_status: 'VALID',
-          metadata: { region: city.region, gusts: cur.wind_gusts_10m }
+          metadata: { region: city.region, gusts: cur.wind_gusts_10m, proxy_notice: 'NWP surface wind velocity; official cyclone warnings issued exclusively by IMD RSMC New Delhi' }
         });
 
         // 3. Air Temperature (HEATWAVE)
@@ -321,7 +321,7 @@ export class AuthoritativeHazardAdapters {
           unit: 'celsius',
           observation_timestamp: obsTime,
           received_timestamp: nowIso,
-          provenance_type: 'MEASURED_OBSERVATION',
+          provenance_type: 'METEOROLOGICAL_FORECAST',
           raw_payload_hash: rawHash,
           qc_status: 'VALID',
           metadata: { region: city.region, relative_humidity: cur.relative_humidity_2m }
@@ -342,10 +342,10 @@ export class AuthoritativeHazardAdapters {
           unit: 'code',
           observation_timestamp: obsTime,
           received_timestamp: nowIso,
-          provenance_type: 'MEASURED_OBSERVATION',
+          provenance_type: 'METEOROLOGICAL_FORECAST',
           raw_payload_hash: rawHash,
           qc_status: 'VALID',
-          metadata: { region: city.region }
+          metadata: { region: city.region, proxy_notice: 'WMO convective thunder indicator; official real-time lightning detection requires Damini IITM sensor network' }
         });
 
         // 5. Fire Weather Index proxy (WILDFIRE)

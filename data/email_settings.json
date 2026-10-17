@@ -4,6 +4,15 @@
     "recipient": "seshasaipardhiv@gmail.com",
     "message": "SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).",
     "provider_type": "LOCAL_DEV_SIMULATOR",
-    "timestamp": "2026-10-17T18:02:26.132Z"
+    "code": "UNCONFIGURED",
+    "timestamp": "2026-10-17T18:41:27.463Z"
+  },
+  "last_verify_result": {
+    "success": false,
+    "provider_type": "LOCAL_DEV_SIMULATOR",
+    "is_configured": false,
+    "message": "SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).",
+    "code": "UNCONFIGURED",
+    "timestamp": "2026-10-17T18:41:10.329Z"
   }
 }

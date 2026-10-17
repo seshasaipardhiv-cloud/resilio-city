@@ -4386,8 +4386,8 @@ app.post('/auth/login', async (req: Request, res: Response): Promise<void> => {
   res.status(result.success ? 200 : 401).json(result);
 });
 
-// POST /auth/admin/login
-app.post('/auth/admin/login', async (req: Request, res: Response): Promise<void> => {
+// POST /auth/admin/login (with /api/ aliases)
+app.post(['/auth/admin/login', '/api/auth/admin/login', '/api/auth/admin-login'], async (req: Request, res: Response): Promise<void> => {
   const { username, password } = req.body;
   if (!username || !password) { res.status(400).json({ success: false, message: 'Username and password are required' }); return; }
   const result = loginAdmin(username, password);
@@ -4395,7 +4395,7 @@ app.post('/auth/admin/login', async (req: Request, res: Response): Promise<void>
 });
 
 // GET /auth/me  (verify token)
-app.get('/auth/me', (req: Request, res: Response): void => {
+app.get(['/auth/me', '/api/auth/me'], (req: Request, res: Response): void => {
   const token = getTokenFromHeader(req.headers.authorization);
   if (!token) { res.status(401).json({ success: false, message: 'No token' }); return; }
   const payload = verifyToken(token);

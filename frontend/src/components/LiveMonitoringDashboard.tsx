@@ -42,9 +42,19 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
-  // Email test state
+  // Auth & Permissions State
+  const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem('resilio_admin_token') || localStorage.getItem('resilio_token') || '');
+  const [showAdminLoginModal, setShowAdminLoginModal] = useState<boolean>(false);
+  const [adminUsernameInput, setAdminUsernameInput] = useState<string>('Pardhiv');
+  const [adminPasswordInput, setAdminPasswordInput] = useState<string>('Pardhiv@2008');
+  const [adminLoginLoading, setAdminLoginLoading] = useState<boolean>(false);
+  const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
+
+  // Email test & SMTP verify state
   const [testEmailSending, setTestEmailSending] = useState<boolean>(false);
   const [testEmailResult, setTestEmailResult] = useState<any | null>(null);
+  const [verifySmtpLoading, setVerifySmtpLoading] = useState<boolean>(false);
+  const [verifySmtpResult, setVerifySmtpResult] = useState<any | null>(null);
 
   // Filter state
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -55,6 +65,41 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     const interval = setInterval(fetchAllData, 15000);
     return () => clearInterval(interval);
   }, []);
+
+  const getAuthHeaders = (): Record<string, string> => {
+    const token = authToken || localStorage.getItem('resilio_admin_token') || localStorage.getItem('resilio_token') || '';
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
+  const handleAdminLogin = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setAdminLoginLoading(true);
+    setAdminLoginError(null);
+    try {
+      const res = await fetch(`${apiBaseUrl}/api/auth/admin-login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: adminUsernameInput, password: adminPasswordInput })
+      });
+      const data = await res.json();
+      if (data.success && data.token) {
+        localStorage.setItem('resilio_admin_token', data.token);
+        setAuthToken(data.token);
+        setShowAdminLoginModal(false);
+      } else {
+        setAdminLoginError(data.message || 'Invalid admin credentials');
+      }
+    } catch (err: any) {
+      setAdminLoginError(err.message || 'Connection to auth service failed');
+    } finally {
+      setAdminLoginLoading(false);
+    }
+  };
+
+  const handleAdminLogout = () => {
+    localStorage.removeItem('resilio_admin_token');
+    setAuthToken('');
+  };
 
   const fetchAllData = async () => {
     try {
@@ -94,7 +139,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
       }
 
       // 6. Outbox
-      const obRes = await fetch(`${apiBaseUrl}/api/alerts/outbox?limit=20`);
+      const obRes = await fetch(`${apiBaseUrl}/api/alerts/outbox?limit=30`);
       if (obRes.ok) {
         const obData = await obRes.json();
         setOutboxItems(obData.outbox || []);
@@ -117,7 +162,12 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   const handleManualCycle = async () => {
     setRefreshing(true);
     try {
-      await fetch(`${apiBaseUrl}/api/monitoring/cycle`, { method: 'POST' });
+      const headers = { ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/monitoring/cycle`, { method: 'POST', headers });
+      const data = await res.json();
+      if (!data.success && (res.status === 401 || res.status === 403)) {
+        setShowAdminLoginModal(true);
+      }
       await fetchAllData();
     } catch (err: any) {
       setError(`Polling cycle error: ${err.message}`);
@@ -125,18 +175,43 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     }
   };
 
+  const handleVerifySmtp = async () => {
+    setVerifySmtpLoading(true);
+    setVerifySmtpResult(null);
+    try {
+      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/alerts/verify-smtp`, {
+        method: 'POST',
+        headers
+      });
+      const data = await res.json();
+      if (!data.success && (res.status === 401 || res.status === 403)) {
+        setShowAdminLoginModal(true);
+      }
+      setVerifySmtpResult(data);
+      fetchAllData();
+    } catch (err: any) {
+      setVerifySmtpResult({ success: false, message: `Handshake error: ${err.message}` });
+    } finally {
+      setVerifySmtpLoading(false);
+    }
+  };
+
   const handleSendTestEmail = async () => {
     setTestEmailSending(true);
     setTestEmailResult(null);
     try {
+      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
       const res = await fetch(`${apiBaseUrl}/api/alerts/test-email`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ recipient: 'seshasaipardhiv@gmail.com' })
       });
       const data = await res.json();
+      if (!data.success && (res.status === 401 || res.status === 403)) {
+        setShowAdminLoginModal(true);
+      }
       setTestEmailResult(data);
-      // Refresh settings & outbox
       fetchAllData();
     } catch (err: any) {
       setTestEmailResult({ success: false, message: `Request error: ${err.message}` });
@@ -147,11 +222,17 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
 
   const handleAcknowledgeAlert = async (alertId: string) => {
     try {
-      await fetch(`${apiBaseUrl}/api/alerts/${alertId}/acknowledge`, {
+      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/alerts/${alertId}/acknowledge`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ acknowledged_by: 'Authorized Emergency Controller' })
       });
+      const data = await res.json();
+      if (!data.success && (res.status === 401 || res.status === 403)) {
+        setShowAdminLoginModal(true);
+        return;
+      }
       fetchAllData();
     } catch (err: any) {
       alert(`Could not acknowledge alert: ${err.message}`);
@@ -162,14 +243,41 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     const reason = prompt('Enter resolution reason:', 'Conditions normalized / verified by official advisory');
     if (!reason) return;
     try {
-      await fetch(`${apiBaseUrl}/api/alerts/${alertId}/resolve`, {
+      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/alerts/${alertId}/resolve`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ resolved_by: 'Authorized Emergency Controller', reason })
       });
+      const data = await res.json();
+      if (!data.success && (res.status === 401 || res.status === 403)) {
+        setShowAdminLoginModal(true);
+        return;
+      }
       fetchAllData();
     } catch (err: any) {
       alert(`Could not resolve alert: ${err.message}`);
+    }
+  };
+
+  const handleRetryEmail = async (emailId: string) => {
+    try {
+      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/alerts/outbox/${emailId}/retry`, {
+        method: 'POST',
+        headers
+      });
+      const data = await res.json();
+      if (!data.success) {
+        if (res.status === 401 || res.status === 403) {
+          setShowAdminLoginModal(true);
+        } else {
+          alert(`Retry failed: ${data.message || data.error}`);
+        }
+      }
+      fetchAllData();
+    } catch (err: any) {
+      alert(`Retry request failed: ${err.message}`);
     }
   };
 
@@ -262,6 +370,110 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
         {status}
       </span>
     );
+  };
+
+  const getProvenanceBadge = (type: string) => {
+    switch (type) {
+      case 'OFFICIAL_WARNING':
+        return (
+          <span style={{
+            background: 'rgba(99,102,241,0.18)',
+            border: '1px solid rgba(99,102,241,0.5)',
+            color: '#a5b4fc',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            🏛️ Official Advisory
+          </span>
+        );
+      case 'MEASURED_OBSERVATION':
+        return (
+          <span style={{
+            background: 'rgba(16,185,129,0.18)',
+            border: '1px solid rgba(16,185,129,0.5)',
+            color: '#6ee7b7',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            📡 Measured Telemetry
+          </span>
+        );
+      case 'METEOROLOGICAL_FORECAST':
+        return (
+          <span style={{
+            background: 'rgba(56,189,248,0.18)',
+            border: '1px solid rgba(56,189,248,0.5)',
+            color: '#7dd3fc',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            🌦️ NWP Forecast Proxy
+          </span>
+        );
+      case 'MODEL_DERIVED_RISK':
+        return (
+          <span style={{
+            background: 'rgba(245,158,11,0.18)',
+            border: '1px solid rgba(245,158,11,0.5)',
+            color: '#fcd34d',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            🧮 Model Risk Proxy
+          </span>
+        );
+      case 'CITIZEN_REPORT':
+        return (
+          <span style={{
+            background: 'rgba(20,184,166,0.18)',
+            border: '1px solid rgba(20,184,166,0.5)',
+            color: '#5eead4',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 4
+          }}>
+            👥 Citizen Field Report
+          </span>
+        );
+      default:
+        return (
+          <span style={{
+            background: 'rgba(148,163,184,0.18)',
+            border: '1px solid rgba(148,163,184,0.5)',
+            color: '#cbd5e1',
+            padding: '2px 8px',
+            borderRadius: 6,
+            fontSize: 10,
+            fontWeight: 800
+          }}>
+            {type}
+          </span>
+        );
+    }
   };
 
   const categories: Array<{ id: HazardCategory; name: string; icon: string }> = [
@@ -382,6 +594,59 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            {authToken ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: '#34d399',
+                  background: 'rgba(16,185,129,0.12)',
+                  border: '1px solid rgba(16,185,129,0.4)',
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4
+                }}>
+                  🛡️ Admin: Pardhiv
+                </span>
+                <button
+                  onClick={handleAdminLogout}
+                  title="Lock / Logout operator session"
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.05)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    color: '#94a3b8',
+                    fontSize: 11,
+                    cursor: 'pointer',
+                    padding: '5px 8px',
+                    borderRadius: 6
+                  }}
+                >
+                  Lock
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setShowAdminLoginModal(true)}
+                style={{
+                  background: 'rgba(245, 158, 11, 0.12)',
+                  border: '1px solid rgba(245, 158, 11, 0.4)',
+                  color: '#fbbf24',
+                  padding: '6px 12px',
+                  borderRadius: 8,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6
+                }}
+              >
+                <span>🔓</span> Operator Auth
+              </button>
+            )}
+
             <button
               onClick={handleManualCycle}
               disabled={refreshing}
@@ -661,9 +926,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                             <span style={{ fontSize: 11, background: 'rgba(255,255,255,0.1)', padding: '2px 8px', borderRadius: 4, fontWeight: 700 }}>
                               {alert.action_type}
                             </span>
-                            <span style={{ fontSize: 11, color: '#38bdf8' }}>
-                              {alert.provenance_type}
-                            </span>
+                            {getProvenanceBadge(alert.provenance_type)}
                             {alert.is_acknowledged && (
                               <span style={{ fontSize: 10, color: '#10b981', background: 'rgba(16,185,129,0.15)', padding: '2px 6px', borderRadius: 4 }}>
                                 ✓ Acknowledged by {alert.acknowledged_by}
@@ -862,11 +1125,14 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                         </div>
                       </div>
                     </div>
-                    <div style={{ textAlign: 'right' }}>
-                      <span style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700 }}>
-                        {obs.qc_status}
-                      </span>
-                      <div style={{ fontSize: 10, color: '#64748b', fontFamily: 'monospace', marginTop: 4 }}>
+                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                        {getProvenanceBadge(obs.provenance_type)}
+                        <span style={{ background: 'rgba(16,185,129,0.15)', color: '#10b981', padding: '2px 8px', borderRadius: 4, fontSize: 10, fontWeight: 700 }}>
+                          {obs.qc_status}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 10, color: '#64748b', fontFamily: 'monospace' }}>
                         Hash: {obs.raw_payload_hash.substring(0, 10)}...
                       </div>
                     </div>
@@ -882,7 +1148,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
               <div style={{ marginBottom: 16 }}>
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#fff' }}>Email Alert Configuration & Delivery Subsystem</h3>
                 <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8' }}>
-                  Automated high-priority early warning dispatch with persistent outbox queue and duplicate suppression.
+                  Authoritative early warning delivery pipeline with transient error exponential backoff and persistent outbox queue.
                 </p>
               </div>
 
@@ -916,38 +1182,91 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                           )}
                         </td>
                       </tr>
-                      <tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td style={{ padding: '8px 0', color: '#94a3b8' }}>Sender Identity:</td>
                         <td style={{ padding: '8px 0', color: '#cbd5e1' }}>{emailSettings?.sender_address}</td>
                       </tr>
+                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Delivery Metrics:</td>
+                        <td style={{ padding: '8px 0', color: '#cbd5e1' }}>
+                          <span style={{ color: '#10b981', fontWeight: 700 }}>{emailSettings?.total_sent_count || 0} Sent</span>
+                          <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
+                          <span style={{ color: '#f59e0b', fontWeight: 700 }}>{emailSettings?.retryable_count || 0} In Backoff Retry</span>
+                          <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
+                          <span style={{ color: '#ef4444', fontWeight: 700 }}>{emailSettings?.permanent_failed_count || 0} Permanent Fails</span>
+                        </td>
+                      </tr>
+                      {emailSettings?.last_verify_result && (
+                        <tr>
+                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Last SMTP Verify:</td>
+                          <td style={{ padding: '8px 0', fontSize: 11, color: emailSettings.last_verify_result.success ? '#10b981' : '#f59e0b' }}>
+                            {emailSettings.last_verify_result.success ? '✓' : '⚠️'} {emailSettings.last_verify_result.message}
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
 
-                  <div style={{ marginTop: 20 }}>
-                    <button
-                      onClick={handleSendTestEmail}
-                      disabled={testEmailSending}
-                      style={{
-                        background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                        border: 'none',
-                        color: '#fff',
-                        padding: '10px 18px',
+                  <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <button
+                        onClick={handleVerifySmtp}
+                        disabled={verifySmtpLoading}
+                        style={{
+                          background: 'rgba(56, 189, 248, 0.15)',
+                          border: '1px solid rgba(56, 189, 248, 0.4)',
+                          color: '#38bdf8',
+                          padding: '10px 16px',
+                          borderRadius: 8,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: verifySmtpLoading ? 'not-allowed' : 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8
+                        }}
+                      >
+                        <span>{verifySmtpLoading ? '⏳' : '🔍'}</span>
+                        {verifySmtpLoading ? 'Verifying Handshake...' : 'Verify SMTP Connection'}
+                      </button>
+
+                      <button
+                        onClick={handleSendTestEmail}
+                        disabled={testEmailSending}
+                        style={{
+                          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+                          border: 'none',
+                          color: '#fff',
+                          padding: '10px 18px',
+                          borderRadius: 8,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          cursor: testEmailSending ? 'not-allowed' : 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8
+                        }}
+                      >
+                        <span>{testEmailSending ? '⏳' : '✉️'}</span>
+                        {testEmailSending ? 'Dispatching...' : 'Send Test Email'}
+                      </button>
+                    </div>
+
+                    {verifySmtpResult && (
+                      <div style={{
+                        padding: '10px 14px',
                         borderRadius: 8,
-                        fontSize: 12,
-                        fontWeight: 700,
-                        cursor: testEmailSending ? 'not-allowed' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8
-                      }}
-                    >
-                      <span>{testEmailSending ? '⏳' : '✉️'}</span>
-                      {testEmailSending ? 'Dispatching Test Email...' : 'Send Test Email to seshasaipardhiv@gmail.com'}
-                    </button>
+                        background: verifySmtpResult.success ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
+                        border: `1px solid ${verifySmtpResult.success ? '#10b981' : '#f59e0b'}`,
+                        color: verifySmtpResult.success ? '#a7f3d0' : '#fcd34d',
+                        fontSize: 12
+                      }}>
+                        <strong>SMTP Verification:</strong> {verifySmtpResult.message}
+                      </div>
+                    )}
 
                     {testEmailResult && (
                       <div style={{
-                        marginTop: 12,
                         padding: '10px 14px',
                         borderRadius: 8,
                         background: testEmailResult.success ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
@@ -955,7 +1274,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                         color: testEmailResult.success ? '#a7f3d0' : '#fca5a5',
                         fontSize: 12
                       }}>
-                        {testEmailResult.message}
+                        <strong>Dispatch Test:</strong> {testEmailResult.message}
                       </div>
                     )}
                   </div>
@@ -999,15 +1318,17 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                         <th style={{ padding: '10px 14px' }}>Recipient</th>
                         <th style={{ padding: '10px 14px' }}>Subject</th>
                         <th style={{ padding: '10px 14px' }}>Status</th>
+                        <th style={{ padding: '10px 14px' }}>Error Class</th>
                         <th style={{ padding: '10px 14px' }}>Attempts</th>
-                        <th style={{ padding: '10px 14px' }}>Created</th>
+                        <th style={{ padding: '10px 14px' }}>Next Retry</th>
                         <th style={{ padding: '10px 14px' }}>Diagnostics</th>
+                        <th style={{ padding: '10px 14px' }}>Action</th>
                       </tr>
                     </thead>
                     <tbody>
                       {outboxItems.length === 0 ? (
                         <tr>
-                          <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
+                          <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
                             Outbox queue is empty.
                           </td>
                         </tr>
@@ -1017,12 +1338,34 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                             <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: '#38bdf8' }}>{item.to}</td>
                             <td style={{ padding: '10px 14px', color: '#fff', fontWeight: 600 }}>{item.subject}</td>
                             <td style={{ padding: '10px 14px' }}>{getStatusBadge(item.status)}</td>
-                            <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.attempts} / {item.max_attempts}</td>
-                            <td style={{ padding: '10px 14px', color: '#94a3b8', fontSize: 11 }}>
-                              {new Date(item.created_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}
+                            <td style={{ padding: '10px 14px', fontSize: 10, color: item.error_category === 'TRANSIENT_NETWORK_ERROR' ? '#fbbf24' : '#94a3b8', fontFamily: 'monospace' }}>
+                              {item.error_category || '-'}
                             </td>
-                            <td style={{ padding: '10px 14px', color: item.error_message ? '#fca5a5' : '#a7f3d0', fontSize: 11 }}>
+                            <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.attempts} / {item.max_attempts}</td>
+                            <td style={{ padding: '10px 14px', color: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}>
+                              {item.next_retry_at ? new Date(item.next_retry_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
+                            </td>
+                            <td style={{ padding: '10px 14px', color: item.error_message ? '#fca5a5' : '#a7f3d0', fontSize: 11, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.error_message || item.provider_message_id || 'Queued'}>
                               {item.error_message || item.provider_message_id || 'Queued'}
+                            </td>
+                            <td style={{ padding: '10px 14px' }}>
+                              {item.status === 'FAILED' && (
+                                <button
+                                  onClick={() => handleRetryEmail(item.id)}
+                                  style={{
+                                    background: 'rgba(56, 189, 248, 0.15)',
+                                    border: '1px solid rgba(56, 189, 248, 0.4)',
+                                    color: '#38bdf8',
+                                    padding: '4px 8px',
+                                    borderRadius: 4,
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    cursor: 'pointer'
+                                  }}
+                                >
+                                  Retry
+                                </button>
+                              )}
                             </td>
                           </tr>
                         ))
@@ -1079,6 +1422,87 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
           )}
         </div>
       </div>
+
+      {/* Operator Authentication Modal */}
+      {showAdminLoginModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          background: 'rgba(0, 0, 0, 0.8)',
+          backdropFilter: 'blur(8px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 5000
+        }}>
+          <div style={{
+            background: 'linear-gradient(145deg, #070e20 0%, #030611 100%)',
+            border: '1px solid rgba(0, 212, 255, 0.5)',
+            borderRadius: 14,
+            padding: '24px',
+            width: '100%',
+            maxWidth: '380px',
+            boxShadow: '0 24px 64px rgba(0,0,0,0.8), 0 0 30px rgba(0,212,255,0.2)'
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ fontSize: 18 }}>🛡️</span>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#fff' }}>Operator Authentication</h3>
+              </div>
+              <button
+                onClick={() => setShowAdminLoginModal(false)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 16 }}
+              >
+                ✕
+              </button>
+            </div>
+            <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.5 }}>
+              Administrative credentials are required to acknowledge/resolve alerts, trigger polling cycles, and dispatch email tests.
+            </p>
+            <form onSubmit={handleAdminLogin}>
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ display: 'block', fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 600 }}>Username</label>
+                <input
+                  type="text"
+                  value={adminUsernameInput}
+                  onChange={e => setAdminUsernameInput(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '8px 10px', color: '#fff', fontSize: 12 }}
+                />
+              </div>
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: 11, color: '#94a3b8', marginBottom: 4, fontWeight: 600 }}>Password</label>
+                <input
+                  type="password"
+                  value={adminPasswordInput}
+                  onChange={e => setAdminPasswordInput(e.target.value)}
+                  style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '8px 10px', color: '#fff', fontSize: 12 }}
+                />
+              </div>
+              {adminLoginError && (
+                <div style={{ marginBottom: 12, color: '#fca5a5', fontSize: 12, background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', padding: '8px 10px', borderRadius: 6 }}>
+                  {adminLoginError}
+                </div>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setShowAdminLoginModal(false)}
+                  style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#cbd5e1', padding: '8px 14px', borderRadius: 6, fontSize: 12, cursor: 'pointer' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={adminLoginLoading}
+                  style={{ background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)', border: 'none', color: '#fff', padding: '8px 16px', borderRadius: 6, fontSize: 12, fontWeight: 700, cursor: 'pointer' }}
+                >
+                  {adminLoginLoading ? 'Verifying...' : 'Unlock Operator Session'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

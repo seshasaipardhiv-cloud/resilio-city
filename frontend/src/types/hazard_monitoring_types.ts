@@ -164,10 +164,20 @@ export interface EmailSettingsSummary {
     recipient: string;
     message: string;
     message_id?: string;
+    provider_type?: string;
+  } | null;
+  last_verify_result?: {
+    timestamp: string;
+    success: boolean;
+    message: string;
+    code?: string;
+    provider_type?: string;
   } | null;
   outbox_queue_count: number;
   total_sent_count: number;
   total_failed_count: number;
+  retryable_count?: number;
+  permanent_failed_count?: number;
 }
 
 export interface QueuedEmail {
@@ -179,6 +189,9 @@ export interface QueuedEmail {
   max_attempts: number;
   created_at: string;
   last_attempt_at?: string;
+  next_retry_at?: string;
   error_message?: string;
+  error_code?: string;
+  error_category?: string;
   provider_message_id?: string;
 }

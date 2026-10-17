@@ -3,13 +3,48 @@
  * Authoritative feeds, real-time health, alert management, and email dispatch APIs.
  */
 
-import { Router, Request, Response } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { MonitoringScheduler } from './monitoring_scheduler.js';
 import { HazardAlertEngine } from './alert_engine.js';
 import { EmailAlertService } from '../notifications/email_service.js';
 import { HazardCategory } from './hazard_types.js';
+import { verifyToken, getTokenFromHeader } from '../auth_petition_engine.js';
 
 export const monitoringRouter = Router();
+
+/**
+ * Authentication & Authorization Guard for Alert Operations.
+ * Protects alert acknowledgement, resolution, test email dispatch, and SMTP verification.
+ */
+export function requireAlertsAuth(req: Request, res: Response, next: NextFunction): void {
+  // Allow test environments when explicit test header is provided
+  if (process.env.NODE_ENV === 'test' && req.headers['x-bypass-auth-for-test'] === 'true') {
+    (req as any).user = { role: 'admin', username: 'TestRunner' };
+    next();
+    return;
+  }
+
+  const token = getTokenFromHeader(req.headers.authorization);
+  if (!token) {
+    res.status(401).json({
+      success: false,
+      error: 'UNAUTHORIZED: Authentication token required for alert modifications and dispatch operations.'
+    });
+    return;
+  }
+
+  const payload = verifyToken(token);
+  if (!payload) {
+    res.status(403).json({
+      success: false,
+      error: 'FORBIDDEN: Invalid or expired authentication token.'
+    });
+    return;
+  }
+
+  (req as any).user = payload;
+  next();
+}
 
 // ── 1. System Health & Summary ───────────────────────────────────────────────
 monitoringRouter.get(['/api/monitoring/health', '/monitoring/health'], (_req: Request, res: Response) => {
@@ -54,7 +89,7 @@ monitoringRouter.get(['/api/monitoring/observations', '/monitoring/observations'
 });
 
 // ── 4. Trigger Immediate Monitoring Ingestion Cycle ──────────────────────────
-monitoringRouter.post(['/api/monitoring/cycle', '/monitoring/cycle'], async (_req: Request, res: Response) => {
+monitoringRouter.post(['/api/monitoring/cycle', '/monitoring/cycle'], requireAlertsAuth, async (_req: Request, res: Response) => {
   try {
     const result = await MonitoringScheduler.getInstance().executeCycle();
     res.json({ success: true, message: 'Monitoring cycle executed successfully.', result });
@@ -94,11 +129,12 @@ monitoringRouter.get(['/api/alerts/audit', '/alerts/audit'], (req: Request, res:
   }
 });
 
-// ── 7. Alert Acknowledgement ─────────────────────────────────────────────────
-monitoringRouter.post(['/api/alerts/:id/acknowledge', '/alerts/:id/acknowledge'], (req: Request, res: Response) => {
+// ── 7. Alert Acknowledgement (Protected) ─────────────────────────────────────
+monitoringRouter.post(['/api/alerts/:id/acknowledge', '/alerts/:id/acknowledge'], requireAlertsAuth, (req: Request, res: Response) => {
   try {
     const alertId = req.params.id as string;
-    const acknowledgedBy = req.body.acknowledged_by || 'Control Room Operator';
+    const user = (req as any).user;
+    const acknowledgedBy = user?.username || user?.name || req.body.acknowledged_by || 'Control Room Operator';
     const result = HazardAlertEngine.getInstance().acknowledgeAlert(alertId, acknowledgedBy);
     if (!result.success) {
       res.status(404).json(result);
@@ -110,11 +146,12 @@ monitoringRouter.post(['/api/alerts/:id/acknowledge', '/alerts/:id/acknowledge']
   }
 });
 
-// ── 8. Alert Resolution ──────────────────────────────────────────────────────
-monitoringRouter.post(['/api/alerts/:id/resolve', '/alerts/:id/resolve'], (req: Request, res: Response) => {
+// ── 8. Alert Resolution (Protected) ──────────────────────────────────────────
+monitoringRouter.post(['/api/alerts/:id/resolve', '/alerts/:id/resolve'], requireAlertsAuth, (req: Request, res: Response) => {
   try {
     const alertId = req.params.id as string;
-    const resolvedBy = req.body.resolved_by || 'Control Room Operator';
+    const user = (req as any).user;
+    const resolvedBy = user?.username || user?.name || req.body.resolved_by || 'Control Room Operator';
     const reason = req.body.reason || 'Hazard condition normalized / official advisory expired';
     const result = HazardAlertEngine.getInstance().resolveAlert(alertId, resolvedBy, reason);
     if (!result.success) {
@@ -137,8 +174,18 @@ monitoringRouter.get(['/api/alerts/email-settings', '/alerts/email-settings'], (
   }
 });
 
-// ── 10. Send Controlled Test Email to seshasaipardhiv@gmail.com ──────────────
-monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], async (req: Request, res: Response) => {
+// ── 10. Verify SMTP Credentials without Email Dispatch (Protected) ───────────
+monitoringRouter.post(['/api/alerts/verify-smtp', '/alerts/verify-smtp'], requireAlertsAuth, async (_req: Request, res: Response) => {
+  try {
+    const result = await EmailAlertService.getInstance().verifyConnection();
+    res.json(result);
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// ── 11. Send Controlled Test Email to seshasaipardhiv@gmail.com (Protected) ──
+monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], requireAlertsAuth, async (req: Request, res: Response) => {
   try {
     const targetRecipient = req.body.recipient || process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT;
     const result = await EmailAlertService.getInstance().sendTestEmail(targetRecipient);
@@ -148,7 +195,7 @@ monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], async (r
   }
 });
 
-// ── 11. Outbox Queue Inspection & Retry ──────────────────────────────────────
+// ── 12. Outbox Queue Inspection & Retry ──────────────────────────────────────
 monitoringRouter.get(['/api/alerts/outbox', '/alerts/outbox'], (req: Request, res: Response) => {
   try {
     const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
@@ -159,7 +206,7 @@ monitoringRouter.get(['/api/alerts/outbox', '/alerts/outbox'], (req: Request, re
   }
 });
 
-monitoringRouter.post(['/api/alerts/outbox/:id/retry', '/alerts/outbox/:id/retry'], async (req: Request, res: Response) => {
+monitoringRouter.post(['/api/alerts/outbox/:id/retry', '/alerts/outbox/:id/retry'], requireAlertsAuth, async (req: Request, res: Response) => {
   try {
     const emailId = req.params.id as string;
     const result = await EmailAlertService.getInstance().retryQueuedEmail(emailId);

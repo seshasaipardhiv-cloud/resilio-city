@@ -12,6 +12,13 @@ import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { HazardAlertRecord } from '../monitoring/hazard_types.js';
 
+export type EmailErrorCategory =
+  | 'TRANSIENT_NETWORK_ERROR'
+  | 'PERMANENT_AUTH_ERROR'
+  | 'INVALID_RECIPIENT'
+  | 'UNCONFIGURED'
+  | 'UNKNOWN';
+
 export interface QueuedEmail {
   id: string;
   to: string;
@@ -25,7 +32,10 @@ export interface QueuedEmail {
   max_attempts: number;
   created_at: string;
   last_attempt_at?: string | undefined;
+  next_retry_at?: string | undefined;
   error_message?: string | undefined;
+  error_code?: string | undefined;
+  error_category?: EmailErrorCategory | undefined;
   provider_message_id?: string | undefined;
 }
 
@@ -43,10 +53,100 @@ export interface EmailSettingsSummary {
     recipient: string;
     message: string;
     message_id?: string | undefined;
+    provider_type?: string | undefined;
+  } | null | undefined;
+  last_verify_result?: {
+    timestamp: string;
+    success: boolean;
+    message: string;
+    code?: string | undefined;
+    provider_type?: string | undefined;
   } | null | undefined;
   outbox_queue_count: number;
   total_sent_count: number;
   total_failed_count: number;
+  retryable_count: number;
+  permanent_failed_count: number;
+}
+
+/**
+ * Classify email errors into retryable transient network issues vs fatal permanent authentication/recipient rejections.
+ */
+export function classifyEmailError(err: any): {
+  category: EmailErrorCategory;
+  code: string;
+  isRetryable: boolean;
+} {
+  if (!err) {
+    return { category: 'UNKNOWN', code: 'UNKNOWN_ERROR', isRetryable: false };
+  }
+  const code = String(err.code || err.responseCode || err.name || 'UNKNOWN').toUpperCase();
+  const msg = String(err.message || '').toLowerCase();
+
+  // Permanent authentication failure
+  if (
+    code === 'EAUTH' ||
+    code === '535' ||
+    msg.includes('auth') ||
+    msg.includes('invalid credentials') ||
+    msg.includes('username and password not accepted') ||
+    msg.includes('bad credentials')
+  ) {
+    return { category: 'PERMANENT_AUTH_ERROR', code, isRetryable: false };
+  }
+
+  // Permanent recipient failure
+  if (
+    code === '550' ||
+    code === '551' ||
+    code === '553' ||
+    code === 'EENVELOPE' ||
+    msg.includes('recipient address rejected') ||
+    msg.includes('mailbox unavailable') ||
+    msg.includes('user not found')
+  ) {
+    return { category: 'INVALID_RECIPIENT', code, isRetryable: false };
+  }
+
+  // Unconfigured environment
+  if (code === 'UNCONFIGURED' || msg.includes('smtp_not_configured') || msg.includes('not configured')) {
+    return { category: 'UNCONFIGURED', code: 'UNCONFIGURED', isRetryable: false };
+  }
+
+  // Transient network or connection failures
+  if (
+    code === 'ETIMEDOUT' ||
+    code === 'ECONNRESET' ||
+    code === 'ECONNREFUSED' ||
+    code === 'ENOTFOUND' ||
+    code === 'ESOCKET' ||
+    code === 'EDNS' ||
+    code === '421' ||
+    code === '451' ||
+    code === '452' ||
+    msg.includes('timeout') ||
+    msg.includes('greeting') ||
+    msg.includes('try again') ||
+    msg.includes('temporarily unavailable')
+  ) {
+    return { category: 'TRANSIENT_NETWORK_ERROR', code, isRetryable: true };
+  }
+
+  return { category: 'UNKNOWN', code, isRetryable: false };
+}
+
+/**
+ * Calculate exponential backoff retry delay in milliseconds.
+ * 1st attempt: 30s; 2nd attempt: 2m; 3rd attempt: 10m; 4th attempt: 30m; 5th attempt: 1h.
+ */
+export function computeNextRetryDelayMs(attemptNumber: number): number {
+  switch (attemptNumber) {
+    case 1: return 30 * 1000;
+    case 2: return 120 * 1000;
+    case 3: return 600 * 1000;
+    case 4: return 1800 * 1000;
+    default: return 3600 * 1000;
+  }
 }
 
 export class EmailAlertService {
@@ -60,6 +160,7 @@ export class EmailAlertService {
   private outbox: Map<string, QueuedEmail> = new Map();
   private isProcessingOutbox = false;
   private lastTestResult: any = null;
+  private lastVerifyResult: any = null;
 
   private constructor() {
     this.ensureStorage();
@@ -93,10 +194,15 @@ export class EmailAlertService {
 
   private loadOutbox(): void {
     try {
+      if (!fs.existsSync(EmailAlertService.OUTBOX_FILE)) return;
       const raw = fs.readFileSync(EmailAlertService.OUTBOX_FILE, 'utf-8');
       const items: QueuedEmail[] = JSON.parse(raw);
       this.outbox.clear();
       for (const item of items) {
+        // Crash/Restart recovery: reset unconfirmed in-flight SENDING status back to QUEUED
+        if (item.status === 'SENDING') {
+          item.status = 'QUEUED';
+        }
         this.outbox.set(item.id, item);
       }
     } catch (e: any) {
@@ -110,7 +216,9 @@ export class EmailAlertService {
       const items = Array.from(this.outbox.values())
         .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
         .slice(0, 200);
-      fs.writeFileSync(EmailAlertService.OUTBOX_FILE, JSON.stringify(items, null, 2), 'utf-8');
+      const tmpPath = `${EmailAlertService.OUTBOX_FILE}.tmp`;
+      fs.writeFileSync(tmpPath, JSON.stringify(items, null, 2), 'utf-8');
+      fs.renameSync(tmpPath, EmailAlertService.OUTBOX_FILE);
     } catch (e: any) {
       console.error(`[EmailAlertService] Error saving outbox: ${e.message}`);
     }
@@ -122,17 +230,20 @@ export class EmailAlertService {
         const raw = fs.readFileSync(EmailAlertService.SETTINGS_FILE, 'utf-8');
         const data = JSON.parse(raw);
         this.lastTestResult = data.last_test_result || null;
+        this.lastVerifyResult = data.last_verify_result || null;
       }
     } catch {}
   }
 
   private persistSettings(): void {
     try {
+      const tmpPath = `${EmailAlertService.SETTINGS_FILE}.tmp`;
       fs.writeFileSync(
-        EmailAlertService.SETTINGS_FILE,
-        JSON.stringify({ last_test_result: this.lastTestResult }, null, 2),
+        tmpPath,
+        JSON.stringify({ last_test_result: this.lastTestResult, last_verify_result: this.lastVerifyResult }, null, 2),
         'utf-8'
       );
+      fs.renameSync(tmpPath, EmailAlertService.SETTINGS_FILE);
     } catch {}
   }
 
@@ -227,6 +338,11 @@ export class EmailAlertService {
   /**
    * Process all queued or retryable items in the outbox.
    */
+  /**
+   * Process all queued or retryable items in the outbox.
+   * Transient network errors are retried according to exponential backoff schedule.
+   * Permanent auth / invalid recipient / unconfigured errors halt automatic retries.
+   */
   public async processOutboxQueue(): Promise<{ processed: number; success: number; failed: number }> {
     if (this.isProcessingOutbox) {
       return { processed: 0, success: 0, failed: 0 };
@@ -240,10 +356,19 @@ export class EmailAlertService {
     try {
       const { transporter, isConfigured, providerType } = this.getTransporter();
       const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
+      const nowMs = Date.now();
 
-      const eligibleItems = Array.from(this.outbox.values()).filter(
-        item => item.status === 'QUEUED' || (item.status === 'FAILED' && item.attempts < item.max_attempts)
-      );
+      const eligibleItems = Array.from(this.outbox.values()).filter(item => {
+        if (item.status === 'QUEUED') return true;
+        if (item.status === 'FAILED') {
+          // Only retry transient errors that have not reached max_attempts and whose backoff elapsed
+          if (item.error_category !== 'TRANSIENT_NETWORK_ERROR') return false;
+          if (item.attempts >= item.max_attempts) return false;
+          if (item.next_retry_at && new Date(item.next_retry_at).getTime() > nowMs) return false;
+          return true;
+        }
+        return false;
+      });
 
       for (const item of eligibleItems) {
         processed++;
@@ -252,9 +377,12 @@ export class EmailAlertService {
         item.last_attempt_at = new Date().toISOString();
 
         if (!isConfigured) {
-          // Explicitly document unconfigured state: mark item in outbox
+          // Explicitly document unconfigured state: mark item in outbox without retrying
           item.status = 'FAILED';
           item.error_message = `SMTP_NOT_CONFIGURED: Set SMTP_HOST/SMTP_USER/SMTP_PASS or EMAIL_USER/EMAIL_PASS in environment to deliver to ${item.to}.`;
+          item.error_code = 'UNCONFIGURED';
+          item.error_category = 'UNCONFIGURED';
+          item.next_retry_at = undefined;
           console.warn(`[EmailAlertService] Cannot dispatch real email to ${item.to} (SMTP credentials not configured in environment).`);
           failed++;
           continue;
@@ -272,13 +400,28 @@ export class EmailAlertService {
           item.status = 'SENT_TO_PROVIDER';
           item.provider_message_id = info.messageId || 'unknown_provider_id';
           item.error_message = undefined;
+          item.error_code = undefined;
+          item.error_category = undefined;
+          item.next_retry_at = undefined;
           success++;
           console.log(`[EmailAlertService] Alert dispatched to ${item.to} via ${providerType} (${item.provider_message_id}).`);
         } catch (err: any) {
+          const classification = classifyEmailError(err);
           item.status = 'FAILED';
           item.error_message = err.message || 'SMTP delivery rejection';
+          item.error_code = classification.code;
+          item.error_category = classification.category;
+
+          if (classification.isRetryable && item.attempts < item.max_attempts) {
+            const delayMs = computeNextRetryDelayMs(item.attempts);
+            item.next_retry_at = new Date(Date.now() + delayMs).toISOString();
+            console.warn(`[EmailAlertService] Transient delivery failure for ${item.id} (${classification.code}). Next retry in ${delayMs / 1000}s.`);
+          } else {
+            item.next_retry_at = undefined;
+            console.warn(`[EmailAlertService] Permanent or exhausted delivery failure for ${item.id} (${classification.category} - ${classification.code}). Automatic retry stopped.`);
+          }
+
           failed++;
-          console.warn(`[EmailAlertService] Delivery attempt failed for ${item.id}: ${err.message}`);
         }
       }
 
@@ -291,6 +434,68 @@ export class EmailAlertService {
   }
 
   /**
+   * Verify SMTP connection and authentication credentials without sending an email.
+   * Safe for production health checking and administrative diagnostics.
+   */
+  public async verifyConnection(): Promise<{
+    success: boolean;
+    provider_type: 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR';
+    is_configured: boolean;
+    message: string;
+    code?: string;
+    timestamp: string;
+  }> {
+    const { transporter, isConfigured, providerType } = this.getTransporter();
+    const timestamp = new Date().toISOString();
+
+    if (!isConfigured) {
+      const result = {
+        success: false,
+        provider_type: providerType,
+        is_configured: false,
+        message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
+        code: 'UNCONFIGURED',
+        timestamp
+      };
+      this.lastVerifyResult = result;
+      this.persistSettings();
+      return result;
+    }
+
+    try {
+      // Execute nodemailer verify() with 10s timeout
+      await Promise.race([
+        transporter.verify(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP verification handshake timed out after 10000ms')), 10000))
+      ]);
+
+      const result = {
+        success: true,
+        provider_type: providerType,
+        is_configured: true,
+        message: `SMTP connection and authentication verified successfully with ${providerType}.`,
+        timestamp
+      };
+      this.lastVerifyResult = result;
+      this.persistSettings();
+      return result;
+    } catch (err: any) {
+      const classification = classifyEmailError(err);
+      const result = {
+        success: false,
+        provider_type: providerType,
+        is_configured: true,
+        message: `SMTP verification failed (${classification.category}): ${err.message}`,
+        code: classification.code,
+        timestamp
+      };
+      this.lastVerifyResult = result;
+      this.persistSettings();
+      return result;
+    }
+  }
+
+  /**
    * Send an immediate verified test email to seshasaipardhiv@gmail.com
    */
   public async sendTestEmail(targetRecipient?: string): Promise<{
@@ -299,6 +504,7 @@ export class EmailAlertService {
     message: string;
     message_id?: string;
     provider_type: string;
+    code?: string;
     timestamp: string;
   }> {
     const recipient = targetRecipient || process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT;
@@ -312,6 +518,7 @@ export class EmailAlertService {
         recipient,
         message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
         provider_type: providerType,
+        code: 'UNCONFIGURED',
         timestamp
       };
       this.lastTestResult = result;
@@ -343,11 +550,13 @@ export class EmailAlertService {
       this.persistSettings();
       return result;
     } catch (err: any) {
+      const classification = classifyEmailError(err);
       const result = {
         success: false,
         recipient,
-        message: `Transmission rejected by mail provider: ${err.message}`,
+        message: `Transmission rejected by mail provider (${classification.category}): ${err.message}`,
         provider_type: providerType,
+        code: classification.code,
         timestamp
       };
       this.lastTestResult = result;
@@ -367,6 +576,9 @@ export class EmailAlertService {
     item.status = 'QUEUED';
     item.attempts = 0;
     item.error_message = undefined;
+    item.error_code = undefined;
+    item.error_category = undefined;
+    item.next_retry_at = undefined;
     this.persistOutbox();
 
     this.processOutboxQueue().catch(() => {});
@@ -384,11 +596,22 @@ export class EmailAlertService {
     let totalSent = 0;
     let totalFailed = 0;
     let queueCount = 0;
+    let retryableCount = 0;
+    let permanentFailedCount = 0;
 
     for (const item of this.outbox.values()) {
-      if (item.status === 'SENT_TO_PROVIDER' || item.status === 'DELIVERED') totalSent++;
-      else if (item.status === 'FAILED') totalFailed++;
-      else if (item.status === 'QUEUED' || item.status === 'SENDING') queueCount++;
+      if (item.status === 'SENT_TO_PROVIDER' || item.status === 'DELIVERED') {
+        totalSent++;
+      } else if (item.status === 'FAILED') {
+        totalFailed++;
+        if (item.error_category === 'TRANSIENT_NETWORK_ERROR' && item.attempts < item.max_attempts) {
+          retryableCount++;
+        } else {
+          permanentFailedCount++;
+        }
+      } else if (item.status === 'QUEUED' || item.status === 'SENDING') {
+        queueCount++;
+      }
     }
 
     return {
@@ -400,9 +623,12 @@ export class EmailAlertService {
       secure: process.env.SMTP_SECURE === 'true',
       sender_address: senderAddress,
       last_test_result: this.lastTestResult,
+      last_verify_result: this.lastVerifyResult,
       outbox_queue_count: queueCount,
       total_sent_count: totalSent,
-      total_failed_count: totalFailed
+      total_failed_count: totalFailed,
+      retryable_count: retryableCount,
+      permanent_failed_count: permanentFailedCount
     };
   }
 
