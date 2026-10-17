@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import axios from 'axios';
 import DeckGL from '@deck.gl/react';
 import { LineLayer, ScatterplotLayer, BitmapLayer, PathLayer } from '@deck.gl/layers';
@@ -276,7 +276,67 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   // Stage R12: Municipal Data Sources & Ingestion State + Refactored Reports Menu
   const [showReportsMenu, setShowReportsMenu] = useState<boolean>(false);
   const reportsMenuRef = useRef<HTMLDivElement>(null);
+  const [reportsMenuPos, setReportsMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [showMunicipalDataPanel, setShowMunicipalDataPanel] = useState<boolean>(false);
+
+  // Stage R12.2: Global Top Toolbar Horizontal Scrolling Controls
+  const topbarScrollContainerRef = useRef<HTMLDivElement>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
+  const [canScrollRight, setCanScrollRight] = useState<boolean>(false);
+
+  const updateTopbarScrollState = useCallback(() => {
+    const el = topbarScrollContainerRef.current;
+    if (!el) return;
+    const { scrollLeft, scrollWidth, clientWidth } = el;
+    setCanScrollLeft(scrollLeft > 2);
+    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 2);
+  }, []);
+
+  useEffect(() => {
+    const el = topbarScrollContainerRef.current;
+    if (!el) return;
+    updateTopbarScrollState();
+    el.addEventListener('scroll', updateTopbarScrollState, { passive: true });
+    window.addEventListener('resize', updateTopbarScrollState);
+
+    let observer: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => updateTopbarScrollState());
+      observer.observe(el);
+    }
+
+    return () => {
+      el.removeEventListener('scroll', updateTopbarScrollState);
+      window.removeEventListener('resize', updateTopbarScrollState);
+      if (observer) observer.disconnect();
+    };
+  }, [updateTopbarScrollState, cityId]);
+
+  const handleScrollTopbarLeft = () => {
+    if (topbarScrollContainerRef.current) {
+      topbarScrollContainerRef.current.scrollBy({ left: -260, behavior: 'smooth' });
+    }
+  };
+
+  const handleScrollTopbarRight = () => {
+    if (topbarScrollContainerRef.current) {
+      topbarScrollContainerRef.current.scrollBy({ left: 260, behavior: 'smooth' });
+    }
+  };
+
+  const handleTopbarWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && topbarScrollContainerRef.current) {
+      topbarScrollContainerRef.current.scrollLeft += e.deltaY;
+    }
+  };
+
+  const toggleReportsMenu = () => {
+    if (reportsMenuRef.current) {
+      const rect = reportsMenuRef.current.getBoundingClientRect();
+      setReportsMenuPos({ top: rect.bottom + 8, left: rect.left });
+    }
+    setShowReportsMenu(s => !s);
+  };
 
   // Keyboard (Escape) & Click-Outside Handler for Reports Menu
   useEffect(() => {
@@ -290,11 +350,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         setShowReportsMenu(false);
       }
     };
+    const handleReposition = () => {
+      if (showReportsMenu && reportsMenuRef.current) {
+        const rect = reportsMenuRef.current.getBoundingClientRect();
+        setReportsMenuPos({ top: rect.bottom + 8, left: rect.left });
+      }
+    };
+
     document.addEventListener('keydown', handleKeyDown);
     document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('resize', handleReposition);
+    const scrollEl = topbarScrollContainerRef.current;
+    scrollEl?.addEventListener('scroll', handleReposition, { passive: true });
+
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('resize', handleReposition);
+      scrollEl?.removeEventListener('scroll', handleReposition);
     };
   }, [showReportsMenu]);
 
@@ -3148,6 +3221,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       {/* ── TOP NAV BAR ── */}
       <div style={{ display: 'flex', alignItems: 'center', padding: '8px 20px', gap: 16, zIndex: 1500, background: 'rgba(4, 8, 18, 0.92)', backdropFilter: 'blur(24px)', borderBottom: '1px solid rgba(0,212,255,0.18)', flexShrink: 0, boxShadow: '0 2px 20px rgba(0,0,0,0.5)' }}>
         <button
+          id="btn-back-cities"
+          data-testid="btn-back-cities"
           onClick={onBack}
           style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'rgba(160,200,230,0.8)', padding: '6px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 600, transition: 'all 0.2s', fontFamily: 'Space Grotesk' }}
         >◀ Cities</button>
@@ -3161,6 +3236,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           }
           return (
             <select
+              id="select-city-nav"
+              data-testid="select-city-nav"
               value={cityId}
               onChange={(e) => {
                 const selId = e.target.value;
@@ -3426,379 +3503,499 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           ))}
         </div>
 
-        <div style={{ flex: 1 }} />
-
-        <button
-          id="btn-municipal-dashboard"
-          data-testid="btn-municipal-resilience-dashboard"
-          onClick={() => setShowResilienceDashboard(true)}
-          style={{
-            background: 'linear-gradient(135deg, rgba(6,182,212,0.22) 0%, rgba(16,185,129,0.25) 100%)',
-            border: '1px solid rgba(6,182,212,0.6)',
-            color: '#38bdf8',
-            padding: '7px 15px',
-            borderRadius: 12,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 800,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            boxShadow: '0 0 16px rgba(6,182,212,0.3)',
-            whiteSpace: 'nowrap',
-            flexShrink: 0
-          }}
-        >
-          <span style={{ filter: 'drop-shadow(0 0 6px rgba(6,182,212,0.6))' }}>🏛️</span> Municipal Twin
-        </button>
-        {/* ── STAGE R3 / BUDGET OPTIMIZER BUTTON ON TOP ── */}
-        <button
-          id="btn-recommended-budget"
-          data-testid="btn-recommended-budget"
-          onClick={() => setShowRecommendedBudget(s => !s)}
-          style={{
-            background: showRecommendedBudget
-              ? 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(6,182,212,0.3) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showRecommendedBudget
-              ? '1px solid rgba(16,185,129,0.8)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showRecommendedBudget ? '#34d399' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px',
-            borderRadius: 12,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 800,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 7,
-            boxShadow: showRecommendedBudget ? '0 0 18px rgba(16,185,129,0.4)' : 'none',
-            whiteSpace: 'nowrap',
-            flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Budget Optimizer
-        </button>
-
-        {/* ── STAGE R12: REFACTORED REPORTS POPOVER MENU (SECTION 23) ── */}
-        <div ref={reportsMenuRef} style={{ position: 'relative', display: 'inline-block', flexShrink: 0 }}>
+        {/* ── STAGE R12.2: TOPBAR ACTION CONTROLS HORIZONTAL SCROLL REGION ── */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: '1 1 auto', minWidth: 0, justifyContent: 'flex-end', overflow: 'visible' }}>
+          {/* Scroll Left Button */}
           <button
-            id="btn-reports-menu-toggle"
-            data-testid="btn-reports-menu-toggle"
-            onClick={() => setShowReportsMenu(s => !s)}
-            aria-haspopup="true"
-            aria-expanded={showReportsMenu}
+            id="btn-topbar-scroll-left"
+            data-testid="btn-topbar-scroll-left"
+            onClick={handleScrollTopbarLeft}
+            aria-label="Scroll navigation left"
+            title="Scroll toolbar left"
             style={{
-              background: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
-                ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(124,58,237,0.25) 100%)'
-                : 'rgba(255,255,255,0.07)',
-              border: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
-                ? '1px solid rgba(0,212,255,0.7)'
-                : '1px solid rgba(255,255,255,0.14)',
-              color: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '#00d4ff' : 'rgba(220,235,250,0.85)',
-              padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-              fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-              display: 'flex', alignItems: 'center', gap: 7,
-              boxShadow: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
-              whiteSpace: 'nowrap', flexShrink: 0
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 28,
+              height: 34,
+              borderRadius: 8,
+              border: `1px solid ${canScrollLeft ? 'rgba(0, 212, 255, 0.5)' : 'rgba(255, 255, 255, 0.08)'}`,
+              background: canScrollLeft ? 'rgba(0, 212, 255, 0.18)' : 'rgba(255, 255, 255, 0.03)',
+              color: canScrollLeft ? '#00d4ff' : 'rgba(160, 200, 230, 0.25)',
+              cursor: canScrollLeft ? 'pointer' : 'default',
+              fontSize: 12,
+              fontWeight: 700,
+              flexShrink: 0,
+              transition: 'all 0.2s ease',
+              boxShadow: canScrollLeft ? '0 0 10px rgba(0, 212, 255, 0.2)' : 'none'
             }}
           >
-            <span style={{ filter: (showCitizenInundationForm || showCitizenObsHistory) ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span>
-            Reports
-            <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▾</span>
+            ◀
           </button>
 
-          {showReportsMenu && (
-            <div
-              id="reports-popover-menu"
-              data-testid="reports-popover-menu"
+          {/* Horizontal Scrolling Track */}
+          <div
+            id="topbar-nav-scroll-container"
+            data-testid="topbar-nav-scroll-container"
+            ref={topbarScrollContainerRef}
+            onWheel={handleTopbarWheel}
+            role="region"
+            aria-label="Top toolbar navigation items"
+            tabIndex={0}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              overflowX: 'auto',
+              overflowY: 'hidden',
+              whiteSpace: 'nowrap',
+              flex: '1 1 auto',
+              minWidth: 0,
+              scrollbarWidth: 'none',
+              msOverflowStyle: 'none',
+              WebkitOverflowScrolling: 'touch',
+              scrollBehavior: 'smooth',
+              padding: '2px 4px'
+            }}
+          >
+            {/* Municipal Twin */}
+            <button
+              id="btn-municipal-dashboard"
+              data-testid="btn-municipal-resilience-dashboard"
+              className="topbar-nav-btn"
+              onClick={() => setShowResilienceDashboard(true)}
               style={{
-                position: 'absolute',
-                top: 'calc(100% + 8px)',
-                left: 0,
-                minWidth: 220,
-                background: 'rgba(10, 20, 35, 0.95)',
-                backdropFilter: 'blur(16px)',
-                border: '1px solid rgba(0, 212, 255, 0.3)',
-                borderRadius: 14,
-                padding: '8px',
-                boxShadow: '0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 212, 255, 0.15)',
-                zIndex: 2000,
+                background: 'linear-gradient(135deg, rgba(6,182,212,0.22) 0%, rgba(16,185,129,0.25) 100%)',
+                border: '1px solid rgba(6,182,212,0.6)',
+                color: '#38bdf8',
+                padding: '7px 15px',
+                borderRadius: 12,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 800,
+                transition: 'all 0.2s',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: 6
+                alignItems: 'center',
+                gap: 7,
+                boxShadow: '0 0 16px rgba(6,182,212,0.3)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
             >
-              <button
-                id="btn-report-flood"
-                data-testid="btn-report-flood"
-                data-legacy-id="btn-citizen-inundation-form"
-                onClick={() => {
-                  setShowCitizenInundationForm(s => !s);
-                  setShowReportsMenu(false);
-                }}
-                style={{
-                  background: showCitizenInundationForm
-                    ? 'linear-gradient(135deg, rgba(0,212,255,0.35) 0%, rgba(0,80,200,0.25) 100%)'
-                    : 'rgba(255,255,255,0.06)',
-                  border: showCitizenInundationForm
-                    ? '1px solid rgba(0,212,255,0.7)'
-                    : '1px solid rgba(255,255,255,0.1)',
-                  color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.9)',
-                  padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
-                  fontSize: 12, fontWeight: 700,
-                  display: 'flex', alignItems: 'center', gap: 9,
-                  textAlign: 'left', width: '100%',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span style={{ fontSize: 14 }}>🌊</span>
-                <div>
-                  <div style={{ fontWeight: 800 }}>Report Flood</div>
-                  <div style={{ fontSize: 10, opacity: 0.65 }}>Submit citizen depth observation</div>
-                </div>
-              </button>
+              <span style={{ filter: 'drop-shadow(0 0 6px rgba(6,182,212,0.6))' }}>🏛️</span> Municipal Twin
+            </button>
 
-              <button
-                id="btn-observation-history"
-                data-testid="btn-observation-history"
-                data-legacy-id="btn-citizen-obs-history"
-                onClick={() => {
-                  setShowCitizenObsHistory(s => !s);
-                  setShowReportsMenu(false);
-                }}
-                style={{
-                  background: showCitizenObsHistory
-                    ? 'linear-gradient(135deg, rgba(167,139,250,0.35) 0%, rgba(124,58,237,0.25) 100%)'
-                    : 'rgba(255,255,255,0.06)',
-                  border: showCitizenObsHistory
-                    ? '1px solid rgba(167,139,250,0.7)'
-                    : '1px solid rgba(255,255,255,0.1)',
-                  color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.9)',
-                  padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
-                  fontSize: 12, fontWeight: 700,
-                  display: 'flex', alignItems: 'center', gap: 9,
-                  textAlign: 'left', width: '100%',
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <span style={{ fontSize: 14 }}>📋</span>
-                <div>
-                  <div style={{ fontWeight: 800 }}>Observation History</div>
-                  <div style={{ fontSize: 10, opacity: 0.65 }}>View verified community reports</div>
-                </div>
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* ── STAGE R9.1: COMPOUND & CASCADING DISASTER FORENSICS BUTTON ── */}
-        <button
-          id="btn-compound-cascade-toggle"
-          data-testid="btn-compound-cascade-toggle"
-          onClick={() => setShowCompoundCascadePanel(s => !s)}
-          style={{
-            background: showCompoundCascadePanel
-              ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(168,85,247,0.2) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showCompoundCascadePanel
-              ? '1px solid rgba(0,212,255,0.7)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showCompoundCascadePanel ? '#00d4ff' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showCompoundCascadePanel ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showCompoundCascadePanel ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>⚡</span> Compound Cascade (R9.1)
-        </button>
-
-        {/* ── STAGE R10: INFRASTRUCTURE ADAPTATION & POLICY INTERVENTIONS BUTTON ── */}
-        <button
-          id="btn-adaptation-interventions-toggle"
-          data-testid="btn-adaptation-interventions-toggle"
-          onClick={() => setShowAdaptationPanel(s => !s)}
-          style={{
-            background: showAdaptationPanel
-              ? 'linear-gradient(135deg, rgba(16,185,129,0.35) 0%, rgba(59,130,246,0.25) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showAdaptationPanel
-              ? '1px solid rgba(16,185,129,0.8)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showAdaptationPanel ? '#10b981' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showAdaptationPanel ? '0 0 18px rgba(16,185,129,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showAdaptationPanel ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>🛡️</span> Adaptation Simulator (R10)
-        </button>
-
-        {/* ── STAGE R10.1: ADAPTATION SCENARIO TIMELINE & COUNTERFACTUAL BUTTON ── */}
-        <button
-          id="btn-adaptation-scenarios-toggle"
-          data-testid="btn-adaptation-scenarios-toggle"
-          onClick={() => setShowAdaptationScenarioPanel(s => !s)}
-          style={{
-            background: showAdaptationScenarioPanel
-              ? 'linear-gradient(135deg, rgba(59,130,246,0.35) 0%, rgba(168,85,247,0.25) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showAdaptationScenarioPanel
-              ? '1px solid rgba(59,130,246,0.8)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showAdaptationScenarioPanel ? '#60a5fa' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showAdaptationScenarioPanel ? '0 0 18px rgba(59,130,246,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showAdaptationScenarioPanel ? 'drop-shadow(0 0 6px rgba(59,130,246,0.8))' : 'none' }}>⏱️</span> Counterfactual Scenarios (R10.1)
-        </button>
-
-        {/* ── STAGE R11: MODEL VALIDATION & BACKTESTING BUTTON ── */}
-        <button
-          id="btn-validation-dashboard-toggle"
-          data-testid="btn-validation-dashboard-toggle"
-          onClick={() => setShowValidationDashboard(s => !s)}
-          style={{
-            background: showValidationDashboard
-              ? 'linear-gradient(135deg, rgba(139,92,246,0.35) 0%, rgba(236,72,153,0.25) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showValidationDashboard
-              ? '1px solid rgba(139,92,246,0.8)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showValidationDashboard ? '#c084fc' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showValidationDashboard ? '0 0 18px rgba(139,92,246,0.3)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showValidationDashboard ? 'drop-shadow(0 0 6px rgba(139,92,246,0.8))' : 'none' }}>📊</span> Model Validation (R11)
-        </button>
-
-        {/* ── STAGE R12: MUNICIPAL DATA INTEGRATION & LIVE EVIDENCE INGESTION BUTTON ── */}
-        <button
-          id="btn-municipal-data-sources-toggle"
-          data-testid="btn-municipal-data-sources-toggle"
-          onClick={() => setShowMunicipalDataPanel(s => !s)}
-          style={{
-            background: showMunicipalDataPanel
-              ? 'linear-gradient(135deg, rgba(56,189,248,0.35) 0%, rgba(59,130,246,0.25) 100%)'
-              : 'rgba(255,255,255,0.07)',
-            border: showMunicipalDataPanel
-              ? '1px solid rgba(56,189,248,0.8)'
-              : '1px solid rgba(255,255,255,0.14)',
-            color: showMunicipalDataPanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
-            padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-            fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-            display: 'flex', alignItems: 'center', gap: 7,
-            boxShadow: showMunicipalDataPanel ? '0 0 18px rgba(56,189,248,0.35)' : 'none',
-            whiteSpace: 'nowrap', flexShrink: 0
-          }}
-        >
-          <span style={{ filter: showMunicipalDataPanel ? 'drop-shadow(0 0 6px rgba(56,189,248,0.9))' : 'none' }}>📡</span> Municipal Data (R12)
-        </button>
-
-        <button
-          id="btn-pothole-layer-toggle"
-          data-testid="btn-pothole-layer-toggle"
-          onClick={() => setShowPotholeLayer(prev => !prev)}
-          style={{
-            background: showPotholeLayer
-              ? 'linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(168, 85, 247, 0.5))'
-              : 'rgba(255, 255, 255, 0.06)',
-            border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.12)'}`,
-            color: showPotholeLayer ? '#ffffff' : 'rgba(160, 200, 230, 0.7)',
-            padding: '6px 14px',
-            borderRadius: 10,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 700,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            boxShadow: showPotholeLayer ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none',
-            whiteSpace: 'nowrap',
-            flexShrink: 0
-          }}
-        >
-          <span>🟣</span>
-          <span id="pothole-toggle-label">Pothole Roads: {showPotholeLayer ? 'ON' : 'OFF'}</span>
-          {showPotholeLayer && (
-            <span
-              id="pothole-count-badge"
+            {/* Budget Optimizer */}
+            <button
+              id="btn-recommended-budget"
+              data-testid="btn-recommended-budget"
+              className="topbar-nav-btn"
+              onClick={() => setShowRecommendedBudget(s => !s)}
               style={{
-                fontSize: 10,
-                padding: '1px 6px',
-                borderRadius: 4,
-                background: cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                  ? 'rgba(147, 51, 234, 0.8)'
-                  : 'rgba(255, 255, 255, 0.15)',
-                color: '#ffffff',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
+                background: showRecommendedBudget
+                  ? 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(6,182,212,0.3) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showRecommendedBudget
+                  ? '1px solid rgba(16,185,129,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showRecommendedBudget ? '#34d399' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px',
+                borderRadius: 12,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 800,
+                transition: 'all 0.2s',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 7,
+                boxShadow: showRecommendedBudget ? '0 0 18px rgba(16,185,129,0.4)' : 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
               }}
             >
-              {cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                ? `${cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length}`
-                : '0'}
-            </span>
-          )}
-        </button>
+              <span style={{ filter: showRecommendedBudget ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>💰</span> Budget Optimizer
+            </button>
 
-        <button
-          onClick={() => setShowMultiHazardPanel(true)}
-          style={{
-            background: 'linear-gradient(135deg, rgba(0,212,255,0.2) 0%, rgba(189,147,249,0.2) 100%)',
-            border: '1px solid rgba(0,212,255,0.45)',
-            color: '#00d4ff',
-            padding: '6px 14px',
-            borderRadius: 10,
-            cursor: 'pointer',
-            fontSize: 12,
-            fontWeight: 800,
-            transition: 'all 0.2s',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            boxShadow: '0 0 12px rgba(0,212,255,0.2)'
-          }}
-        >
-          <span>⚡</span> Multi-Hazard Analysis
-        </button>
+            {/* Reports Menu */}
+            <div ref={reportsMenuRef} style={{ position: 'relative', display: 'inline-block', flexShrink: 0 }}>
+              <button
+                id="btn-reports-menu-toggle"
+                data-testid="btn-reports-menu-toggle"
+                className="topbar-nav-btn"
+                onClick={toggleReportsMenu}
+                aria-haspopup="true"
+                aria-expanded={showReportsMenu}
+                style={{
+                  background: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
+                    ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(124,58,237,0.25) 100%)'
+                    : 'rgba(255,255,255,0.07)',
+                  border: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
+                    ? '1px solid rgba(0,212,255,0.7)'
+                    : '1px solid rgba(255,255,255,0.14)',
+                  color: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '#00d4ff' : 'rgba(220,235,250,0.85)',
+                  padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                  fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                  display: 'flex', alignItems: 'center', gap: 7,
+                  boxShadow: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
+                  whiteSpace: 'nowrap', flexShrink: 0
+                }}
+              >
+                <span style={{ filter: (showCitizenInundationForm || showCitizenObsHistory) ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>🌊</span>
+                Reports
+                <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▾</span>
+              </button>
 
-        <button
-          className={`${showServices ? '' : ''}`}
-          onClick={() => setShowServices(s => !s)}
-          style={{ background: showServices ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.06)', border: `1px solid ${showServices ? 'rgba(255,59,107,0.4)' : 'rgba(255,255,255,0.12)'}`, color: showServices ? '#ff3b6b' : 'rgba(160,200,230,0.7)', padding: '6px 14px', borderRadius: 10, cursor: 'pointer', fontSize: 12, fontWeight: 600, transition: 'all 0.2s' }}
-        >🚨 {showServices ? 'Hide' : 'Show'} Services</button>
+              {showReportsMenu && (
+                <div
+                  id="reports-popover-menu"
+                  data-testid="reports-popover-menu"
+                  style={{
+                    position: 'fixed',
+                    top: reportsMenuPos.top > 0 ? reportsMenuPos.top : (reportsMenuRef.current?.getBoundingClientRect().bottom ? reportsMenuRef.current.getBoundingClientRect().bottom + 8 : 56),
+                    left: reportsMenuPos.left > 0 ? reportsMenuPos.left : (reportsMenuRef.current?.getBoundingClientRect().left ?? 300),
+                    minWidth: 220,
+                    background: 'rgba(10, 20, 35, 0.95)',
+                    backdropFilter: 'blur(16px)',
+                    border: '1px solid rgba(0, 212, 255, 0.3)',
+                    borderRadius: 14,
+                    padding: '8px',
+                    boxShadow: '0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 212, 255, 0.15)',
+                    zIndex: 3000,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6
+                  }}
+                >
+                  <button
+                    id="btn-report-flood"
+                    data-testid="btn-report-flood"
+                    data-legacy-id="btn-citizen-inundation-form"
+                    onClick={() => {
+                      setShowCitizenInundationForm(s => !s);
+                      setShowReportsMenu(false);
+                    }}
+                    style={{
+                      background: showCitizenInundationForm
+                        ? 'linear-gradient(135deg, rgba(0,212,255,0.35) 0%, rgba(0,80,200,0.25) 100%)'
+                        : 'rgba(255,255,255,0.06)',
+                      border: showCitizenInundationForm
+                        ? '1px solid rgba(0,212,255,0.7)'
+                        : '1px solid rgba(255,255,255,0.1)',
+                      color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.9)',
+                      padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
+                      fontSize: 12, fontWeight: 700,
+                      display: 'flex', alignItems: 'center', gap: 9,
+                      textAlign: 'left', width: '100%',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span style={{ fontSize: 14 }}>🌊</span>
+                    <div>
+                      <div style={{ fontWeight: 800 }}>Report Flood</div>
+                      <div style={{ fontSize: 10, opacity: 0.65 }}>Submit citizen depth observation</div>
+                    </div>
+                  </button>
 
+                  <button
+                    id="btn-observation-history"
+                    data-testid="btn-observation-history"
+                    data-legacy-id="btn-citizen-obs-history"
+                    onClick={() => {
+                      setShowCitizenObsHistory(s => !s);
+                      setShowReportsMenu(false);
+                    }}
+                    style={{
+                      background: showCitizenObsHistory
+                        ? 'linear-gradient(135deg, rgba(167,139,250,0.35) 0%, rgba(124,58,237,0.25) 100%)'
+                        : 'rgba(255,255,255,0.06)',
+                      border: showCitizenObsHistory
+                        ? '1px solid rgba(167,139,250,0.7)'
+                        : '1px solid rgba(255,255,255,0.1)',
+                      color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.9)',
+                      padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
+                      fontSize: 12, fontWeight: 700,
+                      display: 'flex', alignItems: 'center', gap: 9,
+                      textAlign: 'left', width: '100%',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <span style={{ fontSize: 14 }}>📋</span>
+                    <div>
+                      <div style={{ fontWeight: 800 }}>Observation History</div>
+                      <div style={{ fontSize: 10, opacity: 0.65 }}>View verified community reports</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
 
-        {[
-          { l: 'Roads',    v: edges.length || '–',                c: '#00d4ff' },
-          { l: 'Avg RCI',  v: avgRci ? avgRci.toFixed(1) + '%':'–', c: avgRci>65?'#00ff9d':avgRci>45?'#ffd93d':'#ff3b6b' },
-          { l: 'Critical', v: failingCount || '–',                c: failingCount > 0 ? '#ff3b6b' : '#00ff9d' },
-          { l: 'Crit Idx', v: avgCrit ? avgCrit.toFixed(2):'–',   c: '#ffd93d' },
-        ].map(s => (
-          <div key={s.l} style={{ textAlign: 'center', minWidth: 66, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '4px 10px' }}>
-            <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.5)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 1 }}>{s.l}</div>
-            <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'Space Grotesk', color: s.c, lineHeight: 1 }}>{s.v}</div>
+            {/* Compound Cascade */}
+            <button
+              id="btn-compound-cascade-toggle"
+              data-testid="btn-compound-cascade-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowCompoundCascadePanel(s => !s)}
+              style={{
+                background: showCompoundCascadePanel
+                  ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(168,85,247,0.2) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showCompoundCascadePanel
+                  ? '1px solid rgba(0,212,255,0.7)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showCompoundCascadePanel ? '#00d4ff' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showCompoundCascadePanel ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showCompoundCascadePanel ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}>⚡</span> Compound Cascade (R9.1)
+            </button>
+
+            {/* Adaptation Simulator */}
+            <button
+              id="btn-adaptation-interventions-toggle"
+              data-testid="btn-adaptation-interventions-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowAdaptationPanel(s => !s)}
+              style={{
+                background: showAdaptationPanel
+                  ? 'linear-gradient(135deg, rgba(16,185,129,0.35) 0%, rgba(59,130,246,0.25) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showAdaptationPanel
+                  ? '1px solid rgba(16,185,129,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showAdaptationPanel ? '#10b981' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showAdaptationPanel ? '0 0 18px rgba(16,185,129,0.3)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showAdaptationPanel ? 'drop-shadow(0 0 6px rgba(16,185,129,0.8))' : 'none' }}>🛡️</span> Adaptation Simulator (R10)
+            </button>
+
+            {/* Counterfactual Scenarios */}
+            <button
+              id="btn-adaptation-scenarios-toggle"
+              data-testid="btn-adaptation-scenarios-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowAdaptationScenarioPanel(s => !s)}
+              style={{
+                background: showAdaptationScenarioPanel
+                  ? 'linear-gradient(135deg, rgba(59,130,246,0.35) 0%, rgba(168,85,247,0.25) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showAdaptationScenarioPanel
+                  ? '1px solid rgba(59,130,246,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showAdaptationScenarioPanel ? '#60a5fa' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showAdaptationScenarioPanel ? '0 0 18px rgba(59,130,246,0.3)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showAdaptationScenarioPanel ? 'drop-shadow(0 0 6px rgba(59,130,246,0.8))' : 'none' }}>⏱️</span> Counterfactual Scenarios (R10.1)
+            </button>
+
+            {/* Model Validation */}
+            <button
+              id="btn-validation-dashboard-toggle"
+              data-testid="btn-validation-dashboard-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowValidationDashboard(s => !s)}
+              style={{
+                background: showValidationDashboard
+                  ? 'linear-gradient(135deg, rgba(139,92,246,0.35) 0%, rgba(236,72,153,0.25) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showValidationDashboard
+                  ? '1px solid rgba(139,92,246,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showValidationDashboard ? '#c084fc' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showValidationDashboard ? '0 0 18px rgba(139,92,246,0.3)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showValidationDashboard ? 'drop-shadow(0 0 6px rgba(139,92,246,0.8))' : 'none' }}>📊</span> Model Validation (R11)
+            </button>
+
+            {/* Municipal Data */}
+            <button
+              id="btn-municipal-data-sources-toggle"
+              data-testid="btn-municipal-data-sources-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowMunicipalDataPanel(s => !s)}
+              style={{
+                background: showMunicipalDataPanel
+                  ? 'linear-gradient(135deg, rgba(56,189,248,0.35) 0%, rgba(59,130,246,0.25) 100%)'
+                  : 'rgba(255,255,255,0.07)',
+                border: showMunicipalDataPanel
+                  ? '1px solid rgba(56,189,248,0.8)'
+                  : '1px solid rgba(255,255,255,0.14)',
+                color: showMunicipalDataPanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
+                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
+                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
+                display: 'flex', alignItems: 'center', gap: 7,
+                boxShadow: showMunicipalDataPanel ? '0 0 18px rgba(56,189,248,0.35)' : 'none',
+                whiteSpace: 'nowrap', flexShrink: 0
+              }}
+            >
+              <span style={{ filter: showMunicipalDataPanel ? 'drop-shadow(0 0 6px rgba(56,189,248,0.9))' : 'none' }}>📡</span> Municipal Data (R12)
+            </button>
+
+            {/* Pothole Layer */}
+            <button
+              id="btn-pothole-layer-toggle"
+              data-testid="btn-pothole-layer-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowPotholeLayer(prev => !prev)}
+              style={{
+                background: showPotholeLayer
+                  ? 'linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(168, 85, 247, 0.5))'
+                  : 'rgba(255, 255, 255, 0.06)',
+                border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.12)'}`,
+                color: showPotholeLayer ? '#ffffff' : 'rgba(160, 200, 230, 0.7)',
+                padding: '6px 14px',
+                borderRadius: 10,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 700,
+                transition: 'all 0.2s',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: showPotholeLayer ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
+              }}
+            >
+              <span>🟣</span>
+              <span id="pothole-toggle-label">Pothole Roads: {showPotholeLayer ? 'ON' : 'OFF'}</span>
+              {showPotholeLayer && (
+                <span
+                  id="pothole-count-badge"
+                  style={{
+                    fontSize: 10,
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    background: cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
+                      ? 'rgba(147, 51, 234, 0.8)'
+                      : 'rgba(255, 255, 255, 0.15)',
+                    color: '#ffffff',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                  }}
+                >
+                  {cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
+                    ? `${cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length}`
+                    : '0'}
+                </span>
+              )}
+            </button>
+
+            {/* Multi-Hazard Analysis */}
+            <button
+              id="btn-multihazard-toggle"
+              data-testid="btn-multihazard-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowMultiHazardPanel(true)}
+              style={{
+                background: 'linear-gradient(135deg, rgba(0,212,255,0.2) 0%, rgba(189,147,249,0.2) 100%)',
+                border: '1px solid rgba(0,212,255,0.45)',
+                color: '#00d4ff',
+                padding: '6px 14px',
+                borderRadius: 10,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 800,
+                transition: 'all 0.2s',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                boxShadow: '0 0 12px rgba(0,212,255,0.2)',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
+              }}
+            >
+              <span>⚡</span> Multi-Hazard Analysis
+            </button>
+
+            {/* Show Services */}
+            <button
+              id="btn-services-toggle"
+              data-testid="btn-services-toggle"
+              className="topbar-nav-btn"
+              onClick={() => setShowServices(s => !s)}
+              style={{
+                background: showServices ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.06)',
+                border: `1px solid ${showServices ? 'rgba(255,59,107,0.4)' : 'rgba(255,255,255,0.12)'}`,
+                color: showServices ? '#ff3b6b' : 'rgba(160,200,230,0.7)',
+                padding: '6px 14px',
+                borderRadius: 10,
+                cursor: 'pointer',
+                fontSize: 12,
+                fontWeight: 600,
+                transition: 'all 0.2s',
+                whiteSpace: 'nowrap',
+                flexShrink: 0
+              }}
+            >
+              🚨 {showServices ? 'Hide' : 'Show'} Services
+            </button>
+
+            {/* Stats pills */}
+            {[
+              { l: 'Roads',    v: edges.length || '–',                c: '#00d4ff' },
+              { l: 'Avg RCI',  v: avgRci ? avgRci.toFixed(1) + '%':'–', c: avgRci>65?'#00ff9d':avgRci>45?'#ffd93d':'#ff3b6b' },
+              { l: 'Critical', v: failingCount || '–',                c: failingCount > 0 ? '#ff3b6b' : '#00ff9d' },
+              { l: 'Crit Idx', v: avgCrit ? avgCrit.toFixed(2):'–',   c: '#ffd93d' },
+            ].map(s => (
+              <div key={s.l} style={{ textAlign: 'center', minWidth: 66, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.5)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 1 }}>{s.l}</div>
+                <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'Space Grotesk', color: s.c, lineHeight: 1 }}>{s.v}</div>
+              </div>
+            ))}
+
+            {/* Live Sat-Link */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#00ff9d', fontWeight: 700, background: 'rgba(0,255,157,0.08)', border: '1px solid rgba(0,255,157,0.2)', padding: '5px 11px', borderRadius: 10, whiteSpace: 'nowrap', flexShrink: 0 }}>
+              <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 6px #00ff9d', animation: 'pulseGlow 2s infinite' }} />
+              LIVE SAT-LINK {satUpdate % 2 === 0 ? '📡' : '🛰️'}
+            </div>
           </div>
-        ))}
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: '#00ff9d', fontWeight: 700, background: 'rgba(0,255,157,0.08)', border: '1px solid rgba(0,255,157,0.2)', padding: '5px 11px', borderRadius: 10 }}>
-          <div style={{ width: 7, height: 7, borderRadius: '50%', background: '#00ff9d', boxShadow: '0 0 6px #00ff9d', animation: 'pulseGlow 2s infinite' }} />
-          LIVE SAT-LINK {satUpdate % 2 === 0 ? '📡' : '🛰️'}
+          {/* Scroll Right Button */}
+          <button
+            id="btn-topbar-scroll-right"
+            data-testid="btn-topbar-scroll-right"
+            onClick={handleScrollTopbarRight}
+            aria-label="Scroll navigation right"
+            title="Scroll toolbar right"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 28,
+              height: 34,
+              borderRadius: 8,
+              border: `1px solid ${canScrollRight ? 'rgba(0, 212, 255, 0.6)' : 'rgba(255, 255, 255, 0.08)'}`,
+              background: canScrollRight ? 'rgba(0, 212, 255, 0.22)' : 'rgba(255, 255, 255, 0.03)',
+              color: canScrollRight ? '#00d4ff' : 'rgba(160, 200, 230, 0.25)',
+              cursor: canScrollRight ? 'pointer' : 'default',
+              fontSize: 12,
+              fontWeight: 700,
+              flexShrink: 0,
+              transition: 'all 0.2s ease',
+              boxShadow: canScrollRight ? '0 0 12px rgba(0, 212, 255, 0.4)' : 'none',
+              animation: canScrollRight ? 'pulseGlow 2.5s infinite' : 'none'
+            }}
+          >
+            ▶
+          </button>
         </div>
       </div>
 
@@ -3806,7 +4003,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
 
         {/* ─ LEFT CONTROLS ─ */}
-        <div style={{ width: 256, zIndex: 10, display: 'flex', flexDirection: 'column', background: 'rgba(4,8,18,0.85)', backdropFilter: 'blur(24px)', borderRight: '1px solid rgba(0,212,255,0.14)', overflowY: 'auto', scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.3) transparent' }}>
+        <div style={{ width: 256, zIndex: 10, display: 'flex', flexDirection: 'column', background: 'rgba(4,8,18,0.85)', backdropFilter: 'blur(24px)', borderRight: '1px solid rgba(0,212,255,0.14)', overflowY: 'auto', overflowX: 'hidden', scrollbarWidth: 'thin', scrollbarColor: 'rgba(0,212,255,0.3) transparent' }}>
 
           {/* ⚡ Hazard Engine */}
           <div style={{ padding: '16px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
@@ -3968,24 +4165,43 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
             {/* Stage 2 Flood Model Controls & Provenance */}
             {hazard === 'Flood' && (
-              <div style={{ marginBottom: 14, background: 'rgba(0,212,255,0.06)', border: '1px solid rgba(0,212,255,0.25)', borderRadius: 10, padding: '10px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <span style={{ fontSize: 10, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 1 }}>
-                    🌊 Hydrodynamic Flood Engine
-                  </span>
-                  <span style={{ fontSize: 9, color: 'rgba(0,212,255,0.85)', background: 'rgba(0,0,0,0.35)', padding: '1px 5px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)' }}>
-                    FlowsDT 2026 Aligned
-                  </span>
+              <div
+                id="flood-model-panel"
+                data-testid="flood-model-panel"
+                style={{
+                  marginBottom: 14,
+                  background: 'rgba(0,212,255,0.06)',
+                  border: '1px solid rgba(0,212,255,0.25)',
+                  borderRadius: 10,
+                  padding: '10px 12px',
+                  boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                  boxSizing: 'border-box',
+                  overflow: 'hidden'
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: 10, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                      🌊 Hydrodynamic Flood Engine
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <span style={{ fontSize: 8.5, color: 'rgba(0,212,255,0.9)', background: 'rgba(0,212,255,0.12)', padding: '2px 6px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
+                      FlowsDT 2026 Aligned
+                    </span>
+                  </div>
                 </div>
-                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 8, lineHeight: 1.35 }}>
+                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.75)', marginBottom: 8, lineHeight: 1.35, wordBreak: 'break-word' }}>
                   Pregnolato (2017) Speed Degradation + Shand (2011) d·v Vehicle Hazard + Temporal Recession
                 </div>
 
                 {/* Rainfall and Duration inputs */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, marginBottom: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
                   <div>
-                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Rainfall (mm)</label>
+                    <label style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', display: 'block', marginBottom: 3, fontWeight: 600 }}>Rainfall (mm)</label>
                     <input
+                      id="flood-rainfall-input"
+                      data-testid="flood-rainfall-input"
                       type="number"
                       min="10"
                       max="600"
@@ -3993,30 +4209,34 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       value={floodRainfallMm}
                       onChange={e => setFloodRainfallMm(Math.max(10, parseInt(e.target.value) || 150))}
                       style={{
-                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,212,255,0.3)',
-                        color: '#00d4ff', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                        width: '100%', boxSizing: 'border-box', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0,212,255,0.35)',
+                        color: '#00d4ff', fontWeight: 700, borderRadius: 6, padding: '4px 6px', fontSize: 11, outline: 'none'
                       }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 9, color: 'rgba(160,200,230,0.6)', display: 'block', marginBottom: 2 }}>Duration (hrs)</label>
+                    <label style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', display: 'block', marginBottom: 3, fontWeight: 600 }}>Duration (hrs)</label>
                     <input
+                      id="flood-duration-input"
+                      data-testid="flood-duration-input"
                       type="number"
                       min="1"
                       max="48"
                       value={floodDurationHrs}
                       onChange={e => setFloodDurationHrs(Math.max(1, parseInt(e.target.value) || 6))}
                       style={{
-                        width: '100%', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(0,212,255,0.3)',
-                        color: '#00d4ff', fontWeight: 700, borderRadius: 5, padding: '4px 6px', fontSize: 11
+                        width: '100%', boxSizing: 'border-box', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0,212,255,0.35)',
+                        color: '#00d4ff', fontWeight: 700, borderRadius: 6, padding: '4px 6px', fontSize: 11, outline: 'none'
                       }}
                     />
                   </div>
                 </div>
 
                 {/* Mode Selector */}
-                <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                   <button
+                    id="btn-flood-mode-deterministic"
+                    data-testid="btn-flood-mode-deterministic"
                     type="button"
                     onClick={() => setSimMode('deterministic')}
                     style={{
@@ -4024,12 +4244,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       background: simMode === 'deterministic' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
                       border: `1px solid ${simMode === 'deterministic' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
                       color: simMode === 'deterministic' ? '#fff' : 'rgba(160,200,230,0.6)',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      transition: 'all 0.15s'
                     }}
                   >
                     Deterministic
                   </button>
                   <button
+                    id="btn-flood-mode-monte-carlo"
+                    data-testid="btn-flood-mode-monte-carlo"
                     type="button"
                     onClick={() => setSimMode('monte_carlo')}
                     style={{
@@ -4037,7 +4260,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       background: simMode === 'monte_carlo' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
                       border: `1px solid ${simMode === 'monte_carlo' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
                       color: simMode === 'monte_carlo' ? '#fff' : 'rgba(160,200,230,0.6)',
-                      cursor: 'pointer'
+                      cursor: 'pointer',
+                      transition: 'all 0.15s'
                     }}
                   >
                     Monte Carlo
@@ -4045,15 +4269,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
 
                 {simMode === 'monte_carlo' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10 }}>
-                    <span style={{ color: 'rgba(160,200,230,0.7)' }}>PRNG Seed:</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, marginTop: 4, background: 'rgba(0,0,0,0.25)', padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(0,212,255,0.15)' }}>
+                    <span style={{ color: 'rgba(160,200,230,0.75)', fontWeight: 600 }}>PRNG Seed:</span>
                     <input
+                      id="flood-sim-seed-input"
+                      data-testid="flood-sim-seed-input"
                       type="number"
                       value={simSeed}
                       onChange={e => setSimSeed(parseInt(e.target.value) || 42)}
                       style={{
-                        width: 60, background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.15)',
-                        color: '#00d4ff', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11
+                        width: 60, boxSizing: 'border-box', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(0,212,255,0.3)',
+                        color: '#00d4ff', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11, outline: 'none'
                       }}
                     />
                   </div>
@@ -7189,6 +7415,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
       <style>{`
         @keyframes pulseGlow { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        #topbar-nav-scroll-container::-webkit-scrollbar {
+          display: none;
+        }
+        #topbar-nav-scroll-container:focus-visible {
+          outline: 1px dashed rgba(0, 212, 255, 0.6);
+          outline-offset: 1px;
+        }
+        .topbar-nav-btn:focus-visible {
+          outline: 2px solid #00d4ff !important;
+          outline-offset: 2px !important;
+        }
       `}</style>
     </div>
   );

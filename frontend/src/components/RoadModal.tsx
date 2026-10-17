@@ -10,7 +10,7 @@ import { EmergencyRoutingPanel } from './EmergencyRoutingPanel';
 import { ScientificValidationPanel } from './ScientificValidationPanel';
 import { EnsembleUncertaintyBreakdown } from './RoadConditionModal';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API = (import.meta as any)?.env?.VITE_API_URL || 'http://localhost:3000';
 
 /* ══════════════════════════════════════════════════════════════════
    RESILIO CITY — PROFESSIONAL 3D AI ROAD SIMULATION & COMMAND CENTER
