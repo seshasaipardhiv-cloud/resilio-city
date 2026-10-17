@@ -4168,37 +4168,62 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               <div
                 id="flood-model-panel"
                 data-testid="flood-model-panel"
+                aria-label="Hydrodynamic Flood Engine"
                 style={{
                   marginBottom: 14,
                   background: 'rgba(0,212,255,0.06)',
-                  border: '1px solid rgba(0,212,255,0.25)',
-                  borderRadius: 10,
-                  padding: '10px 12px',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.25)',
+                  border: '1px solid rgba(0,212,255,0.35)',
+                  borderRadius: 12,
+                  padding: '12px 14px',
+                  boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
                   boxSizing: 'border-box',
                   overflow: 'hidden'
                 }}
               >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 6 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 10, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6 }}>
-                      🌊 Hydrodynamic Flood Engine
-                    </span>
+                {/* Header Row: Title on Left, FlowsDT Badge on Right */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <span style={{ fontSize: 13, lineHeight: 1 }}>🌊</span>
+                    <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
+                      <span style={{ fontSize: 11, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                        HYDRODYNAMIC
+                      </span>
+                      <span style={{ fontSize: 11, color: '#00d4ff', fontWeight: 800, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+                        FLOOD ENGINE
+                      </span>
+                    </div>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
-                    <span style={{ fontSize: 8.5, color: 'rgba(0,212,255,0.9)', background: 'rgba(0,212,255,0.12)', padding: '2px 6px', borderRadius: 4, border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
-                      FlowsDT 2026 Aligned
-                    </span>
+                  <div
+                    title="FlowsDT 2026 Aligned"
+                    aria-label="FlowsDT 2026 Aligned"
+                    style={{
+                      border: '1px solid rgba(0, 212, 255, 0.4)',
+                      borderRadius: 6,
+                      padding: '2px 7px',
+                      textAlign: 'center',
+                      lineHeight: 1.15,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'center',
+                      alignItems: 'center'
+                    }}
+                  >
+                    <span style={{ fontSize: 9.5, color: '#00d4ff', fontWeight: 600 }}>FlowsDT</span>
+                    <span style={{ fontSize: 9.5, color: '#00d4ff', fontWeight: 600 }}>2026 Aligned</span>
                   </div>
                 </div>
-                <div style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.75)', marginBottom: 8, lineHeight: 1.35, wordBreak: 'break-word' }}>
-                  Pregnolato (2017) Speed Degradation + Shand (2011) d·v Vehicle Hazard + Temporal Recession
+
+                {/* Scientific Literature Subtitle */}
+                <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.65)', marginBottom: 12, lineHeight: 1.4, wordBreak: 'break-word' }}>
+                  Pregnolato (2017) Speed Degradation +<br />
+                  Shand (2011) d·v Vehicle Hazard +<br />
+                  Temporal Recession
                 </div>
 
                 {/* Rainfall and Duration inputs */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
                   <div>
-                    <label style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', display: 'block', marginBottom: 3, fontWeight: 600 }}>Rainfall (mm)</label>
+                    <label style={{ fontSize: 10, color: 'rgba(160,200,230,0.65)', display: 'block', marginBottom: 4, fontWeight: 500 }}>Rainfall (mm)</label>
                     <input
                       id="flood-rainfall-input"
                       data-testid="flood-rainfall-input"
@@ -4207,15 +4232,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       max="600"
                       step="5"
                       value={floodRainfallMm}
-                      onChange={e => setFloodRainfallMm(Math.max(10, parseInt(e.target.value) || 150))}
+                      onChange={e => setFloodRainfallMm(Math.max(10, parseInt(e.target.value) || 175))}
                       style={{
-                        width: '100%', boxSizing: 'border-box', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0,212,255,0.35)',
-                        color: '#00d4ff', fontWeight: 700, borderRadius: 6, padding: '4px 6px', fontSize: 11, outline: 'none'
+                        width: '100%', boxSizing: 'border-box', background: '#04101d', border: '1px solid rgba(0,212,255,0.3)',
+                        color: '#00d4ff', fontWeight: 800, borderRadius: 6, padding: '6px 10px', fontSize: 13, outline: 'none'
                       }}
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.7)', display: 'block', marginBottom: 3, fontWeight: 600 }}>Duration (hrs)</label>
+                    <label style={{ fontSize: 10, color: 'rgba(160,200,230,0.65)', display: 'block', marginBottom: 4, fontWeight: 500 }}>Duration (hrs)</label>
                     <input
                       id="flood-duration-input"
                       data-testid="flood-duration-input"
@@ -4225,25 +4250,25 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       value={floodDurationHrs}
                       onChange={e => setFloodDurationHrs(Math.max(1, parseInt(e.target.value) || 6))}
                       style={{
-                        width: '100%', boxSizing: 'border-box', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0,212,255,0.35)',
-                        color: '#00d4ff', fontWeight: 700, borderRadius: 6, padding: '4px 6px', fontSize: 11, outline: 'none'
+                        width: '100%', boxSizing: 'border-box', background: '#04101d', border: '1px solid rgba(0,212,255,0.3)',
+                        color: '#00d4ff', fontWeight: 800, borderRadius: 6, padding: '6px 10px', fontSize: 13, outline: 'none'
                       }}
                     />
                   </div>
                 </div>
 
                 {/* Mode Selector */}
-                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
                   <button
                     id="btn-flood-mode-deterministic"
                     data-testid="btn-flood-mode-deterministic"
                     type="button"
                     onClick={() => setSimMode('deterministic')}
                     style={{
-                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
-                      background: simMode === 'deterministic' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${simMode === 'deterministic' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
-                      color: simMode === 'deterministic' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      flex: 1, padding: '7px 0', fontSize: 11, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'deterministic' ? '#04202e' : 'rgba(255,255,255,0.03)',
+                      border: simMode === 'deterministic' ? '1.5px solid #00d4ff' : '1px solid rgba(255,255,255,0.08)',
+                      color: simMode === 'deterministic' ? '#ffffff' : 'rgba(160,200,230,0.45)',
                       cursor: 'pointer',
                       transition: 'all 0.15s'
                     }}
@@ -4256,10 +4281,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     type="button"
                     onClick={() => setSimMode('monte_carlo')}
                     style={{
-                      flex: 1, padding: '5px 0', fontSize: 10, fontWeight: 700, borderRadius: 6,
-                      background: simMode === 'monte_carlo' ? 'rgba(0,212,255,0.25)' : 'rgba(255,255,255,0.04)',
-                      border: `1px solid ${simMode === 'monte_carlo' ? '#00d4ff' : 'rgba(255,255,255,0.1)'}`,
-                      color: simMode === 'monte_carlo' ? '#fff' : 'rgba(160,200,230,0.6)',
+                      flex: 1, padding: '7px 0', fontSize: 11, fontWeight: 700, borderRadius: 6,
+                      background: simMode === 'monte_carlo' ? '#04202e' : 'rgba(255,255,255,0.03)',
+                      border: simMode === 'monte_carlo' ? '1.5px solid #00d4ff' : '1px solid rgba(255,255,255,0.08)',
+                      color: simMode === 'monte_carlo' ? '#ffffff' : 'rgba(160,200,230,0.45)',
                       cursor: 'pointer',
                       transition: 'all 0.15s'
                     }}
@@ -4269,7 +4294,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
 
                 {simMode === 'monte_carlo' && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, marginTop: 4, background: 'rgba(0,0,0,0.25)', padding: '4px 8px', borderRadius: 6, border: '1px solid rgba(0,212,255,0.15)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 10, marginTop: 6, background: '#04101d', padding: '5px 8px', borderRadius: 6, border: '1px solid rgba(0,212,255,0.2)' }}>
                     <span style={{ color: 'rgba(160,200,230,0.75)', fontWeight: 600 }}>PRNG Seed:</span>
                     <input
                       id="flood-sim-seed-input"
@@ -4278,7 +4303,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       value={simSeed}
                       onChange={e => setSimSeed(parseInt(e.target.value) || 42)}
                       style={{
-                        width: 60, boxSizing: 'border-box', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(0,212,255,0.3)',
+                        width: 60, boxSizing: 'border-box', background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(0,212,255,0.3)',
                         color: '#00d4ff', fontWeight: 800, textAlign: 'center', borderRadius: 4, padding: '2px 4px', fontSize: 11, outline: 'none'
                       }}
                     />
