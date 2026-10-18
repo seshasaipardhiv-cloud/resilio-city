@@ -13,9 +13,7 @@ import type {
   MonitoringSystemHealth,
   FeedHealthRecord,
   NormalizedHazardObservation,
-  HazardAlertRecord,
-  EmailSettingsSummary,
-  QueuedEmail
+  HazardAlertRecord
 } from '../types/hazard_monitoring_types';
 
 interface LiveMonitoringDashboardProps {
@@ -29,13 +27,11 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   apiBaseUrl = '',
   activeCityId
 }) => {
-  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ALERTS' | 'FEEDS' | 'OBSERVATIONS' | 'EMAIL_SETTINGS' | 'AUDIT'>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ALERTS' | 'FEEDS' | 'OBSERVATIONS' | 'AUDIT'>('OVERVIEW');
   const [health, setHealth] = useState<MonitoringSystemHealth | null>(null);
   const [sources, setSources] = useState<FeedHealthRecord[]>([]);
   const [activeAlerts, setActiveAlerts] = useState<HazardAlertRecord[]>([]);
   const [recentObservations, setRecentObservations] = useState<NormalizedHazardObservation[]>([]);
-  const [emailSettings, setEmailSettings] = useState<EmailSettingsSummary | null>(null);
-  const [outboxItems, setOutboxItems] = useState<QueuedEmail[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
   const [loading, setLoading] = useState<boolean>(true);
@@ -57,20 +53,9 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   const [adminLoginLoading, setAdminLoginLoading] = useState<boolean>(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
 
-  // Email test & SMTP verify state
-  const [testEmailSending, setTestEmailSending] = useState<boolean>(false);
-  const [testEmailResult, setTestEmailResult] = useState<any | null>(null);
-  const [verifySmtpLoading, setVerifySmtpLoading] = useState<boolean>(false);
-  const [verifySmtpResult, setVerifySmtpResult] = useState<any | null>(null);
-
   // Filter state
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [selectedAlert, setSelectedAlert] = useState<HazardAlertRecord | null>(null);
-
-  // Stage R13.1.3: Red-zone alert snapshot state
-  const [snapshotData, setSnapshotData] = useState<any | null>(null);
-  const [snapshotLoading, setSnapshotLoading] = useState<boolean>(false);
-  const [snapshotError, setSnapshotError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAllData();
@@ -150,21 +135,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
         setRecentObservations(oData.observations || []);
       }
 
-      // 5. Email Settings
-      const eRes = await fetch(`${apiBaseUrl}/api/alerts/email-settings`);
-      if (eRes.ok) {
-        const eData = await eRes.json();
-        setEmailSettings(eData.settings || null);
-      }
-
-      // 6. Outbox
-      const obRes = await fetch(`${apiBaseUrl}/api/alerts/outbox?limit=30`);
-      if (obRes.ok) {
-        const obData = await obRes.json();
-        setOutboxItems(obData.outbox || []);
-      }
-
-      // 7. Audit logs
+      // 5. Audit logs
       const auRes = await fetch(`${apiBaseUrl}/api/alerts/audit?limit=30`);
       if (auRes.ok) {
         const auData = await auRes.json();
@@ -191,73 +162,6 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     } catch (err: any) {
       setError(`Polling cycle error: ${err.message}`);
       setRefreshing(false);
-    }
-  };
-
-  const handleVerifySmtp = async () => {
-    setVerifySmtpLoading(true);
-    setVerifySmtpResult(null);
-    try {
-      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
-      const res = await fetch(`${apiBaseUrl}/api/alerts/verify-relay`, {
-        method: 'POST',
-        headers
-      });
-      const data = await res.json();
-      if (!data.success && (res.status === 401 || res.status === 403)) {
-        setShowAdminLoginModal(true);
-      }
-      setVerifySmtpResult(data);
-      fetchAllData();
-    } catch (err: any) {
-      setVerifySmtpResult({ success: false, message: `Handshake error: ${err.message}` });
-    } finally {
-      setVerifySmtpLoading(false);
-    }
-  };
-
-  const handleSendTestEmail = async () => {
-    setTestEmailSending(true);
-    setTestEmailResult(null);
-    try {
-      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
-      const res = await fetch(`${apiBaseUrl}/api/alerts/test-email`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ recipient: 'seshasaipardhiv@gmail.com' })
-      });
-      const data = await res.json();
-      if (!data.success && (res.status === 401 || res.status === 403)) {
-        setShowAdminLoginModal(true);
-      }
-      setTestEmailResult(data);
-      fetchAllData();
-    } catch (err: any) {
-      setTestEmailResult({ success: false, message: `Request error: ${err.message}` });
-    } finally {
-      setTestEmailSending(false);
-    }
-  };
-
-  const handleFetchAlertSnapshot = async () => {
-    setSnapshotLoading(true);
-    setSnapshotError(null);
-    try {
-      const headers: Record<string, string> = { ...getAuthHeaders() };
-      const res = await fetch(`${apiBaseUrl}/api/monitoring/alert-snapshot`, { headers });
-      const data = await res.json();
-      if (res.ok && data.success) {
-        setSnapshotData(data);
-      } else {
-        if (res.status === 401 || res.status === 403) {
-          setShowAdminLoginModal(true);
-        }
-        setSnapshotError(data.error || `HTTP ${res.status}: Failed to fetch alert snapshot`);
-      }
-    } catch (err: any) {
-      setSnapshotError(err.message || 'Network error fetching alert snapshot');
-    } finally {
-      setSnapshotLoading(false);
     }
   };
 
@@ -298,27 +202,6 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
       fetchAllData();
     } catch (err: any) {
       alert(`Could not resolve alert: ${err.message}`);
-    }
-  };
-
-  const handleRetryEmail = async (emailId: string) => {
-    try {
-      const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
-      const res = await fetch(`${apiBaseUrl}/api/alerts/outbox/${emailId}/retry`, {
-        method: 'POST',
-        headers
-      });
-      const data = await res.json();
-      if (!data.success) {
-        if (res.status === 401 || res.status === 403) {
-          setShowAdminLoginModal(true);
-        } else {
-          alert(`Retry failed: ${data.message || data.error}`);
-        }
-      }
-      fetchAllData();
-    } catch (err: any) {
-      alert(`Retry request failed: ${err.message}`);
     }
   };
 
@@ -761,9 +644,9 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
             </div>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.02)', padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.05)' }}>
-            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>Email Notification Path</div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: emailSettings?.is_configured ? '#10b981' : '#f59e0b', marginTop: 6 }}>
-              {emailSettings?.is_configured ? `Active (${emailSettings.provider_type})` : 'Dev Mode (Logged)'}
+            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>Emergency Alerts & Relay</div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#00d4ff', marginTop: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
+              <span>🛡️</span> Admin Portal
             </div>
           </div>
         </div>
@@ -781,7 +664,6 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
             { id: 'ALERTS', label: `Active Warnings (${activeAlerts.length})`, icon: '⚠️' },
             { id: 'FEEDS', label: `Data Sources & Feeds (${sources.length})`, icon: '📡' },
             { id: 'OBSERVATIONS', label: 'Telemetry Stream', icon: '📊' },
-            { id: 'EMAIL_SETTINGS', label: 'Email Alerts & Test', icon: '✉️' },
             { id: 'AUDIT', label: 'Audit Timeline', icon: '📜' }
           ].map(tab => (
             <button
@@ -1183,344 +1065,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
             </div>
           )}
 
-          {/* TAB 5: EMAIL SETTINGS & TEST */}
-          {activeTab === 'EMAIL_SETTINGS' && (
-            <div>
-              <div style={{ marginBottom: 16 }}>
-                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#fff' }}>Email Alert Configuration & Delivery Subsystem</h3>
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: '#94a3b8' }}>
-                  Authoritative early warning delivery pipeline with transient error exponential backoff and persistent outbox queue.
-                </p>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 24 }}>
-                {/* Provider Card */}
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '20px' }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span>⚙️</span> Notification Credentials & Target
-                  </div>
-                  <table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-                    <tbody>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Primary Recipient:</td>
-                        <td style={{ padding: '8px 0', fontWeight: 800, color: '#38bdf8', fontFamily: 'monospace' }}>
-                          {emailSettings?.primary_recipient || 'seshasaipardhiv@gmail.com'}
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Delivery Provider:</td>
-                        <td style={{ padding: '8px 0', fontWeight: 700, color: '#cbd5e1' }}>
-                          <span style={{
-                            background: emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT' ? 'rgba(56,189,248,0.2)' : 'rgba(255,255,255,0.08)',
-                            color: emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT' ? '#38bdf8' : '#e2e8f0',
-                            padding: '2px 8px',
-                            borderRadius: 6,
-                            fontSize: 11,
-                            fontWeight: 800
-                          }}>
-                            {emailSettings?.provider_type || 'LOCAL_DEV_SIMULATOR'}
-                          </span>
-                        </td>
-                      </tr>
-                      {emailSettings?.relay_url_masked && (
-                        <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Relay Web App URL:</td>
-                          <td style={{ padding: '8px 0', fontFamily: 'monospace', fontSize: 11, color: '#a5b4fc' }}>
-                            {emailSettings.relay_url_masked}
-                          </td>
-                        </tr>
-                      )}
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Configuration State:</td>
-                        <td style={{ padding: '8px 0' }}>
-                          {emailSettings?.is_configured ? (
-                            <span style={{ color: '#10b981', fontWeight: 700 }}>
-                              ✓ Live {emailSettings.provider_type === 'GOOGLE_APPS_SCRIPT' ? 'Apps Script Relay' : 'SMTP'} Active
-                            </span>
-                          ) : (
-                            <span style={{ color: '#f59e0b', fontWeight: 700 }}>Requires GOOGLE_APPS_SCRIPT_URL/SECRET or SMTP</span>
-                          )}
-                        </td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Sender Identity:</td>
-                        <td style={{ padding: '8px 0', color: '#cbd5e1' }}>{emailSettings?.sender_address}</td>
-                      </tr>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                        <td style={{ padding: '8px 0', color: '#94a3b8' }}>Delivery Metrics:</td>
-                        <td style={{ padding: '8px 0', color: '#cbd5e1' }}>
-                          <span style={{ color: '#10b981', fontWeight: 700 }}>{emailSettings?.total_sent_count || 0} Sent/Accepted</span>
-                          <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
-                          <span style={{ color: '#f59e0b', fontWeight: 700 }}>{emailSettings?.retryable_count || 0} In Backoff Retry</span>
-                          <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
-                          <span style={{ color: '#ef4444', fontWeight: 700 }}>{emailSettings?.permanent_failed_count || 0} Permanent Fails</span>
-                        </td>
-                      </tr>
-                      {emailSettings?.last_verify_result && (
-                        <tr>
-                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Last Relay Verify:</td>
-                          <td style={{ padding: '8px 0', fontSize: 11, color: emailSettings.last_verify_result.success ? '#10b981' : '#f59e0b' }}>
-                            {emailSettings.last_verify_result.success ? '✓' : '⚠️'} {emailSettings.last_verify_result.message}
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-
-                  <div style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                      <button
-                        onClick={handleVerifySmtp}
-                        disabled={verifySmtpLoading}
-                        style={{
-                          background: 'rgba(56, 189, 248, 0.15)',
-                          border: '1px solid rgba(56, 189, 248, 0.4)',
-                          color: '#38bdf8',
-                          padding: '10px 16px',
-                          borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: verifySmtpLoading ? 'not-allowed' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8
-                        }}
-                      >
-                        <span>{verifySmtpLoading ? '⏳' : '🔍'}</span>
-                        {verifySmtpLoading
-                          ? 'Verifying Handshake...'
-                          : emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT'
-                          ? 'Verify Apps Script Relay'
-                          : 'Verify Connection'}
-                      </button>
-
-                      <button
-                        onClick={handleSendTestEmail}
-                        disabled={testEmailSending}
-                        style={{
-                          background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
-                          border: 'none',
-                          color: '#fff',
-                          padding: '10px 18px',
-                          borderRadius: 8,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: testEmailSending ? 'not-allowed' : 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 8
-                        }}
-                      >
-                        <span>{testEmailSending ? '⏳' : '✉️'}</span>
-                        {testEmailSending ? 'Dispatching...' : 'Send Test Email'}
-                      </button>
-                    </div>
-
-                    {verifySmtpResult && (
-                      <div style={{
-                        padding: '10px 14px',
-                        borderRadius: 8,
-                        background: verifySmtpResult.success ? 'rgba(16,185,129,0.15)' : 'rgba(245,158,11,0.15)',
-                        border: `1px solid ${verifySmtpResult.success ? '#10b981' : '#f59e0b'}`,
-                        color: verifySmtpResult.success ? '#a7f3d0' : '#fcd34d',
-                        fontSize: 12
-                      }}>
-                        <strong>Relay Verification:</strong> {verifySmtpResult.message}
-                      </div>
-                    )}
-
-                    {testEmailResult && (
-                      <div style={{
-                        padding: '10px 14px',
-                        borderRadius: 8,
-                        background: testEmailResult.success ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)',
-                        border: `1px solid ${testEmailResult.success ? '#10b981' : '#ef4444'}`,
-                        color: testEmailResult.success ? '#a7f3d0' : '#fca5a5',
-                        fontSize: 12
-                      }}>
-                        <strong>Dispatch Test:</strong> {testEmailResult.message}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Setup Steps Card */}
-                <div style={{ background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '20px' }}>
-                  <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span>🛡️</span> Production Environment Setup
-                  </div>
-                  <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
-                    <p style={{ margin: '0 0 8px 0' }}>
-                      To enable live delivery from Render Free without outbound SMTP port blocking, configure the Google Apps Script Relay:
-                    </p>
-                    <div style={{ background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '10px 12px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 8, color: '#e0f2fe' }}>
-                      <strong style={{ color: '#38bdf8' }}># Google Apps Script Relay (Recommended on Render Free):</strong><br />
-                      EMAIL_PROVIDER=google_apps_script<br />
-                      GOOGLE_APPS_SCRIPT_URL=https://script.google.com/macros/s/.../exec<br />
-                      GOOGLE_APPS_SCRIPT_SECRET=&lt;your-64-char-hex-secret&gt;<br />
-                      ALERT_PRIMARY_RECIPIENT=seshasaipardhiv@gmail.com
-                    </div>
-                    <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px 12px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 8 }}>
-                      # Or Standard SMTP Fallback:<br />
-                      SMTP_HOST=smtp.sendgrid.net<br />
-                      SMTP_PORT=587<br />
-                      SMTP_USER=apikey<br />
-                      SMTP_PASS=&lt;your-secret-api-key&gt;<br />
-                      ALERT_FROM_EMAIL=alerts@resiliocity.in
-                    </div>
-                    <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px 12px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11 }}>
-                      # Or Gmail App Password:<br />
-                      EMAIL_USER=&lt;your-gmail-address&gt;<br />
-                      EMAIL_PASS=&lt;your-16-char-app-password&gt;
-                    </div>
-                  </div>
-                </div>
-
-                {/* Stage R13.1.3: Autonomous Red-Zone Monitoring & Poller Card */}
-                <div style={{ background: 'rgba(255,59,107,0.03)', border: '1px solid rgba(255,59,107,0.25)', borderRadius: 12, padding: '20px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
-                    <div style={{ fontSize: 14, fontWeight: 800, color: '#ff6b8b', display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span>🚨</span> Stage R13.1.3 — Autonomous Red-Zone Monitoring
-                    </div>
-                    <button
-                      onClick={handleFetchAlertSnapshot}
-                      disabled={snapshotLoading}
-                      style={{
-                        background: 'rgba(255,59,107,0.15)',
-                        border: '1px solid rgba(255,59,107,0.4)',
-                        color: '#ff6b8b',
-                        padding: '6px 14px',
-                        borderRadius: 8,
-                        fontSize: 11,
-                        fontWeight: 700,
-                        cursor: snapshotLoading ? 'not-allowed' : 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6
-                      }}
-                    >
-                      <span>{snapshotLoading ? '⏳' : '📊'}</span>
-                      {snapshotLoading ? 'Querying Snapshot...' : 'Inspect Alert Snapshot'}
-                    </button>
-                  </div>
-
-                  <p style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6, margin: '0 0 12px 0' }}>
-                    Google Apps Script autonomously triggers <code style={{ color: '#38bdf8' }}>checkResilioRedZones()</code> every 5 minutes in Google Cloud, querying the protected snapshot endpoint over HTTPS. Any city transitioning into the <strong>RED ZONE</strong> triggers an immediate consolidated alert email to <strong style={{ color: '#38bdf8' }}>seshasaipardhiv@gmail.com</strong>.
-                  </p>
-
-                  <div style={{ background: 'rgba(0,0,0,0.35)', padding: '10px 14px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 12 }}>
-                    <span style={{ color: '#94a3b8' }}>Protected Endpoint:</span> <span style={{ color: '#a5b4fc' }}>GET /api/monitoring/alert-snapshot</span><br/>
-                    <span style={{ color: '#94a3b8' }}>Server-to-Server Auth:</span> <span style={{ color: '#34d399' }}>X-Resilio-Monitor-Secret: CITY_ALERT_MONITOR_SECRET</span><br/>
-                    <span style={{ color: '#94a3b8' }}>Apps Script Property:</span> <span style={{ color: '#fbbf24' }}>RESILIO_MONITOR_SECRET</span>
-                  </div>
-
-                  {snapshotError && (
-                    <div style={{ padding: '8px 12px', background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', borderRadius: 8, color: '#fca5a5', fontSize: 11, marginBottom: 12 }}>
-                      <strong>Snapshot Error:</strong> {snapshotError}
-                    </div>
-                  )}
-
-                  {snapshotData && (
-                    <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '12px' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, textAlign: 'center', marginBottom: 10 }}>
-                        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '6px', borderRadius: 6 }}>
-                          <div style={{ fontSize: 10, color: '#fca5a5' }}>RED ZONE</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#ef4444' }}>{snapshotData.red_zone_count}</div>
-                        </div>
-                        <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', padding: '6px', borderRadius: 6 }}>
-                          <div style={{ fontSize: 10, color: '#fcd34d' }}>AMBER ZONE</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#f59e0b' }}>{snapshotData.amber_zone_count}</div>
-                        </div>
-                        <div style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', padding: '6px', borderRadius: 6 }}>
-                          <div style={{ fontSize: 10, color: '#a7f3d0' }}>GREEN ZONE</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#10b981' }}>{snapshotData.green_zone_count}</div>
-                        </div>
-                        <div style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.3)', padding: '6px', borderRadius: 6 }}>
-                          <div style={{ fontSize: 10, color: '#cbd5e1' }}>UNKNOWN / STALE</div>
-                          <div style={{ fontSize: 16, fontWeight: 800, color: '#94a3b8' }}>{snapshotData.unknown_count}</div>
-                        </div>
-                      </div>
-                      <div style={{ fontSize: 11, color: '#94a3b8', display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Total Registered Municipalities: <strong style={{ color: '#fff' }}>{snapshotData.total_cities_registered}</strong></span>
-                        <span>Active Red Hazards: <strong style={{ color: snapshotData.total_active_red_hazards > 0 ? '#ef4444' : '#10b981' }}>{snapshotData.total_active_red_hazards}</strong></span>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Outbox Items */}
-              <div>
-                <h4 style={{ margin: '0 0 12px 0', fontSize: 14, fontWeight: 700, color: '#fff' }}>
-                  Outbox Queue & Transmission History ({outboxItems.length})
-                </h4>
-                <div style={{ overflowX: 'auto', background: 'rgba(255,255,255,0.02)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.06)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12, textAlign: 'left' }}>
-                    <thead>
-                      <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.3)', color: '#94a3b8' }}>
-                        <th style={{ padding: '10px 14px' }}>Recipient</th>
-                        <th style={{ padding: '10px 14px' }}>Subject</th>
-                        <th style={{ padding: '10px 14px' }}>Status</th>
-                        <th style={{ padding: '10px 14px' }}>Error Class</th>
-                        <th style={{ padding: '10px 14px' }}>Attempts</th>
-                        <th style={{ padding: '10px 14px' }}>Next Retry</th>
-                        <th style={{ padding: '10px 14px' }}>Diagnostics</th>
-                        <th style={{ padding: '10px 14px' }}>Action</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {outboxItems.length === 0 ? (
-                        <tr>
-                          <td colSpan={8} style={{ padding: '24px', textAlign: 'center', color: '#64748b' }}>
-                            Outbox queue is empty.
-                          </td>
-                        </tr>
-                      ) : (
-                        outboxItems.map(item => (
-                          <tr key={item.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
-                            <td style={{ padding: '10px 14px', fontFamily: 'monospace', color: '#38bdf8' }}>{item.to}</td>
-                            <td style={{ padding: '10px 14px', color: '#fff', fontWeight: 600 }}>{item.subject}</td>
-                            <td style={{ padding: '10px 14px' }}>{getStatusBadge(item.status)}</td>
-                            <td style={{ padding: '10px 14px', fontSize: 10, color: item.error_category === 'TRANSIENT_NETWORK_ERROR' ? '#fbbf24' : '#94a3b8', fontFamily: 'monospace' }}>
-                              {item.error_category || '-'}
-                            </td>
-                            <td style={{ padding: '10px 14px', color: '#cbd5e1' }}>{item.attempts} / {item.max_attempts}</td>
-                            <td style={{ padding: '10px 14px', color: '#94a3b8', fontSize: 11, fontFamily: 'monospace' }}>
-                              {item.next_retry_at ? new Date(item.next_retry_at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' }) : '-'}
-                            </td>
-                            <td style={{ padding: '10px 14px', color: item.error_message ? '#fca5a5' : '#a7f3d0', fontSize: 11, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.error_message || item.provider_message_id || 'Queued'}>
-                              {item.error_message || item.provider_message_id || 'Queued'}
-                            </td>
-                            <td style={{ padding: '10px 14px' }}>
-                              {item.status === 'FAILED' && (
-                                <button
-                                  onClick={() => handleRetryEmail(item.id)}
-                                  style={{
-                                    background: 'rgba(56, 189, 248, 0.15)',
-                                    border: '1px solid rgba(56, 189, 248, 0.4)',
-                                    color: '#38bdf8',
-                                    padding: '4px 8px',
-                                    borderRadius: 4,
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    cursor: 'pointer'
-                                  }}
-                                >
-                                  Retry
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        ))
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* TAB 6: AUDIT TIMELINE */}
+          {/* TAB 5: AUDIT TIMELINE */}
           {activeTab === 'AUDIT' && (
             <div>
               <div style={{ marginBottom: 16 }}>

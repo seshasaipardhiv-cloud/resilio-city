@@ -196,3 +196,52 @@ export interface QueuedEmail {
   error_category?: string;
   provider_message_id?: string;
 }
+
+export interface CityHazardSnapshotDetail {
+  zone: 'RED' | 'AMBER' | 'GREEN' | 'UNKNOWN';
+  severity?: AlertSeverity;
+  alert_id?: string;
+  title?: string;
+  description?: string;
+  triggering_rule_id?: string;
+  triggering_rule_name?: string;
+  threshold?: number | string;
+  observed_value?: any;
+  unit?: string;
+  evidence_provenance?: ProvenanceType;
+  source_provider?: string;
+  source_timestamp?: string;
+  evaluation_timestamp: string;
+  is_fresh: boolean;
+  freshness_status: 'FRESH' | 'AGING' | 'STALE' | 'UNKNOWN';
+  rationale: string;
+  dashboard_url?: string;
+}
+
+export interface CityAlertSnapshotEntry {
+  city_id: string;
+  city_name: string;
+  state: string;
+  country: string;
+  center: [number, number];
+  overall_zone: 'RED' | 'AMBER' | 'GREEN' | 'UNKNOWN';
+  highest_severity?: AlertSeverity;
+  active_red_hazards: HazardCategory[];
+  hazards: Record<HazardCategory, CityHazardSnapshotDetail>;
+  source_type: 'VERIFIED_MUNICIPALITY' | 'CANONICAL_PACKAGE' | 'USER_PETITION';
+}
+
+export interface AlertSnapshotResponse {
+  success: boolean;
+  snapshot_timestamp: string;
+  total_cities_registered: number;
+  cities_in_snapshot: number;
+  red_zone_count: number;
+  amber_zone_count: number;
+  green_zone_count: number;
+  unknown_count: number;
+  total_active_red_hazards: number;
+  monitored_hazard_categories: HazardCategory[];
+  cities: CityAlertSnapshotEntry[];
+  error?: string;
+}

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 
 import { API } from '../utils/api';
+import { AdminEmailMonitoring } from '../components/admin/AdminEmailMonitoring';
 
 interface Props {
   token: string;
@@ -62,6 +63,7 @@ export interface Petition {
 }
 
 export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
+  const [activeSection, setActiveSection] = useState<'PETITIONS' | 'EMAIL_MONITORING'>('PETITIONS');
   const [petitions, setPetitions] = useState<Petition[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'SUBMITTED' | 'PROVISIONING' | 'READY' | 'REVIEW_REQUIRED' | 'rejected'>('all');
@@ -284,12 +286,80 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
         </div>
       </div>
 
+      {/* Top Navigation Tabs */}
+      <div style={{
+        background: 'rgba(10,16,30,0.85)',
+        borderBottom: '1px solid rgba(255,255,255,0.08)',
+        padding: '0 36px',
+        display: 'flex',
+        gap: 12
+      }}>
+        <button
+          id="admin-tab-petitions"
+          onClick={() => setActiveSection('PETITIONS')}
+          style={{
+            padding: '14px 20px',
+            background: 'transparent',
+            border: 'none',
+            borderBottom: activeSection === 'PETITIONS' ? '3px solid #ff8c00' : '3px solid transparent',
+            color: activeSection === 'PETITIONS' ? '#ffd700' : 'rgba(180,190,210,0.7)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 800,
+            fontSize: 14,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            transition: 'all 0.2s'
+          }}
+        >
+          <span>🏙️</span> City Petitions & Universal Provisioning
+        </button>
+
+        <button
+          id="admin-tab-email-monitoring"
+          onClick={() => setActiveSection('EMAIL_MONITORING')}
+          style={{
+            padding: '14px 20px',
+            background: 'transparent',
+            border: 'none',
+            borderBottom: activeSection === 'EMAIL_MONITORING' ? '3px solid #00d4ff' : '3px solid transparent',
+            color: activeSection === 'EMAIL_MONITORING' ? '#00d4ff' : 'rgba(180,190,210,0.7)',
+            fontFamily: 'Space Grotesk, sans-serif',
+            fontWeight: 800,
+            fontSize: 14,
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            transition: 'all 0.2s'
+          }}
+        >
+          <span>🚨</span> Email Alerts & Red-Zone Monitoring
+          <span style={{
+            fontSize: 10,
+            padding: '2px 8px',
+            borderRadius: 10,
+            background: 'rgba(0,212,255,0.15)',
+            border: '1px solid rgba(0,212,255,0.4)',
+            color: '#00d4ff',
+            fontWeight: 700
+          }}>
+            CONTROL ROOM
+          </span>
+        </button>
+      </div>
+
       <div style={{ padding: '32px 36px', maxWidth: 1280, margin: '0 auto' }}>
-        {/* Title Banner */}
-        <div style={{ marginBottom: 28 }}>
-          <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: '#fff' }}>
-            National Digital Twin · City Petition Management
-          </h1>
+        {activeSection === 'EMAIL_MONITORING' ? (
+          <AdminEmailMonitoring token={token} />
+        ) : (
+          <>
+            {/* Title Banner */}
+            <div style={{ marginBottom: 28 }}>
+              <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: '#fff' }}>
+                National Digital Twin · City Petition Management
+              </h1>
           <p style={{ margin: '6px 0 0', fontSize: 14, color: 'rgba(180,190,210,0.6)' }}>
             Review submitted petitions, trigger the universal provisioning pipeline, and audit verified municipal boundaries.
           </p>
@@ -676,6 +746,8 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
               );
             })}
           </div>
+        )}
+          </>
         )}
       </div>
 
