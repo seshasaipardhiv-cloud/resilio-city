@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "id": "user_1792296988853_abqem0",
+    "name": "Citizen John",
+    "email": "citizen_1792296988853@domain.in",
+    "phone": "9876543210",
+    "password_hash": "$2b$12$cHpVX9xvqkIIo7zE7CJgjuY7Ki1lXkb1/3HmPp1kO/Lc4dsKdtFbq",
+    "created_at": "2026-10-18T04:16:29.088Z"
+  },
+  {
+    "id": "user_1792297003140_eczvkj",
+    "name": "Regular User",
+    "email": "sec_test_1792297003139@resiliocity.in",
+    "phone": "9876543210",
+    "password_hash": "$2b$12$WXKCBPK0ZPJvSIJaXGPROuzaBfAF/1x3XwKz0n3/VugqGNaiBE2dy",
+    "created_at": "2026-10-18T04:16:43.383Z"
+  },
+  {
+    "id": "user_1792297264314_w79bsx",
+    "name": "Citizen John",
+    "email": "citizen_1792297264314@domain.in",
+    "phone": "9876543210",
+    "password_hash": "$2b$12$5GpOZAXmYuzWW4uVog1Uk.C1t3WEpxxv8McjHiW08Uktf0c3PqN5C",
+    "created_at": "2026-10-18T04:21:04.552Z"
+  }
+]

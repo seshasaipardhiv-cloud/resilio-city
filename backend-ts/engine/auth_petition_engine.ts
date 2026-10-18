@@ -1,7 +1,6 @@
 /**
  * Auth & Petition Engine
- * Handles user registration, login, admin auth, petitions, and email notifications
- * Admin: Pardhiv / Pardhiv@2008
+ * Handles user registration, login, secure administrator authorization, petitions, and notifications.
  */
 
 import fs from 'fs';
@@ -13,20 +12,108 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 
+import crypto from 'crypto';
+
 const DATA_DIR = path.join(process.cwd(), 'data');
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const PETITIONS_FILE = path.join(DATA_DIR, 'petitions.json');
 
-const JWT_SECRET = 'resilio_city_jwt_secret_2026_national_digital_twin';
+// ── JWT Secret Management ───────────────────────────────────────────────────
+const MIN_SECRET_LENGTH = 32;
+const DEPRECATED_STATIC_SECRET = 'resilio_city_jwt_secret_2026_national_digital_twin';
 
-// Admin credentials (hardcoded)
-const ADMIN_USERNAME = 'Pardhiv';
-const ADMIN_PASSWORD_HASH = bcrypt.hashSync('Pardhiv@2008', 10);
+function resolveJwtSecret(): string {
+  const configuredSecret = (process.env.JWT_SECRET || process.env.ADMIN_JWT_SECRET || '').trim();
 
-// Ensure data dir exists
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-if (!fs.existsSync(USERS_FILE)) fs.writeFileSync(USERS_FILE, '[]', 'utf-8');
-if (!fs.existsSync(PETITIONS_FILE)) fs.writeFileSync(PETITIONS_FILE, '[]', 'utf-8');
+  // Explicitly reject the exposed legacy static secret in production
+  if (configuredSecret === DEPRECATED_STATIC_SECRET) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL SECURITY ERROR: Deprecated static JWT_SECRET cannot be used in production. Rotate immediately.');
+    }
+    console.warn('[Security Warning] Deprecated static JWT secret detected in environment. Generating fresh process secret.');
+  } else if (configuredSecret.length >= MIN_SECRET_LENGTH) {
+    return configuredSecret;
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error(
+      'FATAL SECURITY CONFIGURATION: In production mode, JWT_SECRET (or ADMIN_JWT_SECRET) must be set in environment variables with at least 32 cryptographically secure characters. Refusing to start.'
+    );
+  }
+
+  // Non-production fallback: generate an ephemeral cryptographically strong secret per process
+  const ephemeralSecret = crypto.randomBytes(32).toString('hex');
+  console.warn('[Security] No valid JWT_SECRET in environment. Generated ephemeral 256-bit process key. All prior tokens invalidated.');
+  return ephemeralSecret;
+}
+
+let activeJwtSecret: string = resolveJwtSecret();
+
+/**
+ * Invalidate existing sessions and rotate JWT signing secret immediately.
+ */
+export function rotateJwtSecret(customSecret?: string): string {
+  if (customSecret && customSecret.length >= MIN_SECRET_LENGTH) {
+    activeJwtSecret = customSecret;
+  } else {
+    activeJwtSecret = crypto.randomBytes(32).toString('hex');
+  }
+  console.log('[Security] JWT signing secret rotated. All existing tokens invalidated.');
+  return activeJwtSecret;
+}
+
+// ── Admin Credentials Management ─────────────────────────────────────────────
+export function getAdminUsername(): string {
+  return (process.env.ADMIN_USERNAME || 'admin').trim();
+}
+
+let runtimeAdminPasswordHash: string | null = null;
+
+function initAdminCredentials(): void {
+  // 1. Direct pre-computed bcrypt hash in environment (recommended)
+  if (process.env.ADMIN_PASSWORD_HASH && process.env.ADMIN_PASSWORD_HASH.trim().length > 20) {
+    runtimeAdminPasswordHash = process.env.ADMIN_PASSWORD_HASH.trim();
+    return;
+  }
+
+  // 2. Cleartext password in env -> hash immediately with bcrypt work factor 12
+  if (process.env.ADMIN_PASSWORD && process.env.ADMIN_PASSWORD.trim().length >= 8) {
+    runtimeAdminPasswordHash = bcrypt.hashSync(process.env.ADMIN_PASSWORD.trim(), 12);
+    return;
+  }
+
+  // 3. In production: do not allow default credentials; fail safely
+  if (process.env.NODE_ENV === 'production') {
+    runtimeAdminPasswordHash = null;
+    console.warn('[Security] Production mode: ADMIN_PASSWORD or ADMIN_PASSWORD_HASH is not configured. Admin login is disabled until credentials are provided.');
+    return;
+  }
+
+  // 4. In development / testing: generate an ephemeral password if unconfigured
+  const ephemeralAdminPass = crypto.randomBytes(16).toString('hex');
+  runtimeAdminPasswordHash = bcrypt.hashSync(ephemeralAdminPass, 12);
+  console.warn(`[Security] Ephemeral admin credentials initialized for dev/test session. Username: "${getAdminUsername()}"`);
+}
+
+initAdminCredentials();
+
+/**
+ * Helper for automated testing or runtime admin credential configuration.
+ */
+export function setAdminCredentialsForTesting(username: string, password: string): void {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Cannot set in-memory test admin credentials in production mode.');
+  }
+  process.env.ADMIN_USERNAME = username;
+  runtimeAdminPasswordHash = bcrypt.hashSync(password, 12);
+}
+
+/**
+ * Check whether admin authentication is configured.
+ */
+export function isAdminAuthConfigured(): boolean {
+  return runtimeAdminPasswordHash !== null;
+}
 
 export interface User {
   id: string;
@@ -236,11 +323,11 @@ export function registerUser(name: string, email: string, phone: string, passwor
     return { success: false, message: 'Email already registered' };
   }
   const id = `user_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`;
-  const password_hash = bcrypt.hashSync(password, 10);
+  const password_hash = bcrypt.hashSync(password, 12);
   const user: User = { id, name, email, phone, password_hash, created_at: new Date().toISOString() };
   users.push(user);
   writeUsers(users);
-  const token = jwt.sign({ id, email, name, role: 'user' }, JWT_SECRET, { expiresIn: '7d' });
+  const token = jwt.sign({ id, email, name, role: 'user' }, activeJwtSecret, { expiresIn: '7d' });
   return { success: true, message: 'Account created successfully', token };
 }
 
@@ -249,19 +336,58 @@ export function loginUser(email: string, password: string): { success: boolean; 
   const user = users.find(u => u.email === email);
   if (!user) return { success: false, message: 'No account found with this email' };
   if (!bcrypt.compareSync(password, user.password_hash)) return { success: false, message: 'Incorrect password' };
-  const token = jwt.sign({ id: user.id, email: user.email, name: user.name, role: 'user' }, JWT_SECRET, { expiresIn: '7d' });
-  return { success: true, message: 'Login successful', token, user: { id: user.id, name: user.name, email: user.email, phone: user.phone } };
+  const token = jwt.sign({ id: user.id, email: user.email, name: user.name, role: 'user' }, activeJwtSecret, { expiresIn: '7d' });
+  return { success: true, message: 'Login successful', token, user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: 'user' } };
 }
 
-export function loginAdmin(username: string, password: string): { success: boolean; message: string; token?: string } {
-  if (username !== ADMIN_USERNAME) return { success: false, message: 'Invalid admin credentials' };
-  if (!bcrypt.compareSync(password, ADMIN_PASSWORD_HASH)) return { success: false, message: 'Invalid admin credentials' };
-  const token = jwt.sign({ id: 'admin', username: ADMIN_USERNAME, role: 'admin' }, JWT_SECRET, { expiresIn: '24h' });
-  return { success: true, message: 'Admin login successful', token };
+export function loginAdmin(username: string, password: string): {
+  success: boolean;
+  message: string;
+  token?: string;
+  user?: { username: string; role: 'admin' };
+} {
+  if (!username || !password) {
+    return { success: false, message: 'Username and password are required' };
+  }
+
+  if (!runtimeAdminPasswordHash) {
+    return {
+      success: false,
+      message: 'Admin authentication is not configured in this environment. Set ADMIN_PASSWORD or ADMIN_PASSWORD_HASH in environment.'
+    };
+  }
+
+  const expectedUsername = getAdminUsername();
+  if (username !== expectedUsername) {
+    return { success: false, message: 'Invalid admin credentials' };
+  }
+
+  const isValid = bcrypt.compareSync(password, runtimeAdminPasswordHash);
+  if (!isValid) {
+    return { success: false, message: 'Invalid admin credentials' };
+  }
+
+  const token = jwt.sign(
+    { id: 'admin', username: expectedUsername, role: 'admin' },
+    activeJwtSecret,
+    { expiresIn: '8h' }
+  );
+
+  return {
+    success: true,
+    message: 'Admin login successful',
+    token,
+    user: { username: expectedUsername, role: 'admin' }
+  };
 }
 
 export function verifyToken(token: string): any {
-  try { return jwt.verify(token, JWT_SECRET); } catch { return null; }
+  if (!token || typeof token !== 'string') return null;
+  try {
+    return jwt.verify(token, activeJwtSecret);
+  } catch {
+    return null;
+  }
 }
 
 export function getTokenFromHeader(authHeader: string | undefined): string | null {

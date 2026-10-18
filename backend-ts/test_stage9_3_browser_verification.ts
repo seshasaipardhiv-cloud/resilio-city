@@ -13,7 +13,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { spawn, ChildProcess } from 'child_process';
 import axios from 'axios';
-import { createPetition, loginAdmin } from './engine/auth_petition_engine.js';
+import { createPetition, loginAdmin, setAdminCredentialsForTesting } from './engine/auth_petition_engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -154,13 +154,16 @@ async function runBrowserVerification() {
     console.log('[Browser] Navigating to Admin Dashboard (?page=admin)...');
     await page.goto(`${FRONTEND_URL}/?page=admin`, { waitUntil: 'domcontentloaded', timeout: 25000 });
 
-    // Set admin token in localStorage & reload
-    const adminLogin = loginAdmin('Pardhiv', 'Pardhiv@2008');
+    // Set dynamic admin test credentials in memory & reload
+    const testAdminUser = 'admin_verifier';
+    const testAdminPass = 'secure_test_pass_' + Date.now();
+    setAdminCredentialsForTesting(testAdminUser, testAdminPass);
+    const adminLogin = loginAdmin(testAdminUser, testAdminPass);
     const realAdminToken = adminLogin.token || '';
-    await page.evaluate((tok) => {
+    await page.evaluate(({ tok, u }) => {
       localStorage.setItem('resilio_admin_token', tok);
-      localStorage.setItem('resilio_user', JSON.stringify({ username: 'Pardhiv', role: 'admin' }));
-    }, realAdminToken);
+      localStorage.setItem('resilio_user', JSON.stringify({ username: u, role: 'admin' }));
+    }, { tok: realAdminToken, u: testAdminUser });
     await page.goto(`${FRONTEND_URL}/?page=admin`, { waitUntil: 'domcontentloaded', timeout: 25000 });
     await new Promise(r => setTimeout(r, 2500));
 

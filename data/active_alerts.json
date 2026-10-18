@@ -60,7 +60,7 @@
     "idempotency_key": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
     "hazard_category": "EARTHQUAKE",
     "severity": "WARNING",
-    "action_type": "NEW",
+    "action_type": "UPDATE",
     "title": "M5.7 Seismic Event Detected near Ahmedabad Region (48 km WNW of Khuzdar, Pakistan)",
     "description": "USGS Seismological Network recorded M5.7 event at 28.018, 66.171. Depth: 10 km. Moderate earthquake causing noticeable shaking and damage to fragile masonry.",
     "city_id": "ahmedabad",
@@ -76,8 +76,8 @@
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u2y1",
     "observation_timestamp": "2026-10-17T05:06:57.657Z",
-    "received_timestamp": "2026-10-17T18:42:47.340Z",
-    "issued_at": "2026-10-17T18:01:21.763Z",
+    "received_timestamp": "2026-10-18T04:20:59.428Z",
+    "issued_at": "2026-10-18T04:06:59.506Z",
     "valid_until": "2026-10-17T19:01:21.763Z",
     "is_active": true,
     "is_acknowledged": false,
@@ -99,6 +99,14 @@
         "action": "NEW",
         "to_severity": "WARNING",
         "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=5.7 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-18T04:06:59.506Z",
+        "action": "UPDATE",
+        "from_severity": "WARNING",
+        "to_severity": "WARNING",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
@@ -124,7 +132,7 @@
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u2wp",
     "observation_timestamp": "2026-10-16T23:06:28.245Z",
-    "received_timestamp": "2026-10-17T18:42:47.340Z",
+    "received_timestamp": "2026-10-17T18:55:47.520Z",
     "issued_at": "2026-10-17T18:01:21.765Z",
     "valid_until": "2026-10-17T19:01:21.765Z",
     "is_active": true,
@@ -147,6 +155,54 @@
         "action": "NEW",
         "to_severity": "WATCH",
         "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=4.3 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_EARTHQUAKE_1792296419501_bc9m",
+    "idempotency_key": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "hazard_category": "EARTHQUAKE",
+    "severity": "WATCH",
+    "action_type": "NEW",
+    "title": "M4.4 Seismic Event Detected near Kolkata Region (66 km WSW of Nuofu, China)",
+    "description": "USGS Seismological Network recorded M4.4 event at 21.927, 99.133. Depth: 10 km. Light to Moderate tremor recorded by global seismograph network.",
+    "city_id": "kolkata",
+    "city_name": "Kolkata Region (66 km WSW of Nuofu, China)",
+    "region_name": "National Territory",
+    "latitude": 21.9272,
+    "longitude": 99.1332,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "triggering_rule_name": "USGS Authoritative Earthquake Magnitude Scale",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "source_provider": "United States Geological Survey (USGS)",
+    "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u321",
+    "observation_timestamp": "2026-10-17T21:08:23.729Z",
+    "received_timestamp": "2026-10-18T04:20:59.428Z",
+    "issued_at": "2026-10-18T04:06:59.501Z",
+    "valid_until": "2026-10-18T05:06:59.501Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "EARTHQUAKE_MAGNITUDE",
+      "value": 4.4,
+      "unit": "richter_magnitude",
+      "threshold": "M4.0 (Watch), M5.0 (Warning), M6.0 (Severe), M7.0+ (Emergency)",
+      "raw_hash": "364c7bf6526f780e4246a8fa526def622706cd3b67b26f418eed745210998d44"
+    },
+    "uncertainty_notes": "Seismic location and magnitude determined from automated waveform telemetry; subject to authoritative review by NCS / USGS seismologists.",
+    "recommended_actions": [
+      "Check surroundings for falling debris. Drop, Cover, and Hold On."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-18T04:06:59.501Z",
+        "action": "NEW",
+        "to_severity": "WATCH",
+        "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=4.4 richter_magnitude",
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]

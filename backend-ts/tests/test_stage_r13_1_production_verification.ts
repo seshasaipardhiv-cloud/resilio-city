@@ -24,7 +24,14 @@ import { AuthoritativeHazardAdapters } from '../engine/monitoring/authoritative_
 import { HazardAlertEngine } from '../engine/monitoring/alert_engine.js';
 import { MonitoringScheduler } from '../engine/monitoring/monitoring_scheduler.js';
 import { requireAlertsAuth } from '../engine/monitoring/monitoring_routes.js';
-import { loginAdmin, verifyToken } from '../engine/auth_petition_engine.js';
+import {
+  loginAdmin,
+  loginUser,
+  registerUser,
+  verifyToken,
+  rotateJwtSecret,
+  setAdminCredentialsForTesting
+} from '../engine/auth_petition_engine.js';
 
 let passedTests = 0;
 let totalTests = 0;
@@ -187,9 +194,52 @@ async function runStageR13_1VerificationTests() {
   requireAlertsAuth(mockInvalidReq, mockRes2, () => {});
   assert(invalidTokenBlocked && invalidStatus === 403, 'Request with forged token is rejected with 403 Forbidden');
 
-  // 7c. Mock request with valid admin token
-  const adminLoginResult = loginAdmin('Pardhiv', 'Pardhiv@2008');
-  assert(adminLoginResult.success && !!adminLoginResult.token, 'Admin credentials authenticate successfully');
+  // 7c. Mock request attempting bypass with header (must be rejected)
+  let bypassBlocked = false;
+  let bypassStatus = 0;
+  const mockBypassReq: any = { headers: { 'x-bypass-auth-for-test': 'true' } };
+  const mockResBypass: any = {
+    status: (code: number) => {
+      bypassStatus = code;
+      return {
+        json: (_data: any) => { bypassBlocked = true; }
+      };
+    }
+  };
+  requireAlertsAuth(mockBypassReq, mockResBypass, () => {});
+  assert(bypassBlocked && bypassStatus === 401, 'Bypass header x-bypass-auth-for-test is ignored and rejected with 401');
+
+  // 7d. Mock request with normal user token (role === "user" must be rejected with 403)
+  const testUserEmail = `sec_test_${Date.now()}@resiliocity.in`;
+  registerUser('Regular User', testUserEmail, '9876543210', 'UserSecretPass123!');
+  const userLogin = loginUser(testUserEmail, 'UserSecretPass123!');
+  assert(userLogin.success && !!userLogin.token, 'Standard citizen user registers and logs in');
+
+  let userRoleBlocked = false;
+  let userRoleStatus = 0;
+  let userRoleErrorMsg = '';
+  const mockUserReq: any = { headers: { authorization: `Bearer ${userLogin.token}` } };
+  const mockResUser: any = {
+    status: (code: number) => {
+      userRoleStatus = code;
+      return {
+        json: (data: any) => {
+          userRoleBlocked = true;
+          userRoleErrorMsg = data.error || '';
+        }
+      };
+    }
+  };
+  requireAlertsAuth(mockUserReq, mockResUser, () => {});
+  assert(userRoleBlocked && userRoleStatus === 403, 'Regular citizen token rejected with 403 Forbidden by RBAC');
+  assert(userRoleErrorMsg.includes('admin or operator role'), 'RBAC error clearly notes admin or operator role required');
+
+  // 7e. Mock request with valid dynamic admin token
+  const dynamicAdminUser = `admin_op_${Date.now()}`;
+  const dynamicAdminPass = `DynamicAdminSec_${Math.random().toString(36).substring(2)}`;
+  setAdminCredentialsForTesting(dynamicAdminUser, dynamicAdminPass);
+  const adminLoginResult = loginAdmin(dynamicAdminUser, dynamicAdminPass);
+  assert(adminLoginResult.success && !!adminLoginResult.token, 'Dynamic admin credentials authenticate successfully');
 
   let adminPassed = false;
   const mockAdminReq: any = { headers: { authorization: `Bearer ${adminLoginResult.token}` } };
@@ -197,6 +247,15 @@ async function runStageR13_1VerificationTests() {
   requireAlertsAuth(mockAdminReq, mockRes3, () => { adminPassed = true; });
   assert(adminPassed, 'Request with authentic admin JWT passes requireAlertsAuth');
   assert(mockAdminReq.user?.role === 'admin', 'Admin user payload attached to request object');
+
+  // 7f. Secret rotation & session invalidation
+  assert(verifyToken(adminLoginResult.token!) !== null, 'Token is valid prior to secret rotation');
+  rotateJwtSecret();
+  assert(verifyToken(adminLoginResult.token!) === null, 'Token is immediately invalidated upon JWT secret rotation');
+
+  // Re-authenticate admin under new secret for subsequent tests
+  const adminPostRotation = loginAdmin(dynamicAdminUser, dynamicAdminPass);
+  assert(adminPostRotation.success && !!adminPostRotation.token, 'Admin re-authenticates successfully under new secret');
 
   // ── TEST 8: Hazard Taxonomy & Provenance Transparency ─────────────────────
   console.log('\n8. Hazard Taxonomy & Provenance Transparency');

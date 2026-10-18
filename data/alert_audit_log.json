@@ -60,5 +60,21 @@
       "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
       "severity": "WATCH"
     }
+  },
+  {
+    "timestamp": "2026-10-18T04:06:59.502Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1792296419501_bc9m",
+      "idempotencyKey": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+      "severity": "WATCH"
+    }
+  },
+  {
+    "timestamp": "2026-10-18T04:06:59.506Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
   }
 ]

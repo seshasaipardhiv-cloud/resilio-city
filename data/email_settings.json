@@ -5,7 +5,7 @@
     "message": "SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).",
     "provider_type": "LOCAL_DEV_SIMULATOR",
     "code": "UNCONFIGURED",
-    "timestamp": "2026-10-17T18:41:27.463Z"
+    "timestamp": "2026-10-18T04:21:04.768Z"
   },
   "last_verify_result": {
     "success": false,
@@ -13,6 +13,6 @@
     "is_configured": false,
     "message": "SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).",
     "code": "UNCONFIGURED",
-    "timestamp": "2026-10-17T18:41:10.329Z"
+    "timestamp": "2026-10-18T04:16:43.132Z"
   }
 }

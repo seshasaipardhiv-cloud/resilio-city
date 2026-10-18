@@ -507,10 +507,24 @@ export class EmailAlertService {
     code?: string;
     timestamp: string;
   }> {
-    const recipient = targetRecipient || process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT;
     const { transporter, isConfigured, providerType } = this.getTransporter();
-    const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
     const timestamp = new Date().toISOString();
+    const configuredPrimary = (process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT).trim().toLowerCase();
+    const recipient = (targetRecipient || configuredPrimary).trim().toLowerCase();
+
+    // Strict security lock: prevent arbitrary recipient relay abuse
+    if (recipient !== configuredPrimary && recipient !== EmailAlertService.DEFAULT_RECIPIENT.toLowerCase()) {
+      return {
+        success: false,
+        recipient,
+        message: `UNAUTHORIZED_RECIPIENT: Outbound test emails are strictly locked to the authorized primary recipient (${EmailAlertService.DEFAULT_RECIPIENT}).`,
+        provider_type: providerType,
+        code: 'RECIPIENT_LOCKED',
+        timestamp
+      };
+    }
+
+    const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
 
     if (!isConfigured) {
       const result = {

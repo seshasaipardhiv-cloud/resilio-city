@@ -45,8 +45,15 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   // Auth & Permissions State
   const [authToken, setAuthToken] = useState<string>(() => localStorage.getItem('resilio_admin_token') || localStorage.getItem('resilio_token') || '');
   const [showAdminLoginModal, setShowAdminLoginModal] = useState<boolean>(false);
-  const [adminUsernameInput, setAdminUsernameInput] = useState<string>('Pardhiv');
-  const [adminPasswordInput, setAdminPasswordInput] = useState<string>('Pardhiv@2008');
+  const [adminUsernameInput, setAdminUsernameInput] = useState<string>('');
+  const [adminPasswordInput, setAdminPasswordInput] = useState<string>('');
+  const [operatorUsername, setOperatorUsername] = useState<string>(() => {
+    try {
+      return localStorage.getItem('resilio_operator_username') || 'Operator';
+    } catch {
+      return 'Operator';
+    }
+  });
   const [adminLoginLoading, setAdminLoginLoading] = useState<boolean>(false);
   const [adminLoginError, setAdminLoginError] = useState<string | null>(null);
 
@@ -84,7 +91,11 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
       const data = await res.json();
       if (data.success && data.token) {
         localStorage.setItem('resilio_admin_token', data.token);
+        const resolvedName = data.user?.username || adminUsernameInput || 'Operator';
+        localStorage.setItem('resilio_operator_username', resolvedName);
+        setOperatorUsername(resolvedName);
         setAuthToken(data.token);
+        setAdminPasswordInput(''); // Immediately erase cleartext password from memory
         setShowAdminLoginModal(false);
       } else {
         setAdminLoginError(data.message || 'Invalid admin credentials');
@@ -98,7 +109,10 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
 
   const handleAdminLogout = () => {
     localStorage.removeItem('resilio_admin_token');
+    localStorage.removeItem('resilio_operator_username');
     setAuthToken('');
+    setAdminPasswordInput('');
+    setOperatorUsername('Operator');
   };
 
   const fetchAllData = async () => {
@@ -608,7 +622,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                   alignItems: 'center',
                   gap: 4
                 }}>
-                  🛡️ Admin: Pardhiv
+                  🛡️ Admin: {operatorUsername}
                 </span>
                 <button
                   onClick={handleAdminLogout}
@@ -1450,7 +1464,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                 <h3 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#fff' }}>Operator Authentication</h3>
               </div>
               <button
-                onClick={() => setShowAdminLoginModal(false)}
+                onClick={() => { setShowAdminLoginModal(false); setAdminPasswordInput(''); setAdminLoginError(null); }}
                 style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', fontSize: 16 }}
               >
                 ✕
@@ -1466,6 +1480,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                   type="text"
                   value={adminUsernameInput}
                   onChange={e => setAdminUsernameInput(e.target.value)}
+                  placeholder="Enter administrator username"
                   style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '8px 10px', color: '#fff', fontSize: 12 }}
                 />
               </div>
@@ -1475,6 +1490,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                   type="password"
                   value={adminPasswordInput}
                   onChange={e => setAdminPasswordInput(e.target.value)}
+                  placeholder="Enter administrator password"
                   style={{ width: '100%', boxSizing: 'border-box', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, padding: '8px 10px', color: '#fff', fontSize: 12 }}
                 />
               </div>
@@ -1486,7 +1502,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
                 <button
                   type="button"
-                  onClick={() => setShowAdminLoginModal(false)}
+                  onClick={() => { setShowAdminLoginModal(false); setAdminPasswordInput(''); setAdminLoginError(null); }}
                   style={{ background: 'transparent', border: '1px solid rgba(255,255,255,0.2)', color: '#cbd5e1', padding: '8px 14px', borderRadius: 6, fontSize: 12, cursor: 'pointer' }}
                 >
                   Cancel

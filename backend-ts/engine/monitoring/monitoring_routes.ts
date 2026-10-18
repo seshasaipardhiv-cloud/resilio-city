@@ -15,15 +15,9 @@ export const monitoringRouter = Router();
 /**
  * Authentication & Authorization Guard for Alert Operations.
  * Protects alert acknowledgement, resolution, test email dispatch, and SMTP verification.
+ * Enforces strict role-based access control (admin or operator role required).
  */
 export function requireAlertsAuth(req: Request, res: Response, next: NextFunction): void {
-  // Allow test environments when explicit test header is provided
-  if (process.env.NODE_ENV === 'test' && req.headers['x-bypass-auth-for-test'] === 'true') {
-    (req as any).user = { role: 'admin', username: 'TestRunner' };
-    next();
-    return;
-  }
-
   const token = getTokenFromHeader(req.headers.authorization);
   if (!token) {
     res.status(401).json({
@@ -38,6 +32,15 @@ export function requireAlertsAuth(req: Request, res: Response, next: NextFunctio
     res.status(403).json({
       success: false,
       error: 'FORBIDDEN: Invalid or expired authentication token.'
+    });
+    return;
+  }
+
+  // Role-Based Authorization Guard: Only admin and operator roles are permitted
+  if (payload.role !== 'admin' && payload.role !== 'operator') {
+    res.status(403).json({
+      success: false,
+      error: 'FORBIDDEN: Insufficient permissions for alert operations (requires admin or operator role).'
     });
     return;
   }
@@ -187,8 +190,18 @@ monitoringRouter.post(['/api/alerts/verify-smtp', '/alerts/verify-smtp'], requir
 // ── 11. Send Controlled Test Email to seshasaipardhiv@gmail.com (Protected) ──
 monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], requireAlertsAuth, async (req: Request, res: Response) => {
   try {
-    const targetRecipient = req.body.recipient || process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT;
-    const result = await EmailAlertService.getInstance().sendTestEmail(targetRecipient);
+    const configuredPrimary = (process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT).trim().toLowerCase();
+    const requestedRecipient = req.body.recipient ? String(req.body.recipient).trim().toLowerCase() : configuredPrimary;
+
+    if (requestedRecipient !== configuredPrimary && requestedRecipient !== EmailAlertService.DEFAULT_RECIPIENT.toLowerCase()) {
+      res.status(400).json({
+        success: false,
+        error: `INVALID_RECIPIENT: Outbound test emails are strictly locked to the authorized primary recipient (${EmailAlertService.DEFAULT_RECIPIENT}). Arbitrary relaying is prohibited.`
+      });
+      return;
+    }
+
+    const result = await EmailAlertService.getInstance().sendTestEmail(configuredPrimary);
     res.json(result);
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
