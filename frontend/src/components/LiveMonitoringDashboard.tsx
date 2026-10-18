@@ -67,6 +67,11 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
   const [selectedAlert, setSelectedAlert] = useState<HazardAlertRecord | null>(null);
 
+  // Stage R13.1.3: Red-zone alert snapshot state
+  const [snapshotData, setSnapshotData] = useState<any | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState<boolean>(false);
+  const [snapshotError, setSnapshotError] = useState<string | null>(null);
+
   useEffect(() => {
     fetchAllData();
     const interval = setInterval(fetchAllData, 15000);
@@ -231,6 +236,28 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
       setTestEmailResult({ success: false, message: `Request error: ${err.message}` });
     } finally {
       setTestEmailSending(false);
+    }
+  };
+
+  const handleFetchAlertSnapshot = async () => {
+    setSnapshotLoading(true);
+    setSnapshotError(null);
+    try {
+      const headers: Record<string, string> = { ...getAuthHeaders() };
+      const res = await fetch(`${apiBaseUrl}/api/monitoring/alert-snapshot`, { headers });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setSnapshotData(data);
+      } else {
+        if (res.status === 401 || res.status === 403) {
+          setShowAdminLoginModal(true);
+        }
+        setSnapshotError(data.error || `HTTP ${res.status}: Failed to fetch alert snapshot`);
+      }
+    } catch (err: any) {
+      setSnapshotError(err.message || 'Network error fetching alert snapshot');
+    } finally {
+      setSnapshotLoading(false);
     }
   };
 
@@ -1347,6 +1374,78 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                       EMAIL_PASS=&lt;your-16-char-app-password&gt;
                     </div>
                   </div>
+                </div>
+
+                {/* Stage R13.1.3: Autonomous Red-Zone Monitoring & Poller Card */}
+                <div style={{ background: 'rgba(255,59,107,0.03)', border: '1px solid rgba(255,59,107,0.25)', borderRadius: 12, padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 10 }}>
+                    <div style={{ fontSize: 14, fontWeight: 800, color: '#ff6b8b', display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <span>🚨</span> Stage R13.1.3 — Autonomous Red-Zone Monitoring
+                    </div>
+                    <button
+                      onClick={handleFetchAlertSnapshot}
+                      disabled={snapshotLoading}
+                      style={{
+                        background: 'rgba(255,59,107,0.15)',
+                        border: '1px solid rgba(255,59,107,0.4)',
+                        color: '#ff6b8b',
+                        padding: '6px 14px',
+                        borderRadius: 8,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        cursor: snapshotLoading ? 'not-allowed' : 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6
+                      }}
+                    >
+                      <span>{snapshotLoading ? '⏳' : '📊'}</span>
+                      {snapshotLoading ? 'Querying Snapshot...' : 'Inspect Alert Snapshot'}
+                    </button>
+                  </div>
+
+                  <p style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6, margin: '0 0 12px 0' }}>
+                    Google Apps Script autonomously triggers <code style={{ color: '#38bdf8' }}>checkResilioRedZones()</code> every 5 minutes in Google Cloud, querying the protected snapshot endpoint over HTTPS. Any city transitioning into the <strong>RED ZONE</strong> triggers an immediate consolidated alert email to <strong style={{ color: '#38bdf8' }}>seshasaipardhiv@gmail.com</strong>.
+                  </p>
+
+                  <div style={{ background: 'rgba(0,0,0,0.35)', padding: '10px 14px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 12 }}>
+                    <span style={{ color: '#94a3b8' }}>Protected Endpoint:</span> <span style={{ color: '#a5b4fc' }}>GET /api/monitoring/alert-snapshot</span><br/>
+                    <span style={{ color: '#94a3b8' }}>Server-to-Server Auth:</span> <span style={{ color: '#34d399' }}>X-Resilio-Monitor-Secret: CITY_ALERT_MONITOR_SECRET</span><br/>
+                    <span style={{ color: '#94a3b8' }}>Apps Script Property:</span> <span style={{ color: '#fbbf24' }}>RESILIO_MONITOR_SECRET</span>
+                  </div>
+
+                  {snapshotError && (
+                    <div style={{ padding: '8px 12px', background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444', borderRadius: 8, color: '#fca5a5', fontSize: 11, marginBottom: 12 }}>
+                      <strong>Snapshot Error:</strong> {snapshotError}
+                    </div>
+                  )}
+
+                  {snapshotData && (
+                    <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, textAlign: 'center', marginBottom: 10 }}>
+                        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', padding: '6px', borderRadius: 6 }}>
+                          <div style={{ fontSize: 10, color: '#fca5a5' }}>RED ZONE</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#ef4444' }}>{snapshotData.red_zone_count}</div>
+                        </div>
+                        <div style={{ background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', padding: '6px', borderRadius: 6 }}>
+                          <div style={{ fontSize: 10, color: '#fcd34d' }}>AMBER ZONE</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#f59e0b' }}>{snapshotData.amber_zone_count}</div>
+                        </div>
+                        <div style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', padding: '6px', borderRadius: 6 }}>
+                          <div style={{ fontSize: 10, color: '#a7f3d0' }}>GREEN ZONE</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#10b981' }}>{snapshotData.green_zone_count}</div>
+                        </div>
+                        <div style={{ background: 'rgba(148,163,184,0.1)', border: '1px solid rgba(148,163,184,0.3)', padding: '6px', borderRadius: 6 }}>
+                          <div style={{ fontSize: 10, color: '#cbd5e1' }}>UNKNOWN / STALE</div>
+                          <div style={{ fontSize: 16, fontWeight: 800, color: '#94a3b8' }}>{snapshotData.unknown_count}</div>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 11, color: '#94a3b8', display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Total Registered Municipalities: <strong style={{ color: '#fff' }}>{snapshotData.total_cities_registered}</strong></span>
+                        <span>Active Red Hazards: <strong style={{ color: snapshotData.total_active_red_hazards > 0 ? '#ef4444' : '#10b981' }}>{snapshotData.total_active_red_hazards}</strong></span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
