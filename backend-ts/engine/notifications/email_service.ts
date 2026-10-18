@@ -12,6 +12,20 @@ import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import { HazardAlertRecord } from '../monitoring/hazard_types.js';
 
+export type EmailProviderType =
+  | 'GOOGLE_APPS_SCRIPT'
+  | 'SMTP'
+  | 'GMAIL_SERVICE'
+  | 'LOCAL_DEV_SIMULATOR';
+
+export type EmailDeliveryStatus =
+  | 'QUEUED'
+  | 'SENDING'
+  | 'SENT_TO_PROVIDER'
+  | 'RELAY_ACCEPTED'
+  | 'DELIVERED'
+  | 'FAILED';
+
 export type EmailErrorCategory =
   | 'TRANSIENT_NETWORK_ERROR'
   | 'PERMANENT_AUTH_ERROR'
@@ -27,7 +41,7 @@ export interface QueuedEmail {
   text: string;
   alert_id?: string | undefined;
   idempotency_key?: string | undefined;
-  status: 'QUEUED' | 'SENDING' | 'SENT_TO_PROVIDER' | 'DELIVERED' | 'FAILED';
+  status: EmailDeliveryStatus;
   attempts: number;
   max_attempts: number;
   created_at: string;
@@ -41,8 +55,9 @@ export interface QueuedEmail {
 
 export interface EmailSettingsSummary {
   primary_recipient: string;
-  provider_type: 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR';
+  provider_type: EmailProviderType;
   is_configured: boolean;
+  relay_url_masked?: string | undefined;
   host?: string | undefined;
   port?: number | undefined;
   secure?: boolean | undefined;
@@ -70,6 +85,28 @@ export interface EmailSettingsSummary {
 }
 
 /**
+ * Mask Google Apps Script Web App URL to protect deployment tokens.
+ */
+export function maskUrl(rawUrl?: string): string | undefined {
+  if (!rawUrl) return undefined;
+  try {
+    const parsed = new URL(rawUrl);
+    const parts = parsed.pathname.split('/');
+    if (parts.length > 3) {
+      const idIdx = parts.length - 2;
+      const macroId = parts[idIdx];
+      if (macroId && macroId.length > 8) {
+        parts[idIdx] = macroId.substring(0, 4) + '...' + macroId.substring(macroId.length - 4);
+        return `${parsed.origin}${parts.join('/')}`;
+      }
+    }
+    return `${parsed.origin}/macros/s/****/exec`;
+  } catch {
+    return rawUrl.replace(/.(?=.{6})/g, '*');
+  }
+}
+
+/**
  * Classify email errors into retryable transient network issues vs fatal permanent authentication/recipient rejections.
  */
 export function classifyEmailError(err: any): {
@@ -83,16 +120,29 @@ export function classifyEmailError(err: any): {
   const code = String(err.code || err.responseCode || err.name || 'UNKNOWN').toUpperCase();
   const msg = String(err.message || '').toLowerCase();
 
-  // Permanent authentication failure
+  // Ambiguous relay timeout
+  if (code === 'AMBIGUOUS_RELAY_TIMEOUT' || msg.includes('ambiguous dispatch status') || msg.includes('relay timeout')) {
+    return { category: 'TRANSIENT_NETWORK_ERROR', code: 'AMBIGUOUS_RELAY_TIMEOUT', isRetryable: true };
+  }
+
+  // Daily quota exceeded
+  if (code === 'DAILY_QUOTA_EXCEEDED' || msg.includes('quota') || msg.includes('daily limit')) {
+    return { category: 'TRANSIENT_NETWORK_ERROR', code: 'DAILY_QUOTA_EXCEEDED', isRetryable: true };
+  }
+
+  // Permanent authentication failure / invalid shared secret
   if (
     code === 'EAUTH' ||
     code === '535' ||
+    code === 'INVALID_SHARED_SECRET' ||
+    code === 'UNAUTHORIZED' ||
+    msg.includes('invalid shared secret') ||
     msg.includes('auth') ||
     msg.includes('invalid credentials') ||
     msg.includes('username and password not accepted') ||
     msg.includes('bad credentials')
   ) {
-    return { category: 'PERMANENT_AUTH_ERROR', code, isRetryable: false };
+    return { category: 'PERMANENT_AUTH_ERROR', code: code === 'UNKNOWN' ? 'INVALID_SHARED_SECRET' : code, isRetryable: false };
   }
 
   // Permanent recipient failure
@@ -101,11 +151,15 @@ export function classifyEmailError(err: any): {
     code === '551' ||
     code === '553' ||
     code === 'EENVELOPE' ||
+    code === 'RECIPIENT_LOCKED' ||
+    code === 'INVALID_RECIPIENT' ||
     msg.includes('recipient address rejected') ||
     msg.includes('mailbox unavailable') ||
-    msg.includes('user not found')
+    msg.includes('user not found') ||
+    msg.includes('unauthorized recipient') ||
+    msg.includes('strictly locked')
   ) {
-    return { category: 'INVALID_RECIPIENT', code, isRetryable: false };
+    return { category: 'INVALID_RECIPIENT', code: code === 'UNKNOWN' ? 'INVALID_RECIPIENT' : code, isRetryable: false };
   }
 
   // Unconfigured environment
@@ -124,7 +178,10 @@ export function classifyEmailError(err: any): {
     code === '421' ||
     code === '451' ||
     code === '452' ||
+    code === 'ABORTERROR' ||
+    code === 'FETCHERROR' ||
     msg.includes('timeout') ||
+    msg.includes('aborted') ||
     msg.includes('greeting') ||
     msg.includes('try again') ||
     msg.includes('temporarily unavailable')
@@ -138,8 +195,16 @@ export function classifyEmailError(err: any): {
 /**
  * Calculate exponential backoff retry delay in milliseconds.
  * 1st attempt: 30s; 2nd attempt: 2m; 3rd attempt: 10m; 4th attempt: 30m; 5th attempt: 1h.
+ * Ambiguous timeouts use conservative initial backoff (5 min).
  */
-export function computeNextRetryDelayMs(attemptNumber: number): number {
+export function computeNextRetryDelayMs(attemptNumber: number, errorCode?: string): number {
+  if (errorCode === 'AMBIGUOUS_RELAY_TIMEOUT') {
+    switch (attemptNumber) {
+      case 1: return 300 * 1000;
+      case 2: return 900 * 1000;
+      default: return 3600 * 1000;
+    }
+  }
   switch (attemptNumber) {
     case 1: return 30 * 1000;
     case 2: return 120 * 1000;
@@ -248,7 +313,61 @@ export class EmailAlertService {
   }
 
   /**
-   * Determine transporter configuration without exposing credentials.
+   * Determine active email provider and configuration state.
+   * Priority: Google Apps Script relay -> SMTP -> Gmail direct -> Simulator
+   */
+  public getProviderConfig(): {
+    providerType: EmailProviderType;
+    isConfigured: boolean;
+    appsScriptUrl?: string | undefined;
+    appsScriptSecret?: string | undefined;
+  } {
+    const explicitProvider = (process.env.EMAIL_PROVIDER || '').trim().toLowerCase();
+    const gasUrl = (process.env.GOOGLE_APPS_SCRIPT_URL || '').trim();
+    const gasSecret = (process.env.GOOGLE_APPS_SCRIPT_SECRET || '').trim();
+
+    // Priority 1: Google Apps Script Web App Relay
+    if (explicitProvider === 'google_apps_script' || (explicitProvider === '' && gasUrl)) {
+      const isConfigured = Boolean(gasUrl && gasSecret);
+      return {
+        providerType: 'GOOGLE_APPS_SCRIPT',
+        isConfigured,
+        appsScriptUrl: gasUrl || undefined,
+        appsScriptSecret: gasSecret || undefined
+      };
+    }
+
+    // Priority 2: Standard SMTP
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
+    if (explicitProvider === 'smtp' || (explicitProvider === '' && smtpHost && smtpUser && smtpPass)) {
+      const isConfigured = Boolean(smtpHost && smtpUser && smtpPass);
+      return {
+        providerType: 'SMTP',
+        isConfigured
+      };
+    }
+
+    // Priority 3: Direct Gmail Service
+    const emailUser = process.env.EMAIL_USER;
+    const emailPass = process.env.EMAIL_PASS;
+    if (explicitProvider === 'gmail' || (explicitProvider === '' && emailUser && emailPass)) {
+      const isConfigured = Boolean(emailUser && emailPass);
+      return {
+        providerType: 'GMAIL_SERVICE',
+        isConfigured
+      };
+    }
+
+    return {
+      providerType: 'LOCAL_DEV_SIMULATOR',
+      isConfigured: false
+    };
+  }
+
+  /**
+   * Determine transporter configuration without exposing credentials (for SMTP / Gmail).
    */
   public getTransporter(): { transporter: nodemailer.Transporter; isConfigured: boolean; providerType: 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR' } {
     const smtpHost = process.env.SMTP_HOST;
@@ -287,6 +406,203 @@ export class EmailAlertService {
       jsonTransport: true
     });
     return { transporter, isConfigured: false, providerType: 'LOCAL_DEV_SIMULATOR' };
+  }
+
+  /**
+   * Dispatch an alert or test email via the Google Apps Script HTTPS Relay Web App.
+   */
+  public async dispatchViaAppsScript(payload: {
+    to: string;
+    subject: string;
+    html: string;
+    text: string;
+    alert_id?: string | undefined;
+    action?: string | undefined;
+  }): Promise<{
+    success: boolean;
+    status: 'RELAY_ACCEPTED' | 'FAILED';
+    relay_id?: string | undefined;
+    message?: string | undefined;
+    code?: string | undefined;
+    category?: EmailErrorCategory | undefined;
+    isRetryable?: boolean | undefined;
+  }> {
+    const config = this.getProviderConfig();
+    if (!config.isConfigured || !config.appsScriptUrl || !config.appsScriptSecret) {
+      return {
+        success: false,
+        status: 'FAILED',
+        message: 'Google Apps Script relay not configured in environment (missing GOOGLE_APPS_SCRIPT_URL or GOOGLE_APPS_SCRIPT_SECRET).',
+        code: 'UNCONFIGURED',
+        category: 'UNCONFIGURED',
+        isRetryable: false
+      };
+    }
+
+    // Strict recipient lock: only permit delivery to designated primary recipient
+    const lockedRecipient = (process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT).trim().toLowerCase();
+    const targetRecipient = (payload.to || '').trim().toLowerCase();
+    if (targetRecipient !== lockedRecipient && targetRecipient !== EmailAlertService.DEFAULT_RECIPIENT.toLowerCase()) {
+      return {
+        success: false,
+        status: 'FAILED',
+        message: `UNAUTHORIZED_RECIPIENT: Outbound emails are strictly locked to the authorized primary recipient (${EmailAlertService.DEFAULT_RECIPIENT}).`,
+        code: 'RECIPIENT_LOCKED',
+        category: 'INVALID_RECIPIENT',
+        isRetryable: false
+      };
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const response = await fetch(config.appsScriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: payload.action || 'send_alert',
+          secret: config.appsScriptSecret,
+          to: lockedRecipient,
+          subject: payload.subject,
+          html: payload.html,
+          text: payload.text,
+          alert_id: payload.alert_id
+        }),
+        redirect: 'follow',
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      const data: any = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        let code = data.code;
+        if (!code) {
+          if (response.status === 401 || response.status === 403) {
+            code = 'INVALID_SHARED_SECRET';
+          } else {
+            code = `HTTP_${response.status}`;
+          }
+        }
+        const classification = classifyEmailError({ code, message: data.error || `HTTP ${response.status}` });
+        return {
+          success: false,
+          status: 'FAILED',
+          message: data.error || `Apps Script relay rejected request with HTTP ${response.status}`,
+          code,
+          category: classification.category,
+          isRetryable: classification.isRetryable
+        };
+      }
+
+      return {
+        success: true,
+        status: 'RELAY_ACCEPTED',
+        relay_id: data.relay_id || `GAS_${Date.now()}`,
+        message: data.message || 'Alert message accepted by Google Apps Script MailApp relay.'
+      };
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      const isAbort = err.name === 'AbortError' || String(err.message).toLowerCase().includes('aborted');
+      if (isAbort) {
+        return {
+          success: false,
+          status: 'FAILED',
+          message: 'Request to Google Apps Script timed out after 15000ms. Dispatch status ambiguous.',
+          code: 'AMBIGUOUS_RELAY_TIMEOUT',
+          category: 'TRANSIENT_NETWORK_ERROR',
+          isRetryable: true
+        };
+      }
+      const classification = classifyEmailError(err);
+      return {
+        success: false,
+        status: 'FAILED',
+        message: err.message || 'Network error communicating with Google Apps Script relay',
+        code: classification.code,
+        category: classification.category,
+        isRetryable: classification.isRetryable
+      };
+    }
+  }
+
+  /**
+   * Probe Google Apps Script Relay endpoint and verify shared secret without sending email.
+   */
+  public async probeAppsScriptRelay(): Promise<{
+    success: boolean;
+    provider_type: 'GOOGLE_APPS_SCRIPT';
+    is_configured: boolean;
+    message: string;
+    code?: string;
+    timestamp: string;
+  }> {
+    const config = this.getProviderConfig();
+    const timestamp = new Date().toISOString();
+
+    if (!config.isConfigured || !config.appsScriptUrl || !config.appsScriptSecret) {
+      return {
+        success: false,
+        provider_type: 'GOOGLE_APPS_SCRIPT',
+        is_configured: false,
+        message: 'Google Apps Script relay not configured (missing GOOGLE_APPS_SCRIPT_URL or GOOGLE_APPS_SCRIPT_SECRET).',
+        code: 'UNCONFIGURED',
+        timestamp
+      };
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+    try {
+      const response = await fetch(config.appsScriptUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'verify',
+          secret: config.appsScriptSecret
+        }),
+        redirect: 'follow',
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
+      const data: any = await response.json().catch(() => ({}));
+
+      if (!response.ok || !data.success) {
+        const errorCode = data.code || (response.status === 401 || response.status === 403 ? 'INVALID_SHARED_SECRET' : `HTTP_${response.status}`);
+        return {
+          success: false,
+          provider_type: 'GOOGLE_APPS_SCRIPT',
+          is_configured: true,
+          message: data.error || `Apps Script probe rejected with HTTP ${response.status}`,
+          code: errorCode,
+          timestamp
+        };
+      }
+
+      return {
+        success: true,
+        provider_type: 'GOOGLE_APPS_SCRIPT',
+        is_configured: true,
+        message: data.message || 'Google Apps Script relay endpoint and shared secret verified successfully.',
+        timestamp
+      };
+    } catch (err: any) {
+      clearTimeout(timeoutId);
+      const isAbort = err.name === 'AbortError' || String(err.message).toLowerCase().includes('aborted');
+      return {
+        success: false,
+        provider_type: 'GOOGLE_APPS_SCRIPT',
+        is_configured: true,
+        message: isAbort ? 'Probe request to Google Apps Script timed out after 15000ms.' : `Probe failed: ${err.message}`,
+        code: isAbort ? 'TIMEOUT' : 'CONNECTION_ERROR',
+        timestamp
+      };
+    }
   }
 
   /**
@@ -337,9 +653,6 @@ export class EmailAlertService {
 
   /**
    * Process all queued or retryable items in the outbox.
-   */
-  /**
-   * Process all queued or retryable items in the outbox.
    * Transient network errors are retried according to exponential backoff schedule.
    * Permanent auth / invalid recipient / unconfigured errors halt automatic retries.
    */
@@ -354,8 +667,7 @@ export class EmailAlertService {
     let failed = 0;
 
     try {
-      const { transporter, isConfigured, providerType } = this.getTransporter();
-      const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
+      const config = this.getProviderConfig();
       const nowMs = Date.now();
 
       const eligibleItems = Array.from(this.outbox.values()).filter(item => {
@@ -376,17 +688,58 @@ export class EmailAlertService {
         item.attempts += 1;
         item.last_attempt_at = new Date().toISOString();
 
-        if (!isConfigured) {
-          // Explicitly document unconfigured state: mark item in outbox without retrying
+        if (!config.isConfigured) {
           item.status = 'FAILED';
-          item.error_message = `SMTP_NOT_CONFIGURED: Set SMTP_HOST/SMTP_USER/SMTP_PASS or EMAIL_USER/EMAIL_PASS in environment to deliver to ${item.to}.`;
+          item.error_message = `${config.providerType === 'GOOGLE_APPS_SCRIPT' ? 'APPS_SCRIPT_NOT_CONFIGURED' : 'SMTP_NOT_CONFIGURED'}: Required credentials missing in environment.`;
           item.error_code = 'UNCONFIGURED';
           item.error_category = 'UNCONFIGURED';
           item.next_retry_at = undefined;
-          console.warn(`[EmailAlertService] Cannot dispatch real email to ${item.to} (SMTP credentials not configured in environment).`);
+          console.warn(`[EmailAlertService] Cannot dispatch real email to ${item.to} (${config.providerType} not configured).`);
           failed++;
           continue;
         }
+
+        if (config.providerType === 'GOOGLE_APPS_SCRIPT') {
+          const dispatchRes = await this.dispatchViaAppsScript({
+            to: item.to,
+            subject: item.subject,
+            html: item.html,
+            text: item.text,
+            alert_id: item.alert_id,
+            action: 'send_alert'
+          });
+
+          if (dispatchRes.success) {
+            item.status = 'RELAY_ACCEPTED';
+            item.provider_message_id = dispatchRes.relay_id || `GAS_${Date.now()}`;
+            item.error_message = undefined;
+            item.error_code = undefined;
+            item.error_category = undefined;
+            item.next_retry_at = undefined;
+            success++;
+            console.log(`[EmailAlertService] Alert dispatched to ${item.to} via GOOGLE_APPS_SCRIPT (${item.provider_message_id}).`);
+          } else {
+            item.status = 'FAILED';
+            item.error_message = dispatchRes.message || 'Apps Script relay rejection';
+            item.error_code = dispatchRes.code || 'UNKNOWN';
+            item.error_category = dispatchRes.category || 'UNKNOWN';
+
+            if (dispatchRes.isRetryable && item.attempts < item.max_attempts) {
+              const delayMs = computeNextRetryDelayMs(item.attempts, item.error_code);
+              item.next_retry_at = new Date(Date.now() + delayMs).toISOString();
+              console.warn(`[EmailAlertService] Transient delivery failure for ${item.id} (${item.error_code}). Next retry in ${delayMs / 1000}s.`);
+            } else {
+              item.next_retry_at = undefined;
+              console.warn(`[EmailAlertService] Permanent or exhausted delivery failure for ${item.id} (${item.error_category} - ${item.error_code}). Automatic retry stopped.`);
+            }
+            failed++;
+          }
+          continue;
+        }
+
+        // SMTP / GMAIL_SERVICE path
+        const { transporter, providerType } = this.getTransporter();
+        const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
 
         try {
           const info = await transporter.sendMail({
@@ -413,7 +766,7 @@ export class EmailAlertService {
           item.error_category = classification.category;
 
           if (classification.isRetryable && item.attempts < item.max_attempts) {
-            const delayMs = computeNextRetryDelayMs(item.attempts);
+            const delayMs = computeNextRetryDelayMs(item.attempts, item.error_code);
             item.next_retry_at = new Date(Date.now() + delayMs).toISOString();
             console.warn(`[EmailAlertService] Transient delivery failure for ${item.id} (${classification.code}). Next retry in ${delayMs / 1000}s.`);
           } else {
@@ -434,65 +787,87 @@ export class EmailAlertService {
   }
 
   /**
-   * Verify SMTP connection and authentication credentials without sending an email.
+   * Verify email connection and authentication credentials without sending an email.
    * Safe for production health checking and administrative diagnostics.
    */
   public async verifyConnection(): Promise<{
     success: boolean;
-    provider_type: 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR';
+    provider_type: EmailProviderType;
     is_configured: boolean;
     message: string;
     code?: string;
     timestamp: string;
   }> {
-    const { transporter, isConfigured, providerType } = this.getTransporter();
+    const config = this.getProviderConfig();
     const timestamp = new Date().toISOString();
 
-    if (!isConfigured) {
-      const result = {
-        success: false,
-        provider_type: providerType,
-        is_configured: false,
-        message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
-        code: 'UNCONFIGURED',
-        timestamp
-      };
-      this.lastVerifyResult = result;
+    if (config.providerType === 'GOOGLE_APPS_SCRIPT') {
+      const probeRes = await this.probeAppsScriptRelay();
+      this.lastVerifyResult = probeRes;
       this.persistSettings();
-      return result;
+      return probeRes;
     }
 
-    try {
-      // Execute nodemailer verify() with 10s timeout
-      await Promise.race([
-        transporter.verify(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP verification handshake timed out after 10000ms')), 10000))
-      ]);
+    if (config.providerType === 'SMTP' || config.providerType === 'GMAIL_SERVICE') {
+      const { transporter, isConfigured, providerType } = this.getTransporter();
 
-      const result = {
-        success: true,
-        provider_type: providerType,
-        is_configured: true,
-        message: `SMTP connection and authentication verified successfully with ${providerType}.`,
-        timestamp
-      };
-      this.lastVerifyResult = result;
-      this.persistSettings();
-      return result;
-    } catch (err: any) {
-      const classification = classifyEmailError(err);
-      const result = {
-        success: false,
-        provider_type: providerType,
-        is_configured: true,
-        message: `SMTP verification failed (${classification.category}): ${err.message}`,
-        code: classification.code,
-        timestamp
-      };
-      this.lastVerifyResult = result;
-      this.persistSettings();
-      return result;
+      if (!isConfigured) {
+        const result = {
+          success: false,
+          provider_type: providerType,
+          is_configured: false,
+          message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
+          code: 'UNCONFIGURED',
+          timestamp
+        };
+        this.lastVerifyResult = result;
+        this.persistSettings();
+        return result;
+      }
+
+      try {
+        await Promise.race([
+          transporter.verify(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('SMTP verification handshake timed out after 10000ms')), 10000))
+        ]);
+
+        const result = {
+          success: true,
+          provider_type: providerType,
+          is_configured: true,
+          message: `SMTP connection and authentication verified successfully with ${providerType}.`,
+          timestamp
+        };
+        this.lastVerifyResult = result;
+        this.persistSettings();
+        return result;
+      } catch (err: any) {
+        const classification = classifyEmailError(err);
+        const result = {
+          success: false,
+          provider_type: providerType,
+          is_configured: true,
+          message: `SMTP verification failed (${classification.category}): ${err.message}`,
+          code: classification.code,
+          timestamp
+        };
+        this.lastVerifyResult = result;
+        this.persistSettings();
+        return result;
+      }
     }
+
+    const unconfigured = {
+      success: false,
+      provider_type: 'LOCAL_DEV_SIMULATOR' as const,
+      is_configured: false,
+      message: 'Email credentials not configured in environment (set GOOGLE_APPS_SCRIPT_URL and GOOGLE_APPS_SCRIPT_SECRET, or SMTP_HOST/USER/PASS).',
+      code: 'UNCONFIGURED',
+      timestamp
+    };
+    this.lastVerifyResult = unconfigured;
+    this.persistSettings();
+    return unconfigured;
   }
 
   /**
@@ -502,12 +877,12 @@ export class EmailAlertService {
     success: boolean;
     recipient: string;
     message: string;
-    message_id?: string;
-    provider_type: string;
-    code?: string;
+    message_id?: string | undefined;
+    provider_type: EmailProviderType;
+    code?: string | undefined;
     timestamp: string;
   }> {
-    const { transporter, isConfigured, providerType } = this.getTransporter();
+    const config = this.getProviderConfig();
     const timestamp = new Date().toISOString();
     const configuredPrimary = (process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT).trim().toLowerCase();
     const recipient = (targetRecipient || configuredPrimary).trim().toLowerCase();
@@ -518,65 +893,131 @@ export class EmailAlertService {
         success: false,
         recipient,
         message: `UNAUTHORIZED_RECIPIENT: Outbound test emails are strictly locked to the authorized primary recipient (${EmailAlertService.DEFAULT_RECIPIENT}).`,
-        provider_type: providerType,
+        provider_type: config.providerType,
         code: 'RECIPIENT_LOCKED',
         timestamp
       };
     }
 
-    const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
+    const subject = `[RESILIO TEST] System Operational Verification — ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`;
+    const html = this.renderTestEmailHtml(recipient, timestamp);
+    const text = `Resilio City Early Warning System Test.\nRecipient: ${recipient}\nTimestamp: ${timestamp}\nPlatform Status: OPERATIONAL.`;
 
-    if (!isConfigured) {
-      const result = {
-        success: false,
-        recipient,
-        message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
-        provider_type: providerType,
-        code: 'UNCONFIGURED',
-        timestamp
-      };
-      this.lastTestResult = result;
-      this.persistSettings();
-      return result;
-    }
+    if (config.providerType === 'GOOGLE_APPS_SCRIPT') {
+      if (!config.isConfigured) {
+        const result = {
+          success: false,
+          recipient,
+          message: 'Google Apps Script relay not configured in environment (missing GOOGLE_APPS_SCRIPT_URL or GOOGLE_APPS_SCRIPT_SECRET).',
+          provider_type: 'GOOGLE_APPS_SCRIPT' as const,
+          code: 'UNCONFIGURED',
+          timestamp
+        };
+        this.lastTestResult = result;
+        this.persistSettings();
+        return result;
+      }
 
-    try {
-      const subject = `[RESILIO TEST] System Operational Verification — ${new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' })}`;
-      const html = this.renderTestEmailHtml(recipient, timestamp);
-
-      const info = await transporter.sendMail({
-        from: `"Resilio City National Early Warning" <${senderAddress}>`,
+      const dispatchRes = await this.dispatchViaAppsScript({
         to: recipient,
         subject,
         html,
-        text: `Resilio City Early Warning System Test.\nRecipient: ${recipient}\nTimestamp: ${timestamp}\nPlatform Status: OPERATIONAL.`
+        text,
+        action: 'test'
       });
+
+      if (!dispatchRes.success) {
+        const result = {
+          success: false,
+          recipient,
+          message: `Apps Script relay dispatch failed: ${dispatchRes.message}`,
+          provider_type: 'GOOGLE_APPS_SCRIPT' as const,
+          code: dispatchRes.code,
+          timestamp
+        };
+        this.lastTestResult = result;
+        this.persistSettings();
+        return result;
+      }
 
       const result = {
         success: true,
         recipient,
-        message: `Test email successfully transmitted to ${recipient} via ${providerType}.`,
-        message_id: info.messageId,
-        provider_type: providerType,
-        timestamp
-      };
-      this.lastTestResult = result;
-      this.persistSettings();
-      return result;
-    } catch (err: any) {
-      const classification = classifyEmailError(err);
-      const result = {
-        success: false,
-        recipient,
-        message: `Transmission rejected by mail provider (${classification.category}): ${err.message}`,
-        provider_type: providerType,
-        code: classification.code,
+        message: `Test email successfully accepted by Google Apps Script relay (Relay ID: ${dispatchRes.relay_id}).`,
+        message_id: dispatchRes.relay_id,
+        provider_type: 'GOOGLE_APPS_SCRIPT' as const,
         timestamp
       };
       this.lastTestResult = result;
       this.persistSettings();
       return result;
     }
+
+    if (config.providerType === 'SMTP' || config.providerType === 'GMAIL_SERVICE') {
+      const { transporter, isConfigured, providerType } = this.getTransporter();
+      const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
+
+      if (!isConfigured) {
+        const result = {
+          success: false,
+          recipient,
+          message: 'SMTP credentials not configured in environment (missing SMTP_HOST/USER/PASS or EMAIL_USER/PASS).',
+          provider_type: providerType,
+          code: 'UNCONFIGURED',
+          timestamp
+        };
+        this.lastTestResult = result;
+        this.persistSettings();
+        return result;
+      }
+
+      try {
+        const info = await transporter.sendMail({
+          from: `"Resilio City National Early Warning" <${senderAddress}>`,
+          to: recipient,
+          subject,
+          html,
+          text
+        });
+
+        const result = {
+          success: true,
+          recipient,
+          message: `Test email successfully transmitted to ${recipient} via ${providerType}.`,
+          message_id: info.messageId,
+          provider_type: providerType,
+          timestamp
+        };
+        this.lastTestResult = result;
+        this.persistSettings();
+        return result;
+      } catch (err: any) {
+        const classification = classifyEmailError(err);
+        const result = {
+          success: false,
+          recipient,
+          message: `Transmission rejected by mail provider (${classification.category}): ${err.message}`,
+          provider_type: providerType,
+          code: classification.code,
+          timestamp
+        };
+        this.lastTestResult = result;
+        this.persistSettings();
+        return result;
+      }
+    }
+
+    const unconfigured = {
+      success: false,
+      recipient,
+      message: 'Email credentials not configured in environment (missing GOOGLE_APPS_SCRIPT_URL/SECRET or SMTP credentials).',
+      provider_type: 'LOCAL_DEV_SIMULATOR' as const,
+      code: 'UNCONFIGURED',
+      timestamp
+    };
+    this.lastTestResult = unconfigured;
+    this.persistSettings();
+    return unconfigured;
   }
 
   /**
@@ -603,7 +1044,7 @@ export class EmailAlertService {
    * Get safe diagnostic metadata without exposing secrets.
    */
   public getSettingsSummary(): EmailSettingsSummary {
-    const { isConfigured, providerType } = this.getTransporter();
+    const config = this.getProviderConfig();
     const primaryRecipient = process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT;
     const senderAddress = process.env.ALERT_FROM_EMAIL || process.env.EMAIL_USER || 'alerts@resiliocity.in';
 
@@ -614,7 +1055,7 @@ export class EmailAlertService {
     let permanentFailedCount = 0;
 
     for (const item of this.outbox.values()) {
-      if (item.status === 'SENT_TO_PROVIDER' || item.status === 'DELIVERED') {
+      if (item.status === 'SENT_TO_PROVIDER' || item.status === 'RELAY_ACCEPTED' || item.status === 'DELIVERED') {
         totalSent++;
       } else if (item.status === 'FAILED') {
         totalFailed++;
@@ -630,8 +1071,9 @@ export class EmailAlertService {
 
     return {
       primary_recipient: primaryRecipient,
-      provider_type: providerType,
-      is_configured: isConfigured,
+      provider_type: config.providerType,
+      is_configured: config.isConfigured,
+      relay_url_masked: maskUrl(config.appsScriptUrl),
       host: process.env.SMTP_HOST ? process.env.SMTP_HOST.replace(/.(?=.{4})/g, '*') : undefined,
       port: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : undefined,
       secure: process.env.SMTP_SECURE === 'true',

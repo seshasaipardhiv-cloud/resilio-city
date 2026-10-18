@@ -122,7 +122,7 @@ export interface HazardAlertRecord {
   acknowledged_by?: string;
   acknowledged_at?: string;
   email_notification_id?: string;
-  email_dispatch_status: 'QUEUED' | 'SENT_TO_PROVIDER' | 'FAILED' | 'SKIPPED_COOLDOWN' | 'NOT_CONFIGURED';
+  email_dispatch_status: 'QUEUED' | 'SENT_TO_PROVIDER' | 'RELAY_ACCEPTED' | 'DELIVERED' | 'FAILED' | 'SKIPPED_COOLDOWN' | 'NOT_CONFIGURED';
   evidence_summary: {
     variable: string;
     value: number | string | boolean;
@@ -152,8 +152,9 @@ export interface MonitoringSystemHealth {
 
 export interface EmailSettingsSummary {
   primary_recipient: string;
-  provider_type: 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR';
+  provider_type: 'GOOGLE_APPS_SCRIPT' | 'SMTP' | 'GMAIL_SERVICE' | 'LOCAL_DEV_SIMULATOR';
   is_configured: boolean;
+  relay_url_masked?: string;
   host?: string;
   port?: number;
   secure?: boolean;
@@ -184,7 +185,7 @@ export interface QueuedEmail {
   id: string;
   to: string;
   subject: string;
-  status: 'QUEUED' | 'SENDING' | 'SENT_TO_PROVIDER' | 'DELIVERED' | 'FAILED';
+  status: 'QUEUED' | 'SENDING' | 'SENT_TO_PROVIDER' | 'RELAY_ACCEPTED' | 'DELIVERED' | 'FAILED';
   attempts: number;
   max_attempts: number;
   created_at: string;

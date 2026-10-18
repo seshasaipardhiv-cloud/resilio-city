@@ -177,15 +177,19 @@ monitoringRouter.get(['/api/alerts/email-settings', '/alerts/email-settings'], (
   }
 });
 
-// ── 10. Verify SMTP Credentials without Email Dispatch (Protected) ───────────
-monitoringRouter.post(['/api/alerts/verify-smtp', '/alerts/verify-smtp'], requireAlertsAuth, async (_req: Request, res: Response) => {
-  try {
-    const result = await EmailAlertService.getInstance().verifyConnection();
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
+// ── 10. Verify Relay / SMTP Credentials without Email Dispatch (Protected) ───────────
+monitoringRouter.post(
+  ['/api/alerts/verify-relay', '/alerts/verify-relay', '/api/alerts/verify-smtp', '/alerts/verify-smtp'],
+  requireAlertsAuth,
+  async (_req: Request, res: Response) => {
+    try {
+      const result = await EmailAlertService.getInstance().verifyConnection();
+      res.json(result);
+    } catch (err: any) {
+      res.status(500).json({ success: false, error: err.message });
+    }
   }
-});
+);
 
 // ── 11. Send Controlled Test Email to seshasaipardhiv@gmail.com (Protected) ──
 monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], requireAlertsAuth, async (req: Request, res: Response) => {

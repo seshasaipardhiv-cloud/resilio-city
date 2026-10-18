@@ -194,7 +194,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     setVerifySmtpResult(null);
     try {
       const headers = { 'Content-Type': 'application/json', ...getAuthHeaders() };
-      const res = await fetch(`${apiBaseUrl}/api/alerts/verify-smtp`, {
+      const res = await fetch(`${apiBaseUrl}/api/alerts/verify-relay`, {
         method: 'POST',
         headers
       });
@@ -354,10 +354,10 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
     let color = '#94a3b8';
     let bg = 'rgba(255,255,255,0.06)';
 
-    if (status === 'LIVE' || status === 'FETCH_SUCCEEDED') {
+    if (status === 'LIVE' || status === 'FETCH_SUCCEEDED' || status === 'DELIVERED') {
       color = '#10b981';
       bg = 'rgba(16,185,129,0.15)';
-    } else if (status === 'AVAILABLE') {
+    } else if (status === 'AVAILABLE' || status === 'RELAY_ACCEPTED' || status === 'SENT_TO_PROVIDER') {
       color = '#38bdf8';
       bg = 'rgba(56,189,248,0.15)';
     } else if (status === 'REQUIRES_CREDENTIALS') {
@@ -1183,16 +1183,35 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                       <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td style={{ padding: '8px 0', color: '#94a3b8' }}>Delivery Provider:</td>
                         <td style={{ padding: '8px 0', fontWeight: 700, color: '#cbd5e1' }}>
-                          {emailSettings?.provider_type || 'LOCAL_DEV_SIMULATOR'}
+                          <span style={{
+                            background: emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT' ? 'rgba(56,189,248,0.2)' : 'rgba(255,255,255,0.08)',
+                            color: emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT' ? '#38bdf8' : '#e2e8f0',
+                            padding: '2px 8px',
+                            borderRadius: 6,
+                            fontSize: 11,
+                            fontWeight: 800
+                          }}>
+                            {emailSettings?.provider_type || 'LOCAL_DEV_SIMULATOR'}
+                          </span>
                         </td>
                       </tr>
+                      {emailSettings?.relay_url_masked && (
+                        <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Relay Web App URL:</td>
+                          <td style={{ padding: '8px 0', fontFamily: 'monospace', fontSize: 11, color: '#a5b4fc' }}>
+                            {emailSettings.relay_url_masked}
+                          </td>
+                        </tr>
+                      )}
                       <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td style={{ padding: '8px 0', color: '#94a3b8' }}>Configuration State:</td>
                         <td style={{ padding: '8px 0' }}>
                           {emailSettings?.is_configured ? (
-                            <span style={{ color: '#10b981', fontWeight: 700 }}>✓ Live Credentials Active</span>
+                            <span style={{ color: '#10b981', fontWeight: 700 }}>
+                              ✓ Live {emailSettings.provider_type === 'GOOGLE_APPS_SCRIPT' ? 'Apps Script Relay' : 'SMTP'} Active
+                            </span>
                           ) : (
-                            <span style={{ color: '#f59e0b', fontWeight: 700 }}>Requires SMTP_HOST / EMAIL_USER</span>
+                            <span style={{ color: '#f59e0b', fontWeight: 700 }}>Requires GOOGLE_APPS_SCRIPT_URL/SECRET or SMTP</span>
                           )}
                         </td>
                       </tr>
@@ -1203,7 +1222,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                       <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td style={{ padding: '8px 0', color: '#94a3b8' }}>Delivery Metrics:</td>
                         <td style={{ padding: '8px 0', color: '#cbd5e1' }}>
-                          <span style={{ color: '#10b981', fontWeight: 700 }}>{emailSettings?.total_sent_count || 0} Sent</span>
+                          <span style={{ color: '#10b981', fontWeight: 700 }}>{emailSettings?.total_sent_count || 0} Sent/Accepted</span>
                           <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
                           <span style={{ color: '#f59e0b', fontWeight: 700 }}>{emailSettings?.retryable_count || 0} In Backoff Retry</span>
                           <span style={{ margin: '0 6px', color: '#64748b' }}>·</span>
@@ -1212,7 +1231,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                       </tr>
                       {emailSettings?.last_verify_result && (
                         <tr>
-                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Last SMTP Verify:</td>
+                          <td style={{ padding: '8px 0', color: '#94a3b8' }}>Last Relay Verify:</td>
                           <td style={{ padding: '8px 0', fontSize: 11, color: emailSettings.last_verify_result.success ? '#10b981' : '#f59e0b' }}>
                             {emailSettings.last_verify_result.success ? '✓' : '⚠️'} {emailSettings.last_verify_result.message}
                           </td>
@@ -1241,7 +1260,11 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                         }}
                       >
                         <span>{verifySmtpLoading ? '⏳' : '🔍'}</span>
-                        {verifySmtpLoading ? 'Verifying Handshake...' : 'Verify SMTP Connection'}
+                        {verifySmtpLoading
+                          ? 'Verifying Handshake...'
+                          : emailSettings?.provider_type === 'GOOGLE_APPS_SCRIPT'
+                          ? 'Verify Apps Script Relay'
+                          : 'Verify Connection'}
                       </button>
 
                       <button
@@ -1275,7 +1298,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                         color: verifySmtpResult.success ? '#a7f3d0' : '#fcd34d',
                         fontSize: 12
                       }}>
-                        <strong>SMTP Verification:</strong> {verifySmtpResult.message}
+                        <strong>Relay Verification:</strong> {verifySmtpResult.message}
                       </div>
                     )}
 
@@ -1301,10 +1324,17 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                   </div>
                   <div style={{ fontSize: 12, color: '#cbd5e1', lineHeight: 1.6 }}>
                     <p style={{ margin: '0 0 8px 0' }}>
-                      To enable live SMTP delivery directly from Render or production servers, set either set of environment variables:
+                      To enable live delivery from Render Free without outbound SMTP port blocking, configure the Google Apps Script Relay:
                     </p>
+                    <div style={{ background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.25)', padding: '10px 12px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 8, color: '#e0f2fe' }}>
+                      <strong style={{ color: '#38bdf8' }}># Google Apps Script Relay (Recommended on Render Free):</strong><br />
+                      EMAIL_PROVIDER=google_apps_script<br />
+                      GOOGLE_APPS_SCRIPT_URL=https://script.google.com/macros/s/.../exec<br />
+                      GOOGLE_APPS_SCRIPT_SECRET=&lt;your-64-char-hex-secret&gt;<br />
+                      ALERT_PRIMARY_RECIPIENT=seshasaipardhiv@gmail.com
+                    </div>
                     <div style={{ background: 'rgba(0,0,0,0.3)', padding: '10px 12px', borderRadius: 8, fontFamily: 'monospace', fontSize: 11, marginBottom: 8 }}>
-                      # Standard SMTP (SendGrid, SES, Brevo):<br />
+                      # Or Standard SMTP Fallback:<br />
                       SMTP_HOST=smtp.sendgrid.net<br />
                       SMTP_PORT=587<br />
                       SMTP_USER=apikey<br />
