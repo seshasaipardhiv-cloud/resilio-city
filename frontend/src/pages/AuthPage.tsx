@@ -2,7 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import bgAuth from '../assets/bg_auth.png';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from '../utils/api';
 
 interface Props {
   onSuccess: (token: string, user: any, role: 'user' | 'admin') => void;

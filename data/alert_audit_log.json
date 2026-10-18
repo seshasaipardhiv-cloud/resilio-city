@@ -76,5 +76,28 @@
     "details": {
       "idempotencyKey": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
     }
+  },
+  {
+    "timestamp": "2026-10-18T05:06:59.771Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-10-18T05:06:59.776Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::ahmedabad::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-10-18T05:15:03.025Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1792300503025_q6s6",
+      "idempotencyKey": "WILDFIRE::techno_hyderabad::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
   }
 ]

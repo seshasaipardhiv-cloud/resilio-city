@@ -10,21 +10,15 @@ export const getApiBaseUrl = (): string => {
     return envUrl.replace(/\/+$/, '');
   }
 
-  // If running in browser and deployed on Render
+  // If running in browser and deployed on Render or any public host
   if (typeof window !== 'undefined' && window.location?.origin) {
     const origin = window.location.origin;
-    // If the frontend is hosted alongside backend or on resilio-city.onrender.com
-    if (origin.includes('resilio-city.onrender.com')) {
-      return origin.replace(/\/+$/, '');
-    }
+    // If explicitly running on the separate static frontend domain
     if (origin.includes('resilio-city-frontend.onrender.com')) {
       return 'https://resilio-city-api.onrender.com';
     }
-    if (origin.includes('onrender.com')) {
-      return 'https://resilio-city-api.onrender.com';
-    }
-    if ((import.meta as any).env?.PROD) {
-      // In production, do not silently fallback to localhost!
+    // If unified deployment (resilio-city-1.onrender.com, custom domain, or containerized production)
+    if (origin.includes('onrender.com') || (import.meta as any).env?.PROD) {
       return origin.replace(/\/+$/, '');
     }
   }

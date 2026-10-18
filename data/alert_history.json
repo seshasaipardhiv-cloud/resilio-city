@@ -220,7 +220,7 @@
     "idempotency_key": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
     "hazard_category": "EARTHQUAKE",
     "severity": "WATCH",
-    "action_type": "NEW",
+    "action_type": "UPDATE",
     "title": "M4.4 Seismic Event Detected near Kolkata Region (66 km WSW of Nuofu, China)",
     "description": "USGS Seismological Network recorded M4.4 event at 21.927, 99.133. Depth: 10 km. Light to Moderate tremor recorded by global seismograph network.",
     "city_id": "kolkata",
@@ -236,8 +236,8 @@
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u321",
     "observation_timestamp": "2026-10-17T21:08:23.729Z",
-    "received_timestamp": "2026-10-18T04:50:59.412Z",
-    "issued_at": "2026-10-18T04:06:59.501Z",
+    "received_timestamp": "2026-10-18T05:12:00.008Z",
+    "issued_at": "2026-10-18T05:06:59.771Z",
     "valid_until": "2026-10-18T05:06:59.501Z",
     "is_active": true,
     "is_acknowledged": false,
@@ -259,6 +259,62 @@
         "action": "NEW",
         "to_severity": "WATCH",
         "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=4.4 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-18T05:06:59.771Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1792300503025_q6s6",
+    "idempotency_key": "WILDFIRE::techno_hyderabad::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 25.6)",
+    "description": "Elevated Fire Weather Index (25.6) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Hyderabad.",
+    "city_id": "techno_hyderabad",
+    "city_name": "Hyderabad",
+    "region_name": "Telangana",
+    "latitude": 17.385,
+    "longitude": 78.4867,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-10-18T05:15:00.000Z",
+    "received_timestamp": "2026-10-18T05:15:00.932Z",
+    "issued_at": "2026-10-18T05:15:03.025Z",
+    "valid_until": "2026-10-18T11:15:03.025Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 25.6,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "9cf0a48a385716eaccac5f74fb2b4aae3ffab6dc886961079dd2f13cae7546e0"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-18T05:15:03.025Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25.6 fwi_index",
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]

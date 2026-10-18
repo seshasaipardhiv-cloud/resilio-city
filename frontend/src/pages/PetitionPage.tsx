@@ -2,7 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import IndianLocationSelector, { type SelectedPlace } from '../components/IndianLocationSelector';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from '../utils/api';
 
 interface Props {
   onBack: () => void;

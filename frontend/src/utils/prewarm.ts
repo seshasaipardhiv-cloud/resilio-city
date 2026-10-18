@@ -9,7 +9,7 @@
  * - Configurable interval with tab visibility detection
  */
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from './api';
 // Default interval: 10 minutes (600,000 ms) — keeps free-tier container warm before 15m idle shutdown
 const PREWARM_INTERVAL_MS = Number(import.meta.env.VITE_PREWARM_INTERVAL_MS || 600000);
 

@@ -5,7 +5,7 @@
   "description": "Standalone TypeScript REST API Server replacing FastAPI",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "node --expose-gc server.js",
     "build": "tsc",
     "dev": "tsx server.ts",
     "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",

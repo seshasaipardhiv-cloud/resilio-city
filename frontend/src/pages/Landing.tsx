@@ -4,7 +4,7 @@ import bgRoad from '../assets/bg_road.jpg';
 import { getCachedCity } from '../utils/cityCache';
 import ResilioOperationStatus from '../components/ResilioOperationStatus';
 
-const API = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { API } from '../utils/api';
 
 interface CityCard {
   id: string; name: string; subtitle: string; emoji: string; theme: string;

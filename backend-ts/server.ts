@@ -1,7 +1,11 @@
 import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import express, { type Request, type Response } from 'express';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 import cors from 'cors';
 import { CITY_CONFIGS } from './engine/cities.js';
 import { loadOsmCity, CITY_OSM_CONFIG } from './engine/osm_loader.js';
@@ -6539,6 +6543,62 @@ app.get(['/api/network-readiness', '/network-readiness'], (_req: Request, res: R
   }
 });
 
+// ── Serve Frontend Production Build ───────────────────────────────────────────
+const candidateFrontendDirs = [
+  path.resolve(process.cwd(), 'frontend', 'dist'),
+  path.resolve(process.cwd(), '..', 'frontend', 'dist'),
+  path.resolve(__dirname, '..', 'frontend', 'dist'),
+  path.resolve(__dirname, '..', '..', 'frontend', 'dist')
+];
+
+let frontendDistPath: string | null = null;
+for (const cand of candidateFrontendDirs) {
+  if (fs.existsSync(cand) && fs.existsSync(path.join(cand, 'index.html'))) {
+    frontendDistPath = cand;
+    break;
+  }
+}
+
+if (frontendDistPath) {
+  console.log(`[Frontend] Serving static frontend build from: ${frontendDistPath}`);
+  app.use(express.static(frontendDistPath, {
+    maxAge: '1h',
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (filePath.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$/)) {
+        res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      }
+    }
+  }));
+
+  // SPA fallback for non-API client routes (Express 5 compatible)
+  app.use((req: Request, res: Response, next) => {
+    if (req.method !== 'GET') return next();
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/auth') ||
+      req.path.startsWith('/india') ||
+      req.path.startsWith('/city') ||
+      req.path.startsWith('/cities') ||
+      req.path.startsWith('/monitoring') ||
+      req.path.startsWith('/alerts') ||
+      req.path.startsWith('/evidence') ||
+      req.path.startsWith('/health') ||
+      req.path.startsWith('/network-readiness')
+    ) {
+      return next();
+    }
+    const indexPath = path.join(frontendDistPath!, 'index.html');
+    if (fs.existsSync(indexPath)) {
+      return res.sendFile(indexPath);
+    }
+    next();
+  });
+} else {
+  console.log(`[Frontend] Static frontend build directory not found. Running in headless API mode.`);
+}
+
 const PORT = process.env.PORT || 3000;
 app.listen(Number(PORT), '0.0.0.0', () => {
   console.log(`🚀 Resilio City API v4 (National Digital Twin) running on http://0.0.0.0:${PORT}`);
@@ -6600,6 +6660,11 @@ app.listen(Number(PORT), '0.0.0.0', () => {
       console.warn(`[Memory Watchdog] RSS is ${rssMb}MB (approaching ${MEMORY_PROTECTION_THRESHOLD_MB}MB ceiling). Proactively clearing caches.`);
       clearEmergencyRoutesCache();
       clearDashboardCache();
+      if (rssMb > (MEMORY_PROTECTION_THRESHOLD_MB - 40)) {
+        console.warn(`[Memory Watchdog] RSS ${rssMb}MB critically high. Evicting resident city graphs.`);
+        CitySnapshotService.invalidateCache();
+        activeCity = null as any;
+      }
       if (typeof global.gc === 'function') {
         try { global.gc(); } catch {}
       }

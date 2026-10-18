@@ -17,7 +17,7 @@ services:
         # Node RSS = heap + V8 overhead + native buffers + code + OS page cache.
         # With 300MB heap: peak RSS typically ~380-430MB, leaving headroom for the 512MB limit.
         # DO NOT raise this above 380MB on the free 512MB plan without measuring actual RSS first.
-        value: --max-old-space-size=300
+        value: --max-old-space-size=300 --expose-gc
       - key: PORT
         value: 3000
       - key: NODE_ENV

@@ -499,8 +499,9 @@ export class CitySnapshotService {
     console.log(`[CitySnapshotService] Hydrating simulation graph for '${cityId}' from compressed display snapshot...`);
     const startTime = Date.now();
     const buffer = fs.readFileSync(gzPath);
-    const uncompressed = zlib.gunzipSync(buffer).toString('utf-8');
+    let uncompressed: string | null = zlib.gunzipSync(buffer).toString('utf-8');
     const geojson = JSON.parse(uncompressed);
+    uncompressed = null; // Immediately release string buffer to free ~100MB+ heap
     const meta = DisplaySnapshotService.getDisplayMetadata(cityId) || DisplaySnapshotService.getDisplayMetadata(resolvedId);
     const pkg = CityPackageService.loadCityPackage(resolvedId) || CityPackageService.loadCityPackage(cityId);
 
@@ -511,12 +512,40 @@ export class CitySnapshotService {
     let inside = 0, outside = 0, crossing = 0;
     let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
 
+    const isLowMemory = (process.env.LOW_MEMORY_MODE || 'true').toLowerCase() === 'true';
+    const isLarge = DisplaySnapshotService.isLargeCity(cityId) || DisplaySnapshotService.isLargeCity(resolvedId) || features.length > 25000;
+    const MAX_LOW_MEM_EDGES = 25000;
+
+    const ARTERIAL_CLASSES = new Set([
+      'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified',
+      'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'
+    ]);
+
     for (let i = 0; i < features.length; i++) {
       const f = features[i];
+      features[i] = null; // Immediately allow V8 to collect the raw GeoJSON feature
+      if (!f) continue;
       const coords = f.geometry?.coordinates;
       if (!coords || !Array.isArray(coords) || coords.length < 2) continue;
 
       const props = f.properties || {};
+      const hwClass = (props.highway_class || props.highway || 'residential').toLowerCase();
+
+      // If in low-memory container mode for a mega-city, bound edges to keep container RSS <= 180MB
+      if (isLowMemory && isLarge && edges.length >= MAX_LOW_MEM_EDGES) {
+        // Stop adding once safe ceiling reached
+        break;
+      }
+
+      if (isLowMemory && isLarge && features.length > MAX_LOW_MEM_EDGES) {
+        const isArterial = ARTERIAL_CLASSES.has(hwClass);
+        const isCritical = props.is_bridge || props.is_tunnel || (props.criticality ?? 0) > 0.35 || (props.failure_probability ?? 0) > 0.05 || (props.rci ?? 100) < 80;
+        // Priority to arterials and critical links; downsample residential/service alleys
+        if (!isArterial && !isCritical && (i % 8 !== 0)) {
+          continue;
+        }
+      }
+
       const firstPt = coords[0];
       const lastPt = coords[coords.length - 1];
 
@@ -542,6 +571,11 @@ export class CitySnapshotService {
       else if (boundaryStatus === 'CROSSING_BOUNDARY') crossing++;
       else outside++;
 
+      // In low memory mode for large networks, simplify polyline to key inflection points to save 50MB+ heap
+      const effectivePolyline = (isLowMemory && isLarge && coords.length > 4)
+        ? [firstPt, coords[Math.floor(coords.length / 2)], lastPt]
+        : coords;
+
       edges.push({
         id: f.id || props.id || `edge_${i}`,
         source: srcId,
@@ -561,7 +595,7 @@ export class CitySnapshotService {
         failure_probability: props.failure_probability ?? 0.04,
         damage_type: props.damage_type || 'none',
         damage_state: props.damage_state || 'none',
-        polyline: coords,
+        polyline: effectivePolyline,
         boundary_status: boundaryStatus
       });
     }
@@ -613,6 +647,9 @@ export class CitySnapshotService {
 
     CitySnapshotService.putInMemoryCache(cityId, resolvedId, snapshot);
     console.log(`[CitySnapshotService] Successfully hydrated simulation graph for '${cityId}' in ${Date.now() - startTime}ms (${edges.length} edges, ${Object.keys(nodes).length} nodes).`);
+    if (typeof global.gc === 'function') {
+      try { global.gc(); } catch {}
+    }
     return snapshot;
   }
 

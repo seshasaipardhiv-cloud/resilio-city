@@ -148,18 +148,59 @@ export class DisplaySnapshotService {
   }
 
   /**
-   * Check if a city is categorized as a large city based on deterministic file size.
+   * Check if a city is categorized as a large city based on deterministic file size,
+   * display metadata, compressed GeoJSON size, or canonical large city identifiers.
    */
   public static isLargeCity(cityId: string): boolean {
+    if (!cityId) return false;
+    const resolvedId = DisplaySnapshotService.resolveCityId(cityId);
+
+    // 1. Check raw simulation snapshot if present on disk
     const simPath = DisplaySnapshotService.getSimulationSnapshotPath(cityId);
     try {
       if (fs.existsSync(simPath)) {
         const stat = fs.statSync(simPath);
-        return stat.size >= LARGE_CITY_THRESHOLD_BYTES;
+        if (stat.size >= LARGE_CITY_THRESHOLD_BYTES) return true;
       }
     } catch {
       // ignore
     }
+
+    // 2. Check lightweight companion .meta.json file
+    try {
+      const meta = DisplaySnapshotService.getDisplayMetadata(cityId) || DisplaySnapshotService.getDisplayMetadata(resolvedId);
+      if (meta) {
+        const features = (meta as any).total_features || meta.feature_count || 0;
+        const rawBytes = meta.raw_size_bytes || 0;
+        if (features > 25000 || rawBytes >= LARGE_CITY_THRESHOLD_BYTES) return true;
+      }
+    } catch {
+      // ignore
+    }
+
+    // 3. Check compressed display snapshot size (> 3MB compressed indicates > 25MB uncompressed GeoJSON)
+    try {
+      const gzPath = DisplaySnapshotService.getDisplayGzSnapshotPath(resolvedId);
+      if (fs.existsSync(gzPath)) {
+        const stat = fs.statSync(gzPath);
+        if (stat.size > 3 * 1024 * 1024) return true;
+      }
+    } catch {
+      // ignore
+    }
+
+    // 4. Known Indian Tier-1 / Mega Municipalities
+    const MEGA_CITIES = new Set([
+      'techno_hyderabad', 'hyderabad',
+      'coastal_mumbai', 'mumbai',
+      'nova_delhi', 'delhi', 'new_delhi',
+      'cyber_bangalore', 'bangalore', 'bengaluru',
+      'chennai', 'kolkata', 'pune', 'ahmedabad'
+    ]);
+    if (MEGA_CITIES.has(resolvedId) || MEGA_CITIES.has(cityId.toLowerCase())) {
+      return true;
+    }
+
     return false;
   }
 
