@@ -99,5 +99,35 @@
       "idempotencyKey": "WILDFIRE::techno_hyderabad::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
       "severity": "WARNING"
     }
+  },
+  {
+    "timestamp": "2026-10-18T06:07:52.236Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-10-18T06:45:46.047Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1792305946045_wj20",
+      "idempotencyKey": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-10-18T08:35:49.236Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-10-31T15:09:06.242Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::kolkata::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
   }
 ]

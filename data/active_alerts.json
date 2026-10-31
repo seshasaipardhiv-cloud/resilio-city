@@ -187,9 +187,9 @@
     "source_id": "SRC_USGS_REALTIME_SEISMIC",
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us6000u321",
-    "observation_timestamp": "2026-10-17T21:08:23.729Z",
-    "received_timestamp": "2026-10-18T05:17:51.049Z",
-    "issued_at": "2026-10-18T05:06:59.771Z",
+    "observation_timestamp": "2026-10-31T05:52:03.468Z",
+    "received_timestamp": "2026-10-31T15:28:05.481Z",
+    "issued_at": "2026-10-31T15:09:06.242Z",
     "valid_until": "2026-10-18T05:06:59.501Z",
     "is_active": true,
     "is_acknowledged": false,
@@ -220,6 +220,30 @@
         "to_severity": "WATCH",
         "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
         "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-18T06:07:52.234Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-18T08:35:49.236Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-10-31T15:09:06.242Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
   },
@@ -242,8 +266,8 @@
     "provenance_type": "MODEL_DERIVED_RISK",
     "source_id": "SRC_OPEN_METEO_SURFACE",
     "source_provider": "Open-Meteo Meteorological Derived Fire Index",
-    "observation_timestamp": "2026-10-18T05:15:00.000Z",
-    "received_timestamp": "2026-10-18T05:17:49.389Z",
+    "observation_timestamp": "2026-10-18T08:45:00.000Z",
+    "received_timestamp": "2026-10-18T08:48:30.314Z",
     "issued_at": "2026-10-18T05:15:03.025Z",
     "valid_until": "2026-10-18T11:15:03.025Z",
     "is_active": true,
@@ -251,7 +275,7 @@
     "email_dispatch_status": "QUEUED",
     "evidence_summary": {
       "variable": "FIRE_WEATHER_INDEX",
-      "value": 25.6,
+      "value": 29.7,
       "unit": "fwi_index",
       "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
       "raw_hash": "9cf0a48a385716eaccac5f74fb2b4aae3ffab6dc886961079dd2f13cae7546e0"
@@ -267,6 +291,54 @@
         "action": "NEW",
         "to_severity": "WARNING",
         "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25.6 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1792305946045_wj20",
+    "idempotency_key": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 25.4)",
+    "description": "Elevated Fire Weather Index (25.4) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Mumbai.",
+    "city_id": "mumbai",
+    "city_name": "Mumbai",
+    "region_name": "Maharashtra",
+    "latitude": 19.076,
+    "longitude": 72.8777,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-10-18T08:45:00.000Z",
+    "received_timestamp": "2026-10-18T08:48:30.557Z",
+    "issued_at": "2026-10-18T06:45:46.045Z",
+    "valid_until": "2026-10-18T12:45:46.045Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "QUEUED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 25.4,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "61a2bde7508d845a97e384b5c5c8845c857b119cb716da656204f4d4ba939f88"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-10-18T06:45:46.045Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25.4 fwi_index",
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
