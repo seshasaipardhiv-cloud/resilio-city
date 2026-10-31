@@ -16,7 +16,6 @@ import {
   HazardAlertRecord,
   AlertTransition
 } from './hazard_types.js';
-import { EmailAlertService } from '../notifications/email_service.js';
 
 export interface HazardDetectionRule {
   rule_id: string;
@@ -538,15 +537,10 @@ export class HazardAlertEngine {
             raw_hash: obs.raw_payload_hash
           };
           existingAlert.history.push(transition);
-          existingAlert.email_dispatch_status = 'QUEUED';
+          existingAlert.email_dispatch_status = 'NOT_CONFIGURED';
 
           this.logAudit('ALERT_ESCALATED', { idempotencyKey, from: transition.from_severity, to: transition.to_severity });
           this.persistState();
-
-          // Dispatch escalation email immediately
-          EmailAlertService.getInstance().queueAlertEmail(existingAlert).catch(e => {
-            console.warn(`[HazardAlertEngine] Failed to queue escalation email: ${e.message}`);
-          });
 
           return existingAlert;
         }
@@ -578,12 +572,11 @@ export class HazardAlertEngine {
         existingAlert.issued_at = nowIso;
         existingAlert.observation_timestamp = obs.observation_timestamp;
         existingAlert.history.push(transition);
-        existingAlert.email_dispatch_status = 'QUEUED';
+        existingAlert.email_dispatch_status = 'NOT_CONFIGURED';
 
         this.logAudit('ALERT_UPDATED', { idempotencyKey });
         this.persistState();
 
-        EmailAlertService.getInstance().queueAlertEmail(existingAlert).catch(() => {});
         return existingAlert;
       }
 
@@ -623,7 +616,7 @@ export class HazardAlertEngine {
         valid_until: new Date(now.getTime() + rule.cooldown_seconds * 1000).toISOString(),
         is_active: true,
         is_acknowledged: false,
-        email_dispatch_status: 'QUEUED',
+        email_dispatch_status: 'NOT_CONFIGURED',
         evidence_summary: {
           variable: obs.variable,
           value: obs.value,
@@ -640,11 +633,6 @@ export class HazardAlertEngine {
       this.alertHistory.push(newAlert);
       this.logAudit('ALERT_CREATED', { alertId, idempotencyKey, severity: newAlert.severity });
       this.persistState();
-
-      // Dispatch alert email
-      EmailAlertService.getInstance().queueAlertEmail(newAlert).catch(e => {
-        console.warn(`[HazardAlertEngine] Failed to queue email: ${e.message}`);
-      });
 
       return newAlert;
     }

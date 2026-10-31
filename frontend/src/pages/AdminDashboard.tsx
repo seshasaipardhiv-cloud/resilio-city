@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import axios from 'axios';
 
 import { API } from '../utils/api';
-import { AdminEmailMonitoring } from '../components/admin/AdminEmailMonitoring';
+import { AdminHazardMonitoring } from '../components/admin/AdminHazardMonitoring';
 
 interface Props {
   token: string;
@@ -63,7 +63,7 @@ export interface Petition {
 }
 
 export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
-  const [activeSection, setActiveSection] = useState<'PETITIONS' | 'EMAIL_MONITORING'>('PETITIONS');
+  const [activeSection, setActiveSection] = useState<'PETITIONS' | 'HAZARD_MONITORING'>('PETITIONS');
   const [petitions, setPetitions] = useState<Petition[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'SUBMITTED' | 'PROVISIONING' | 'READY' | 'REVIEW_REQUIRED' | 'rejected'>('all');
@@ -317,14 +317,14 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
         </button>
 
         <button
-          id="admin-tab-email-monitoring"
-          onClick={() => setActiveSection('EMAIL_MONITORING')}
+          id="admin-tab-hazard-monitoring"
+          onClick={() => setActiveSection('HAZARD_MONITORING')}
           style={{
             padding: '14px 20px',
             background: 'transparent',
             border: 'none',
-            borderBottom: activeSection === 'EMAIL_MONITORING' ? '3px solid #00d4ff' : '3px solid transparent',
-            color: activeSection === 'EMAIL_MONITORING' ? '#00d4ff' : 'rgba(180,190,210,0.7)',
+            borderBottom: activeSection === 'HAZARD_MONITORING' ? '3px solid #00d4ff' : '3px solid transparent',
+            color: activeSection === 'HAZARD_MONITORING' ? '#00d4ff' : 'rgba(180,190,210,0.7)',
             fontFamily: 'Space Grotesk, sans-serif',
             fontWeight: 800,
             fontSize: 14,
@@ -335,7 +335,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
             transition: 'all 0.2s'
           }}
         >
-          <span>🚨</span> Email Alerts & Red-Zone Monitoring
+          <span>🚨</span> Multi-Hazard Risk Monitoring
           <span style={{
             fontSize: 10,
             padding: '2px 8px',
@@ -351,8 +351,8 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
       </div>
 
       <div style={{ padding: '32px 36px', maxWidth: 1280, margin: '0 auto' }}>
-        {activeSection === 'EMAIL_MONITORING' ? (
-          <AdminEmailMonitoring token={token} />
+        {activeSection === 'HAZARD_MONITORING' ? (
+          <AdminHazardMonitoring token={token} />
         ) : (
           <>
             {/* Title Banner */}

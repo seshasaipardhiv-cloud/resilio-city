@@ -644,7 +644,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
             </div>
           </div>
           <div style={{ background: 'rgba(255,255,255,0.02)', padding: '10px 14px', borderRadius: 10, border: '1px solid rgba(255,255,255,0.05)' }}>
-            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>Emergency Alerts & Relay</div>
+            <div style={{ fontSize: 11, color: '#94a3b8', fontWeight: 600 }}>Hazard Risk Monitoring</div>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#00d4ff', marginTop: 6, display: 'flex', alignItems: 'center', gap: 5 }}>
               <span>🛡️</span> Admin Portal
             </div>
@@ -920,9 +920,9 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
                           <div style={{ fontWeight: 700, color: '#38bdf8' }}>{alert.source_provider}</div>
                         </div>
                         <div>
-                          <span style={{ color: '#64748b' }}>Email Dispatch:</span>
-                          <div style={{ fontWeight: 700, color: alert.email_dispatch_status === 'SENT_TO_PROVIDER' ? '#10b981' : '#f59e0b' }}>
-                            {alert.email_dispatch_status}
+                          <span style={{ color: '#64748b' }}>Alert Status:</span>
+                          <div style={{ fontWeight: 700, color: '#10b981' }}>
+                            {alert.is_active ? 'ACTIVE' : 'RESOLVED'}
                           </div>
                         </div>
                       </div>
@@ -1145,7 +1145,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
               </button>
             </div>
             <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 16px 0', lineHeight: 1.5 }}>
-              Administrative credentials are required to acknowledge/resolve alerts, trigger polling cycles, and dispatch email tests.
+              Administrative credentials are required to acknowledge/resolve alerts, trigger authoritative polling cycles, and manage risk monitoring.
             </p>
             <form onSubmit={handleAdminLogin}>
               <div style={{ marginBottom: 12 }}>

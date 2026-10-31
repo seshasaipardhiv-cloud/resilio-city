@@ -15,7 +15,6 @@ import {
 } from './hazard_types.js';
 import { AuthoritativeHazardAdapters, SourceFetchResult } from './authoritative_adapters.js';
 import { HazardAlertEngine } from './alert_engine.js';
-import { EmailAlertService } from '../notifications/email_service.js';
 
 export class MonitoringScheduler {
   private static instance: MonitoringScheduler | null = null;
@@ -156,7 +155,6 @@ export class MonitoringScheduler {
 
     const adapters = AuthoritativeHazardAdapters.getInstance();
     const alertEngine = HazardAlertEngine.getInstance();
-    const emailService = EmailAlertService.getInstance();
 
     try {
       // 1. Fetch Open-Meteo Surface Weather (Floods, Heatwaves, Cyclones, Lightning, Wildfire index)
@@ -217,9 +215,6 @@ export class MonitoringScheduler {
       sourcesChecked++;
       const incoisResult = await adapters.fetchINCOISTsunamiStatus();
       this.updateFeedHealth(incoisResult);
-
-      // Trigger asynchronous dispatch of any pending emails in the outbox
-      emailService.processOutboxQueue().catch(() => {});
 
       // Persist bounded operational state
       this.persistState();

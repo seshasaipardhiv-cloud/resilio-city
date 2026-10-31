@@ -163,30 +163,20 @@ async function runR13TestSuite() {
   const resRes = alertEngine.resolveAlert(quakeAlert!.alert_id, 'Chief Disaster Officer', 'Structural safety cleared');
   assert(resRes.success, 'Alert successfully resolved and closed');
 
-  // ── TEST GROUP 4: Email Outbox Queue & Default Recipient ─────────────────────
-  console.log('\nTest Group 4: Email Outbox Queue & Formatting');
+  // ── TEST GROUP 4: Email Subsystem Decommissioning Verification ─────────────
+  console.log('\nTest Group 4: Email Subsystem Decommissioning Verification');
   const emailService = EmailAlertService.getInstance();
   const settings = emailService.getSettingsSummary();
 
   assert(
-    settings.primary_recipient === 'seshasaipardhiv@gmail.com',
-    'Default recipient strictly configured to seshasaipardhiv@gmail.com',
-    `Got: ${settings.primary_recipient}`
+    settings.provider_type === 'NONE',
+    'Email provider is decommissioned (provider_type === NONE)',
+    `Got: ${settings.provider_type}`
   );
 
-  // Queue an alert email
-  const queuedItem = await emailService.queueAlertEmail(alertEscalated!);
-  assert(queuedItem !== null, 'Alert successfully queued in outbox');
-  assert(queuedItem.to === 'seshasaipardhiv@gmail.com', 'Recipient is seshasaipardhiv@gmail.com');
-  assert(queuedItem.subject.includes('[RESILIO EMERGENCY]'), 'Subject formatted with severity and category');
-  assert(queuedItem.html.includes('Extremely Heavy Rainfall Emergency'), 'HTML contains verified hazard title');
-  assert(queuedItem.html.includes(alertEscalated!.city_name), 'HTML contains affected city name');
-  assert(queuedItem.html.includes('Authoritative Recommended Actions'), 'HTML contains official safety actions');
-
-  // Test Controlled Test Email method
   const testEmailResult = await emailService.sendTestEmail();
-  assert(testEmailResult.recipient === 'seshasaipardhiv@gmail.com', 'Test email targeted to primary recipient');
-  assert(typeof testEmailResult.success === 'boolean', 'Test email returned explicit boolean outcome without faking');
+  assert(!testEmailResult.success, 'Test email dispatch is permanently disabled');
+  assert(testEmailResult.message.includes('disabled'), 'Message confirms email dispatch is disabled');
 
   // ── TEST GROUP 5: Continuous Monitoring Scheduler ────────────────────────────
   console.log('\nTest Group 5: Continuous Monitoring Scheduler & System Health');

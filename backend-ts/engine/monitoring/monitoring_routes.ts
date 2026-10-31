@@ -7,7 +7,6 @@ import crypto from 'crypto';
 import { Router, Request, Response, NextFunction } from 'express';
 import { MonitoringScheduler } from './monitoring_scheduler.js';
 import { HazardAlertEngine } from './alert_engine.js';
-import { EmailAlertService } from '../notifications/email_service.js';
 import { HazardCategory, AlertSeverity, ProvenanceType } from './hazard_types.js';
 import { verifyToken, getTokenFromHeader, getAllPetitions } from '../auth_petition_engine.js';
 import { CityRegistry } from '../city_registry.js';
@@ -30,7 +29,7 @@ export const ALL_MONITORED_HAZARD_CATEGORIES: HazardCategory[] = [
 
 /**
  * Authentication & Authorization Guard for Alert Operations.
- * Protects alert acknowledgement, resolution, test email dispatch, and SMTP verification.
+ * Protects alert acknowledgement and resolution.
  * Enforces strict role-based access control (admin or operator role required).
  */
 export function requireAlertsAuth(req: Request, res: Response, next: NextFunction): void {
@@ -183,77 +182,7 @@ monitoringRouter.post(['/api/alerts/:id/resolve', '/alerts/:id/resolve'], requir
   }
 });
 
-// ── 9. Email Settings & Diagnostics ──────────────────────────────────────────
-monitoringRouter.get(['/api/alerts/email-settings', '/alerts/email-settings'], (_req: Request, res: Response) => {
-  try {
-    const settings = EmailAlertService.getInstance().getSettingsSummary();
-    res.json({ success: true, settings });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// ── 10. Verify Relay / SMTP Credentials without Email Dispatch (Protected) ───────────
-monitoringRouter.post(
-  ['/api/alerts/verify-relay', '/alerts/verify-relay', '/api/alerts/verify-smtp', '/alerts/verify-smtp'],
-  requireAlertsAuth,
-  async (_req: Request, res: Response) => {
-    try {
-      const result = await EmailAlertService.getInstance().verifyConnection();
-      res.json(result);
-    } catch (err: any) {
-      res.status(500).json({ success: false, error: err.message });
-    }
-  }
-);
-
-// ── 11. Send Controlled Test Email to seshasaipardhiv@gmail.com (Protected) ──
-monitoringRouter.post(['/api/alerts/test-email', '/alerts/test-email'], requireAlertsAuth, async (req: Request, res: Response) => {
-  try {
-    const configuredPrimary = (process.env.ALERT_PRIMARY_RECIPIENT || EmailAlertService.DEFAULT_RECIPIENT).trim().toLowerCase();
-    const requestedRecipient = req.body.recipient ? String(req.body.recipient).trim().toLowerCase() : configuredPrimary;
-
-    if (requestedRecipient !== configuredPrimary && requestedRecipient !== EmailAlertService.DEFAULT_RECIPIENT.toLowerCase()) {
-      res.status(400).json({
-        success: false,
-        error: `INVALID_RECIPIENT: Outbound test emails are strictly locked to the authorized primary recipient (${EmailAlertService.DEFAULT_RECIPIENT}). Arbitrary relaying is prohibited.`
-      });
-      return;
-    }
-
-    const result = await EmailAlertService.getInstance().sendTestEmail(configuredPrimary);
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// ── 12. Outbox Queue Inspection & Retry ──────────────────────────────────────
-monitoringRouter.get(['/api/alerts/outbox', '/alerts/outbox'], (req: Request, res: Response) => {
-  try {
-    const limit = req.query.limit ? parseInt(String(req.query.limit), 10) : 50;
-    const outbox = EmailAlertService.getInstance().getOutboxItems(limit);
-    res.json({ success: true, outbox, count: outbox.length });
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-monitoringRouter.post(['/api/alerts/outbox/:id/retry', '/alerts/outbox/:id/retry'], requireAlertsAuth, async (req: Request, res: Response) => {
-  try {
-    const emailId = req.params.id as string;
-    const result = await EmailAlertService.getInstance().retryQueuedEmail(emailId);
-    if (!result.success) {
-      res.status(404).json(result);
-      return;
-    }
-    res.json(result);
-  } catch (err: any) {
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
-
-// ── 13. Stage R13.1.3: Red-Zone Monitoring Alert Snapshot ────────────────────
+// ── 9. Multi-Hazard Alert Snapshot (Protected) ────────────────────
 
 export interface MonitoredCityInfo {
   city_id: string;

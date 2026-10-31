@@ -152,28 +152,19 @@ async function runSecurityTestSuite() {
   assert(adminAuthorized, 'Admin token (role: admin) successfully authorizes privileged operation');
   assert(mockAdminReq.user?.role === 'admin', 'Admin user payload attached to request for audit logging');
 
-  // ── GROUP 5: Mail Relay Abuse Prevention & Recipient Locking ──────────────
-  console.log('\n5. Mail Relay Abuse Prevention & Recipient Locking');
+  // ── GROUP 5: Mail Relay Decommissioning & Abuse Elimination ──────────────
+  console.log('\n5. Mail Relay Decommissioning & Abuse Elimination');
 
   const emailService = EmailAlertService.getInstance();
-  const primaryRecipient = EmailAlertService.DEFAULT_RECIPIENT;
-  assert(primaryRecipient === 'seshasaipardhiv@gmail.com', 'Primary recipient strictly locked to seshasaipardhiv@gmail.com');
-
-  // Attempting to send test email to an unauthorized arbitrary address must fail safely
-  const unauthorizedTestResult = await emailService.sendTestEmail('victim_spam_target@external-domain.com');
-  assert(!unauthorizedTestResult.success, 'Test email to arbitrary external recipient is rejected');
-  assert(unauthorizedTestResult.code === 'RECIPIENT_LOCKED', 'Rejection code is RECIPIENT_LOCKED');
-
-  // Test email to authorized recipient is permitted through pipeline
-  const authorizedTestResult = await emailService.sendTestEmail('seshasaipardhiv@gmail.com');
-  assert(authorizedTestResult.recipient === 'seshasaipardhiv@gmail.com', 'Authorized test targeted to primary recipient');
-  assert(authorizedTestResult.code === 'UNCONFIGURED' || authorizedTestResult.success, 'Authorized test processed honestly');
+  const testResult = await emailService.sendTestEmail('victim_spam_target@external-domain.com');
+  assert(!testResult.success, 'Test email dispatch is permanently disabled');
+  assert(testResult.message.includes('disabled'), 'Message confirms email dispatch is disabled');
 
   // ── GROUP 6: Information Leakage Prevention ──────────────────────────────
   console.log('\n6. Information Leakage Prevention');
 
   const settingsSummary = emailService.getSettingsSummary();
-  assert(settingsSummary.primary_recipient === 'seshasaipardhiv@gmail.com', 'Settings summary reports correct primary recipient');
+  assert(settingsSummary.provider_type === 'NONE', 'Settings summary reports provider_type as NONE');
   assert(!('password' in (settingsSummary as any)), 'No password property in email settings summary');
   assert(!('smtp_pass' in (settingsSummary as any)), 'No smtp_pass in email settings summary');
   assert(!('email_pass' in (settingsSummary as any)), 'No email_pass in email settings summary');
