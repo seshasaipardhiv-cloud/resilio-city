@@ -1,0 +1,15 @@
+{
+  "name": "resilio-city",
+  "version": "4.0.0",
+  "private": true,
+  "description": "Resilio City — AI-Powered Geospatial Digital Twin for Urban Climate Resilience",
+  "scripts": {
+    "build:frontend": "npm --prefix frontend install && npm --prefix frontend run build",
+    "build:backend": "npm --prefix backend-ts install && npm --prefix backend-ts run build",
+    "build": "npm run build:frontend && npm run build:backend",
+    "start": "node --expose-gc backend-ts/server.js",
+    "start:py": "uvicorn main:app --app-dir backend --host 0.0.0.0 --port 3000",
+    "test:py": "python backend/test_python_pipeline.py",
+    "wildfire:train-external": "npm --prefix backend-ts run wildfire:train-external"
+  }
+}

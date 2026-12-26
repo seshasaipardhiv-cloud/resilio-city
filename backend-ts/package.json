@@ -1,0 +1,45 @@
+{
+  "name": "backend-ts",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Standalone TypeScript REST API Server replacing FastAPI",
+  "main": "server.js",
+  "scripts": {
+    "start": "node --expose-gc server.js",
+    "build": "tsc",
+    "dev": "tsx server.ts",
+    "migrate:roads": "npx tsx scripts/migrate_city_roads_to_complete_universal_pipeline.ts",
+    "wildfire:prepare": "npx tsx scripts/prepare_wildfire_dataset.ts",
+    "wildfire:train-external": "npx tsx scripts/prepare_wildfire_dataset.ts --train",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0",
+    "@turf/turf": "^7.3.5",
+    "axios": "^1.18.1",
+    "bcryptjs": "^3.0.3",
+    "compression": "^1.8.1",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "graphology": "^0.26.0",
+    "graphology-shortest-path": "^2.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "nodemailer": "^9.0.3",
+    "uuid": "^14.0.1"
+  },
+  "devDependencies": {
+    "@types/compression": "^1.8.1",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.1.1",
+    "@types/nodemailer": "^8.0.2",
+    "puppeteer-core": "^25.10.0",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.23.13",
+    "typescript": "^7.0.2"
+  }
+}
