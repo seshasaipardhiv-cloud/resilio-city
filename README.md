@@ -85,10 +85,10 @@ resilio-city/
 │
 ├── tests/                            # Node test runner & Python verification suites
 ├── data/                             # Runtime alert & monitoring health JSON state
-├── docs/                             # Organized engineering docs, phase reports & audits
-│   ├── current/                      # Active reviews, coverage, terrain & research gaps
-│   ├── audits/                       # Cross-cutting scientific & forensic claim audits
-│   └── reports/                      # Phase-wise historical validation reports (r2–r8, stages)
+├── results/                          # Preserved validation, calibration & provenance JSON outputs
+│   └── backend/                      # Backend memory, flood & heatwave validation results
+├── docs/                             # Active engineering documentation
+│   └── current/                      # Road Atlas, Road Coverage, Terrain & Research Gaps
 ├── start-local.mjs                   # Smart local launcher (port scan, health check, static serve)
 └── Start-Resilio.cmd                 # One-click Windows launcher
 ```
@@ -215,13 +215,12 @@ npm run test:local
 
 ---
 
-## Documentation & Reports
+## Documentation & Results
 
-All active engineering docs, historical phase-wise validation reports (`R2`–`R8`, `Stage 5`–`Stage R12`), and scientific audits have been organized neatly inside [`docs/`](docs/README.md) so the root directory stays clean:
+Obsolete phase-wise markdown reports and old milestone screenshots have been removed to keep the repository clean:
 
-- [`docs/current/`](docs/current/) — Active reviews: Road Atlas, Road Coverage, Terrain Audit, Terrain Methods, Research Gaps
-- [`docs/audits/`](docs/audits/) — Cross-cutting scientific claim audits & unsupported-claims logs
-- [`docs/reports/`](docs/reports/) — Chronological phase-wise verification reports grouped by milestone (`r2-r4/`, `r5-r6/`, `r7/`, `r8/`, `stages/`, `misc/`)
+- [`docs/current/`](docs/current/) — Active engineering guides: Road Atlas, Road Coverage, Terrain Audit, Terrain Methods, Research Gaps
+- [`results/`](results/README.md) — Preserved validation, calibration, memory, and provenance JSON result files (including [`results/backend/`](results/backend/))
 
 ---
 
