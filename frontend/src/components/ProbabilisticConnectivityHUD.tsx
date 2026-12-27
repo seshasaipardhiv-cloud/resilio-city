@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import type { ProbabilisticConnectivityMetrics } from '../types/probabilistic_impact_types';
 
 interface ProbabilisticConnectivityHUDProps {

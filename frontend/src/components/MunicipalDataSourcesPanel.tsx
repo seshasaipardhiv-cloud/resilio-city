@@ -36,7 +36,7 @@ export const MunicipalDataSourcesPanel: React.FC<MunicipalDataSourcesPanelProps>
   const [valLat, setValLat] = useState<string>('17.4399');
   const [valLon, setValLon] = useState<string>('78.3822');
   const [valCityId, setValCityId] = useState<string>('techno_hyderabad');
-  const [valTimestamp, setValTimestamp] = useState<string>(new Date().toISOString());
+  const [valTimestamp] = useState<string>(new Date().toISOString());
 
   const [validationResult, setValidationResult] = useState<IngestionResult | null>(null);
   const [validating, setValidating] = useState<boolean>(false);

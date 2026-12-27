@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 import { API } from '../utils/api';
 
@@ -88,7 +88,6 @@ export function MultiHazardAnalysisPanel({
     const controller = new AbortController();
     abortControllerRef.current = controller;
     const requestToken = ++generationTokenRef.current;
-    const targetCityId = cityId;
 
     setLoading(true);
     setError(null);

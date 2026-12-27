@@ -25,7 +25,6 @@ interface LiveMonitoringDashboardProps {
 export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = ({
   onClose,
   apiBaseUrl = '',
-  activeCityId
 }) => {
   const [activeTab, setActiveTab] = useState<'OVERVIEW' | 'ALERTS' | 'FEEDS' | 'OBSERVATIONS' | 'AUDIT'>('OVERVIEW');
   const [health, setHealth] = useState<MonitoringSystemHealth | null>(null);
@@ -34,7 +33,7 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
   const [recentObservations, setRecentObservations] = useState<NormalizedHazardObservation[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
 
-  const [loading, setLoading] = useState<boolean>(true);
+  const [, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState<boolean>(false);
 
@@ -55,7 +54,6 @@ export const LiveMonitoringDashboard: React.FC<LiveMonitoringDashboardProps> = (
 
   // Filter state
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [selectedAlert, setSelectedAlert] = useState<HazardAlertRecord | null>(null);
 
   useEffect(() => {
     fetchAllData();

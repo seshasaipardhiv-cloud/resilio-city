@@ -3,33 +3,35 @@ export type Field={width:number;height:number;west:number;north:number;zoom:numb
 export type Scenario={
   hazard:string; rain:number; hours:number; cn:number; drain:number; saturation:number; friction:number;
   magnitude:number; lon:number; lat:number; depth:number; wind:number; radius:number;
-  temperature:number; solar:number; albedo:number; threshold:number
+  temperature:number; solar:number; albedo:number; threshold:number;
+  burst?:number; cohesion?:number; soilDepth?:number; shade?:number;
+  weakGain?:number; strongGain?:number; heading?:number; translation?:number; aspect?:number
 };
 export type PackedRoads={xy:Float64Array;offsets:Uint32Array;structures:Uint8Array};
 export type Assessment={
   value:Float32Array;low:Float32Array;high:Float32Array;steep:Float32Array;
-  count:number;flagged:number;unknown:number;max:number;min:number;
+  metric?:Float32Array;count:number;flagged:number;unknown:number;max:number;min:number;
   classes:Uint8Array;scenario:Scenario;cell:number;runoff:number
 };
 export const methods:Record<string,{unit:string;label:string;limit:number;description:string;paper:string;url:string}>={
   Flood:{unit:'mm',label:'Peak surface water',limit:100,
-    description:'Rainfall excess moves downhill across an elevation grid. Local drainage is assumed uniform. No river, sewer, tide or bridge-deck model.',
-    paper:'Pregnolato et al. (2017)',url:'https://doi.org/10.1016/j.trd.2017.06.020'},
+    description:'Rainfall excess moves downhill across an elevation grid. Drainage is capacity limited per pass. Burst shifts runoff to the first quarter. No river, sewer, tide or bridge-deck model.',
+    paper:'Drainage sensitivity',url:'https://doi.org/10.1016/j.uclim.2025.102724'},
   Landslide:{unit:'FS',label:'Lowest stability factor',limit:1,
-    description:'Cohesionless infinite slope with uniform soil weight and water table. Lower factors indicate less stability. No runout or local soil survey.',
-    paper:'Infinite slope analysis',url:'https://wsdot.wa.gov/publications/manuals/fulltext/M46-03/Chapter7.pdf'},
-  Earthquake:{unit:'g',label:'Median bedrock PGA',limit:0.1,
-    description:'Raghukanth and Iyengar, stable peninsular India. Outside that region this is an extrapolation. No site amplification or damage inference.',
-    paper:'Raghukanth & Iyengar (2007)',url:'https://docs.openquake.org/oq-engine/3.16/reference/_modules/openquake/hazardlib/gsim/raghukanth_iyengar_2007.html'},
-  Cyclone:{unit:'km/h',label:'Peak radial wind',limit:90,
-    description:'Symmetric Holland-type wind envelope with shape 1.5. No gusts, shelter, surge, storm motion or structural damage.',
-    paper:'Holland (1980)',url:'https://journals.ametsoc.org/abstract/journals/mwre/108/8/1520-0493_1980_108_1212_aamotw_2_0_co_2.xml'},
+    description:'Infinite slope including effective soil and root cohesion with uniform soil weight and water table. Lower factors indicate less stability. No runout or local soil survey.',
+    paper:'Soil depth',url:'https://doi.org/10.3390/app15020936'},
+  Earthquake:{unit:'g',label:'Scenario site PGA',limit:0.1,
+    description:'Raghukanth and Iyengar, stable peninsular India. Outside that region this is an extrapolation. Site gains are assumptions. No local soil calibration.',
+    paper:'Site effects',url:'https://doi.org/10.1016/j.soildyn.2024.109120'},
+  Cyclone:{unit:'km/h',label:'Local wind',limit:90,
+    description:'Holland envelope with tapered storm motion. No gusts, shelter, surge or structural damage.',
+    paper:'Wind asymmetry',url:'https://doi.org/10.1029/2025GL116600'},
   Heatwave:{unit:'°C',label:'Surface equilibrium',limit:55,
-    description:'Dry, unshaded surface energy balance. Air temperature is specified at mean grid height. No thermal storage, measured shade or material failure.',
-    paper:'Road surface energy balance',url:'https://www.sciencedirect.com/science/article/pii/S1877705812018656'},
-  Wildfire:{unit:'km',label:'Distance to fire centre',limit:1,
-    description:'Intersection with a user-defined circular fire footprint. No spread prediction without fuel, moisture and wind fields.',
-    paper:'Spread model requirements',url:'https://research.fs.usda.gov/treesearch/32533'}
+    description:'Dry, partially shaded surface energy balance. Air temperature is specified at mean grid height. No thermal storage, measured shade or material failure.',
+    paper:'Pavement field study',url:'https://www.sciencedirect.com/science/article/pii/S0360132326002891'},
+  Wildfire:{unit:'km',label:'Ellipse-equivalent radius',limit:1,
+    description:'Intersection with a user-defined oriented elliptical footprint. No spread prediction without fuel, moisture and wind fields.',
+    paper:'Fire boundaries',url:'https://doi.org/10.3390/rs17162824'}
 };
 export function packRoads(features:any[]):PackedRoads{
   const offsets=new Uint32Array(features.length+1),structures=new Uint8Array(features.length);
@@ -66,13 +68,15 @@ export function pixel(lon:number,lat:number,zoom:number){
 export function ponding(grid:Field,s:Scenario){
   const {width:w,height:h,z}=grid,n=z.length;
   const water=new Float32Array(n),peak=new Float32Array(n),change=new Float32Array(n);
-  const outgoing=runoffMm(s.rain,s.cn)-s.drain*s.hours;
+  const outgoing=runoffMm(s.rain,s.cn);
   if(outgoing<=0)return peak;
-  const steps=48, supply=outgoing/(1000*steps);
+  const steps=48, supply=outgoing/(1000*steps), drain=s.drain*s.hours/(1000*steps);
   const offsets=[-w-1,-w,-w+1,-1,1,w-1,w,w+1];
   for(let step=0;step<steps;step++){
     change.fill(0);
-    for(let i=0;i<n;i++)water[i]=water[i]!+supply;
+    // Move a fraction of storm excess to the first quarter, preserving total input.
+    const pulse=supply*(1+(s.burst??0)*(step<steps/4?3:-1));
+    for(let i=0;i<n;i++)water[i]=Math.max(0,water[i]!+pulse-drain);
     for(let y=1;y<h-1;y++)for(let i=y*w+1,end=(y+1)*w-1;i<end;i++){
       let steepest=0,target=i,drop=0;
       const level=z[i]!+water[i]!;
@@ -101,12 +105,12 @@ function pavement(temp:number,s:Scenario){
   let surface=T;
   for(let k=0;k<6;k++){
     const h=5.7+3.8*s.wind/3.6;
-    const flux=(1-s.albedo)*s.solar+0.95*5.670374419e-8*((T-10)**4-surface**4)-h*(surface-T);
+    const flux=(1-s.albedo)*(1-(s.shade??0))*s.solar+0.95*5.670374419e-8*((T-10)**4-surface**4)-h*(surface-T);
     surface+=flux/(h+4*0.95*5.670374419e-8*surface**3);
   }
   return surface-273.15;
 }
-export function assess(grid:Field,roads:PackedRoads,s:Scenario):Assessment{
+export function assess(grid:Field,roads:PackedRoads,s:Scenario,includeGrid=false):Assessment{
   const {width:w,height:h,z,cell}=grid;
   if(z.length!==w*h||w<3||h<3||!Number.isFinite(cell)||cell<=0||!methods[s.hazard]||
      !Object.values(s).every(v=>typeof v==='string'||Number.isFinite(v)))throw Error('Invalid terrain or scenario');
@@ -120,6 +124,10 @@ export function assess(grid:Field,roads:PackedRoads,s:Scenario):Assessment{
   const avg=sum/valid;
   const [cx,cy]=pixel(s.lon,s.lat,grid.zoom);
   const dx=1000/cell;
+  const angle=(s.heading??0)*rad,sin=Math.sin(angle),cos=Math.cos(angle);
+  if((s.soilDepth??1)<=0||(s.cohesion??0)<0||(s.aspect??1)<1||(s.burst??0)<0||(s.burst??0)>1||
+     (s.shade??0)<0||(s.shade??0)>1||(s.weakGain??1)<=0||(s.strongGain??1)<=0||
+     (s.translation??0)<0||s.threshold<=0)throw Error('Invalid exposure parameters');
   const friction=Math.tan(s.friction*rad)*(1-9.81/18*s.saturation);
   for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
     const i=y*w+x,e=z[i]!;
@@ -127,17 +135,26 @@ export function assess(grid:Field,roads:PackedRoads,s:Scenario):Assessment{
     if(!Number.isFinite(e+grade))continue;
     gradient[i]=Math.atan(grade)/rad;
     if(flood)metric[i]=1000*storage![i]!;
-    else if(slide)metric[i]=grade===0?Infinity:friction/grade;
+    else if(slide)metric[i]=grade===0?Infinity:friction/grade+
+      (s.cohesion??0)*(1+grade*grade)/(18*(s.soilDepth??1)*grade);
     else if(s.hazard==='Heatwave')metric[i]=pavement(s.temperature-0.0065*(e-avg),s);
     else {
-      const r=Math.hypot(grid.west+x+0.5-cx,grid.north+y+0.5-cy)/dx;
+      const east=(grid.west+x+0.5-cx)/dx,north=(cy-grid.north-y-0.5)/dx;
+      const r=Math.hypot(east,north);
       if(s.hazard==='Earthquake'){
         const d=Math.hypot(r,s.depth),dm=s.magnitude-6;
-        metric[i]=Math.exp(1.6858+0.9241*dm-0.076*dm*dm-Math.log(d)-0.0057*d);
+        const rock=Math.exp(1.6858+0.9241*dm-0.076*dm*dm-Math.log(d)-0.0057*d);
+        // User-specified site response at 0.05 and 0.4 g, interpolated in log intensity.
+        const blend=Math.max(0,Math.min(1,Math.log(rock/.05)/Math.log(8)));
+        metric[i]=rock*((s.weakGain??1)*(1-blend)+(s.strongGain??1)*blend);
       }else if(s.hazard==='Cyclone'){
         const ratio=(s.radius/Math.max(0.001,r))**1.5;
-        metric[i]=s.wind*Math.sqrt(ratio*Math.exp(1-ratio));
-      }else if(fire)metric[i]=r;
+        const envelope=Math.sqrt(ratio*Math.exp(1-ratio));
+        const rot=s.wind*envelope, drift=(s.translation??0)*envelope;
+        // Tangential wind plus tapered translation. Coordinates are east/north in km.
+        const spin=s.lat<0?-1:1;
+        metric[i]=r===0?0:Math.hypot(-spin*rot*north/r+drift*sin,spin*rot*east/r+drift*cos);
+      }else if(fire)metric[i]=Math.hypot(east*sin+north*cos,(east*cos-north*sin)*(s.aspect??1));
     }
   }
   const empty=()=>new Float32Array(n).fill(NaN);
@@ -168,5 +185,5 @@ export function assess(grid:Field,roads:PackedRoads,s:Scenario):Assessment{
     classes[i]=hit?2:1;
     if(hit)flagged++;
   }
-  return {value,low,high,steep,classes,count:n,flagged,unknown,min,max,scenario:s,cell,runoff:flood?runoffMm(s.rain,s.cn):0};
+  return {...(includeGrid?{metric}:{}),value,low,high,steep,classes,count:n,flagged,unknown,min,max,scenario:s,cell,runoff:flood?runoffMm(s.rain,s.cn):0};
 }

@@ -1,0 +1,25 @@
+.workbench .rc-budget{flex:none;margin:14px;padding:16px;min-width:0;color:#edf9ed;background:linear-gradient(150deg,#163b2c,#0a211b);border-radius:16px;border:1px solid #9cc59733;font:500 13px/1.48 Manrope,system-ui;overflow-wrap:anywhere}
+.rc-budget :is(h3,.rc-title,.rc-export,dl div,.rc-item>span){display:flex;align-items:center;justify-content:space-between;gap:6px}
+.rc-budget h3{font-size:16px;justify-content:flex-start;margin:0}
+.rc-budget p,.rc-budget small{display:block;color:#b4cdc0;font-size:12px;line-height:1.55;margin:8px 0}
+.rc-budget :is(button,input,select){color:#def0e5;font:inherit;border-radius:9px;padding:8px 10px;border:1px solid #b6e5c131;background:#09251d;min-width:0;max-width:100%;box-sizing:border-box}
+.rc-budget button,.rc-budget summary,.rc-budget select{cursor:pointer}
+.rc-budget summary{color:#d2f9a6;font-weight:700;padding:7px 0}
+.rc-budget-controls{display:grid;gap:8px;margin-top:10px}
+.rc-budget-controls label{display:grid;gap:5px;font-size:12px}
+.rc-budget-controls input{width:100%;accent-color:#c2f286}
+.rc-budget-controls input[type=range]{padding:0;margin:0;cursor:pointer}
+.rc-budget .rc-big{font-size:11px;color:#bed4c6}
+.rc-big strong{font-size:clamp(15px,1.25vw,21px);letter-spacing:-.025em;color:#c7fa94}
+.rc-budget .rc-bar{height:6px;margin:9px 0 12px;overflow:hidden;border-radius:5px;background:#325746}
+.rc-bar i{display:block;height:100%;background:#c5f698;transition:width .42s ease}
+.rc-budget dl{font-size:12px;line-height:1.9;margin:0 0 8px}
+.rc-budget dt{color:#b8ccc1}.rc-budget dd{text-align:right;margin:0;font-variant-numeric:tabular-nums;font-weight:700}
+.rc-budget button{width:100%;margin:3px 0;font-size:12px;text-align:left;transition:background .2s,border-color .2s}
+.rc-budget button:hover,.rc-budget button[aria-pressed=true]{background:#285139;border-color:#bcf493}
+.rc-tiers button{display:flex;gap:5px;flex-wrap:wrap;justify-content:space-between}
+.rc-budget .rc-title{margin:14px 0 8px}
+.rc-budget .rc-item small{margin:4px 0}
+.rc-budget .rc-item b{color:#ffbe91}.rc-budget .rc-item b[data-paid=true]{color:#cafa95}
+.rc-budget button.rc-export{margin-top:10px;justify-content:center;font-weight:750;background:#ccf899;color:#09261c}
+@media(prefers-reduced-motion:reduce){.rc-budget *{transition:none!important}}

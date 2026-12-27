@@ -1,6 +1,6 @@
 import RoadCoverage from '../components/RoadCoverage';
 import {streetCache,extent,tiles,scanCity} from '../utils/roadCoverage';
-import {NearbyPanel,useFacilities} from '../components/NearbyPanel';
+import {useFacilities} from '../components/NearbyPanel';
 import {roadOrigin,nearby,type Facility,type Point as RoadPoint} from '../utils/nearbyFacilities';
 import {GroundControls, GroundResults, useGroundStudy} from '../components/GroundStudy';
 import { TerrainLayer } from '@deck.gl/geo-layers';
@@ -25,8 +25,6 @@ import { MultiHazardAnalysisPanel } from '../components/MultiHazardAnalysisPanel
 import { MunicipalResilienceDashboard } from '../components/MunicipalResilienceDashboard';
 import { EmergencyRoutingPanel } from '../components/EmergencyRoutingPanel';
 import { ExplainabilityPanel } from '../components/ExplainabilityPanel';
-import { RecommendedBudgetPanel } from '../components/RecommendedBudgetPanel';
-import { ProbabilisticConnectivityHUD } from '../components/ProbabilisticConnectivityHUD';
 import { CitizenObservationHistoryPanel } from '../components/CitizenObservationHistoryPanel';
 import { CitizenInundationForm } from '../components/CitizenInundationForm';
 import { CompoundCascadeForensicPanel } from '../components/CompoundCascadeForensicPanel';
@@ -51,17 +49,10 @@ const HAZARD_EMOJIS: Record<string, string> = {
 };
 
 type Color = [number,number,number,number];
-const roadPalette:Color[]=[[0,255,157,220],[120,255,80,230],[255,210,0,240],[255,100,30,245],[255,40,80,255],[220,20,60,255],[131,144,158,210]];
-function rciColor(rci:number,prob:number,closed?:boolean,blocked?:boolean):Color {
-  if(closed || blocked)return roadPalette[5];
-  if(prob>=.65 || (Number.isFinite(rci) && rci<=30))return roadPalette[4];
-  if(prob>=.45 || (Number.isFinite(rci) && rci<=50))return roadPalette[3];
-  if(prob>=.25 || (Number.isFinite(rci) && rci<=70))return roadPalette[2];
-  if(!Number.isFinite(rci))return roadPalette[6];
-  return roadPalette[rci<=85?1:0];
-}
-function roadColor(p:any){return rciColor(p?.rci,p?.failure_probability,p?.is_closed,p?.is_blocked_by_debris)}
-function riskText(value:unknown) {return typeof value==='number' && Number.isFinite(value) ? Math.round(value*100)+'%' : '—'}
+import {roadPalette,roadColor,rciColor,overlay,scenarioUpdates} from '../utils/roadStudy';
+import RepairPlan,{BudgetControls} from '../components/RepairPlan';
+import {initialBudget} from '../utils/repairBudget';
+
 
 const SVC_COLORS: Record<string,[number,number,number]> = {
   hospital: [255, 55, 55], fire_station: [255, 145, 0], police: [60, 130, 255],
@@ -127,7 +118,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [geoData, setGeoData]         = useState<any>(initialCached ? initialCached.geoData : null);
   const [analysis, setAnalysis]       = useState<any>(initialCached ? initialCached.analysis : null);
   const [loading, setLoading]         = useState(!initialCached && !preloadedData);
-  const [loadMsg, setLoadMsg]         = useState('');
+  const [, setLoadMsg]         = useState('');
   const [opStatus, setOpStatus]       = useState<OperationStatus>(initialCached ? {
     state: 'IDLE',
     operation: 'CITY_LOAD',
@@ -152,11 +143,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [intensity, setIntensity]     = useState(0.5);
   const [simMode, setSimMode]         = useState<'deterministic' | 'monte_carlo'>('deterministic');
   const [simSeed, setSimSeed]         = useState<number>(42);
-  const [budget, setBudget]           = useState(50000000);
   const [simHistory, setSimHistory]   = useState<any[]>([]);
   const [toast, setToast]             = useState<{msg: string; type: 'info'|'success'|'warning'|'error'}>({msg:'', type:'info'});
   const [simRunning, setSim]          = useState(false);
-  const [optimizing, setOpt]          = useState(false);
   const [selectedRoad, setSelectedRoad] = useState<any>(null);
   const [emergencySvcs, setEmergencySvcs] = useState<any[]>([]);
   const [activeEventIdx, setActiveEventIdx] = useState<number | null>(null);
@@ -165,7 +154,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showCascade, setShowCascade] = useState(false);
   const [showServices, setShowServices] = useState(true);
   const [dashOffset, setDashOffset]   = useState(0);
-  const animFrameRef = useRef<number>(0);
   const toastRef = useRef<any>(null);
 
   const showToast = useCallback((msg: string, type: 'info'|'success'|'warning'|'error' = 'info') => {
@@ -175,9 +163,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   }, []);
 
   // ── New Production Features State ──────────────────────────────────────────
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<any[]>([]);
-  const [searching, setSearching] = useState(false);
 
   // ── Stage 9.5 Road Search & Budget Recommendation State ────────────────────
   const [roadSearchQuery, setRoadSearchQuery] = useState('');
@@ -190,12 +175,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const roadSearchTimeoutRef = useRef<any>(null);
   const suggestionAbortRef = useRef<AbortController | null>(null);
   const suggestionSequenceRef = useRef<number>(0);
-  const [recommendedBudget, setRecommendedBudget] = useState<any | null>(null);
-
-  // ── Stage R3/R4 Recommended Budget Plan State ──────────────────────────────
-  const [r3BudgetPlan, setR3BudgetPlan] = useState<any | null>(null);
-  const [r3BudgetLoading, setR3BudgetLoading] = useState<boolean>(false);
-  const [r3BudgetError, setR3BudgetError] = useState<string | null>(null);
   const [floodRainfallMm, setFloodRainfallMm] = useState<number>(175);
   const [floodDurationHrs, setFloodDurationHrs] = useState<number>(6);
   const [cycloneWindSpeedKmh, setCycloneWindSpeedKmh] = useState<number>(140);
@@ -215,10 +194,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [wildfireWindDirectionDeg, setWildfireWindDirectionDeg] = useState<number>(45);
   const [wildfireTempC, setWildfireTempC] = useState<number>(38);
   const [wildfireRhPct, setWildfireRhPct] = useState<number>(20);
-  const [wildfireConfidenceThreshold, setWildfireConfidenceThreshold] = useState<number>(0.5);
+  const [wildfireConfidenceThreshold] = useState<number>(0.5);
   const [wildfireSimResult, setWildfireSimResult] = useState<any | null>(null);
   const [showWildfireGrid, setShowWildfireGrid] = useState<boolean>(true);
-  const [wildfireDataMode, setWildfireDataMode] = useState<'NEAR_REAL_TIME' | 'OFFLINE_SCENARIO'>('NEAR_REAL_TIME');
+  const [wildfireDataMode, setWildfireDataMode] = useState<'NEAR_REAL_TIME' | 'OFFLINE_SCENARIO'>('OFFLINE_SCENARIO');
   const [wildfireObservedHotspots, setWildfireObservedHotspots] = useState<any[]>([]);
   const [wildfireDataQuality, setWildfireDataQuality] = useState<any | null>(null);
   // ── Stage 7D Heatwave Simulation State ─────────────────────────────────────
@@ -226,11 +205,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [heatwaveRhPct, setHeatwaveRhPct] = useState<number>(35);
   const [heatwaveWindSpeedKmh, setHeatwaveWindSpeedKmh] = useState<number>(12.6); // ~3.5 m/s
   const [heatwaveGhi, setHeatwaveGhi] = useState<number>(850);
-  const [heatwaveForecastHours, setHeatwaveForecastHours] = useState<number>(24);
   const [heatwaveSimResult, setHeatwaveSimResult] = useState<any | null>(null);
-  const [showHeatwaveGrid, setShowHeatwaveGrid] = useState<boolean>(true);
-  const [heatwaveDataMode, setHeatwaveDataMode] = useState<'DETERMINISTIC' | 'MONTE_CARLO'>('DETERMINISTIC');
-  const [heatwaveSeed, setHeatwaveSeed] = useState<number>(42);
   // ── Stage 8 Real Road Condition State ──────────────────────────────────────
   const [showRoadConditionLayer, setShowRoadConditionLayer] = useState<boolean>(false);
   const [cityRoadConditions, setCityRoadConditions] = useState<any[]>([]);
@@ -243,8 +218,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [cityCorridor, setCityCorridor] = useState<any[]>([]);
   const [corridorLoading, setCorridorLoading] = useState<boolean>(false);
   const [crossSectionRoadId, setCrossSectionRoadId] = useState<string | null>(null);
-  const [crossSectionData, setCrossSectionData] = useState<any | null>(null);
-  const [crossSectionLoading, setCrossSectionLoading] = useState<boolean>(false);
+  const [, setCrossSectionData] = useState<any | null>(null);
+  const [, setCrossSectionLoading] = useState<boolean>(false);
   const [potholeApiCounts, setPotholeApiCounts] = useState<{ current: number; stale: number }>({ current: 0, stale: 0 });
   const [verifiedObservations, setVerifiedObservations] = useState<any[]>([]);
   const [timeline3DState, setTimeline3DState] = useState<'BASELINE' | 'DISASTER' | 'POST_EVENT' | 'REPAIR'>('BASELINE');
@@ -253,140 +228,42 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showResilienceDashboard, setShowResilienceDashboard] = useState<boolean>(false);
   const [showEmergencyRouting, setShowEmergencyRouting] = useState<boolean>(false);
   const [selectedEmergencyRoute, setSelectedEmergencyRoute] = useState<any>(null);
-  const [showMultiHazardFilters, setShowMultiHazardFilters] = useState<boolean>(false);
   const [showTelemetry, setShowTelemetry] = useState<boolean>(false);
 
   // Stage R3: Timeline, Explainability & Recommended Budget State
-  const [showTimelinePanel, setShowTimelinePanel] = useState<boolean>(false);
-  const [showRecommendedBudget, setShowRecommendedBudget] = useState<boolean>(false);
+  const [, setShowTimelinePanel] = useState<boolean>(false);
   const [showExplainabilityPanel, setShowExplainabilityPanel] = useState<boolean>(false);
   const [selectedExplanationRoadId, setSelectedExplanationRoadId] = useState<string | null>(null);
-  const [selectedExplanationRoadName, setSelectedExplanationRoadName] = useState<string | null>(null);
+  const [selectedExplanationRoadName] = useState<string | null>(null);
 
   // Stage R4: Observability, Evidence Timeline & Location Emergency Routing State
-  const [showObservabilityPanel, setShowObservabilityPanel] = useState<boolean>(false);
-  const [showRoadTimelinePanel, setShowRoadTimelinePanel] = useState<boolean>(false);
+  const [, setShowObservabilityPanel] = useState<boolean>(false);
+  const [, setShowRoadTimelinePanel] = useState<boolean>(false);
   const [emergencyRoad,setEmergencyRoad]=useState<string>();
   const [emergencyRoutingOrigin, setEmergencyRoutingOrigin] = useState<{ lat: number; lon: number } | null>(null);
   // Stage R8.7: Probabilistic Connectivity HUD state
-  const [showProbabilisticHUD, setShowProbabilisticHUD] = useState<boolean>(true);
 
   // Stage R8.9: Citizen Inundation Telemetry state
   const [showCitizenObsHistory, setShowCitizenObsHistory] = useState<boolean>(false);
   const [showCitizenInundationForm, setShowCitizenInundationForm] = useState<boolean>(false);
-  const [citizenObsMarkers, setCitizenObsMarkers] = useState<CitizenInundationObservation[]>([]);
+  const [, setCitizenObsMarkers] = useState<CitizenInundationObservation[]>([]);
   const [focusedCitizenObs, setFocusedCitizenObs] = useState<CitizenInundationObservation | null>(null);
 
-  // Stage R9.1: Compound & Cascading Disaster Forensics state
   const [showCompoundCascadePanel, setShowCompoundCascadePanel] = useState<boolean>(false);
-  const [compoundCascadeHour, setCompoundCascadeHour] = useState<number>(12);
+  const [, setCompoundCascadeHour] = useState<number>(12);
 
   // Stage R10: Infrastructure Adaptation & Policy Intervention Simulator state
   const [showAdaptationPanel, setShowAdaptationPanel] = useState<boolean>(false);
 
   // Stage R10.1: Adaptation Scenario Timeline & Counterfactual Digital Twin state
   const [showAdaptationScenarioPanel, setShowAdaptationScenarioPanel] = useState<boolean>(false);
-  const [adaptationScenarioYear, setAdaptationScenarioYear] = useState<number>(5);
+  const [, setAdaptationScenarioYear] = useState<number>(5);
   const [showValidationDashboard, setShowValidationDashboard] = useState<boolean>(false);
 
   // Stage R12: Municipal Data Sources & Ingestion State + Refactored Reports Menu
-  const [showReportsMenu, setShowReportsMenu] = useState<boolean>(false);
-  const reportsMenuRef = useRef<HTMLDivElement>(null);
-  const [reportsMenuPos, setReportsMenuPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [showMunicipalDataPanel, setShowMunicipalDataPanel] = useState<boolean>(false);
   const [showLiveMonitoringDashboard, setShowLiveMonitoringDashboard] = useState<boolean>(false);
 
-  // Stage R12.2: Global Top Toolbar Horizontal Scrolling Controls
-  const topbarScrollContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState<boolean>(false);
-  const [canScrollRight, setCanScrollRight] = useState<boolean>(false);
-
-  const updateTopbarScrollState = useCallback(() => {
-    const el = topbarScrollContainerRef.current;
-    if (!el) return;
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanScrollLeft(scrollLeft > 2);
-    setCanScrollRight(scrollLeft + clientWidth < scrollWidth - 2);
-  }, []);
-
-  useEffect(() => {
-    const el = topbarScrollContainerRef.current;
-    if (!el) return;
-    updateTopbarScrollState();
-    el.addEventListener('scroll', updateTopbarScrollState, { passive: true });
-    window.addEventListener('resize', updateTopbarScrollState);
-
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => updateTopbarScrollState());
-      observer.observe(el);
-    }
-
-    return () => {
-      el.removeEventListener('scroll', updateTopbarScrollState);
-      window.removeEventListener('resize', updateTopbarScrollState);
-      if (observer) observer.disconnect();
-    };
-  }, [updateTopbarScrollState, cityId]);
-
-  const handleScrollTopbarLeft = () => {
-    if (topbarScrollContainerRef.current) {
-      topbarScrollContainerRef.current.scrollBy({ left: -260, behavior: 'smooth' });
-    }
-  };
-
-  const handleScrollTopbarRight = () => {
-    if (topbarScrollContainerRef.current) {
-      topbarScrollContainerRef.current.scrollBy({ left: 260, behavior: 'smooth' });
-    }
-  };
-
-  const handleTopbarWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && topbarScrollContainerRef.current) {
-      topbarScrollContainerRef.current.scrollLeft += e.deltaY;
-    }
-  };
-
-  const toggleReportsMenu = () => {
-    if (reportsMenuRef.current) {
-      const rect = reportsMenuRef.current.getBoundingClientRect();
-      setReportsMenuPos({ top: rect.bottom + 8, left: Math.max(8,Math.min(rect.left,innerWidth-248)) });
-    }
-    setShowReportsMenu(s => !s);
-  };
-
-  // Keyboard (Escape) & Click-Outside Handler for Reports Menu
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && showReportsMenu) {
-        setShowReportsMenu(false);
-      }
-    };
-    const handleClickOutside = (e: MouseEvent) => {
-      if (reportsMenuRef.current && !reportsMenuRef.current.contains(e.target as Node)) {
-        setShowReportsMenu(false);
-      }
-    };
-    const handleReposition = () => {
-      if (showReportsMenu && reportsMenuRef.current) {
-        const rect = reportsMenuRef.current.getBoundingClientRect();
-        setReportsMenuPos({ top: rect.bottom + 8, left: Math.max(8,Math.min(rect.left,innerWidth-248)) });
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handleClickOutside);
-    window.addEventListener('resize', handleReposition);
-    const scrollEl = topbarScrollContainerRef.current;
-    scrollEl?.addEventListener('scroll', handleReposition, { passive: true });
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handleClickOutside);
-      window.removeEventListener('resize', handleReposition);
-      scrollEl?.removeEventListener('scroll', handleReposition);
-    };
-  }, [showReportsMenu]);
 
   // Stage 8G, Stage 9, Stage R3, Stage R4 Automated Test Hooks
   useEffect(() => {
@@ -396,7 +273,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     (window as any).__resilioSetShowResilienceDashboard = setShowResilienceDashboard;
     (window as any).__resilioSetShowEmergencyRouting = setShowEmergencyRouting;
     (window as any).__resilioSetShowTimelinePanel = setShowTimelinePanel;
-    (window as any).__resilioSetShowRecommendedBudget = setShowRecommendedBudget;
     (window as any).__resilioSetShowExplainabilityPanel = setShowExplainabilityPanel;
     (window as any).__resilioSetShowObservabilityPanel = setShowObservabilityPanel;
     (window as any).__resilioSetShowRoadTimelinePanel = setShowRoadTimelinePanel;
@@ -416,9 +292,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     // Stage R11: Model Validation Dashboard test hook
     (window as any).__resilioSetShowValidationDashboard = setShowValidationDashboard;
     // Stage R12: Municipal Data Integration & Reports Menu test hooks
-    (window as any).__resilioSetShowReportsMenu = setShowReportsMenu;
     (window as any).__resilioSetShowMunicipalDataPanel = setShowMunicipalDataPanel;
-  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowRecommendedBudget, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear, setShowValidationDashboard, setShowReportsMenu, setShowMunicipalDataPanel]);
+  }, [setSelectedRoad, setShowPotholeLayer, setTimeline3DState, setShowResilienceDashboard, setShowEmergencyRouting, setShowTimelinePanel, setShowExplainabilityPanel, setShowObservabilityPanel, setShowRoadTimelinePanel, setEmergencyRoutingOrigin, setShowCitizenObsHistory, setShowCitizenInundationForm, setCitizenObsMarkers, setShowCompoundCascadePanel, setCompoundCascadeHour, setShowAdaptationPanel, setShowAdaptationScenarioPanel, setAdaptationScenarioYear, setShowValidationDashboard, setShowMunicipalDataPanel]);
 
 
   // Stage 8H.1 & 8I Window Debug Hooks (Strict Scientific Integrity Specification)
@@ -465,9 +340,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [fusionTemporalState, setFusionTemporalState] = useState<'BEFORE' | 'DURING' | 'AFTER'>('AFTER');
   const [fusionLoading, setFusionLoading] = useState<boolean>(false);
   const [highlightedCorridorId, setHighlightedCorridorId] = useState<string | null>(null);
-  const [budgetLoading, setBudgetLoading] = useState(false);
-  const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
-  const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
   const [baseMapMode, setBaseMapMode] = useState<'dark' | 'satellite' | 'street'>('satellite');
 
   const [navStart, setNavStart] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
@@ -477,11 +349,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [routing, setRouting] = useState(false);
   const [showLegend, setShowLegend] = useState(false);
   const [showTwinStatus, setShowTwinStatus] = useState(false);
+  const [budgetSettings,setBudgetSettings]=useState(initialBudget);
   const [controlsOpen, setControlsOpen] = useState(()=>window.innerWidth>=960);
   const [resultsOpen, setResultsOpen] = useState(()=>window.innerWidth>=1200);
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(e.key==='Escape'){
+      if(e.key==='Escape'&&!document.querySelector('dialog[open]')){
         setShowLegend(false);
         setShowTwinStatus(false);
         if(innerWidth<960){setControlsOpen(false);setResultsOpen(false)}
@@ -619,50 +492,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     };
   }, []);
 
-  const handleSearchInput = async (val: string) => {
-    setSearchQuery(val);
-    if (!val.trim() || val.trim().length < 1) {
-      setSearchResults([]);
-      return;
-    }
-    setSearching(true);
-    try {
-      const resp = await axios.get(`${API}/api/v2/search`, {
-        params: { q: val, city_id: cityId },
-        timeout: 8000,
-      });
-      setSearchResults(Array.isArray(resp.data) ? resp.data : []);
-    } catch {
-      setSearchResults([]);
-    }
-    setSearching(false);
-  };
-
-  const handleSelectSearchResult = (res: any) => {
-    // Fly camera to result with smooth animation
-    setViewState((v: any) => ({
-      ...v,
-      longitude: res.lon,
-      latitude: res.lat,
-      zoom: res.road_type === 'motorway' || res.road_type === 'trunk' ? 14 : 16,
-      pitch: 55,
-      bearing: -8,
-      transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600,
-    }));
-    setSearchResults([]);
-    setSearchQuery(res.name);
-    // Highlight matched road in the inspector
-    if (res.target_id) {
-      const feats = geoData?.features ?? [];
-      const matched = feats.find((f: any) =>
-        f.properties?.id === res.target_id ||
-        f.properties?.osm_id === res.osm_id ||
-        f.properties?.id === res.osm_id
-      );
-      if (matched) setSelectedRoad(matched);
-    }
-    showToast(`📍 ${res.name} — ${res.source} · ${(res.confidence * 100).toFixed(0)}% confidence`, 'success');
-  };
 
   // ── Stage 1D Road Search & Autocomplete Handlers ───────────────────────────
   const handleRoadSearchInput = (val: string) => {
@@ -729,6 +558,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         timeout: 6000
       });
       const results = Array.isArray(resp.data?.results) ? resp.data.results : [];
+      const additions=studyRoads.slice(edges.length).filter((r:any)=>r.properties.road_name.toLowerCase().includes(q.toLowerCase()))
+        .slice(0,15).map((r:any)=>({...r.properties,road_id:r.properties.id,road_class:r.properties.highway}));
+      results.push(...additions);
       setRoadSearchResults(results);
       if (results.length === 0) {
         showToast(`No corridors matching "${q}" found in ${cityName || cityId}.`, 'error');
@@ -788,7 +620,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const handleSelectRoadSearchResult = (item: any) => {
     const roadId = item.road_id ?? item.id;
     const roadName = item.road_name || item.name || 'Unnamed Road';
-    const feats = geoData?.features ?? [];
+    const feats = studyRoads;
     let matched = feats.find((f:any) => roadId!=null && (f.id===roadId || f.properties?.id===roadId))
       ?? feats.find((f:any) => item.osm_id!=null && (f.properties?.osm_id===item.osm_id || f.properties?.id===item.osm_id));
     if (!matched) {
@@ -797,13 +629,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
     const coords=matched.geometry.coordinates;
     const [lon,lat]=coords[Math.floor(coords.length/2)];
-    if (lat && lon) {
+    if (Number.isFinite(lat) && Number.isFinite(lon)) {
       setViewState((v: any) => ({
         ...v,
         latitude: lat,
         longitude: lon,
         zoom: item.road_class === 'motorway' || item.road_class === 'trunk' ? 15 : 16.5,
-        pitch: 55,
+        pitch: is3DMode?55:0,
         bearing: -8,
         transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches?0:1400,
       }));
@@ -812,183 +644,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setRoadSearchResults([]);
     setRoadSearchQuery(roadName);
 
-    {
-      matched = {
-        ...matched,
-        properties: {
-          ...matched.properties,
-          name: roadName,
-          road_name: roadName,
-          road_class: item.road_class || matched.properties?.road_class || matched.properties?.highway,
-          rci: item.rci ?? matched.properties?.rci,
-          criticality: item.criticality ?? matched.properties?.criticality,
-          risk_level: item.risk_level || matched.properties?.risk_level,
-          boundary_status: matched.properties?.boundary_status || item.boundary_status || 'UNKNOWN',
-          road_name_source: item.source_field || matched.properties?.road_name_source || 'OpenStreetMap',
-          road_name_language: item.language || matched.properties?.road_name_language || 'en',
-        }
-      };
-    }
-
-    // Stage 5C: Preserve Wildfire Exposure invariants if wildfire simulation has affected this road
-    if (wildfireSimResult?.affected_roads && matched?.properties) {
-      const targetId = matched.properties.id || matched.id;
-      const wfMatch = wildfireSimResult.affected_roads.find((w: any) => w.road_id === targetId || w.road_id === matched.id);
-      if (wfMatch) {
-        matched.properties.wildfire_exposure = wfMatch;
-        matched.properties.exposure_level = wfMatch.exposure_level;
-        matched.properties.fire_overlap_length_m = wfMatch.fire_overlap_length_m;
-        matched.properties.fire_overlap_ratio = wfMatch.fire_overlap_ratio;
-        matched.properties.maximum_fire_probability = wfMatch.maximum_fire_probability;
-        matched.properties.nearest_fire_distance_m = wfMatch.nearest_fire_distance_m;
-        matched.properties.is_closed = wfMatch.is_closed;
-        matched.properties.capacity_multiplier = wfMatch.capacity_multiplier;
-        matched.properties.speed_multiplier = wfMatch.speed_multiplier;
-      }
-    }
-
-    // Stage 7D: Preserve Heatwave Exposure invariants if heatwave simulation has affected this road
-    if (heatwaveSimResult?.affected_roads && matched?.properties) {
-      const targetId = matched.properties.id || matched.id;
-      const hwMatch = heatwaveSimResult.affected_roads.find((h: any) => h.road_id === targetId || h.road_id === matched.id || h.name === roadName);
-      if (hwMatch) {
-        matched.properties.heatwave_impact = hwMatch;
-        matched.properties.utci_category = hwMatch.utci_category;
-        matched.properties.utci_deg_c = hwMatch.utci_deg_c;
-        matched.properties.rutting_risk = hwMatch.rutting_risk;
-        matched.properties.pavement_temp_c = hwMatch.pavement_temp_c;
-        matched.properties.speed_multiplier = hwMatch.speed_multiplier ?? 1.0;
-        matched.properties.capacity_multiplier = hwMatch.capacity_multiplier ?? 1.0;
-        matched.properties.cooling_shelter_distance_m = hwMatch.cooling_shelter_distance_m;
-        matched.properties.is_priority_corridor = hwMatch.is_priority_corridor;
-      }
-    }
 
     setSelectedRoad(matched);
     showToast(`🛣️ Inspected: ${roadName} (${item.road_class || 'Corridor'})`, 'info');
-  };
-
-  // ── Stage 9.5 Budget Recommendation Handlers ──────────────────────────────
-  const fetchBudgetRecommendation = useCallback(async (cId: string, currentHazard: string, signal:AbortSignal) => {
-    if (!cId) return;
-    try {
-      setBudgetLoading(true);
-      setRecommendedBudget(null);
-      const res=await axios.get(API+'/city/'+cId+'/budget/recommendation',{
-        params:{hazard:currentHazard},signal,timeout:8000
-      });
-      if(signal.aborted) return;
-      if (res.data?.status === 'SUCCESS') {
-        if (res.data?.recommendations) {
-          setRecommendedBudget(res.data.recommendations);
-        }
-      }
-    } catch (e) {
-      if(!signal.aborted) console.warn('Failed to fetch budget recommendation', e);
-    } finally {
-      if(!signal.aborted) setBudgetLoading(false);
-    }
-  }, []);
-
-  const fetchR3BudgetPlan = useCallback(async (cId: string, currentBudgetInr: number, signal: AbortSignal) => {
-    if (!cId) return;
-    try {
-      setR3BudgetLoading(true);
-      setR3BudgetPlan(null);
-      setR3BudgetError(null);
-      const res = await axios.post(`${API}/api/cities/${cId}/recommended-budget`, {
-        scenario_id: `scenario_${hazard.toLowerCase()}_2026`,
-        available_budget_inr: currentBudgetInr
-      }, { timeout: 8000, signal });
-      if(signal.aborted)return;
-      if (res.data && res.data.status !== 'BUDGET_NOT_COMPUTABLE') {
-        setR3BudgetPlan(res.data);
-      } else if (res.data?.status === 'BUDGET_NOT_COMPUTABLE') {
-        setR3BudgetError(`Budget inputs missing: ${res.data.missing_inputs?.join(', ')}`);
-      }
-    } catch (e: any) {
-      if(signal.aborted)return;
-      console.warn('Failed to fetch Stage R3/R4 budget plan:', e);
-      setR3BudgetError(e?.message || 'Budget plan calculation failed');
-    } finally {
-      if(!signal.aborted)setR3BudgetLoading(false);
-    }
-  }, [hazard]);
-
-  const validBudget = budgetInputCr.trim() !== '' && Number.isFinite(Number(budgetInputCr)) && Number(budgetInputCr)>=0 && Number(budgetInputCr)<=100;
-  const handleBudgetSliderChange = (valInr: number) => {
-    setBudget(valInr);
-    setBudgetInputCr((valInr / 1e7).toFixed(1));
-  };
-
-  const handleBudgetInputChange = (valCrStr: string) => {
-    setBudgetInputCr(valCrStr);
-    const num = parseFloat(valCrStr);
-    if (!isNaN(num)) {
-      const clamped = Math.max(0, Math.min(100, num));
-      setBudget(Math.round(clamped * 1e7));
-    }
-  };
-
-  const tierBudget = r3BudgetPlan?.scenarios?.[selectedBudgetTier]?.target_budget_inr ?? recommendedBudget?.[selectedBudgetTier]?.target_budget_inr;
-  const handleUseRecommendedBudget = () => {
-    if (!Number.isFinite(tierBudget) || tierBudget<0 || tierBudget>1e9) return;
-    setBudget(Math.round(tierBudget));
-    setBudgetInputCr(String(Math.round(tierBudget)/1e7));
-  };
-
-  const handleExportRepairPlan = () => {
-    const plan = repairReport;
-    if (!plan) {
-      showToast('⚠️ No computed repair plan available to export', 'error');
-      return;
-    }
-    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `resilio_${cityId}_repair_plan_${Date.now()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast('📥 Modelled repair plan exported as JSON', 'success');
-  };
-
-  const handleSelectResilientRoute = (route: any) => {
-    setResilientCorridor(route);
-    setSelectedRoad(null);
-    const hasPolyline = Boolean(route.polyline || (route.decodedCoordinates && route.decodedCoordinates.length >= 2));
-    const prov = route.is_live ? 'LIVE GOOGLE ROUTE' : route.is_cached ? 'CACHED GOOGLE ROUTE' : 'RESILIO MODELED FALLBACK';
-
-    setOpStatus({
-      state: 'COMPLETE',
-      operation: 'EMERGENCY_ANALYSIS',
-      phase: hasPolyline ? '3D Green Corridor Engaged' : 'Analytical Route Selected',
-      routeAnalysisStatus: 'COMPLETE',
-      message: hasPolyline
-        ? `3D Green Corridor active to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`
-        : `Analytical route selected to ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration} · [${prov}]`,
-      timestamp: Date.now()
-    });
-
-    if (hasPolyline && route.decodedCoordinates && route.decodedCoordinates.length >= 2) {
-      setCorridorNotice(null);
-      const mid = route.decodedCoordinates[Math.floor(route.decodedCoordinates.length / 2)];
-      setViewState((v: any) => ({
-        ...v,
-        latitude: mid[0],
-        longitude: mid[1],
-        zoom: 14.2,
-        pitch: 60,
-        bearing: -12,
-        transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches?0:1600,
-      }));
-      showToast(`🚑 3D Green Corridor Engaged: ${route.facilityName} (${route.routeStatus}) · ${route.estimatedDuration}`, 'success');
-    } else {
-      setCorridorNotice(`ROUTE GEOMETRY UNAVAILABLE — ${prov} Active. No route line displayed.`);
-      showToast(`📊 Analytical Route Selected: ${route.facilityName} (${route.routeStatus}) · Geometry modeled analytically`, 'info');
-    }
   };
 
   useEffect(() => {
@@ -1106,7 +764,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const resetCityDependentState = useCallback(() => {
     setSimHistory([]);
     setSim(false);
-    setOpt(false);
     setSelectedRoad(null);
     setActiveEventIdx(null);
     setRepairReport(null);
@@ -1120,8 +777,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setShowMultiHazardPanel(false);
     setMultiHazardMapLayer('none');
     setCriticalRoadIdsSet(new Set());
-    setSearchQuery('');
-    setSearchResults([]);
     setRoadSearchQuery('');
     setRoadSearchResults([]);
     setRoadSearching(false);
@@ -1142,13 +797,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
   }, [cityId]);
 
-  // ── Auto-evaluate Budget Recommendation on City/Hazard/Budget Change ──────
-  useEffect(() => {
-    const controller=new AbortController();
-    setR3BudgetLoading(true);
-    const timer = setTimeout(()=>fetchR3BudgetPlan(cityId,budget,controller.signal),400);
-    return ()=>{controller.abort();clearTimeout(timer)};
-  }, [cityId, budget, fetchR3BudgetPlan]);
 
   // ── Stage 6: Live Wildfire Observations Ingestion Hook ────────────────────
   useEffect(() => {
@@ -1263,11 +911,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setHighlightedCorridorId(null);
   }, [cityId]);
 
-  useEffect(()=>{
-    const controller=new AbortController();
-    fetchBudgetRecommendation(cityId,hazard,controller.signal);
-    return ()=>controller.abort();
-  },[cityId,hazard,fetchBudgetRecommendation]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1671,7 +1314,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if (!geoData) return;
     const roadCount = geoData.features?.length || 0;
     const batchCount = Math.ceil(roadCount / 10);
-    setSim(true);
+    setSim(true);setShowLegend(false);setShowTwinStatus(false);focusStation(null);setActiveEventIdx(null);setShowCascade(false);setWildfireSimResult(null);setHeatwaveSimResult(null);
     setLoadMsg(`Simulating ${HAZARD_EMOJIS[hazard] || '⚡'} ${hazard} across ${batchCount} batches...`);
     setOpStatus({
       state: 'QUEUED',
@@ -1834,49 +1477,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         setTimeout(() => setOpStatus(prev => prev.state === 'COMPLETE' ? { ...prev, state: 'IDLE' } : prev), 4000);
         return;
       }
-      let updatedFeatures = geoData.features;
-      if (r.data?.edge_updates && geoData?.features) {
-        const updateMap = new Map<string | number, Record<string, any>>(r.data.edge_updates.map((u: any) => [u.id ?? u.edge_id, u] as const));
-        updatedFeatures = geoData.features.map((f: any) => {
-          const fid = f.properties?.id ?? f.properties?.osm_id;
-          const upd = updateMap.get(fid) || updateMap.get(f.id);
-          if (upd) {
-            return {
-              ...f,
-              properties: {
-                ...f.properties,
-                failure_probability: upd.failure_probability,
-                damage_type: upd.damage_type,
-                damage_state: upd.damage_state,
-                rci: upd.rci,
-                current_speed_kmh: upd.current_speed_kmh,
-                pga_g: upd.pga_g,
-                epicentral_distance_km: upd.epicentral_distance_km,
-                age_provenance: upd.age_provenance,
-                structural_state: upd.structural_state,
-                navigability: upd.navigability,
-                hazard_specific_metrics: upd.hazard_specific_metrics,
-                is_closed: upd.is_closed,
-                closure_probability: upd.closure_probability,
-                capacity_multiplier: upd.capacity_multiplier,
-                speed_multiplier: upd.speed_multiplier,
-                debris_extent_m: upd.debris_extent_m,
-                blockage_probability: upd.blockage_probability,
-                is_blocked_by_debris: upd.is_blocked_by_debris,
-                wildfire_exposure: upd.wildfire_exposure,
-                exposure_level: upd.wildfire_exposure?.exposure_level ?? upd.exposure_level,
-                fire_overlap_length_m: upd.wildfire_exposure?.fire_overlap_length_m,
-                fire_overlap_ratio: upd.wildfire_exposure?.fire_overlap_ratio,
-                maximum_fire_probability: upd.wildfire_exposure?.maximum_fire_probability,
-                nearest_fire_distance_m: upd.wildfire_exposure?.nearest_fire_distance_m,
-                estimated_fire_arrival_time_hrs: upd.wildfire_exposure?.estimated_fire_arrival_time_hrs
-              }
-            };
-          }
-          return f;
-        });
-        setGeoData({ ...geoData, features: updatedFeatures });
-      }
+
       if (r.data?.wildfire_result) {
         setWildfireSimResult(r.data.wildfire_result);
       }
@@ -1891,7 +1492,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       setRepairReport(null); // Clear optimization repair report when running raw disaster simulation
       const logEntry = {
         t: `T${simHistory.length+1}`, GCC: gcc, Reach: reach, hazard, intensity,
-        edge_updates: r.data?.edge_updates || null,
+        edge_updates: scenarioUpdates(r.data),
+        fire:r.data?.wildfire_result,heat:r.data?.heatwave_result,
         analysis: anaData || analysis,
         repair_report: null,
         cascade_analysis: r.data?.cascade_analysis || null,
@@ -1910,7 +1512,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         return newHist;
       });
 
-      if(innerWidth>=960) setResultsOpen(true);
+      setResultsOpen(true);if(innerWidth<960)setControlsOpen(false);
       const execMeta = r.data?.execution_meta;
       const affectedRoads = typeof r.data?.affected_edges === 'number'
         ? r.data.affected_edges
@@ -1960,168 +1562,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     setSim(false);
   };
 
-  const handleOptimize = async () => {
-    if (!geoData || !validBudget || optimizing || simRunning) return;
-    setOpt(true);
-    setOpStatus({
-      state: 'RUNNING',
-      operation: 'OPTIMIZATION',
-      phase: 'OPTIMIZATION INITIALIZED',
-      phaseStep: 1,
-      budget,
-      candidateEvaluationStatus: 'RUNNING',
-      totalRoads: geoData.features?.length || 0,
-      message: `Initializing municipal corridor optimization for ₹${(budget / 1e7).toFixed(2)} Cr...`,
-      timestamp: Date.now()
-    });
-
-    try {
-      // Step 2 Progress
-      setOpStatus(prev => ({
-        ...prev,
-        phase: 'CANDIDATES IDENTIFIED',
-        phaseStep: 2,
-        message: 'Evaluating municipal boundary containment & high-risk corridors...'
-      }));
-
-      // Step 3 Progress
-      setOpStatus(prev => ({
-        ...prev,
-        phase: 'BUDGET ALLOCATION',
-        phaseStep: 3,
-        message: `Allocating ₹${(budget / 1e7).toFixed(2)} Cr across eligible municipal corridors...`
-      }));
-
-      const r = await axios.post(`${API}/city/optimize`, {
-        city_id: cityId,
-        snapshot_version: opStatus.snapshotVersion || '4.0.0-snapshot',
-        boundary_hash: boundaryMetadata?.sha256 || boundaryMetadata?.boundary_hash,
-        budget,
-        hazard,
-        optimization_parameters: {
-          allow_crossing: true,
-          forbid_outside: true
-        }
-      });
-
-      // Step 4 Progress
-      setOpStatus(prev => ({
-        ...prev,
-        phase: 'REPAIR SELECTION',
-        phaseStep: 4,
-        message: `Selected ${r.data?.repaired_roads_count || 0} corridors for structural reinforcement.`
-      }));
-
-      // Step 5 Progress
-      setOpStatus(prev => ({
-        ...prev,
-        phase: 'NETWORK IMPACT',
-        phaseStep: 5,
-        message: `Recalculating network resilience: ${r.data?.old_resilience_score} → ${r.data?.new_resilience_score}/100...`
-      }));
-
-      if (r.data?.edge_updates && geoData?.features) {
-        const updateMap = new Map<string | number, Record<string, any>>(r.data.edge_updates.map((u: any) => [u.id ?? u.edge_id, u] as const));
-        const updatedFeatures = geoData.features.map((f: any) => {
-          const fid = f.properties?.id ?? f.properties?.osm_id;
-          const upd = updateMap.get(fid) || updateMap.get(f.id);
-          if (upd) {
-            return {
-              ...f,
-              properties: {
-                ...f.properties,
-                failure_probability: upd.failure_probability,
-                damage_type: upd.damage_type,
-                damage_state: upd.damage_state || 'none',
-                rci: upd.rci
-              }
-            };
-          }
-          return f;
-        });
-        setGeoData({ ...geoData, features: updatedFeatures });
-      }
-
-      let anaData = null;
-      try {
-        const ana = await axios.get(`${API}/city/analysis?city_id=${encodeURIComponent(cityId)}`);
-        anaData = ana.data;
-        setAnalysis(anaData);
-      } catch { /* Fallback */ }
-
-      setRepairReport({...r.data,budget_allocated_inr:r.data.budget_allocated_inr ?? r.data.budget_allocated ?? budget});
-      setResultsOpen(true);
-      if(innerWidth<960)setControlsOpen(false);
-      const optEntry = {
-        t: `T${simHistory.length+1} (Opt)`,
-        GCC: r.data.giant_component_pct,
-        Reach: r.data.reachability_pct,
-        hazard: `${hazard} Optimized`,
-        intensity,
-        edge_updates: r.data?.edge_updates || null,
-        analysis: anaData || analysis,
-        repair_report: r.data,
-        is_optimize: true,
-        summary: r.data.summary || `Restored ${r.data.repaired_roads_count || 0} corridors`
-      };
-      setSimHistory(h => {
-        const newHist = [...h, optEntry];
-        setActiveEventIdx(newHist.length - 1);
-        return newHist;
-      });
-
-      const upgradedCount = r.data?.repaired_roads_count || 0;
-      setOpStatus({
-        state: 'COMPLETE',
-        operation: 'OPTIMIZATION',
-        phase: 'OPTIMIZATION COMPLETE',
-        phaseStep: 6,
-        budget,
-        candidateEvaluationStatus: 'COMPLETE',
-        roadsUpgraded: upgradedCount,
-        budgetUtilized: r.data?.total_cost || 0,
-        totalRoads: geoData.features?.length || 0,
-        message: r.data.summary || `Restored ${upgradedCount} corridors with ₹${((r.data?.total_cost || budget) / 1e7).toFixed(2)} Cr budget.`,
-        timestamp: Date.now()
-      });
-      setTimeout(() => {
-        setOpStatus(prev => prev.operation === 'OPTIMIZATION' && prev.state === 'COMPLETE' ? { ...prev, state: 'IDLE' } : prev);
-      }, 5000);
-
-      showToast(`✓ ${upgradedCount} corridors restored — resilience → ${r.data.new_resilience_score}/100`, 'success');
-    } catch (err: any) {
-      showToast('⚠ Optimization failed.', 'error');
-      setOpStatus({
-        state: 'FAILED',
-        operation: 'OPTIMIZATION',
-        phase: 'Optimization Interrupted',
-        budget,
-        errorMessage: err?.response?.data?.detail || err?.message || 'Budget optimization execution error.',
-        retryAvailable: true,
-        message: 'Infrastructure optimization failed.',
-        timestamp: Date.now()
-      });
-    }
-    setOpt(false);
-  };
 
   const handleEventClick = (idx: number, event: any) => {
-    setActiveEventIdx(idx);
-    if (event.edge_updates && geoData?.features) {
-      const updateMap = new Map<string | number, Record<string, any>>(event.edge_updates.map((u: any) => [u.id ?? u.edge_id, u] as const));
-      const updatedFeatures = geoData.features.map((f: any) => {
-        const fid = f.properties?.id ?? f.properties?.osm_id;
-        const upd = updateMap.get(fid) || updateMap.get(f.id);
-        if (upd) {
-          return {
-            ...f,
-            properties: { ...f.properties, failure_probability: upd.failure_probability, damage_type: upd.damage_type, rci: upd.rci }
-          };
-        }
-        return f;
-      });
-      setGeoData((prev: any) => ({ ...prev, features: updatedFeatures }));
+    if(!Object.hasOwn(HAZARD_EMOJIS,event.hazard)||!event.edge_updates){
+      showToast('This history entry contains summary data only. Run it again for road-level results.','info');return;
     }
+    setActiveEventIdx(idx);
+    setHazard(event.hazard);setWildfireSimResult(event.fire??null);setHeatwaveSimResult(event.heat??null);setResultsOpen(true);
+    if(innerWidth<960)setControlsOpen(false);
     if (event.analysis) {
       setAnalysis(event.analysis);
     }
@@ -2133,39 +1581,22 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       setCascadeAnalysis(null);
       setShowCascade(false);
     }
-    if (geoData?.features?.length) {
-      const f = geoData.features[Math.floor(geoData.features.length / 2)];
-      const [lon, lat] = f.geometry.coordinates[0];
-      setViewState((v: any) => ({ ...v, longitude: lon, latitude: lat, zoom: 13.2, pitch: 65, bearing: 25, transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches?0:1300 }));
-    }
-    showToast(`📋 Displaying exact map results & report for ${event.hazard} (${event.t})`, 'info');
+    showToast('Showing experimental event '+event.t,'info');
   };
 
   // Strictly filter out OUTSIDE roads from map display; INSIDE and CROSSING are displayed (Stage 9.1)
+  const legacyEvent=!simRunning&&activeEventIdx!==null&&simHistory[activeEventIdx]?.hazard===hazard?simHistory[activeEventIdx]:null;
   const edges = useMemo(() => {
-    const raw = geoData?.features ?? [];
-    return raw.filter((f: any) => f.properties?.boundary_status !== 'OUTSIDE');
-  }, [geoData]);
-  const health = useMemo(()=>{
-    const buckets = [
-      {l:'Excellent',v:0,col:'#00ff9d'},{l:'Good',v:0,col:'#78ff50'},
-      {l:'Moderate',v:0,col:'#ffd200'},{l:'Poor',v:0,col:'#ff641e'},
-      {l:'Critical',v:0,col:'#ff2850'},{l:'Closed',v:0,col:'#dc143c'},
-      {l:'Unscored',v:0,col:'#83909e'}
-    ];
-    let total=0, count=0;
-    for(const edge of edges) {
-      const p=edge.properties || {};
-      if(Number.isFinite(p.rci)){total+=p.rci;count++}
-      const color=roadColor(p);
-      const index=roadPalette.indexOf(color);
-      buckets[index].v++;
-    }
-    return {buckets,average:count?total/count:null};
-  },[edges]);
-  const failingCount = health.buckets[4].v;
-  const avgRci = health.average ?? 0;
-  const avgCrit = analysis?.average_criticality ?? 0;
+    const raw=(geoData?.features??[]).filter((f:any)=>f.properties?.boundary_status!=='OUTSIDE');
+    if(!legacyEvent?.edge_updates)return raw;
+    const changes=new Map(legacyEvent.edge_updates.map((u:any)=>[String(u.id??u.edge_id),u]));
+    return raw.map((f:any)=>{
+      const base=f.properties,u:any=changes.get(String(base.id));
+      if(!u)return f;
+      return {...f,properties:{...base,...u,id:base.id,road_name:base.road_name,name:base.name,baseline:base,simulation:u}};
+    });
+  }, [geoData,legacyEvent]);
+
 
   const geoContainmentStats = useMemo(() => {
     let inside=0, crossing=0;
@@ -2195,35 +1626,51 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [autoScan,setAutoScan]=useState(false);
   const streetKey=[cityId,boundaryMetadata?.boundary_hash??boundaryMetadata?.sha256??'',edges.length].join('/');
   const studyRoads=useMemo(()=>extraStreets.length?edges.concat(extraStreets.map((r,i)=>({
-    geometry:{type:'LineString',coordinates:r.path},properties:{id:'osm-'+r.way+'-'+i,road_name:r.name,
+    geometry:{type:'LineString',coordinates:r.path},properties:{id:'osm-'+r.way+'-'+i,road_name:r.name,highway:r.highway,surface:r.surface,smoothness:r.smoothness,osm_way:r.way,
       is_bridge:r.bridge,is_tunnel:r.tunnel,condition_source:'UNOBSERVED'}
+
   }))):edges,[edges,extraStreets]);
+  const health = useMemo(()=>{
+    const buckets = [
+      {l:'Excellent',v:0,col:'#00ff9d'},{l:'Good',v:0,col:'#78ff50'},
+      {l:'Moderate',v:0,col:'#ffd200'},{l:'Poor',v:0,col:'#ff641e'},
+      {l:'Critical',v:0,col:'#ff2850'},{l:'Closed',v:0,col:'#dc143c'},
+      {l:'Unscored',v:0,col:'#afd8a6'}
+    ];
+    let total=0, count=0;
+    for(const edge of studyRoads) {
+      const p=edge.properties || {};
+      if(Number.isFinite(p.rci)){total+=p.rci;count++}
+      const color=roadColor(p);
+      const index=roadPalette.indexOf(color);
+      buckets[index].v++;
+    }
+    return {buckets,average:count?total/count:null};
+  },[studyRoads]);
   const study=useGroundStudy(cityId,boundaryPaths,studyRoads,hazard);
+
   const screening=study.result;
   const relief=is3DMode && !!study.dem;
   const terrainZoom=study.dem?.zoom;
-  const [pickedAt,setPickedAt]=useState<{index:number;point?:RoadPoint}|null>(null);
+  const [,setPickedAt]=useState<{index:number;point?:RoadPoint}|null>(null);
   const [stationFocus,focusStation]=useState<{facility:Facility;road:any}|null>(null);
   useEffect(()=>{focusStation(null);setSelectedRoad(null);setPickedAt(null);},[cityId]);
   useEffect(()=>{if(selectedRoad)focusStation(null);},[selectedRoad]);
   const selectedForLookup=useMemo(()=>{
-    const road=selectedRoad??(screening&&study.inspect!=null?studyRoads[study.inspect]:null);
-    if(!road)return null;
-    if(selectedRoad&&roadOrigin(road))return road;
-    if(!selectedRoad)return {...road,selectedPosition:pickedAt?.index===study.inspect?pickedAt?.point:undefined};
-    return edges.find((e:any)=>e.properties?.id===road.properties?.id)??road;
-  },[selectedRoad,screening,study.inspect,edges,studyRoads,pickedAt]);
+    if(!selectedRoad)return null;
+    const key=selectedRoad.properties?.id;
+    const canonical=key==null?null:studyRoads.find((e:any)=>String(e.properties?.id)===String(key));
+    return canonical?{...canonical,selectedPosition:selectedRoad.selectedPosition}:selectedRoad;
+  },[selectedRoad,studyRoads]);
   const lookup=useFacilities(cityId,roadOrigin(selectedForLookup),stationCache);
   const pickStudy=useCallback((index:number,point?:RoadPoint)=>{
     setPickedAt({index,point});focusStation(null);
     study.pick(index);
+    if(studyRoads[index])setSelectedRoad({...studyRoads[index],selectedPosition:point});
     setResultsOpen(true);
     if(innerWidth<960)setControlsOpen(false);
-  },[study.pick]);
-  const overlayColor=useCallback((index:number):Color=>{
-    const level=screening?.classes[index];
-    return level===2?[255,121,52,255]:level===1?[83,157,148,205]:[146,152,165,170];
-  },[screening]);
+  },[study.pick,studyRoads]);
+  const overlayColor=useCallback((index:number):Color=>screening?overlay(studyRoads[index]?.properties,screening,index):roadColor(studyRoads[index]?.properties),[screening,studyRoads]);
   const frameCity=useCallback((duration=560)=>{
     const stage=mapStage.current;
     if(!stage?.clientWidth||!stage.clientHeight||!shape)return;
@@ -2303,7 +1750,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       if (added.length){
         study.clear();setExtraStreets(prev=>prev.concat(added));
         if(renderMode==='BOUNDARY_ONLY')setRenderMode('ALL');
-        showToast(`Added ${added.length} mapped segments in blue. Run terrain again to include them.`,'success');
+        showToast(`Added ${added.length} mapped segments. Run terrain again to include them.`,'success');
       } else showToast('No additional mapped streets near the map centre.','info');
     } catch {
       if(controller===streetRequest.current)showToast('OpenStreetMap unavailable. Saved roads are still visible. Try again later.','warning');
@@ -2381,17 +1828,17 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     return length>0 ? [{path,times:distance.map(d=>42*d/length)}] : [];
   },[selectionPaths]);
   const baseRoadLayers = useMemo(() => {
-    if (!edges.length || renderMode === 'BOUNDARY_ONLY') return [];
+    if (!studyRoads.length || renderMode === 'BOUNDARY_ONLY') return [];
     // Keep the full GPU path buffer stable. Selection is a separate highlight layer.
-    const criticalRoads = edges.filter((f: any) => (f.properties?.failure_probability ?? 0) > 0.7);
+    const criticalRoads = screening?[]:studyRoads.filter((f: any) => (f.properties?.failure_probability ?? 0) > 0.7);
 
-    const isLargeNetwork = edges.length > 25000;
+    const isLargeNetwork = studyRoads.length > 25000;
     const glowData = isLargeNetwork
-      ? edges.filter((f: any) => {
+      ? studyRoads.filter((f: any) => {
           const hw = f.properties?.highway_class || f.properties?.highway || f.properties?.type || '';
           return hw.includes('motorway') || hw.includes('trunk') || hw.includes('primary') || hw.includes('secondary');
         })
-      : edges;
+      : studyRoads;
 
     return [
       // ─ GLOW LAYER: Wide soft glow behind roads using PathLayer ─
@@ -2419,7 +1866,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           getColor: { duration: 560, easing: (t:number) => 1-(1-t)**3 },
           getWidth: 350,
         },
-        data: edges,
+        data: studyRoads,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
         getColor: (f: any,{index}:any) => {
           if(screening)return overlayColor(index);
@@ -2462,7 +1909,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       ...(multiHazardMapLayer === 'critical_roads' && criticalRoadIdsSet.size > 0 ? [
         new PathLayer({
           id: 'multi-hazard-critical-corridors',
-          data: edges.filter((f: any) => criticalRoadIdsSet.has(f.properties?.id)),
+          data: studyRoads.filter((f: any) => criticalRoadIdsSet.has(f.properties?.id)),
           getPath: (f: any) => f.geometry?.coordinates ?? [],
           getColor: [255, 0, 128, 255], // High-contrast neon magenta
           getWidth: 8,
@@ -2483,7 +1930,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         pickable: false,
       }),
     ];
-  }, [edges, screening, overlayColor, pickStudy, activeEventIdx, getEdgeColor, renderMode, debugContainmentColors, multiHazardMapLayer, criticalRoadIdsSet, potholeEdgeColorMap]);
+  }, [studyRoads, screening, overlayColor, pickStudy, activeEventIdx, getEdgeColor, renderMode, debugContainmentColors, multiHazardMapLayer, criticalRoadIdsSet, potholeEdgeColorMap]);
+
 
   // ── DeckGL Combined Layers (Fast lightweight updates for selected road flow) ──
   // Only render damage markers that can be located on this network.
@@ -2510,19 +1958,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     const pathPieces=(path:[number,number][]) => (mask?mask.clip(path).parts:[path]).map(path=>({path}));
     if (renderMode !== 'BOUNDARY_ONLY') {
       combined.push(...baseRoadLayers);
-      if(extraStreets.length)combined.push(new PathLayer({
-        id:'reference-streets', data:extraStreets,
-        getPath:(f:Street)=>f.path, getWidth:3, widthUnits:'pixels',
-        getColor:(_:Street,{index}:any)=>screening?overlayColor(edges.length+index):[101,195,255,235],
-        updateTriggers:{getColor:[screening,edges.length]},pickable:true,autoHighlight:true,
-        onClick:({object,index,coordinate}:any)=>{
-          if(!object)return false;
-          focusStation(null);
-          if(screening)pickStudy(edges.length+index,coordinate);
-          else setSelectedRoad({...studyRoads[edges.length+index],selectedPosition:coordinate});
-          return true;
-        }
-      }));
+
       if(visionLines.length&&!screening)combined.push(new PathLayer({
         id:'segformer-candidates',data:visionLines,getPath:(path:RoadPoint[])=>path,
         getWidth:3,widthUnits:'pixels',getColor:[215,145,255,230],pickable:false
@@ -2752,7 +2188,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           widthUnits: 'pixels',
           capRounded: true,
           jointRounded: true,
-          pickable: true,
+          pickable: false,
           parameters: { depthTest: false }
         } as any));
       }
@@ -2784,7 +2220,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           widthUnits: 'pixels',
           capRounded: true,
           jointRounded: true,
-          pickable: true,
+          pickable: false,
           parameters: { depthTest: false }
         } as any));
       }
@@ -3184,7 +2620,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       ? wildfireSimResult.observed_active_hotspots
       : wildfireObservedHotspots;
 
-    if (obsPoints && obsPoints.length > 0 && (hazard === 'Wildfire' || wildfireSimResult)) {
+    if (study.legacy && legacyEvent && obsPoints && obsPoints.length > 0 && (hazard === 'Wildfire' || wildfireSimResult)) {
       combined.push(new ScatterplotLayer({
         id: 'wildfire-observed-satellite-hotspots',
         data: obsPoints,
@@ -3196,12 +2632,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         stroked: true,
         getLineWidth: 2.5,
         lineWidthUnits: 'pixels',
-        pickable: true
+        pickable: false
       } as any));
     }
 
     // ── STAGE 5C: WILDFIRE HYBRID PHYSICS SPREAD & ROAD IMPACT LAYERS ──
-    if (wildfireSimResult && wildfireSimResult.fire_spread && Array.isArray(wildfireSimResult.fire_spread.grid_cells)) {
+    if (study.legacy && legacyEvent && wildfireSimResult && wildfireSimResult.fire_spread && Array.isArray(wildfireSimResult.fire_spread.grid_cells)) {
       const activeCells = wildfireSimResult.fire_spread.grid_cells.filter((c: any) => c.burn_probability > 0.05);
       // 375m native model grid cell footprints (ScatterplotLayer with radius ~187.5m in meters)
       if (showWildfireGrid && activeCells.length > 0) {
@@ -3221,7 +2657,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           stroked: true,
           getLineWidth: 1.5,
           lineWidthUnits: 'pixels',
-          pickable: true
+          pickable: false
         } as any));
 
         // Core flame hotspots for cells with high burn probability
@@ -3322,7 +2758,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         widthUnits: 'pixels',
         capRounded: true,
         jointRounded: true,
-        pickable: true
+        pickable: false
       }));
       combined.push(new PathLayer({
         id: 'emergency-route-core',
@@ -3355,7 +2791,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         ?layer.clone({extensions:[new TerrainExtension()],terrainDrawMode:'drape'} as any):layer)];
     }
     return combined;
-  }, [relief,terrainZoom,screening,study.inspect,baseRoadLayers, mask, shape, boundaryPaths, selectionPaths, extraStreets, studyRoads, visionLines, pickStudy, overlayColor, edges, locatedFusion, fusionCorridors, showDamageFusionLayer, visibleCorridors, conditionFilter, showRoadConditionLayer, cityRoadConditions, flyTo, repairReport, selectedRoad, trace, dashOffset, showServices, servicePins, stationFocus, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState, selectedEmergencyRoute]);
+  }, [legacyEvent,study.legacy,relief,terrainZoom,screening,study.inspect,baseRoadLayers, mask, shape, boundaryPaths, selectionPaths, extraStreets, studyRoads, visionLines, pickStudy, overlayColor, edges, locatedFusion, fusionCorridors, showDamageFusionLayer, visibleCorridors, conditionFilter, showRoadConditionLayer, cityRoadConditions, flyTo, repairReport, selectedRoad, trace, dashOffset, showServices, servicePins, stationFocus, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState, selectedEmergencyRoute]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -3654,523 +3090,41 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <button aria-expanded={controlsOpen} onClick={()=>{setControlsOpen(!controlsOpen);if(innerWidth<960)setResultsOpen(false)}}>Scenario</button>
             <button aria-expanded={resultsOpen} onClick={()=>{setResultsOpen(!resultsOpen);if(innerWidth<960)setControlsOpen(false)}}>Results</button>
           </div>
-          {/* Scroll Left Button */}
-          <button
-            id="btn-topbar-scroll-left"
-            data-testid="btn-topbar-scroll-left"
-            onClick={handleScrollTopbarLeft}
-            aria-label="Scroll navigation left"
-            title="Scroll toolbar left"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 28,
-              height: 34,
-              borderRadius: 8,
-              border: `1px solid ${canScrollLeft ? 'rgba(0, 212, 255, 0.5)' : 'rgba(255, 255, 255, 0.08)'}`,
-              background: canScrollLeft ? 'rgba(0, 212, 255, 0.18)' : 'rgba(255, 255, 255, 0.03)',
-              color: canScrollLeft ? '#00d4ff' : 'rgba(160, 200, 230, 0.25)',
-              cursor: canScrollLeft ? 'pointer' : 'default',
-              fontSize: 12,
-              fontWeight: 700,
-              flexShrink: 0,
-              transition: 'all 0.2s ease',
-              boxShadow: canScrollLeft ? '0 0 10px rgba(0, 212, 255, 0.2)' : 'none'
-            }}
-          >
-            ◀
-          </button>
-
-          {/* Horizontal Scrolling Track */}
-          <div
-            id="topbar-nav-scroll-container"
-            data-testid="topbar-nav-scroll-container"
-            ref={topbarScrollContainerRef}
-            onWheel={handleTopbarWheel}
-            role="region"
-            aria-label="Top toolbar navigation items"
-            tabIndex={0}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              overflowX: 'auto',
-              overflowY: 'hidden',
-              whiteSpace: 'nowrap',
-              flex: '1 1 auto',
-              minWidth: 0,
-              scrollbarWidth: 'none',
-              msOverflowStyle: 'none',
-              WebkitOverflowScrolling: 'touch',
-              scrollBehavior: 'smooth',
-              padding: '2px 4px'
-            }}
-          >
-            <button className="topbar-nav-btn" aria-pressed={showLegend} onClick={()=>{setShowLegend(!showLegend);setShowTwinStatus(false)}}>Legend</button>
+          <div className="road-tools">
             <button className="topbar-nav-btn" disabled={!shape} onClick={()=>frameCity()}>Fit city</button>
             <button className="topbar-nav-btn street-check" disabled={!mask||!edges.length||checking||study.state==='calculating'}
               aria-busy={checking||autoScan} onClick={()=>{if(autoScan)streetRequest.current?.abort();else setCoverageOpen(true);}} title="Scan all city streets or run a vision transformer on satellite imagery">
               {autoScan?'Stop city scan':checking?'Checking streets...':'Scan roads'}
             </button>
-            <button className="topbar-nav-btn" aria-pressed={showTwinStatus} onClick={()=>{setShowTwinStatus(!showTwinStatus);setShowLegend(false)}}>Data status</button>
-            <button
-              id="btn-municipal-dashboard"
-              data-testid="btn-municipal-resilience-dashboard"
-              className="topbar-nav-btn" aria-pressed={showResilienceDashboard}
-              onClick={() => setShowResilienceDashboard(true)}
-              style={{
-                background: 'linear-gradient(135deg, rgba(6,182,212,0.22) 0%, rgba(16,185,129,0.25) 100%)',
-                border: '1px solid rgba(6,182,212,0.6)',
-                color: '#38bdf8',
-                padding: '7px 15px',
-                borderRadius: 12,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 800,
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                boxShadow: '0 0 16px rgba(6,182,212,0.3)',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              Municipal Twin
-            </button>
 
-            {/* Budget Optimizer */}
-            <button
-              id="btn-recommended-budget"
-              data-testid="btn-recommended-budget"
-              className="topbar-nav-btn" aria-pressed={showRecommendedBudget}
-              onClick={() => setShowRecommendedBudget(s => !s)}
-              style={{
-                background: showRecommendedBudget
-                  ? 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(6,182,212,0.3) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showRecommendedBudget
-                  ? '1px solid rgba(16,185,129,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showRecommendedBudget ? '#34d399' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px',
-                borderRadius: 12,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 800,
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                boxShadow: showRecommendedBudget ? '0 0 18px rgba(16,185,129,0.4)' : 'none',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              Budget Optimizer
-            </button>
-
-            {/* Reports Menu */}
-            <div ref={reportsMenuRef} style={{ position: 'relative', display: 'inline-block', flexShrink: 0 }}>
-              <button
-                id="btn-reports-menu-toggle"
-                data-testid="btn-reports-menu-toggle"
-              className="topbar-nav-btn" aria-pressed={showReportsMenu}
-                onClick={toggleReportsMenu}
-                aria-haspopup="true"
-                aria-expanded={showReportsMenu}
-                style={{
-                  background: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
-                    ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(124,58,237,0.25) 100%)'
-                    : 'rgba(255,255,255,0.07)',
-                  border: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory)
-                    ? '1px solid rgba(0,212,255,0.7)'
-                    : '1px solid rgba(255,255,255,0.14)',
-                  color: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '#00d4ff' : 'rgba(220,235,250,0.85)',
-                  padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                  fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                  display: 'flex', alignItems: 'center', gap: 7,
-                  boxShadow: (showReportsMenu || showCitizenInundationForm || showCitizenObsHistory) ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
-                  whiteSpace: 'nowrap', flexShrink: 0
-                }}
-              >
-                <span style={{ filter: (showCitizenInundationForm || showCitizenObsHistory) ? 'drop-shadow(0 0 6px rgba(0,212,255,0.8))' : 'none' }}></span>
-                Reports
-                <span style={{ fontSize: 9, opacity: 0.8, transform: showReportsMenu ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }}>▾</span>
-              </button>
-
-              {showReportsMenu && (
-                <div
-                  id="reports-popover-menu"
-                  data-testid="reports-popover-menu"
-                  style={{
-                    position: 'fixed',
-                    top: reportsMenuPos.top > 0 ? reportsMenuPos.top : (reportsMenuRef.current?.getBoundingClientRect().bottom ? reportsMenuRef.current.getBoundingClientRect().bottom + 8 : 56),
-                    left: reportsMenuPos.left > 0 ? reportsMenuPos.left : (reportsMenuRef.current?.getBoundingClientRect().left ?? 300),
-                    minWidth: 220,
-                    background: 'rgba(10, 20, 35, 0.95)',
-                    backdropFilter: 'blur(16px)',
-                    border: '1px solid rgba(0, 212, 255, 0.3)',
-                    borderRadius: 14,
-                    padding: '8px',
-                    boxShadow: '0 12px 36px rgba(0, 0, 0, 0.6), 0 0 20px rgba(0, 212, 255, 0.15)',
-                    zIndex: 3000,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6
-                  }}
-                >
-                  <button
-                    id="btn-report-flood"
-                    data-testid="btn-report-flood"
-                    data-legacy-id="btn-citizen-inundation-form"
-                    onClick={() => {
-                      setShowCitizenInundationForm(s => !s);
-                      setShowReportsMenu(false);
-                    }}
-                    style={{
-                      background: showCitizenInundationForm
-                        ? 'linear-gradient(135deg, rgba(0,212,255,0.35) 0%, rgba(0,80,200,0.25) 100%)'
-                        : 'rgba(255,255,255,0.06)',
-                      border: showCitizenInundationForm
-                        ? '1px solid rgba(0,212,255,0.7)'
-                        : '1px solid rgba(255,255,255,0.1)',
-                      color: showCitizenInundationForm ? '#00d4ff' : 'rgba(220,235,250,0.9)',
-                      padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
-                      fontSize: 12, fontWeight: 700,
-                      display: 'flex', alignItems: 'center', gap: 9,
-                      textAlign: 'left', width: '100%',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <span style={{ fontSize: 14 }}>🌊</span>
-                    <div>
-                      <div style={{ fontWeight: 800 }}>Report Flood</div>
-                      <div style={{ fontSize: 10, opacity: 0.65 }}>Submit citizen depth observation</div>
-                    </div>
-                  </button>
-
-                  <button
-                    id="btn-observation-history"
-                    data-testid="btn-observation-history"
-                    data-legacy-id="btn-citizen-obs-history"
-                    onClick={() => {
-                      setShowCitizenObsHistory(s => !s);
-                      setShowReportsMenu(false);
-                    }}
-                    style={{
-                      background: showCitizenObsHistory
-                        ? 'linear-gradient(135deg, rgba(167,139,250,0.35) 0%, rgba(124,58,237,0.25) 100%)'
-                        : 'rgba(255,255,255,0.06)',
-                      border: showCitizenObsHistory
-                        ? '1px solid rgba(167,139,250,0.7)'
-                        : '1px solid rgba(255,255,255,0.1)',
-                      color: showCitizenObsHistory ? '#a78bfa' : 'rgba(220,235,250,0.9)',
-                      padding: '9px 14px', borderRadius: 10, cursor: 'pointer',
-                      fontSize: 12, fontWeight: 700,
-                      display: 'flex', alignItems: 'center', gap: 9,
-                      textAlign: 'left', width: '100%',
-                      transition: 'all 0.15s ease'
-                    }}
-                  >
-                    <span style={{ fontSize: 14 }}>📋</span>
-                    <div>
-                      <div style={{ fontWeight: 800 }}>Observation History</div>
-                      <div style={{ fontSize: 10, opacity: 0.65 }}>View verified community reports</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Compound Cascade */}
-            <button
-              id="btn-compound-cascade-toggle"
-              data-testid="btn-compound-cascade-toggle"
-              className="topbar-nav-btn" aria-pressed={showCompoundCascadePanel}
-              onClick={() => setShowCompoundCascadePanel(s => !s)}
-              style={{
-                background: showCompoundCascadePanel
-                  ? 'linear-gradient(135deg, rgba(0,212,255,0.3) 0%, rgba(168,85,247,0.2) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showCompoundCascadePanel
-                  ? '1px solid rgba(0,212,255,0.7)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showCompoundCascadePanel ? '#00d4ff' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showCompoundCascadePanel ? '0 0 18px rgba(0,212,255,0.3)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Compound Cascade
-            </button>
-
-            {/* Adaptation Simulator */}
-            <button
-              id="btn-adaptation-interventions-toggle"
-              data-testid="btn-adaptation-interventions-toggle"
-              className="topbar-nav-btn" aria-pressed={showAdaptationPanel}
-              onClick={() => setShowAdaptationPanel(s => !s)}
-              style={{
-                background: showAdaptationPanel
-                  ? 'linear-gradient(135deg, rgba(16,185,129,0.35) 0%, rgba(59,130,246,0.25) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showAdaptationPanel
-                  ? '1px solid rgba(16,185,129,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showAdaptationPanel ? '#10b981' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showAdaptationPanel ? '0 0 18px rgba(16,185,129,0.3)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Adaptation Simulator
-            </button>
-
-            {/* Counterfactual Scenarios */}
-            <button
-              id="btn-adaptation-scenarios-toggle"
-              data-testid="btn-adaptation-scenarios-toggle"
-              className="topbar-nav-btn" aria-pressed={showAdaptationScenarioPanel}
-              onClick={() => setShowAdaptationScenarioPanel(s => !s)}
-              style={{
-                background: showAdaptationScenarioPanel
-                  ? 'linear-gradient(135deg, rgba(59,130,246,0.35) 0%, rgba(168,85,247,0.25) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showAdaptationScenarioPanel
-                  ? '1px solid rgba(59,130,246,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showAdaptationScenarioPanel ? '#60a5fa' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showAdaptationScenarioPanel ? '0 0 18px rgba(59,130,246,0.3)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Counterfactual Scenarios
-            </button>
-
-            {/* Model Validation */}
-            <button
-              id="btn-validation-dashboard-toggle"
-              data-testid="btn-validation-dashboard-toggle"
-              className="topbar-nav-btn" aria-pressed={showValidationDashboard}
-              onClick={() => setShowValidationDashboard(s => !s)}
-              style={{
-                background: showValidationDashboard
-                  ? 'linear-gradient(135deg, rgba(139,92,246,0.35) 0%, rgba(236,72,153,0.25) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showValidationDashboard
-                  ? '1px solid rgba(139,92,246,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showValidationDashboard ? '#c084fc' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showValidationDashboard ? '0 0 18px rgba(139,92,246,0.3)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Model Validation
-            </button>
-
-            {/* Municipal Data */}
-            <button
-              id="btn-municipal-data-sources-toggle"
-              data-testid="btn-municipal-data-sources-toggle"
-              className="topbar-nav-btn" aria-pressed={showMunicipalDataPanel}
-              onClick={() => setShowMunicipalDataPanel(s => !s)}
-              style={{
-                background: showMunicipalDataPanel
-                  ? 'linear-gradient(135deg, rgba(56,189,248,0.35) 0%, rgba(59,130,246,0.25) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showMunicipalDataPanel
-                  ? '1px solid rgba(56,189,248,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showMunicipalDataPanel ? '#38bdf8' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showMunicipalDataPanel ? '0 0 18px rgba(56,189,248,0.35)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Municipal Data
-            </button>
-
-            {/* Live Monitoring (R13) */}
-            <button
-              id="btn-live-monitoring-toggle"
-              data-testid="btn-live-monitoring-toggle"
-              className="topbar-nav-btn" aria-pressed={showLiveMonitoringDashboard}
-              onClick={() => setShowLiveMonitoringDashboard(s => !s)}
-              style={{
-                background: showLiveMonitoringDashboard
-                  ? 'linear-gradient(135deg, rgba(239,68,68,0.35) 0%, rgba(245,158,11,0.25) 100%)'
-                  : 'rgba(255,255,255,0.07)',
-                border: showLiveMonitoringDashboard
-                  ? '1px solid rgba(239,68,68,0.8)'
-                  : '1px solid rgba(255,255,255,0.14)',
-                color: showLiveMonitoringDashboard ? '#f87171' : 'rgba(220,235,250,0.85)',
-                padding: '7px 15px', borderRadius: 12, cursor: 'pointer',
-                fontSize: 12, fontWeight: 800, transition: 'all 0.2s',
-                display: 'flex', alignItems: 'center', gap: 7,
-                boxShadow: showLiveMonitoringDashboard ? '0 0 18px rgba(239,68,68,0.35)' : 'none',
-                whiteSpace: 'nowrap', flexShrink: 0
-              }}
-            >
-              Monitoring
-            </button>
-
-            {/* Pothole Layer */}
-            <button
-              id="btn-pothole-layer-toggle"
-              data-testid="btn-pothole-layer-toggle"
-              className="topbar-nav-btn" aria-pressed={showPotholeLayer}
-              onClick={() => setShowPotholeLayer(prev => !prev)}
-              style={{
-                background: showPotholeLayer
-                  ? 'linear-gradient(135deg, rgba(147, 51, 234, 0.4), rgba(168, 85, 247, 0.5))'
-                  : 'rgba(255, 255, 255, 0.06)',
-                border: `1px solid ${showPotholeLayer ? '#a855f7' : 'rgba(255, 255, 255, 0.12)'}`,
-                color: showPotholeLayer ? '#ffffff' : 'rgba(160, 200, 230, 0.7)',
-                padding: '6px 14px',
-                borderRadius: 10,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 700,
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: showPotholeLayer ? '0 0 12px rgba(168, 85, 247, 0.4)' : 'none',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              <span></span>
-              <span id="pothole-toggle-label">Pothole Roads: {showPotholeLayer ? 'ON' : 'OFF'}</span>
-              {showPotholeLayer && (
-                <span
-                  id="pothole-count-badge"
-                  style={{
-                    fontSize: 10,
-                    padding: '1px 6px',
-                    borderRadius: 4,
-                    background: cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                      ? 'rgba(147, 51, 234, 0.8)'
-                      : 'rgba(255, 255, 255, 0.15)',
-                    color: '#ffffff',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                  }}
-                >
-                  {cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length > 0
-                    ? `${cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length}`
-                    : '0'}
-                </span>
-              )}
-            </button>
-
-            {/* Multi-Hazard Analysis */}
-            <button
-              id="btn-multihazard-toggle"
-              data-testid="btn-multihazard-toggle"
-              className="topbar-nav-btn" aria-pressed={showMultiHazardPanel}
-              onClick={() => setShowMultiHazardPanel(true)}
-              style={{
-                background: 'linear-gradient(135deg, rgba(0,212,255,0.2) 0%, rgba(189,147,249,0.2) 100%)',
-                border: '1px solid rgba(0,212,255,0.45)',
-                color: '#00d4ff',
-                padding: '6px 14px',
-                borderRadius: 10,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 800,
-                transition: 'all 0.2s',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 0 12px rgba(0,212,255,0.2)',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              Multi-Hazard Analysis
-            </button>
-
-            {/* Show Services */}
-            <button
-              id="btn-services-toggle"
-              data-testid="btn-services-toggle"
-              className="topbar-nav-btn" aria-pressed={showServices}
-              onClick={() => setShowServices(s => !s)}
-              style={{
-                background: showServices ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.06)',
-                border: `1px solid ${showServices ? 'rgba(255,59,107,0.4)' : 'rgba(255,255,255,0.12)'}`,
-                color: showServices ? '#ff3b6b' : 'rgba(160,200,230,0.7)',
-                padding: '6px 14px',
-                borderRadius: 10,
-                cursor: 'pointer',
-                fontSize: 12,
-                fontWeight: 600,
-                transition: 'all 0.2s',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              {showServices ? 'Hide' : 'Show'} Services
-            </button>
-
-            {/* Stats pills */}
-            {[
-              { l: 'Roads',    v: edges.length || '–',                c: '#00d4ff' },
-              { l: 'Avg RCI',  v: health.average != null ? avgRci.toFixed(1) + '%':'–', c: avgRci>65?'#00ff9d':avgRci>45?'#ffd93d':'#ff3b6b' },
-              { l: 'Critical', v: edges.length ? failingCount : '–',                c: failingCount > 0 ? '#ff3b6b' : '#00ff9d' },
-              { l: 'Crit Idx', v: analysis?.average_criticality != null ? avgCrit.toFixed(2):'–',   c: '#ffd93d' },
-            ].map(s => (
-              <div key={s.l} style={{ textAlign: 'center', minWidth: 66, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 10, padding: '4px 10px', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                <div style={{ fontSize: 9, color: 'rgba(160,200,230,0.5)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 1 }}>{s.l}</div>
-                <div style={{ fontSize: 16, fontWeight: 800, fontFamily: 'Space Grotesk', color: s.c, lineHeight: 1 }}>{s.v}</div>
-              </div>
-            ))}
-
-            <span className="model-label">Scenario estimates</span>
+            <button className="topbar-nav-btn" aria-pressed={showServices} onClick={()=>{setShowServices(v=>!v);focusStation(null);}}>Services</button>
+            <select aria-label="More map tools" value="" onChange={e=>{
+              const action=e.target.value;
+              setShowLegend(action==='legend'&&!showLegend);setShowTwinStatus(action==='sources'&&!showTwinStatus);
+              setShowResilienceDashboard(action==='municipal');
+              setShowCitizenInundationForm(action==='flood');setShowCitizenObsHistory(action==='reports');
+              setShowCompoundCascadePanel(action==='cascade');setShowAdaptationPanel(action==='adapt');
+              setShowAdaptationScenarioPanel(action==='compare');setShowValidationDashboard(action==='validate');
+              setShowMunicipalDataPanel(action==='data');setShowLiveMonitoringDashboard(action==='monitor');
+              setShowMultiHazardPanel(action==='multi');
+              if(action==='potholes')setShowPotholeLayer(v=>!v);
+            }}>
+              <option disabled value="">More tools</option>
+              <optgroup label="Map">
+                <option value="legend">Legend</option><option value="sources">Data status</option>
+                {!screening&&<option value="potholes">{showPotholeLayer?'Hide':'Show'} potholes</option>}
+              </optgroup>
+              <optgroup label="Observations">
+                <option value="flood">Report flooding</option><option value="reports">Report history</option>
+                <option value="monitor">Monitoring</option><option value="data">Municipal data</option>
+              </optgroup>
+              <optgroup label="Analysis">
+                <option value="municipal">Resilience dashboard</option><option value="multi">Multi-hazard</option>
+                <option value="cascade">Compound events</option><option value="validate">Validation</option>
+                {legacyEvent&&<><option value="adapt">Adaptation options</option><option value="compare">Compare interventions</option></>}
+              </optgroup>
+            </select>
           </div>
-
-          {/* Scroll Right Button */}
-          <button
-            id="btn-topbar-scroll-right"
-            data-testid="btn-topbar-scroll-right"
-            onClick={handleScrollTopbarRight}
-            aria-label="Scroll navigation right"
-            title="Scroll toolbar right"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 28,
-              height: 34,
-              borderRadius: 8,
-              border: `1px solid ${canScrollRight ? 'rgba(0, 212, 255, 0.6)' : 'rgba(255, 255, 255, 0.08)'}`,
-              background: canScrollRight ? 'rgba(0, 212, 255, 0.22)' : 'rgba(255, 255, 255, 0.03)',
-              color: canScrollRight ? '#00d4ff' : 'rgba(160, 200, 230, 0.25)',
-              cursor: canScrollRight ? 'pointer' : 'default',
-              fontSize: 12,
-              fontWeight: 700,
-              flexShrink: 0,
-              transition: 'all 0.2s ease',
-              boxShadow: canScrollRight ? '0 0 12px rgba(0, 212, 255, 0.4)' : 'none',
-              animation: canScrollRight ? 'pulseGlow 2.5s infinite' : 'none'
-            }}
-          >
-            ▶
-          </button>
         </div>
       </div>
 
@@ -4190,7 +3144,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               <label style={{ fontSize: 11, color: 'rgba(160,200,230,0.6)', fontWeight: 600, display: 'block', marginBottom: 6 }}>Hazard Type</label>
               <select
                 aria-label="Hazard type" value={hazard} disabled={study.state==='calculating'||simRunning}
-                onChange={e => setHazard(e.target.value)}
+                onChange={e=>{setActiveEventIdx(null);setWildfireSimResult(null);setHeatwaveSimResult(null);study.clear();setHazard(e.target.value);}}
                 style={{
                   width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(0,212,255,0.25)',
                   color: '#dceeff', borderRadius: 10, padding: '8px 12px', fontSize: 13,
@@ -4206,6 +3160,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <select className="model-choice" aria-label="Simulation method" disabled={study.state==='calculating'||simRunning} value={study.legacy?'legacy':'ground'}
               onChange={e=>{
                 study.setLegacy(e.target.value==='legacy');
+                setActiveEventIdx(null);setRepairReport(null);setShowCascade(false);setHeatwaveSimResult(null);
                 setWildfireSimResult(null);
                 setTimeline3DState('BASELINE');
                 setRenderMode('ALL');
@@ -4214,7 +3169,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               <option value="legacy">Legacy models / experimental</option>
             </select>
             {!study.legacy?<GroundControls study={study} center={[viewState.longitude,viewState.latitude]} disabled={loading||!edges.length||autoScan||checking}
-              onRun={()=>{setSelectedRoad(null);setShowPotholeLayer(false);setShowDamageFusionLayer(false);setShowRoadConditionLayer(false);setTimeline3DState('BASELINE');setRenderMode('ALL');setResultsOpen(true);if(innerWidth<960)setControlsOpen(false);}}/>:<>
+              onRun={()=>{setSelectedRoad(null);setShowLegend(false);setShowTwinStatus(false);focusStation(null);setShowPotholeLayer(false);setShowDamageFusionLayer(false);setShowRoadConditionLayer(false);setTimeline3DState('BASELINE');setRenderMode('ALL');setResultsOpen(true);if(innerWidth<960)setControlsOpen(false);}}/>:<>
 
 
             <p className="ground-disclaimer">Experimental scenarios may use default terrain, regional assumptions and seeded draws. No verified damage or live conditions. Use terrain mode for elevation-based results.</p>
@@ -4694,7 +3649,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                       cursor: 'pointer'
                     }}
                   >
-                    📡 Near-Real-Time
+                    📡 Simulated feed
                   </button>
                   <button
                     type="button"
@@ -4725,7 +3680,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 {/* Status Badges: OBSERVED vs MODELED vs SCENARIO */}
                 <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
                   <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: wildfireDataMode === 'NEAR_REAL_TIME' ? 'rgba(0,255,157,0.15)' : 'rgba(255,255,255,0.05)', color: wildfireDataMode === 'NEAR_REAL_TIME' ? '#00ff9d' : 'rgba(160,200,230,0.5)', border: '1px solid rgba(0,255,157,0.3)', fontWeight: 700 }}>
-                  {wildfireDataMode==='OFFLINE_SCENARIO'?'OFFLINE':wildfireDataQuality?'FEED RESPONSE':'FEED UNKNOWN'}
+                  {wildfireDataMode==='OFFLINE_SCENARIO'?'OFFLINE':wildfireDataQuality?'SIMULATED':'NO DATA'}
                   </span>
                   <span style={{ flex: 1, textAlign: 'center', fontSize: 8.5, padding: '3px 0', borderRadius: 4, background: 'rgba(0,212,255,0.15)', color: '#00d4ff', border: '1px solid rgba(0,212,255,0.3)', fontWeight: 700 }}>
                     MODELED: 375m
@@ -4977,7 +3932,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
             <button className="run-scenario"
               onClick={()=>{if(innerWidth<960)setControlsOpen(false);handleSimulate()}}
-              disabled={simRunning || optimizing || !geoData || loading}
+              disabled={simRunning || !geoData || loading}
               style={{
                 width: '100%', padding: '11px 0',
                 background: simRunning ? 'rgba(255,59,107,0.2)' : 'linear-gradient(135deg, rgba(255,59,107,0.9) 0%, rgba(180,20,60,0.9) 100%)',
@@ -4994,32 +3949,12 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
 
 
-          <section className="repair-control" aria-labelledby="repair-heading">
-            <h3 id="repair-heading">Repair planning</h3>
-            <p>Choose a budget to model which roads could be repaired.</p>
-            <label>Budget · ₹ crore
-              <input type="number" min={0} max={100} step="any" value={budgetInputCr}
-                onChange={e=>handleBudgetInputChange(e.target.value)} aria-invalid={!validBudget}/>
-            </label>
-            <input aria-label="Budget in crore rupees" type="range" min="0" max="100" step="0.1"
-              value={budget/1e7} onChange={e=>handleBudgetSliderChange(Number(e.target.value)*1e7)}/>
-            {!validBudget&&<p role="alert">Enter a budget from 0 to 100 crore.</p>}
-            <details>
-              <summary>Budget suggestions</summary>
-              <select value={selectedBudgetTier} aria-label="Repair priority" onChange={e=>setSelectedBudgetTier(e.target.value as typeof selectedBudgetTier)}>
-                <option value="MINIMUM_RISK_REDUCTION">Minimum risk reduction</option>
-                <option value="BALANCED_RESILIENCE">Balanced resilience</option>
-                <option value="MAXIMUM_PRACTICAL_RESILIENCE">Maximum resilience</option>
-              </select>
-              {budgetLoading||r3BudgetLoading ? <p>Checking estimates…</p> :
-                Number.isFinite(tierBudget) && tierBudget>=0 && tierBudget<=1e9 ?
-                <button onClick={handleUseRecommendedBudget}>Use ₹{(tierBudget/1e7).toFixed(2)} Cr</button>:
-                <p>{r3BudgetError?'Estimate unavailable. Enter a budget above.':'No suggestion within the budget range.'}</p>}
-            </details>
-            <button className="plan-action" disabled={!validBudget||optimizing||simRunning||!geoData||loading} onClick={handleOptimize}>
-              {optimizing?'Calculating repairs…':'Plan repairs →'}
-            </button>
-          </section>
+
+          {!(screening||legacyEvent?.edge_updates)&&<section className="rc-budget">
+            <h3>Budget settings</h3>
+            <BudgetControls settings={budgetSettings} change={setBudgetSettings}/>
+            <p>Run a scenario to see the budget breakdown and affected roads in Results.</p>
+          </section>}
           {/* Emergency legend */}
           {showServices && (
             <div style={{ padding: '14px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
@@ -5050,8 +3985,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               { col: '#ff641e', label: 'Poor (RCI 31–50)' },
               { col: '#ff2850', label: 'Critical Failure Risk (≤30)' },
               { col: '#dc143c', label: '⛔ Impassable / Blocked Corridor' },
+                {col:'#afd8a6',label:'Unscored / no condition data'},
               { col: '#00d4ff', label: '── Mapped boundary' },
-              { col: '#00e5ff', label: '● Selected Road' },
             ].map(l => (
               <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 7, fontSize: 12 }}>
                 <div style={{ width: 26, height: 4, background: l.col, borderRadius: 2, boxShadow: `0 0 6px ${l.col}50`, flexShrink: 0 }} />
@@ -5059,31 +3994,16 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             ))}
             <div style={{ marginTop: 10, fontSize: 11, color: 'rgba(160,200,230,0.45)', lineHeight: 1.6, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 8 }}>
-              Inspect a road for more detail. Scores are scenario estimates, not field surveys.
+              {screening?'Orange and red indicate scenario flags. All other roads keep their base color.':'Snapshot scores or mapped smoothness. Risk raises the band at 25%, 45% and 65%.'}
             </div>
 
-            {/* 🌐 Geo Debug Toggle — Dev-only containment integrity overlay */}
-            <button
-              onClick={() => setShowGeoDebugOverlay(s => !s)}
-              title="Dev-Only Geographic Integrity & Containment Overlay"
-              style={{
-                marginTop: 10, width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                background: showGeoDebugOverlay ? 'rgba(0,220,255,0.12)' : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${showGeoDebugOverlay ? 'rgba(0,220,255,0.4)' : 'rgba(255,255,255,0.1)'}`,
-                color: showGeoDebugOverlay ? '#00f0ff' : 'rgba(160,200,230,0.55)',
-                borderRadius: 8, padding: '5px 10px', cursor: 'pointer', fontSize: 10, fontWeight: 600, transition: 'all 0.2s'
-              }}
-            >
-              <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span>🌐</span> Geo Debug</span>
-              <span style={{ fontSize: 9, background: showGeoDebugOverlay ? 'rgba(0,220,255,0.2)' : 'rgba(255,255,255,0.06)', padding: '1px 5px', borderRadius: 4 }}>
-                {showGeoDebugOverlay ? 'ON' : 'OFF'}
-              </span>
-            </button>
+          {import.meta.env.DEV&&<button onClick={()=>setShowGeoDebugOverlay(true)}>Geo debug</button>}
           </div>
 
 
           {/* Event Log */}
-          <div style={{ padding: '14px', flex: 1 }}>
+          {study.legacy&&          <div style={{ padding: '14px', flex: 1 }}>
+
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontSize: 11, fontWeight: 800, color: 'rgba(160,200,230,0.7)', textTransform: 'uppercase', letterSpacing: 1.2 }}>📋 Simulation Log</div>
               {simHistory.length > 0 && (
@@ -5118,7 +4038,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               const isActive = activeEventIdx === realIdx;
               const col = s.is_optimize ? '#00ff9d' : s.GCC > 70 ? '#00ff9d' : s.GCC > 40 ? '#ffd93d' : '#ff3b6b';
               return (
-                <div key={i} onClick={() => handleEventClick(realIdx, s)} style={{
+                <div key={i} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();handleEventClick(realIdx,s);}}} onClick={() => handleEventClick(realIdx, s)} style={{
                   background: isActive ? `${col}18` : 'rgba(255,255,255,0.03)',
                   border: `1px solid ${isActive ? col : 'rgba(255,255,255,0.08)'}`,
                   borderRadius: 10, padding: '10px 12px', marginBottom: 8, fontSize: 12,
@@ -5149,7 +4069,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 </div>
               );
             })}
-          </div>
+          </div>}
         </div>
 
         {/* ─ MAP CENTER ─ */}
@@ -5296,7 +4216,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           )}
 
           {/* ── RESILIO OPERATION STATUS (Unified professional operation status system) ── */}
-          {opStatus.state !== 'IDLE' && (
+          {opStatus.state !== 'IDLE' && opStatus.state !== 'COMPLETE' && !selectedRoad && (
             <ResilioOperationStatus
               type={
                 opStatus.operation === 'SIMULATION' ? 'SIMULATION' :
@@ -5320,7 +4240,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 reach: opStatus.reach,
                 affectedRoadsCount: opStatus.affectedRoadsCount,
                 affectedFacilitiesCount: opStatus.affectedFacilitiesCount,
-                budget: opStatus.budget || budget,
+                budget: opStatus.budget,
                 candidateEvaluationStatus: opStatus.candidateEvaluationStatus,
                 budgetUtilized: opStatus.budgetUtilized,
                 roadsUpgraded: opStatus.roadsUpgraded,
@@ -5336,7 +4256,6 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }}
               onRetry={() => {
                 if (opStatus.operation === 'SIMULATION') handleSimulate();
-                else if (opStatus.operation === 'OPTIMIZATION') handleOptimize();
                 else load();
               }}
               onDismiss={() => setOpStatus(p => ({ ...p, state: 'IDLE' }))}
@@ -5344,32 +4263,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           )}
 
 
-          {activeEventIdx !== null && (
-            <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', zIndex: 15, background: 'rgba(255,59,107,0.15)', backdropFilter: 'blur(16px)', border: '1px solid rgba(255,59,107,0.4)', borderRadius: 12, padding: '8px 20px', fontSize: 13, color: '#ff3b6b', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span>⚡</span>
-              <span>{simHistory[activeEventIdx]?.hazard} Impact — Roads colored by failure probability</span>
-              <button onClick={() => setActiveEventIdx(null)} style={{ background: 'none', border: 'none', color: 'rgba(160,200,230,0.5)', cursor: 'pointer', fontSize: 16 }}>✕</button>
-            </div>
-          )}
 
-          {/* Stage R8.7: Network Probabilistic Impact HUD (Wu et al. 2026 + Cao et al. 2026) */}
-          {showProbabilisticHUD && (activeEventIdx !== null || simHistory.length > 0) && (() => {
-            const activeSim = activeEventIdx !== null ? simHistory[activeEventIdx] : (simHistory.length ? simHistory[simHistory.length - 1] : null);
-            if (!activeSim) return null;
-            const isFlood = String(activeSim.hazard).toLowerCase().includes('flood');
-            const conn = activeSim.probabilistic_connectivity;
-            if (!isFlood && !conn) return null;
-
-            return (
-              <div style={{ position: 'absolute', top: activeEventIdx !== null ? 64 : 14, left: '50%', transform: 'translateX(-50%)', zIndex: 15 }}>
-                <ProbabilisticConnectivityHUD
-                  connectivity={conn}
-                  hazardName={activeSim.hazard}
-                  onClose={() => setShowProbabilisticHUD(false)}
-                />
-              </div>
-            );
-          })()}
 
           {stationFocus&&showServices&&!selectedRoad&&<div className="station-focus">
             <strong>{stationFocus.facility.name}</strong>
@@ -5377,7 +4271,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <button onClick={()=>{
               const point=roadOrigin(stationFocus.road);
               if(point)flyTo(point,15);
-              if(screening)setResultsOpen(true);else setSelectedRoad(stationFocus.road);
+                setSelectedRoad(stationFocus.road);
               focusStation(null);
             }}>Back to road</button>
             <button aria-label="Close station" onClick={()=>focusStation(null)}>&times;</button>
@@ -5400,6 +4294,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               setViewState(vs);
             }}
             controller={true}
+            pickingRadius={4}
             layers={layers}
             style={{ width: '100%', height: '100%' }}
             parameters={{ clearColor: [6/255, 26/255, 22/255, 1] } as any}
@@ -5413,7 +4308,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           />}
 
           {/* ── STAGE 8A: 2D / 3D GEOMETRIC PERSPECTIVE TOGGLE ── */}
-          <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 25, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
+          <div hidden={!!(navStart||navEnd)} style={{ position: 'absolute', top: 14, right: 14, zIndex: 25, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
             <button
               id="btn-3d-toggle"
               disabled={!study.dem}
@@ -5482,214 +4377,10 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             )}
 
-            {/* STAGE 8I: 3D Timeline Switcher & Section 22 3D HUD (Active in 3D Mode) */}
-            {is3DMode && (
-              <>
-                <div
-                  id="timeline-3d-switcher"
-                  data-testid="timeline-3d-switcher"
-                  style={{
-                    background: 'rgba(5, 12, 24, 0.95)',
-                    border: '1px solid rgba(0, 212, 255, 0.3)',
-                    borderRadius: '12px',
-                    padding: '8px 12px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 6,
-                    boxShadow: '0 8px 32px rgba(0,0,0,0.6)',
-                    backdropFilter: 'blur(16px)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 10, fontWeight: 800, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1 }}>
-                      ⏱️ 3D Timeline State
-                    </span>
-                    <span style={{
-                      fontSize: 9, padding: '1px 6px', borderRadius: 4, fontWeight: 700,
-                      background: 'rgba(0, 229, 255, 0.15)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.3)'
-                    }}>
-                      {timeline3DState}
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 4 }}>
-                    {[
-                      { id: 'timeline-btn-baseline', state: 'BASELINE', label: '1. BASELINE' },
-                      { id: 'timeline-btn-disaster', state: 'DISASTER', label: '2. DISASTER' },
-                      { id: 'timeline-btn-observed', state: 'POST_EVENT', label: '3. OBSERVED' },
-                      { id: 'timeline-btn-repair', state: 'REPAIR', label: '4. REPAIR' },
-                    ].map(b => (
-                      <button
-                        key={b.id}
-                        id={b.id}
-                        data-testid={b.id}
-                        onClick={() => {
-                          setTimeline3DState(b.state as any);
-                          showToast(`3D Timeline: ${b.state}`, 'info');
-                        }}
-                        style={{
-                          background: timeline3DState === b.state
-                            ? (b.state === 'REPAIR' ? 'rgba(0, 255, 157, 0.3)' : b.state === 'DISASTER' ? 'rgba(255, 59, 107, 0.3)' : b.state === 'POST_EVENT' ? 'rgba(147, 51, 234, 0.4)' : 'rgba(0, 212, 255, 0.3)')
-                            : 'rgba(255, 255, 255, 0.05)',
-                          border: `1px solid ${timeline3DState === b.state
-                            ? (b.state === 'REPAIR' ? '#00ff9d' : b.state === 'DISASTER' ? '#ff3b6b' : b.state === 'POST_EVENT' ? '#c084fc' : '#00e5ff')
-                            : 'rgba(255, 255, 255, 0.15)'}`,
-                          color: timeline3DState === b.state ? '#fff' : 'rgba(160, 200, 230, 0.7)',
-                          padding: '5px 8px',
-                          borderRadius: '6px',
-                          fontSize: 10,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                          transition: 'all 0.2s',
-                        }}
-                      >
-                        {b.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
 
-                {/* STAGE 8I: Section 22 3D HUD */}
-                <div
-                  id="hud-3d-section-22"
-                  data-testid="hud-3d-section-22"
-                  style={{
-                    background: 'rgba(4, 8, 20, 0.95)',
-                    border: '1px solid rgba(0, 229, 255, 0.35)',
-                    borderRadius: '14px',
-                    padding: '12px 16px',
-                    width: 320,
-                    boxShadow: '0 10px 40px rgba(0,0,0,0.7)',
-                    backdropFilter: 'blur(20px)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 8,
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(0, 229, 255, 0.2)', paddingBottom: 6 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                      <span style={{ fontSize: 13 }}>🏙️</span>
-                      <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 1 }}>
-                        Section 22: 3D Corridor HUD
-                      </span>
-                    </div>
-                    <span style={{
-                      fontSize: 9, padding: '2px 6px', borderRadius: 4, fontWeight: 800,
-                      background: 'rgba(0, 229, 255, 0.2)', color: '#00e5ff', border: '1px solid rgba(0, 229, 255, 0.4)'
-                    }}>
-                      {timeline3DState}
-                    </span>
-                  </div>
 
-                  {(() => {
-                    const targetRoad = selectedRoad?.properties || (cityCorridor.length > 0 ? cityCorridor[0] : null);
-                    const roadName = targetRoad?.road_name || (selectedRoad ? 'Selected Corridor' : `${cityName.split('(')[0].trim()} Primary Corridor`);
-                    const baselineRci = targetRoad?.rci_before ?? targetRoad?.rci;
-                    const latestSim = simHistory.length ? simHistory[simHistory.length - 1] : null;
-                    const simHazard = latestSim?.hazard || 'No scenario selected';
-                    const simFailProb = targetRoad?.failure_probability;
-                    const physMetric = targetRoad?.water_depth_m !== undefined
-                      ? `Depth: ${Number(targetRoad.water_depth_m).toFixed(2)} m`
-                      : 'Depth unavailable';
-                    const repairCost = Number.isFinite(targetRoad?.repair_cost)?'₹'+targetRoad.repair_cost.toLocaleString('en-IN'):'—';
-                    const rciGain = Number.isFinite(targetRoad?.rci_before) && Number.isFinite(targetRoad?.rci_after)?(targetRoad.rci_after-targetRoad.rci_before).toFixed(1)+' points':'—';
-
-                    return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5, fontSize: 11 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>ROAD</span>
-                          <span style={{ fontWeight: 700, color: '#fff', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {roadName}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>ROAD RCI</span>
-                          <span style={{ fontWeight: 700, color: '#ffd93d', fontFamily: 'monospace' }}>
-                            {Number.isFinite(baselineRci)?baselineRci.toFixed(1):'—'}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>DISASTER</span>
-                          <span style={{ fontWeight: 700, color: '#ff3b6b' }}>
-                            {simHazard}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>DAMAGE</span>
-                          <span style={{ fontWeight: 700, color: '#ff7b35' }}>
-                            {targetRoad?.damage_type || '—'}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>PHYSICAL METRIC</span>
-                          <span style={{ fontWeight: 700, color: '#00e5ff', fontFamily: 'monospace' }}>
-                            {physMetric}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>PROBABILITY</span>
-                          <span style={{ fontWeight: 700, color: '#f87171', fontFamily: 'monospace' }}>
-                            {riskText(simFailProb)}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>REPAIR COST</span>
-                          <span style={{ fontWeight: 700, color: '#34d399', fontFamily: 'monospace' }}>
-                            {repairCost}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>EXPECTED RCI GAIN</span>
-                          <span style={{ fontWeight: 700, color: '#a78bfa', fontFamily: 'monospace' }}>
-                            {rciGain}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px dashed rgba(255,255,255,0.1)', paddingTop: 4, marginTop: 2 }}>
-                          <span style={{ color: 'rgba(160,200,230,0.7)' }}>EVIDENCE</span>
-                          <span style={{ fontWeight: 800, color: '#c084fc', fontSize: 10 }}>
-                            Observed ≠ Modelled
-                          </span>
-                        </div>
-
-                        <div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                          <button
-                            id="btn-hud-emergency-routing"
-                            data-testid="btn-hud-emergency-routing"
-                            onClick={() => {
-                              const roadId = targetRoad?.id || targetRoad?.road_id;
-                              setEmergencyRoutingOrigin(null);
-                              setEmergencyRoad(roadId == null ? undefined : String(roadId));
-                              setShowEmergencyRouting(true);
-                            }}
-                            style={{
-                              width: '100%',
-                              padding: '7px 10px',
-                              background: 'linear-gradient(135deg, rgba(244,63,94,0.3) 0%, rgba(245,158,11,0.2) 100%)',
-                              border: '1px solid rgba(244,63,94,0.6)',
-                              borderRadius: 6,
-                              color: '#fda4af',
-                              fontSize: 10,
-                              fontWeight: 800,
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              gap: 6,
-                              transition: 'all 0.2s',
-                              boxShadow: '0 2px 8px rgba(244,63,94,0.25)'
-                            }}
-                          >
-                            <span>🚑</span> Route Emergency Services from this Road
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                </div>
-              </>
-            )}
           </div>
-
-          {/* Explicit feedback banner when Potholes ON and 0 observations exist */}
+            {/* Explicit feedback banner when Potholes ON and 0 observations exist */}
           {showPotholeLayer && !corridorLoading && cityCorridor.filter((c: any) => c.has_pothole_observation || c.render_state === 'PURPLE').length === 0 && (
             <div
               id="pothole-zero-obs-banner"
@@ -5720,7 +4411,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
           {/* ── FLOATING MULTI-MODAL DISASTER NAVIGATION DASHBOARD ── */}
           {(navStart || navEnd) && (
-            <div style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: '580px', maxWidth: '90%', zIndex: 30, background: 'rgba(5, 12, 24, 0.95)', border: '1px solid var(--cyan)', borderRadius: '14px', padding: '14px 18px', boxShadow: '0 8px 32px rgba(0,0,0,0.8), 0 0 20px rgba(0,212,255,0.2)', backdropFilter: 'blur(16px)' }}>
+            <div className="road-route" style={{ position: 'absolute', top: 14, left: '50%', transform: 'translateX(-50%)', width: '580px', maxWidth: '90%', zIndex: 30, background: 'rgba(5, 12, 24, 0.95)', border: '1px solid var(--cyan)', borderRadius: '14px', padding: '14px 18px', boxShadow: '0 8px 32px rgba(0,0,0,0.8), 0 0 20px rgba(0,212,255,0.2)', backdropFilter: 'blur(16px)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--cyan)', textTransform: 'uppercase', letterSpacing: 1 }}>🛡️ Disaster Resilient Multi-Modal Routing</span>
                 <button onClick={() => { setNavStart(null); setNavEnd(null); setRouteData(null); }} style={{ background: 'rgba(255,59,107,0.2)', border: '1px solid var(--red)', color: 'var(--red)', padding: '3px 10px', borderRadius: '6px', cursor: 'pointer', fontSize: 11, fontWeight: 700 }}>✕ Clear Route</button>
@@ -5777,7 +4468,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 <div className="network-note">
                   <strong>{edges.length.toLocaleString()} saved segments</strong>
                   {geoData?.municipal && <span>{geoContainmentStats.crossing.toLocaleString()} clipped to the boundary. {geoContainmentStats.outside.toLocaleString()} outside roads excluded.</span>}
-                  <span>Street coverage may be incomplete. Centre the map on a gap and choose Find nearby streets. Blue lines are for reference only.</span>
+                  <span>Scan roads to check mapped gaps. Pale green indicates unscored streets.</span>
                 </div>
                 {geoProfile && (
                   <div style={{ padding: '8px 0', borderTop: '1px solid rgba(255,255,255,0.08)', borderBottom: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 6, margin: '2px 0' }}>
@@ -5841,18 +4532,18 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
           {/* ── MAP LEGEND PANEL ── */}
           {showLegend && (
-            <div style={{ position: 'absolute', bottom: 24, right: 14, zIndex: 20, background: 'rgba(5, 12, 24, 0.92)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', padding: '12px 16px', backdropFilter: 'blur(16px)', width: 220, boxShadow: '0 6px 24px rgba(0,0,0,0.6)' }}>
+            <div className="road-legend" style={{ position: 'absolute', bottom: 24, right: 14, zIndex: 20, background: 'rgba(5, 12, 24, 0.92)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '12px', padding: '12px 16px', backdropFilter: 'blur(16px)', width: 220, boxShadow: '0 6px 24px rgba(0,0,0,0.6)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 1 }}>📖 Map Legend</span>
                 <button onClick={() => setShowLegend(false)} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13 }}>✕</button>
               </div>
               <div style={{ fontSize: 11, display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {['#00ff9d','#78ff50','#ffd200','#ff641e','#ff2850','#dc143c'].map((color,i)=>
+                {['#00ff9d','#78ff50','#ffd200','#ff641e','#ff2850','#dc143c','#afd8a6'].map((color,i)=>
                   <div key={color} style={{display:'flex',gap:8,alignItems:'center'}}>
                     <i style={{background:color,width:16,height:4}}/>
-                    {['RCI above 85','RCI above 70 to 85','RCI above 50 to 70','RCI above 30 to 50','RCI up to 30','Closed or blocked'][i]}
+                    {['RCI above 85','RCI above 70 to 85','RCI above 50 to 70','RCI above 30 to 50','RCI up to 30','Closed or blocked','Unscored'][i]}
                   </div>)}
-                <p>Failure probability raises risk at 25%, 45% and 65%.</p>
+                <p>{screening?'Orange and red mark threshold exceedances. Other roads keep their base color.':'Snapshot estimates or mapped smoothness. Model failure risk raises the band at 25%, 45% and 65%.'}</p>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ width: 14, height: 4, background: '#00d4ff', borderBottom: '2px dashed #00d4ff' }} />
                   <span style={{ color: 'var(--text-dim)' }}>Resilient Route Alignment</span>
@@ -5864,7 +4555,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#ff1e00', border: '2px solid #fff' }} />
-                      <span style={{ color: '#ff8a80' }}>Observed Fire (VIIRS 375m)</span>
+                      <span style={{ color: '#ff8a80' }}>Simulated hotspots</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                       <div style={{ width: 12, height: 12, borderRadius: '50%', background: '#ff5722', border: '1px solid #ffd93d' }} />
@@ -5949,593 +4640,26 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         <div className="drawer results" inert={!resultsOpen} data-open={resultsOpen}>
           <div className="results-title">Scenario results <small>{study.legacy?'Experimental':'Terrain screen'}</small></div>
           {study.state==='calculating'&&<p className="ground-disclaimer" role="status">Sampling {studyRoads.length.toLocaleString()} segments against the terrain grid...</p>}
-          {screening&&study.inspect!=null&&!selectedRoad&&<NearbyPanel key={study.inspect} compact lookup={lookup} onLocate={locateFacility}/>}
+          {!screening&&!legacyEvent&&study.state!=='calculating'&&<p className="ground-disclaimer">Run a scenario to review affected roads. Select any street for condition, terrain and nearby services.</p>}
+          {(screening||legacyEvent?.edge_updates)&&<RepairPlan cityId={cityId} settings={budgetSettings} change={setBudgetSettings} key={cityId+hazard+activeEventIdx} roads={studyRoads} assessment={screening} hazard={hazard} open={pickStudy}/>}
           <GroundResults study={study} roads={studyRoads} onFocus={i=>{
             pickStudy(i);manualCamera.current=true;
             const path=studyRoads[i].geometry.coordinates;
             flyTo(path[Math.floor(path.length/2)],15);
           }}/>
 
-          {!screening&&<>
+          {study.legacy&&legacyEvent&&<>
           {/* ─ 🔥 WILDFIRE ROAD-IMPACT & MITIGATION REPORT (Stage 5C) ─ */}
-          {wildfireSimResult && (
-            <div style={{ padding: '14px', borderBottom: '1px solid rgba(255, 87, 34, 0.3)', background: 'linear-gradient(180deg, rgba(255, 87, 34, 0.12) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#ff7043', textTransform: 'uppercase', letterSpacing: 1.2 }}>
-                  🔥 WILDFIRE ROAD RESILIENCE
-                </div>
-                <button onClick={() => setWildfireSimResult(null)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
-              </div>
-
-              {/* Status Header */}
-              <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,87,34,0.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Model Engine:</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>SCENARIO MODEL (375m)</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Traffic Data:</span>
-                  <span style={{ color: '#ffd93d', fontWeight: 700 }}>UNAVAILABLE (Topological)</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Forecast:</span>
-                  <span style={{ color: '#fff', fontWeight: 700 }}>{wildfireSimResult.scenario_parameters?.forecast_hours || 24}h Horizon</span>
-                </div>
-              </div>
-
-              {/* Disruption & Metrics Summary */}
-              <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255, 87, 34, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Affected Corridors:</span>
-                  <b style={{ color: '#ff7043' }}>{wildfireSimResult.summary?.affected_roads_count ?? 0}</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Closed Roads:</span>
-                  <b style={{ color: '#ff3b6b' }}>{wildfireSimResult.summary?.closed_roads_count ?? 0}</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>At-Risk Roads:</span>
-                  <b style={{ color: '#ffd93d' }}>{wildfireSimResult.summary?.at_risk_roads_count ?? 0}</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Travel Time Change:</span>
-                  <b style={{ color: '#ff9800' }}>+{(wildfireSimResult.summary?.travel_time_increase_pct ?? 0).toFixed(1)}%</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Isolated Facilities:</span>
-                  <b style={{ color: (wildfireSimResult.summary?.isolated_facilities_count ?? 0) > 0 ? '#ff3b6b' : '#00ff9d' }}>
-                    {wildfireSimResult.summary?.isolated_facilities_count ?? 0} Emergency Units
-                  </b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Network Resilience:</span>
-                  <span>
-                    {wildfireSimResult.summary?.network_resilience_change?.baseline_score ?? 100} ➔{' '}
-                    <b style={{ color: '#ff7043', fontSize: 12 }}>
-                      {wildfireSimResult.summary?.network_resilience_change?.scenario_score ?? 100}/100
-                    </b>
-                  </span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span>Mitigation Budget:</span>
-                  <b style={{ color: '#00ff9d' }}>
-                    ₹{((wildfireSimResult.summary?.recommended_mitigation_budget_inr ?? 0) / 1e7).toFixed(2)} Cr
-                  </b>
-                </div>
-              </div>
-
-              {/* Mitigation Breakdown (Vegetation vs Thermal Barriers vs Asphalt) */}
-              {wildfireSimResult.mitigation_budget_recommendation?.mitigation_breakdown && (
-                <div style={{ background: 'rgba(0,255,157,0.05)', border: '1px solid rgba(0,255,157,0.2)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
-                  <div style={{ fontSize: 9, fontWeight: 700, color: '#00ff9d', textTransform: 'uppercase', marginBottom: 4 }}>
-                    Multi-Tier Wildfire Mitigation Breakdown
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc', marginBottom: 2 }}>
-                    <span>Fuel/Vegetation Clearance:</span>
-                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.roadside_vegetation_clearance_inr / 1e7).toFixed(2)} Cr</b>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc', marginBottom: 2 }}>
-                    <span>Firebreak Thermal Retardant:</span>
-                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.thermal_firebreak_barriers_inr / 1e7).toFixed(2)} Cr</b>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ccc' }}>
-                    <span>Structural Pavement Repairs:</span>
-                    <b style={{ color: '#fff' }}>₹{(wildfireSimResult.mitigation_budget_recommendation.mitigation_breakdown.structural_pavement_repairs_inr / 1e7).toFixed(2)} Cr</b>
-                  </div>
-                </div>
-              )}
-
-              {/* AFFECTED ROAD SEGMENTS (Clickable Cards) */}
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.85)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8, display: 'flex', justifyContent: 'space-between' }}>
-                <span>Affected Corridors (Inspect):</span>
-                <span style={{ color: '#ff7043' }}>{wildfireSimResult.affected_roads?.length || 0}</span>
-              </div>
-
-              <div style={{ maxHeight: 260, overflowY: 'auto', paddingRight: 4 }}>
-                {wildfireSimResult.affected_roads && wildfireSimResult.affected_roads.length > 0 ? (
-                  wildfireSimResult.affected_roads.map((item: any, i: number) => {
-                    const roadId = item.road_id;
-                    const roadName = item.road_name || 'Unnamed Road';
-                    const roadClass = String(item.road_class || 'residential').toLowerCase();
-                    const isClosed = item.is_closed || item.exposure_level === 'CLOSED';
-                    const badgeColor = isClosed ? '#ff3b6b' : item.exposure_level === 'PARTIALLY_AFFECTED' ? '#ff7043' : '#ffd93d';
-
-                    return (
-                      <div
-                        key={roadId || i}
-                        onClick={() => {
-                          const feats = geoData?.features ?? [];
-                          let target = feats.find((f: any) =>
-                            f.id === roadId ||
-                            f.properties?.id === roadId ||
-                            f.properties?.osm_id === roadId
-                          );
-
-                          let lon: number | undefined;
-                          let lat: number | undefined;
-                          if (target?.geometry?.coordinates) {
-                            const coords = target.geometry.coordinates;
-                            if (Array.isArray(coords) && coords.length > 0) {
-                              if (Array.isArray(coords[0]) && typeof coords[0][0] === 'number') {
-                                const mid = Math.floor(coords.length / 2);
-                                lon = coords[mid][0];
-                                lat = coords[mid][1];
-                              }
-                            }
-                          }
-
-                          if (lat && lon) {
-                            setViewState((v: any) => ({
-                              ...v,
-                              latitude: lat,
-                              longitude: lon,
-                              zoom: 16.5,
-                              pitch: 55,
-                              bearing: -8,
-                              transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200
-                            }));
-                          }
-
-                          // Guarantee RoadModal receives identical canonical road name, id, and wildfire exposure
-                          const enrichedTarget = target ? {
-                            ...target,
-                            properties: {
-                              ...target.properties,
-                              id: roadId,
-                              road_id: roadId,
-                              name: roadName,
-                              road_name: roadName,
-                              road_class: roadClass,
-                              highway: roadClass,
-                              is_closed: isClosed,
-                              capacity_multiplier: item.capacity_multiplier,
-                              speed_multiplier: item.speed_multiplier,
-                              wildfire_exposure: item,
-                              exposure_level: item.exposure_level,
-                              fire_overlap_length_m: item.fire_overlap_length_m,
-                              fire_overlap_ratio: item.fire_overlap_ratio,
-                              maximum_fire_probability: item.maximum_fire_probability,
-                              nearest_fire_distance_m: item.nearest_fire_distance_m,
-                              estimated_fire_arrival_time_hrs: item.estimated_fire_arrival_time_hrs,
-                              mitigation_cost: item.mitigation_cost_inr,
-                              priority_score: item.priority_score
-                            }
-                          } : {
-                            type: 'Feature',
-                            id: roadId,
-                            geometry: {
-                              type: 'Point',
-                              coordinates: Number.isFinite(lat) && Number.isFinite(lon) ? [lon,lat] : []
-                            },
-                            properties: {
-                              id: roadId,
-                              road_id: roadId,
-                              name: roadName,
-                              road_name: roadName,
-                              road_class: roadClass,
-                              highway: roadClass,
-                              is_closed: isClosed,
-                              capacity_multiplier: item.capacity_multiplier,
-                              speed_multiplier: item.speed_multiplier,
-                              wildfire_exposure: item,
-                              exposure_level: item.exposure_level,
-                              fire_overlap_length_m: item.fire_overlap_length_m,
-                              fire_overlap_ratio: item.fire_overlap_ratio,
-                              maximum_fire_probability: item.maximum_fire_probability,
-                              nearest_fire_distance_m: item.nearest_fire_distance_m,
-                              estimated_fire_arrival_time_hrs: item.estimated_fire_arrival_time_hrs,
-                              mitigation_cost: item.mitigation_cost_inr,
-                              priority_score: item.priority_score
-                            }
-                          };
-
-                          setSelectedRoad(enrichedTarget);
-                          showToast(`🔥 Inspecting Wildfire-Exposed Road: ${roadName}`, 'info');
-                        }}
-                        style={{
-                          background: isClosed ? 'rgba(255,59,107,0.08)' : 'rgba(255,87,34,0.06)',
-                          border: `1px solid ${isClosed ? 'rgba(255,59,107,0.35)' : 'rgba(255,87,34,0.25)'}`,
-                          borderRadius: 6,
-                          padding: '8px 10px',
-                          marginBottom: 6,
-                          cursor: 'pointer',
-                          transition: 'all 0.2s'
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 3 }}>
-                          <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 150 }}>
-                            {roadName}
-                          </span>
-                          <span style={{ fontSize: 8.5, fontWeight: 800, color: badgeColor, background: `${badgeColor}20`, border: `1px solid ${badgeColor}40`, padding: '1px 5px', borderRadius: 4 }}>
-                            {item.exposure_level}
-                          </span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)', marginBottom: 2 }}>
-                          <span>Class: <b style={{ color: '#ccc' }}>{roadClass}</b></span>
-                          <span>Prob: <b style={{ color: '#ff7043' }}>{((item.maximum_fire_probability || 0) * 100).toFixed(0)}%</b></span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)', marginBottom: 2 }}>
-                          <span>Overlap: <b style={{ color: '#ccc' }}>{Math.round(item.fire_overlap_length_m || 0)}m</b></span>
-                          <span>Nearest Fire: <b style={{ color: '#ccc' }}>{Math.round(item.nearest_fire_distance_m || 0)}m</b></span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.6)' }}>
-                          <span>Mitigation: <b style={{ color: '#00ff9d' }}>₹{Math.round((item.mitigation_cost_inr || 0) / 1000)}k</b></span>
-                          <span>Priority: <b style={{ color: '#00d4ff' }}>{(item.priority_score || 0).toFixed(1)}</b></span>
-                        </div>
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div style={{ fontSize: 10, color: 'rgba(160,200,230,0.5)', fontStyle: 'italic', padding: 8 }}>
-                    No road corridors intercepted by active flame front.
-                  </div>
-                )}
-              </div>
+          <div className="ground">
+              <div className="ground-title">{hazard} / experimental</div>
+              <p>Scenario estimates only. Missing inputs can be replaced with model defaults. Confirm conditions in the field.</p>
+              {Number.isFinite(legacyEvent.GCC)&&<span>Largest component {legacyEvent.GCC}%</span>}
+              {Number.isFinite(legacyEvent.Reach)&&<span>Reachability {legacyEvent.Reach}%</span>}
+              {wildfireSimResult&&<p>Simulated footprint / {wildfireSimResult.affected_roads?.length??'Unknown'} exposed segments reported by the legacy model.</p>}
+              {heatwaveSimResult&&<p>Model surface peak / {heatwaveSimResult.thermal_summary?.max_surface_temp_c??'Unknown'} &deg;C. Pavement flags / {heatwaveSimResult.pavement_hazard_roads_count??'Unknown'}.</p>}
+              <button onClick={()=>{setActiveEventIdx(null);setWildfireSimResult(null);setHeatwaveSimResult(null);setShowCascade(false);}}>Return to road conditions</button>
             </div>
-          )}
-
-          {/* ─ ☀️ HEATWAVE ROAD-IMPACT & MITIGATION REPORT (Stage 7D) ─ */}
-          {heatwaveSimResult && (
-            <div style={{ padding: '14px', borderBottom: '1px solid rgba(255, 152, 0, 0.3)', background: 'linear-gradient(180deg, rgba(255, 152, 0, 0.12) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#ff9800', textTransform: 'uppercase', letterSpacing: 1.2 }}>
-                  ☀️ HEATWAVE ROAD RESILIENCE
-                </div>
-                <button onClick={() => setHeatwaveSimResult(null)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
-              </div>
-
-              {/* Status Header */}
-              <div style={{ background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,152,0,0.25)', borderRadius: 8, padding: '8px 10px', marginBottom: 10, fontSize: 9.5 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Model Scope:</span>
-                  <span style={{ color: '#00d4ff', fontWeight: 700 }}>REDUCED_MORPHOLOGY_HEAT_MODEL</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Grid Resolution:</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>50m Common Urban Grid</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Validation:</span>
-                  <span style={{ color: '#00ff9d', fontWeight: 700 }}>SCENARIO MODEL</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'rgba(160,200,230,0.6)' }}>Non-Conflation:</span>
-                  <span style={{ color: '#ffb74d', fontWeight: 700 }}>LST ≠ MRT ≠ UTCI ≠ T_air</span>
-                </div>
-              </div>
-
-              {/* Metrics Summary */}
-              <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255, 152, 0, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Affected Corridors:</span>
-                  <b style={{ color: '#ff9800' }}>{heatwaveSimResult.affected_roads_count ?? 0}</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Pavement Softening Hazard:</span>
-                  <b style={{ color: '#ff3b6b' }}>{heatwaveSimResult.pavement_hazard_roads_count ?? 0} (&gt;55°C)</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>High Thermal Risk:</span>
-                  <b style={{ color: '#ffd93d' }}>{heatwaveSimResult.high_risk_roads_count ?? 0}</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Roads Closed:</span>
-                  <b style={{ color: '#00ff9d' }}>0 (Heat does not close roads)</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Giant Component (GCC):</span>
-                  <b style={{ color: '#00ff9d' }}>{heatwaveSimResult.network_consequence?.network_connectivity_pct ?? 100}%</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Emergency Facility Access:</span>
-                  <b style={{ color: '#00ff9d' }}>{heatwaveSimResult.network_consequence?.emergency_facility_accessibility_pct ?? 100}%</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Max Surface Temp (T_surf):</span>
-                  <b style={{ color: '#ff3b6b' }}>{heatwaveSimResult.thermal_summary?.max_surface_temp_c ?? 46.9}°C</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Max UTCI (Human Stress):</span>
-                  <b style={{ color: '#ff7043' }}>{heatwaveSimResult.thermal_summary?.max_utci_c ?? 40.2}°C</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Travel Time Change:</span>
-                  <b style={{ color: '#ff9800' }}>+{(heatwaveSimResult.network_consequence?.travel_time_increase_pct ?? 0).toFixed(1)}%</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <span>Recommended Budget:</span>
-                  <b style={{ color: '#00ff9d' }}>
-                    ₹{heatwaveSimResult.mitigation_budget?.recommended_budget_cr ?? 0} Cr
-                  </b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'rgba(160,200,230,0.6)', paddingTop: 2 }}>
-                  <span>Complete Program:</span>
-                  <span>₹{heatwaveSimResult.mitigation_budget?.complete_mitigation_budget_cr ?? 0} Cr</span>
-                </div>
-              </div>
-
-              {/* Target-Risk Budget Tiers */}
-              {heatwaveSimResult.mitigation_budget?.tiers && (
-                <div style={{ marginBottom: 10 }}>
-                  <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.8)', marginBottom: 6, textTransform: 'uppercase' }}>
-                    🎯 Target-Risk Budget Tiers
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {heatwaveSimResult.mitigation_budget.tiers.map((tier: any, idx: number) => (
-                      <div key={idx} style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,152,0,0.15)', borderRadius: 6, padding: '6px 8px', fontSize: 9.5 }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, color: '#fff' }}>
-                          <span>{tier.tier_name}</span>
-                          <span style={{ color: '#00ff9d' }}>₹{tier.budget_cr} Cr</span>
-                        </div>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(160,200,230,0.6)', marginTop: 2, fontSize: 8.5 }}>
-                          <span>Mitigated: {tier.roads_mitigated} roads</span>
-                          <span>Gain: +{tier.expected_resilience_gain_pct}%</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Top Heat Corridors */}
-              <div style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.8)', marginBottom: 6, textTransform: 'uppercase' }}>
-                  🛣️ Priority Thermal Corridors
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 180, overflowY: 'auto' }}>
-                  {(heatwaveSimResult.road_impacts || []).slice(0, 10).map((r: any, idx: number) => (
-                    <div key={idx} style={{ background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 6, padding: '6px 8px', fontSize: 9 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: '#fff', fontWeight: 600 }}>
-                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 140 }}>{r.road_name || r.road_id}</span>
-                        <span style={{ color: r.pavement_hazard ? '#ff3b6b' : '#ffd93d' }}>{r.max_surface_temperature}°C</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', color: 'rgba(160,200,230,0.6)', marginTop: 2 }}>
-                        <span>Adv: {r.advisory_speed_kmh} km/h</span>
-                        <span style={{ color: '#00ff9d' }}>₹{Math.round((r.mitigation_cost_inr || 0) / 1000)}k</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Scientific Disclaimer Banner */}
-              <div style={{ fontSize: 8.5, color: 'rgba(255,183,77,0.7)', background: 'rgba(0,0,0,0.3)', padding: '6px 8px', borderRadius: 6, fontStyle: 'italic', border: '1px dashed rgba(255,152,0,0.2)' }}>
-                * Reduced-morphology 50m neighborhood surrogate model. Evaluated against AASHTO / IRC:37 asphalt binder guidelines. Not a 3D SOLWEIG replacement.
-              </div>
-            </div>
-          )}
-
-          {/* ─ 🛠️ REPAIRED ROADS REPORT (Interactive & Granular even to 1%) ─ */}
-          {repairReport && (
-            <div style={{ padding: '14px', borderBottom: '1px solid rgba(0, 255, 157, 0.25)', background: 'linear-gradient(180deg, rgba(0, 255, 157, 0.1) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', textTransform: 'uppercase', letterSpacing: 1.2 }}>
-                  🛠️ REPAIR & OPTIMIZE REPORT
-                </div>
-                <button onClick={() => setRepairReport(null)} style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
-              </div>
-              
-              <div style={{ background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(0, 255, 157, 0.2)', borderRadius: 8, padding: '10px', marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Budget Allocated:</span>
-                  <b style={{ color: '#fff' }}>₹{((repairReport.budget_allocated_inr ?? budget) / 1e7).toFixed(2)} Cr</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Budget Utilized:</span>
-                  <b style={{ color: '#00ff9d' }}>₹{((repairReport.total_spent_inr ?? repairReport.cost_spent ?? repairReport.total_cost ?? 0) / 1e7).toFixed(2)} Cr</b>
-                </div>
-                {repairReport.budget_allocated_inr !== undefined && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                    <span>Surplus Capital:</span>
-                    <b style={{ color: '#ffd93d' }}>₹{((repairReport.surplus_inr ?? Math.max(0, (repairReport.budget_allocated_inr ?? budget) - (repairReport.total_spent_inr ?? repairReport.cost_spent ?? 0))) / 1e7).toFixed(2)} Cr</b>
-                  </div>
-                )}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd', marginBottom: 5 }}>
-                  <span>Roads Restored:</span>
-                  <b style={{ color: '#fff' }}>{repairReport.repaired_roads_count || 0} Corridors</b>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#ddd' }}>
-                  <span>Network Resilience:</span>
-                  <span>{repairReport.old_resilience_score ?? '—'} ➔ <b style={{ color: '#00ff9d', fontSize: 12 }}>{repairReport.new_resilience_score}/100</b></span>
-                </div>
-                <button className="export-plan" onClick={handleExportRepairPlan}>Export model results · JSON ↓</button>
-                {repairReport.summary && (
-                  <div style={{ marginTop: 6, paddingTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)', fontSize: 9.5, color: 'rgba(160,200,230,0.8)', fontStyle: 'italic' }}>
-                    {repairReport.summary}
-                  </div>
-                )}
-              </div>
-
-              <div style={{ fontSize: 10, fontWeight: 700, color: 'rgba(160,200,230,0.85)', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 8 }}>
-                Repaired Segments (Click to Inspect):
-              </div>
-              
-              <div style={{ maxHeight: 240, overflowY: 'auto', paddingRight: 4 }}>
-                {repairReport.repair_report && repairReport.repair_report.length > 0 ? (
-                  repairReport.repair_report.map((item: any, i: number) => (
-                    <div
-                      key={item.road_id || item.id || i}
-                      onClick={() => {
-                        const roadId = item.road_id ?? item.id;
-                        const roadName = item.road_name || item.name || 'Unnamed Road';
-                        const roadClass = String(item.road_class || 'residential').toLowerCase();
-                        const feats = geoData?.features ?? [];
-
-                        let target = feats.find((f: any) =>
-                          f.id === roadId ||
-                          f.properties?.id === roadId ||
-                          f.properties?.osm_id === roadId ||
-                          (item.osm_id && (f.properties?.osm_id === item.osm_id || f.properties?.id === item.osm_id))
-                        );
-
-                        // Resolve coordinates & fly camera
-                        let lon: number | undefined;
-                        let lat: number | undefined;
-                        if (target?.geometry?.coordinates) {
-                          const coords = target.geometry.coordinates;
-                          if (Array.isArray(coords) && coords.length > 0) {
-                            if (Array.isArray(coords[0]) && typeof coords[0][0] === 'number') {
-                              const mid = Math.floor(coords.length / 2);
-                              lon = coords[mid][0];
-                              lat = coords[mid][1];
-                            }
-                          }
-                        }
-                        if (!lat || !lon) {
-                          lat = item.lat;
-                          lon = item.lon;
-                        }
-
-                        if (lat && lon) {
-                          setViewState((v: any) => ({
-                            ...v,
-                            latitude: lat,
-                            longitude: lon,
-                            zoom: 16.5,
-                            pitch: 55,
-                            bearing: -8,
-                            transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1200
-                          }));
-                        }
-
-                        if (!target?.geometry?.coordinates?.length) {
-                          showToast('No mapped geometry is available for this repair.', 'info');
-                          return;
-                        }
-                        const enrichedTarget = {...target,properties:{
-                          ...target.properties,id:roadId,road_id:roadId,name:roadName,road_name:roadName,road_class:roadClass,
-                          rci:item.rci_after ?? item.new_rci ?? target.properties?.rci,
-                          rci_before:item.rci_before ?? item.old_rci,
-                          rci_after:item.rci_after ?? item.new_rci,
-                          risk_before:item.risk_before ?? item.old_fail,
-                          risk_after:item.risk_after ?? item.new_fail,
-                          failure_probability:item.risk_after ?? item.new_fail ?? target.properties?.failure_probability,
-                          repair_cost:item.repair_cost ?? item.cost,
-                          priority_score:item.priority_score
-                        }};
-
-                        setSelectedRoad(enrichedTarget);
-                        showToast(`📍 Inspecting Repaired Road: ${roadName}`, 'success');
-                      }}
-                      style={{
-                        background: 'rgba(0,255,157,0.06)',
-                        border: '1px solid rgba(0,255,157,0.22)',
-                        borderRadius: 6,
-                        padding: '8px 10px',
-                        marginBottom: 6,
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: '#fff', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 170 }}>
-                          {item.road_name || item.name || 'Unnamed Road'}
-                        </span>
-                        <span style={{ fontSize: 11, fontWeight: 800, color: '#00ff9d', flexShrink: 0 }}>
-                          {item.expected_resilience_gain != null ? '+'+item.expected_resilience_gain+' RCI points' : item.pct_improved!=null ? '+'+item.pct_improved+'% RCI' : 'Change unavailable'}
-                        </span>
-                      </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                        <span style={{
-                          fontSize: 9,
-                          fontWeight: 800,
-                          padding: '1px 5px',
-                          borderRadius: 3,
-                          background: 'rgba(255,170,0,0.18)',
-                          color: '#ffb830',
-                          border: '1px solid rgba(255,170,0,0.35)',
-                          textTransform: 'uppercase'
-                        }}>
-                          {String(item.road_class || 'residential').toUpperCase()}
-                        </span>
-                        <span style={{ fontSize: 9.5, color: 'rgba(160,200,230,0.6)', fontFamily: 'monospace' }}>
-                          ID: {String(item.road_id || item.id || '').slice(0, 18)}
-                        </span>
-                        {item.name_source && item.name_source !== 'NONE' && (
-                          <span style={{ fontSize: 8.5, color: 'rgba(0,255,157,0.7)' }}>
-                            [{item.name_source}]
-                          </span>
-                        )}
-                      </div>
-                      {/* Condition & Repair Type Badges (Stage 8) */}
-                      {(item.current_condition || item.repair_type) && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, flexWrap: 'wrap' }}>
-                          {item.current_condition && (
-                            <span style={{
-                              fontSize: 9,
-                              fontWeight: 800,
-                              padding: '1px 5px',
-                              borderRadius: 3,
-                              background: item.current_condition === 'GOOD' ? 'rgba(0,255,157,0.15)' : (item.current_condition === 'FAIR' ? 'rgba(255,217,61,0.15)' : (item.current_condition === 'POOR' ? 'rgba(255,123,53,0.15)' : (item.current_condition === 'CRITICAL' ? 'rgba(255,59,107,0.15)' : 'rgba(255,255,255,0.08)'))),
-                              color: item.current_condition === 'GOOD' ? '#00ff9d' : (item.current_condition === 'FAIR' ? '#ffd93d' : (item.current_condition === 'POOR' ? '#ff7b35' : (item.current_condition === 'CRITICAL' ? '#ff3b6b' : 'rgba(255,255,255,0.5)'))),
-                              border: `1px solid ${item.current_condition === 'GOOD' ? 'rgba(0,255,157,0.3)' : (item.current_condition === 'FAIR' ? 'rgba(255,217,61,0.3)' : (item.current_condition === 'POOR' ? 'rgba(255,123,53,0.3)' : (item.current_condition === 'CRITICAL' ? 'rgba(255,59,107,0.3)' : 'rgba(255,255,255,0.15)')))}`,
-                              textTransform: 'uppercase'
-                            }}>
-                              Condition: {item.current_condition}
-                            </span>
-                          )}
-                          {item.repair_type && (
-                            <span style={{
-                              fontSize: 9,
-                              fontWeight: 700,
-                              padding: '1px 5px',
-                              borderRadius: 3,
-                              background: 'rgba(0,212,255,0.15)',
-                              color: '#00d4ff',
-                              border: '1px solid rgba(0,212,255,0.3)',
-                            }}>
-                              {item.repair_type}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9.5, color: 'rgba(160,200,230,0.7)', marginBottom: 2 }}>
-                        <span>RCI {item.rci_before ?? item.old_rci ?? '—'} → {item.rci_after ?? item.new_rci ?? '—'}</span>
-                        <span>Risk {riskText(item.risk_before ?? item.old_fail)} → {riskText(item.risk_after ?? item.new_fail)}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 9, color: 'rgba(160,200,230,0.5)' }}>
-                        <span>Cost {Number.isFinite(item.repair_cost ?? item.cost)?'₹'+((item.repair_cost ?? item.cost)/100000).toFixed(2)+' L':'unavailable'}</span>
-                        {item.priority_score !== undefined && (
-                          <span>Priority: <b style={{ color: '#ffd93d' }}>{item.priority_score}</b></span>
-                        )}
-                      </div>
-                      {item.why_ranked && (
-                        <div style={{ fontSize: 8.5, color: 'rgba(200,220,240,0.65)', marginTop: 4, fontStyle: 'italic', lineHeight: 1.3 }}>
-                          ℹ️ {item.why_ranked}
-                        </div>
-                      )}
-                    </div>
-                  ))
-                ) : (
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', fontStyle: 'italic', textAlign: 'center', padding: '12px 0' }}>
-                    All corridors optimal for selected constraints.
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* ─ ⚡ CASCADE CHAIN IMPACT TIMELINE ─ */}
+            {/* ─ ⚡ CASCADE CHAIN IMPACT TIMELINE ─ */}
           {showCascade && cascadeAnalysis && (
             <div style={{ padding: '14px', borderBottom: '1px solid rgba(255,59,107,0.25)', background: 'linear-gradient(180deg, rgba(255,59,107,0.08) 0%, rgba(4,8,18,0.95) 100%)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
@@ -6682,6 +4806,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             );
           })()}
 
+          </>}
+          {!screening&&<>
           <div style={{ padding: '14px' }}>
             <div style={{ fontSize: 11, fontWeight: 800, color: '#00d4ff', textTransform: 'uppercase', letterSpacing: 1.5, marginBottom: 12 }}>Road conditions</div>
             {health.buckets.map(row => (
@@ -6691,7 +4817,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <span style={{ fontWeight: 800, color: row.col, fontFamily: 'Space Grotesk' }}>{row.v}</span>
                 </div>
                 <div style={{ height: 6, background: 'rgba(255,255,255,0.07)', borderRadius: 6, overflow: 'hidden' }}>
-                  <div style={{ width: edges.length ? `${(row.v / edges.length) * 100}%` : '0%', height: '100%', background: row.col, boxShadow: `0 0 8px ${row.col}60`, borderRadius: 6, transition: 'width 1s ease' }} />
+                  <div style={{ width: studyRoads.length ? `${(row.v / studyRoads.length) * 100}%` : '0%', height: '100%', background: row.col, boxShadow: `0 0 8px ${row.col}60`, borderRadius: 6, transition: 'width 1s ease' }} />
                 </div>
               </div>
             ))}
@@ -7434,22 +5560,18 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         close={()=>setCoverageOpen(false)} quick={findStreets}/>}
       {selectedRoad && (
         <RoadModal key={cityId+'-'+selectedRoad.properties?.id} nearby={lookup} locate={locateFacility}
-          road={selectedRoad}
+          road={selectedForLookup} roads={studyRoads} assessment={screening} grid={study.dem?.grid} hazard={hazard}
           cityId={cityId}
           onClose={() => setSelectedRoad(null)}
           onNavigateFrom={(id, lat, lon, name) => {
-            setNavStart({ id, lat, lon, name });
+            setNavStart({ id, lat, lon, name });setShowLegend(false);setShowTwinStatus(false);if(innerWidth<960){setResultsOpen(false);setControlsOpen(false);}
             showToast(`🚩 Route Origin set: ${name}`, 'info');
           }}
           onNavigateTo={(id, lat, lon, name) => {
-            setNavEnd({ id, lat, lon, name });
+            setNavEnd({ id, lat, lon, name });setShowLegend(false);setShowTwinStatus(false);if(innerWidth<960){setResultsOpen(false);setControlsOpen(false);}
             showToast(`🎯 Route Destination set: ${name}`, 'info');
           }}
-          onSelectResilientRoute={(route) => {
-            setRouteData(route);
-            showToast('🛡️ Resilient route loaded onto municipal map', 'success');
-          }}
-          latestSimulation={simHistory.length ? simHistory[simHistory.length - 1] : null}
+
         />
       )}
 
@@ -7489,26 +5611,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       )}
 
       {/* ── STAGE R3 / BUDGET OPTIMIZER MODAL (ACCESSED VIA TOP NAV BUTTON) ── */}
-      {showRecommendedBudget && (
-        <RecommendedBudgetPanel
-          cityId={cityId}
-          cityName={cityName}
-          backendUrl={API}
-          scenarioId={'scenario_'+hazard.toLowerCase()+'_2026'}
-          onClose={() => setShowRecommendedBudget(false)}
-          onSelectRoad={(roadId) => {
-            const match = edges.find((e:any)=>String(e.properties?.id??e.id)===String(roadId)||e.properties?.name===roadId);
-            if (!match) {showToast('Road unavailable in this snapshot.', 'warning');return;}
-            setShowRecommendedBudget(false);
-            setSelectedRoad(match);
-            showToast(`🎯 Prioritized road selected: ${roadId}`, 'info');
-          }}
-          onViewExplanation={(roadId) => {
-            setSelectedExplanationRoadId(roadId);
-            setShowExplainabilityPanel(true);
-          }}
-        />
-      )}
+
 
       {/* ── STAGE R3: REUSABLE EXPLAINABILITY MODAL ── */}
       {showExplainabilityPanel && selectedExplanationRoadId && (

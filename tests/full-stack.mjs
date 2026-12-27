@@ -115,6 +115,15 @@ const run=async()=>{
   console.log('CHECK load',load.city_name,load.roads,load.bbox,load.boundary_metadata?.bbox);
   assert.equal(load.roads,57218);
   const geo=await call('/api/cities/coimbatore/geojson?clipped=true');
+  const road=geo.features[0].properties,rid=encodeURIComponent(road.id);
+  for(const route of ['road-conditions/'+rid,'roads/engineering-cross-section/'+rid,'damage-fusion/'+rid,'roads/'+rid+'/validation','roads/'+rid+'/observations','roads/'+rid+'/observability','roads/'+rid+'/evidence','roads/'+rid+'/timeline','risk-explainability/'+rid,'scientific-validation','models/all/provenance','observability','verified-road-surveys']){
+    const value=await call('/api/cities/coimbatore/'+route);
+    if(value.road_id)assert.equal(value.road_id,road.id);
+    if(route==='verified-road-surveys')assert.ok(Array.isArray(value.records));
+    if(route.endsWith('/observability')||route.endsWith('/timeline'))assert.equal(value.road_name,road.road_name);
+  }
+  assert.equal((await request('/api/map-route-name?lat=94&lon=0')).code,400);
+  if(!process.env.GOOGLE_MAPS_API_KEY)assert.equal((await request('/api/map-route-name?lat=11&lon=77')).code,503);
   console.log('CHECK roads',geo.features.length);
 assert.equal(geo.municipal.source,57203);
 assert.ok(geo.features.every(f=>f.properties.length_meters>0));

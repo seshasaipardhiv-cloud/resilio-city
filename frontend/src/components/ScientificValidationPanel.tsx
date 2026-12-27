@@ -67,7 +67,6 @@ export const ScientificValidationPanel: React.FC<ScientificValidationPanelProps>
   cityName,
   roadId,
   roadName,
-  corridorId,
   roadProperties,
   backendUrl = 'http://localhost:3000',
   onClose,

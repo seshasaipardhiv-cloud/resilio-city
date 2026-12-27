@@ -143,5 +143,26 @@
     "details": {
       "idempotencyKey": "OTHER::delhi::RULE_AIR_QUALITY_SEVERE_CPCB"
     }
+  },
+  {
+    "timestamp": "2026-12-27T12:15:23.889Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "WILDFIRE::bengaluru::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T12:37:26.031Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T13:37:27.171Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
   }
 ]

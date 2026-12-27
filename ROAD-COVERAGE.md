@@ -6,13 +6,13 @@ Select a city. For a municipality fitting one query, the browser checks OpenStre
 
 The shipped Agra file has 25,993 original features and yields 26,010 segments after clipping and splitting. Its metadata also counts outside candidates in a larger source total. Neither number measures the percentage of real roads mapped. The installed coverage audit in TERRAIN-AUDIT.md predates browser additions.
 
-- **Blue** indicates additional mapped street geometry. It participates in new terrain screens. Additional streets have no verified condition and do not alter routing or repair topology. Shared spans are compared by rounded endpoints. Map revisions and different sampling can produce near-duplicates.
+- **Pale green** indicates missing condition data. Additional mapped streets use the same palette as saved roads. Known smoothness tags can change the band. Terrain flags appear in orange or red, and add streets to the inspection plan. Routing uses the saved graph. Shared spans are compared by rounded endpoints. Map revisions and different sampling can produce near-duplicates.
 - **Purple** indicates image-derived candidates. Review against independent imagery and municipal records before using these for engineering. A prediction can follow a riverbank, roof or path. Shadows and tree cover can conceal roads. These lines are omitted from exposure, dispatch, routing and cost calculations.
 - The satellite background is continuous outside the city. Road overlays are clipped at the boundary. Hospitals and emergency stations can be returned outside city limits if they are in the selected search radius.
 
 ## Finding hospitals, police and fire stations
 
-Select a road to open **Nearby stations**. In a terrain screen, selecting a segment or a ranked result opens the same lookup in the results drawer. On a line selection, the origin is the nearest point on the line to the click. List selections use half the polyline length. A mapped incident point supplies its own coordinates.
+Select a road, then **Nearby services**. Picking a segment or ranked result after simulation opens the same inspector. On a line selection, the origin is the nearest point on the line to the click. List selections use half the polyline length. A mapped incident point supplies its own coordinates.
 
 Choose 2, 5, 10 or 20 km. The first group contains the nearest result for each available service. Selecting a type filters the list, and selecting it again restores all types. **Show on map** centres a pin. **Back to road** restores the road. External directions use the selected road point and mapped station location. They ignore simulated closures. The older route planner uses its own limited catalogue.
 

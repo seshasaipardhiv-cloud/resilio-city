@@ -20,8 +20,8 @@
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u8mn",
     "observation_timestamp": "2026-12-27T05:33:36.856Z",
-    "received_timestamp": "2026-12-27T12:05:24.571Z",
-    "issued_at": "2026-12-27T11:36:39.518Z",
+    "received_timestamp": "2026-12-27T14:06:25.561Z",
+    "issued_at": "2026-12-27T13:37:27.171Z",
     "valid_until": "2026-12-26T19:21:30.193Z",
     "is_active": true,
     "is_acknowledged": false,
@@ -124,6 +124,22 @@
         "to_severity": "WATCH",
         "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
         "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T12:37:26.031Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T13:37:27.171Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
   },
@@ -146,8 +162,8 @@
     "provenance_type": "MODEL_DERIVED_RISK",
     "source_id": "SRC_OPEN_METEO_SURFACE",
     "source_provider": "Open-Meteo Meteorological Derived Fire Index",
-    "observation_timestamp": "2026-12-27T12:00:00.000Z",
-    "received_timestamp": "2026-12-27T12:05:23.126Z",
+    "observation_timestamp": "2026-12-27T14:00:00.000Z",
+    "received_timestamp": "2026-12-27T14:06:24.182Z",
     "issued_at": "2026-12-27T08:41:36.455Z",
     "valid_until": "2026-12-27T08:41:21.328Z",
     "is_active": true,
@@ -155,7 +171,7 @@
     "email_dispatch_status": "NOT_CONFIGURED",
     "evidence_summary": {
       "variable": "FIRE_WEATHER_INDEX",
-      "value": 29.2,
+      "value": 27.1,
       "unit": "fwi_index",
       "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
       "raw_hash": "07722e5e5dc688cc2545cc70a3d606f6ea7f33fb5b9937a6ee29bd7989a10760"
@@ -202,8 +218,8 @@
     "provenance_type": "MEASURED_OBSERVATION",
     "source_id": "SRC_OPEN_METEO_AIR_QUALITY",
     "source_provider": "Copernicus Atmosphere Monitoring Service (CAMS)",
-    "observation_timestamp": "2026-12-27T12:00:00.000Z",
-    "received_timestamp": "2026-12-27T12:05:26.861Z",
+    "observation_timestamp": "2026-12-27T14:00:00.000Z",
+    "received_timestamp": "2026-12-27T14:06:27.828Z",
     "issued_at": "2026-12-27T12:00:29.797Z",
     "valid_until": "2026-12-27T08:41:24.636Z",
     "is_active": true,
@@ -211,7 +227,7 @@
     "email_dispatch_status": "NOT_CONFIGURED",
     "evidence_summary": {
       "variable": "PM25_UG_M3",
-      "value": 123.9,
+      "value": 126.2,
       "unit": "ug_m3",
       "threshold": "120 µg/m³ (Very Poor), 250 µg/m³ (Severe / Hazardous)",
       "raw_hash": "481a0af3730668297247bad7bbf2f0983dc0085568af5911400217684b1373bc"
@@ -300,7 +316,7 @@
     "idempotency_key": "WILDFIRE::bengaluru::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
     "hazard_category": "WILDFIRE",
     "severity": "WARNING",
-    "action_type": "NEW",
+    "action_type": "UPDATE",
     "title": "Forest Fire / Wildfire Risk Alert (FWI 26.0)",
     "description": "Elevated Fire Weather Index (26.0) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Bengaluru.",
     "city_id": "bengaluru",
@@ -314,16 +330,16 @@
     "provenance_type": "MODEL_DERIVED_RISK",
     "source_id": "SRC_OPEN_METEO_SURFACE",
     "source_provider": "Open-Meteo Meteorological Derived Fire Index",
-    "observation_timestamp": "2026-12-27T12:00:00.000Z",
-    "received_timestamp": "2026-12-27T12:05:23.387Z",
-    "issued_at": "2026-12-27T06:15:20.359Z",
+    "observation_timestamp": "2026-12-27T12:15:00.000Z",
+    "received_timestamp": "2026-12-27T12:29:23.643Z",
+    "issued_at": "2026-12-27T12:15:23.889Z",
     "valid_until": "2026-12-27T12:15:20.359Z",
     "is_active": true,
     "is_acknowledged": false,
     "email_dispatch_status": "NOT_CONFIGURED",
     "evidence_summary": {
       "variable": "FIRE_WEATHER_INDEX",
-      "value": 28.6,
+      "value": 25.3,
       "unit": "fwi_index",
       "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
       "raw_hash": "cad2154b150fbef05d29fff1dc950d4feb2904d01f1951f427759e3d67d41f10"
@@ -339,6 +355,14 @@
         "action": "NEW",
         "to_severity": "WARNING",
         "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=26 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T12:15:23.889Z",
+        "action": "UPDATE",
+        "from_severity": "WARNING",
+        "to_severity": "WARNING",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]

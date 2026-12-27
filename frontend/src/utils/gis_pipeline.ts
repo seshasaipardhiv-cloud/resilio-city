@@ -50,7 +50,6 @@ export async function validateAndProcessGISGraph(
   for (let idx = 0; idx < totalFeatures; idx++) {
     const f = features[idx];
     const coords = f?.geometry?.coordinates;
-    const roadId = f?.properties?.id ?? f?.properties?.osm_id ?? `road_${idx}`;
 
     // 1. Check existing coords
     if (!coords || !Array.isArray(coords) || coords.length < 2) {
@@ -362,7 +361,7 @@ export function fitMunicipalBoundary(
 export function fitMunicipalCamera(
   boundaryMetadata: any,
   fallbackBbox: any,
-  validatedRoads?: any,
+  _validatedRoads?: any,
   width = typeof window !== 'undefined' ? window.innerWidth : 1280,
   height = typeof window !== 'undefined' ? window.innerHeight : 720
 ): CameraBounds | null {
