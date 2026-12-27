@@ -206,7 +206,7 @@ export class FloodEvidenceProvider {
   private static mrfCityInferenceCache: Map<string, { grid: FloodMRFGrid; inference: FloodMRFInferenceSummary }> = new Map();
 
   static {
-    this.initializeAuthenticEventLayers();
+    // Bundled hard-coded examples are not verified measurements. Only explicitly registered layers participate.
   }
 
   /**
@@ -1275,52 +1275,8 @@ export class FloodEvidenceProvider {
       };
     }
 
-    // Production Path: If cityId is provided, execute spatial Bayesian MRF inundation inference (Cao et al. 2026)
-    if (cityId) {
-      const midPt = geometryPoints[Math.floor(geometryPoints.length / 2)] || geometryPoints[0]!;
-      const mrfState = this.getMRFInundationState(cityId, midPt.lat, midPt.lon, road_id);
-      return {
-        road_id,
-        min_depth_m: 0.0,
-        median_depth_m: 0.0,
-        max_depth_m: 0.0,
-        effective_depth_m: 0.0, // Strictly zero continuous depth fabrication
-        uncertainty_sd_m: 0.0,
-        source_coverage: sourceCoverage,
-        source_type: 'DERIVED_FROM_OBSERVATION',
-        source_id: 'CAO_2026_BAYESIAN_MRF',
-        event_id: 'BAYESIAN_MRF_INUNDATION',
-        timestamp,
-        status: 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE',
-        dsm_dtm_adjusted: false,
-        evaluation_mode: 'MODELLED_PREDICTION',
-        prediction_or_observation_status: 'DEPTH_UNAVAILABLE_INUNDATION_PROBABILITY_AVAILABLE',
-        flood_probability: mrfState.flood_probability,
-        posterior_flood_state: mrfState.posterior_flood_state,
-        mrf_metadata: {
-          invoked: true,
-          chains: mrfState.chains,
-          iterations: mrfState.iterations,
-          r_hat: mrfState.r_hat,
-          cell_id: mrfState.cell_id
-        },
-        provenance: {
-          source_id: 'CAO_2026_BAYESIAN_MRF',
-          source_type: 'DERIVED_FROM_OBSERVATION',
-          event_id: 'BAYESIAN_MRF_INUNDATION',
-          timestamp,
-          spatial_resolution: '100m',
-          vertical_datum: 'SRTM/CartoDEM',
-          quality: 'BAYESIAN_MCMC_GIBBS_POSTERIOR',
-          uncertainty: {
-            standard_deviation_m: 0.0,
-            lower_bound_m: 0.0,
-            upper_bound_m: 0.0
-          }
-        }
-      };
-    }
-
+    // MRF probabilities are estimates, not a measured road water depth.
+    // They are available separately via getMRFInundationState().
     // Fallback: If no evidence intersected the road segment, use MODELLED_PROXY if provided
     if (fallbackProxyDepth !== undefined && fallbackProxyDepth > 0) {
       return {

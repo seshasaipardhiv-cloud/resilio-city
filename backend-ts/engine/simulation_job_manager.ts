@@ -182,7 +182,7 @@ export class SimulationJobManager {
     centralPressureHpa?: number | undefined;
   }): Promise<SimulationJob> {
     const { cityId, hazard, intensity, intensityValue, targetRoadIds } = params;
-    const seed = params.simulationSeed || 42;
+    const seed = params.simulationSeed ?? 42;
 
     // Load prepared city snapshot (read-only baseline, memory bounded)
     let snapshot = CitySnapshotService.getSimulationGraph(cityId);
@@ -391,7 +391,7 @@ export class SimulationJobManager {
               rainfall_duration_hrs: envTelemetry.rainfall_duration_hrs,
               center_lat: scenarioParams.stormCenter?.lat ?? scenarioEpicenter.lat,
               center_lon: scenarioParams.stormCenter?.lon ?? scenarioEpicenter.lon,
-              simulationMode: scenarioParams.simulationMode || (job.simulation_seed ? 'monte_carlo' : 'deterministic'),
+              simulationMode: scenarioParams.simulationMode ?? 'deterministic',
               seed: job.simulation_seed
             };
             const res = await SimulationJobManager.processBatchPhaseA(
@@ -406,7 +406,7 @@ export class SimulationJobManager {
                 cityId: job.city_id,
                 epicenter: scenarioEpicenter,
                 seismicZone: 'III',
-                simulationMode: scenarioParams.simulationMode || (job.simulation_seed ? 'monte_carlo' : 'deterministic'),
+                simulationMode: scenarioParams.simulationMode ?? 'deterministic',
                 seed: job.simulation_seed,
                 rainfall_mm: envTelemetry.rainfall_mm,
                 rainfall_duration_hrs: envTelemetry.rainfall_duration_hrs,

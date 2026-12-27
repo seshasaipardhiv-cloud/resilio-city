@@ -262,5 +262,53 @@
         "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1798369237854_07z5",
+    "idempotency_key": "WILDFIRE::techno_hyderabad::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 25.0)",
+    "description": "Elevated Fire Weather Index (25.0) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Hyderabad.",
+    "city_id": "techno_hyderabad",
+    "city_name": "Hyderabad",
+    "region_name": "Telangana",
+    "latitude": 17.385,
+    "longitude": 78.4867,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-12-27T11:00:00.000Z",
+    "received_timestamp": "2026-12-27T11:14:36.902Z",
+    "issued_at": "2026-12-27T11:00:37.854Z",
+    "valid_until": "2026-12-27T17:00:37.854Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 25,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "911a092d6348612c4f349d45ec2d926cdbec4f4dd5ca95984988e372a8fb4eba"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-27T11:00:37.854Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
   }
 ]

@@ -57,7 +57,7 @@ export class RoadGraphBuilder {
         lon,
         type: nodeType,
         label: raw.label || `Junction ${id.slice(-6)}`,
-        elevation_m: raw.elevation_m !== undefined ? raw.elevation_m : 210,
+        ...(Number.isFinite(raw.elevation_m)?{elevation_m:raw.elevation_m}:{}),
         google_place_id: raw.google_place_id,
         is_emergency_hub: emergencyHub,
         tile_id: tileId

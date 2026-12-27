@@ -8,7 +8,7 @@ import { EarthquakeModel } from './models/earthquake_model.js';
  * Production Disaster Physics Engine
  * Evaluates hydrological flood propagation following terrain elevation, municipal drainage capacity, and river proximity.
  * Evaluates earthquake structural damage depending on bridges, road age, surface material, live traffic load, and ground motion (PGA).
- * ZERO RANDOMNESS. ZERO SYNTHETIC ESTIMATION.
+ * Legacy heuristic only. Missing relief contributes no slope term.
  */
 
 export class DisasterPhysicsEngine {
@@ -128,10 +128,8 @@ export class DisasterPhysicsEngine {
       const v = nodes[edge.target];
       const latU = u?.lat ?? (edge.polyline?.[0]?.[1] ?? 0);
       const lonU = u?.lon ?? (edge.polyline?.[0]?.[0] ?? 0);
-      const elevationU = u?.elevation_m !== undefined ? u.elevation_m : 210;
-      const elevationV = v?.elevation_m !== undefined ? v.elevation_m : 210;
-      const meanElevation = (elevationU + elevationV) / 2.0;
-
+      const elevationU = u?.elevation_m, elevationV = v?.elevation_m;
+      const hasHeight = Number.isFinite(elevationU) && Number.isFinite(elevationV);
       let hazardTriggered = false;
 
       const riverCheck = DisasterPhysicsEngine.calculateRiverProximityMeters(latU, lonU);
@@ -139,7 +137,7 @@ export class DisasterPhysicsEngine {
 
       if (hazardType.toLowerCase().includes('flood') || hazardType.toLowerCase().includes('cyclon') || hazardType.toLowerCase().includes('rain')) {
         const riverBonus = riverCheck.minDistanceMeters < 3500 ? (1.0 - (riverCheck.minDistanceMeters / 3500)) * 0.35 : 0.0;
-        const terrainDepressionIndex = Math.max(0.0, Math.min(1.0, (300 - meanElevation) / 180));
+        const terrainDepressionIndex = 0 // No depression can be inferred from absolute altitude;
         const vulnerabilityScore = normIntensity * 0.70 + riverBonus * 0.20 + terrainDepressionIndex * 0.15 - (edge.lanes >= 4 ? 0.08 : 0.0);
         
         // Threshold scales with superior intensity: low intensity only affects most vulnerable roads
@@ -181,7 +179,7 @@ export class DisasterPhysicsEngine {
         }
       } else {
         // Landslide, subsidence, heatwave, or industrial infrastructural failure
-        const slopePct = Math.abs(elevationU - elevationV) / Math.max(15, edge.length_meters) * 100;
+        const slopePct = hasHeight ? Math.abs(elevationU! - elevationV!) / Math.max(15, edge.length_meters) * 100 : 0;
         const vulnerabilityScore = normIntensity * 0.75 + (slopePct / 30.0) * 0.25;
         if (vulnerabilityScore >= 0.45 + (1.0 - normIntensity) * 0.35) {
           edge.damage_state = 'obstructed';

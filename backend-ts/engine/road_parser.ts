@@ -260,7 +260,7 @@ export class RoadParserEngine {
                 road_name_language: resolvedName.language,
                 highway_class: highwayClass,
                 polyline: [...currentPolyline], // Complete preserved GPS coordinate sequence
-                length_meters: Math.max(10, lengthMeters),
+                length_meters: lengthMeters,
                 lanes,
                 surface,
                 speed_limit_kmh: speedLimit,
@@ -272,7 +272,8 @@ export class RoadParserEngine {
                 is_roundabout: isRoundabout,
                 has_traffic_signal: hasSignal,
                 bridge_type: isBridge ? (way.tags.bridge === 'viaduct' ? 'Elevated Viaduct Span' : 'Structural Girder Span') : undefined,
-                construction_year: way.tags.start_date ? parseInt(way.tags.start_date, 10) || 2012 : 2014,
+                ...(/^\d{4}$/.test(way.tags.start_date||'')?{construction_year:Number(way.tags.start_date)}:{}),
+                condition_source:'MODEL_DEFAULT',
                 rci: isBridge ? 88 : 78,
                 failure_probability: isBridge ? 0.04 : 0.02,
                 flood_vulnerability: isBridge ? 0.08 : (surface === 'unpaved' ? 0.45 : 0.18),

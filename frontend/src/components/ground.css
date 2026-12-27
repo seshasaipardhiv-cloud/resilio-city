@@ -1,0 +1,29 @@
+.ground,.ground-fields,.ground label{display:grid;gap:10px}
+.ground{min-width:0;color:#eaf6ed;font:500 12px/1.5 Manrope,system-ui,sans-serif}
+.ground p,.ground-disclaimer{font:500 12px/1.55 Manrope,system-ui,sans-serif;margin:0;color:#bdd0c6}
+.ground-source,.ground button,.ground-title,.ground-links{display:flex;gap:8px;align-items:center}
+.ground-source{padding:10px;border:1px solid #c7fc7030;border-radius:10px;background:#b8ed6710;color:#cafa78}
+.ground-source>div{min-width:0;overflow-wrap:anywhere}
+.ground-source span{display:block;color:#cadecf;font-size:11px}
+.ground-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ground label{gap:3px;font-size:11px!important}
+.ground input,.model-choice,.ground button{min-width:0;width:100%;box-sizing:border-box;padding:8px;border:1px solid #ffffff22;border-radius:8px;background:#0a2a21;color:white}
+.model-choice{margin-bottom:11px;cursor:pointer}
+.ground button{cursor:pointer;justify-content:space-between;text-align:left;transition:background .25s,border-color .25s}
+.ground button:hover{background:#194433;border-color:#c7fc7080}
+.ground button:disabled{opacity:.6;cursor:wait}
+.ground button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ground button b{white-space:nowrap;color:#ffb485}
+.ground .run-scenario{justify-content:center;min-height:44px;font-weight:750;font-size:14px}
+.ground-links a{color:#c9f683;font-size:11px}
+.ground-results{padding:16px;border-bottom:1px solid #ffffff20;animation:panel-arrive .35s ease-out}
+.ground-title{color:#d9fba3;font-size:14px;font-weight:750}
+.ground-count strong{display:block;font-size:36px;line-height:1.2;color:#fff}
+.ground-bar{display:flex;height:7px;border-radius:6px;background:#539d94;overflow:hidden}
+.ground-bar i{background:#ff813f}.ground-bar b{background:#8f939c;margin-left:auto}
+.ground-key{display:flex;gap:9px;font-size:11px;color:#a9e5d9;flex-wrap:wrap}
+.ground-key span:first-child{color:#ffab78}.ground-key span:last-child{color:#c3c5cc}
+.ground-disclaimer{margin-bottom:12px;padding:9px;border-left:2px solid #ffad76;background:#e39c5214}
+.ground-map-key{position:absolute;bottom:17px;left:12px;z-index:18;pointer-events:none;padding:8px 12px;background:#061f1bea;color:#ffb585;border-radius:10px;font-size:12px}
+@container(max-width:460px){.ground-map-key{bottom:92px}}
+@media(prefers-reduced-motion:reduce){.ground-results{animation:none}}

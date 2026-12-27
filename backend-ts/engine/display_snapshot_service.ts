@@ -41,7 +41,7 @@ export interface CityDisplayMetadata {
   coverage_status: string;
   boundary_source: string;
   boundary_hash?: string;
-  baseline_metrics: {
+  baseline_metrics?: {
     health_score: number;
     mean_rci: number;
     high_risk_roads_count: number;
@@ -313,14 +313,8 @@ export class DisplaySnapshotService {
           total_roads: totalRoads,
           total_nodes: totalNodes,
           road_source: roadSourceMatch ? roadSourceMatch[1]! : 'OSM_BULK_ROAD_INGESTION',
-          coverage_status: covStatusMatch ? covStatusMatch[1]! : (muniConfig?.coverage_status || 'FULL_MUNICIPAL_COVERAGE'),
+          coverage_status: covStatusMatch ? covStatusMatch[1]! : (muniConfig?.coverage_status || 'UNKNOWN'),
           boundary_source: 'MUNICIPAL_BOUNDARIES',
-          baseline_metrics: {
-            health_score: 85,
-            mean_rci: 85,
-            high_risk_roads_count: Math.round(totalRoads * 0.05),
-            critical_corridors_count: Math.round(totalRoads * 0.02)
-          },
           emergency_services: [],
           simulation_file_size_bytes: simStat.size,
           is_large_city: simStat.size >= LARGE_CITY_THRESHOLD_BYTES
@@ -400,8 +394,9 @@ export class DisplaySnapshotService {
           width: e.width || 12,
           speed_limit_kmh: e.speed_limit_kmh || e.speed_limit || 50,
           surface: e.surface || 'asphalt',
-          rci: Math.round(e.rci || 85),
-          failure_probability: e.failure_probability || 0.04,
+          condition_source:e.condition_source??'UNVERIFIED',
+          rci: e.condition_source==='MODEL_DEFAULT'?null:e.rci??null,
+          failure_probability: e.condition_source==='MODEL_DEFAULT'?null:e.failure_probability??null,
           criticality: e.criticality || 0.5,
           damage_type: e.damage_type || 'none',
           damage_state: e.damage_state || 'none',
@@ -482,13 +477,8 @@ export class DisplaySnapshotService {
       road_source: roadSource,
       coverage_status: coverageStatus,
       boundary_source: snap.boundary_source || 'MUNICIPAL_BOUNDARIES',
-      boundary_hash: CityRegistry.getBoundaryHash(resolvedId) || snap.boundary_hash || 'SHA256_VERIFIED',
-      baseline_metrics: snap.baseline_metrics || {
-        health_score: 85,
-        mean_rci: 85,
-        high_risk_roads_count: Math.round(edges.length * 0.05),
-        critical_corridors_count: Math.round(edges.length * 0.02)
-      },
+      boundary_hash: CityRegistry.getBoundaryHash(resolvedId) || snap.boundary_hash || '',
+      ...(snap.baseline_metrics?{baseline_metrics:snap.baseline_metrics}:{}),
       emergency_services: snap.emergency_services || [],
       satellite_telemetry: snap.satellite_telemetry || null,
       geographic_profile: snap.geographic_profile || null,
@@ -500,7 +490,6 @@ export class DisplaySnapshotService {
 
     fs.writeFileSync(metaFilePath, JSON.stringify(metadata, null, 2), 'utf8');
     this.invalidateMetadata(cityId);
-    DisplaySnapshotService.metadataCache.set(resolvedId, metadata);
 
     console.log(`[DisplaySnapshotService] Built compressed display snapshot for '${cityId}' in ${Date.now() - startTime}ms (${displayFeatures.length} features, raw: ${(rawSizeBytes / 1024 / 1024).toFixed(2)}MB -> gzip: ${(compressedSizeBytes / 1024 / 1024).toFixed(2)}MB, ratio: ${(rawSizeBytes / compressedSizeBytes).toFixed(2)}:1).`);
     return gzFilePath;

@@ -250,7 +250,7 @@ export class SimulationWorkerPool {
       if (targetSet && !targetSet.has(edge.id) && !(edge.road_name && targetSet.has(edge.road_name))) {
         const u0 = nodes[edge.source];
         const v0 = nodes[edge.target];
-        const elevStatus0: 'OBSERVED' | 'IMPUTED' = (u0?.elevation_m !== undefined && v0?.elevation_m !== undefined) ? 'OBSERVED' : 'IMPUTED';
+        const elevStatus0: 'OBSERVED' | 'UNKNOWN' = (u0?.elevation_m !== undefined && v0?.elevation_m !== undefined) ? 'OBSERVED' : 'UNKNOWN';
         const rciStatus0: 'OBSERVED' | 'DERIVED' | 'UNOBSERVED_DEFAULT' = edge.rci_observed ? 'OBSERVED' : (edge.rci_derived ? 'DERIVED' : 'UNOBSERVED_DEFAULT');
         simulatedEdges.push({
           ...edge,
@@ -285,10 +285,8 @@ export class SimulationWorkerPool {
       const lonU = u?.lon ?? (edge.polyline?.[0]?.[0] ?? 0);
       const hasObservedElevU = typeof u?.elevation_m === 'number';
       const hasObservedElevV = typeof v?.elevation_m === 'number';
-      const elevationU: number = hasObservedElevU ? (u!.elevation_m as number) : 210;
-      const elevationV: number = hasObservedElevV ? (v!.elevation_m as number) : 210;
-      const meanElevation = (elevationU + elevationV) / 2.0;
-      const elevationStatus: 'OBSERVED' | 'IMPUTED' = (hasObservedElevU && hasObservedElevV) ? 'OBSERVED' : 'IMPUTED';
+      const meanElevation = hasObservedElevU && hasObservedElevV ? (u!.elevation_m!+v!.elevation_m!)/2 : undefined;
+      const elevationStatus = meanElevation===undefined ? 'UNKNOWN' as const : 'OBSERVED' as const;
       const rciStatus: 'OBSERVED' | 'DERIVED' | 'MODELLED' | 'UNOBSERVED_DEFAULT' =
         edge.rci_observed ? 'OBSERVED' : (edge.rci_derived ? 'DERIVED' : 'UNOBSERVED_DEFAULT');
 
@@ -724,7 +722,7 @@ export class SimulationWorkerPool {
         debris_extent_m: debrisExtentVal,
         blockage_probability: blockageProbVal,
         is_blocked_by_debris: isBlockedVal,
-        elevation_m: meanElevation,
+        ...(meanElevation===undefined?{}:{elevation_m:meanElevation}),
         elevation_status: elevationStatus,
         rci_status: rciStatus
       };
@@ -736,7 +734,7 @@ export class SimulationWorkerPool {
         damage_type: damageType,
         damage_state: damageState,
         rci: newRci,
-        elevation_m: meanElevation,
+        ...(meanElevation===undefined?{}:{elevation_m:meanElevation}),
         elevation_status: elevationStatus,
         rci_status: rciStatus,
         current_speed_kmh: currentSpeed,
@@ -1544,7 +1542,7 @@ export class SimulationWorkerPool {
           floodRoadResults,
           totalEdges,
           100,
-          params.seed || 42
+          params.seed ?? 42
         );
         console.log(`[ProbabilisticFloodImpactEngine] Evaluated network connectivity ensemble (S=100): E[C_loss] = ${(probabilisticConnectivity.expected_connectivity_loss * 100).toFixed(2)}% [p05=${(probabilisticConnectivity.connectivity_loss_p05 * 100).toFixed(2)}%, p95=${(probabilisticConnectivity.connectivity_loss_p95 * 100).toFixed(2)}%]`);
 
@@ -1562,7 +1560,7 @@ export class SimulationWorkerPool {
           floodRoadResults,
           budget_inr: 500_000_000, // ₹50 Cr reference municipal budget
           ensemble_size: 100,
-          seed: params.seed || 42
+          seed: params.seed ?? 42
         });
         console.log(`[ProbabilisticRestorationEngine] Evaluated sequential restoration plan: ${probabilisticRestoration.total_steps_executed} steps executed, allocated ₹${probabilisticRestoration.total_allocated_cr.toFixed(2)} Cr, recovery ratio ${probabilisticRestoration.recovery_ratio_pct.toFixed(2)}%`);
       }

@@ -32,7 +32,7 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    fs: { allow: ['.', '../backend-ts/engine/municipal_geometry.ts'] },
+    fs: { allow: ['.', '../backend-ts/engine/municipal_geometry.ts', '../backend-ts/engine/terrain_screen.ts', '../backend-ts/engine/station_search.ts'] },
     proxy: {
       '/api': {
         target: 'http://localhost:3000',

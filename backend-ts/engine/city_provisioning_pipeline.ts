@@ -197,7 +197,7 @@ export class CityProvisioningPipeline {
     emit('IDENTIFYING CITY', 2, 20, 'Verifying legal municipal administrative entity identity...');
 
     const rawId = String(req.city_id || '').trim();
-    if (!rawId) {
+    if (!/^[a-z0-9_-]+$/i.test(rawId)) {
       const err = 'CITY PROVISIONING REJECTED: Missing canonical city_id.';
       emit('PROVISIONING FAILED', 2, 20, err);
       return { success: false, city_id: '', status: 'REJECTED', phase: 'PROVISIONING FAILED', reason: err, logs };
@@ -258,12 +258,16 @@ export class CityProvisioningPipeline {
 
     // 1. Check direct GeoJSON passed in definition
     if (req.boundary_geojson) {
-      rawGeometry = req.boundary_geojson.type === 'Feature'
-        ? req.boundary_geojson.geometry
-        : (req.boundary_geojson.type === 'FeatureCollection'
-            ? req.boundary_geojson.features?.[0]?.geometry
-            : req.boundary_geojson);
-      boundarySource = 'OFFICIAL_GOVERNMENT_SURVEY';
+      const supplied=req.boundary_geojson;
+      if(supplied.type==='FeatureCollection'){
+        const polys=supplied.features.flatMap((f:any)=>{
+          if(f.geometry?.type==='Polygon')return [f.geometry.coordinates];
+          if(f.geometry?.type==='MultiPolygon')return f.geometry.coordinates;
+          throw new Error('Municipal boundaries require polygons');
+        });
+        rawGeometry={type:'MultiPolygon',coordinates:polys};
+      }else rawGeometry=supplied.geometry??supplied;
+      boundarySource = 'DOCUMENTED_FALLBACK';
       boundarySourceId = 'DIRECT_INPUT';
       log(`Acquired boundary geometry from explicit request payload.`);
     }
@@ -280,7 +284,7 @@ export class CityProvisioningPipeline {
             const areaKm2 = turf.area(polyFeat) / 1e6;
             if (areaKm2 >= 5 && areaKm2 <= 1600) {
               rawGeometry = candidateGeom;
-              boundarySource = 'OFFICIAL_GOVERNMENT_SURVEY';
+              boundarySource = 'DOCUMENTED_FALLBACK';
               boundarySourceId = `DISK_CACHE_${cityId}`;
               log(`Loaded boundary polygon from local cache: ${cachePath} (${areaKm2.toFixed(1)} km²)`);
             } else {
@@ -400,29 +404,7 @@ export class CityProvisioningPipeline {
       boundary_hash: boundaryHash
     };
 
-    // Persist verified polygon and metadata to disk cache
-    const polyDir = MunicipalBoundaryClipper.getPolygonCacheDir();
-    if (!fs.existsSync(polyDir)) fs.mkdirSync(polyDir, { recursive: true });
-    const polyPath = path.join(polyDir, `${cityId}.json`);
-    const metaPath = path.join(polyDir, `${cityId}.meta.json`);
-
-    fs.writeFileSync(polyPath, JSON.stringify(geom, null, 2), 'utf-8');
-    fs.writeFileSync(metaPath, JSON.stringify({
-      city_id: cityId,
-      city_name: officialName,
-      source: boundarySource,
-      source_id: boundarySourceId,
-      sha256: boundaryHash,
-      boundary_hash: boundaryHash,
-      area_sq_km: calcAreaSqKm,
-      bbox,
-      vertex_count: vertexCount,
-      ring_count: ringCount,
-      two_source_validation: twoSourceValidation,
-      retrieval_date: new Date().toISOString()
-    }, null, 2), 'utf-8');
-
-    log(`Boundary validated & persisted: ${calcAreaSqKm} km², SHA-256: ${boundaryHash.slice(0, 16)}...`);
+    log(`Boundary validated: ${calcAreaSqKm} km², SHA-256: ${boundaryHash.slice(0, 16)}...`);
 
     // ── STAGE 5: ACQUIRING ROAD NETWORK ─────────────────────────────────────
     emit('ACQUIRING ROAD NETWORK', 5, 65, `Acquiring complete road network bounded strictly by municipal boundary bbox [${bbox.map(n => n.toFixed(3)).join(', ')}]...`);
@@ -456,7 +438,13 @@ export class CityProvisioningPipeline {
 
     // ── STAGE 6: VALIDATING ROAD COVERAGE & CONTAINMENT ─────────────────────
     emit('VALIDATING ROAD COVERAGE', 6, 80, 'Clipping each road to the municipal polygon...');
-    const graph=municipalGraph(roadRes.edges,roadRes.nodes,geom);
+    const eligible=roadRes.edges.filter((edge:any)=>{
+      const tags=edge.tags??{};
+      const highway=tags.highway??edge.highway_class??edge.highway??(edge.type==='road_segment'?null:edge.type)??'road';
+      return tags.area!=='yes'&&RoadPolicyEngine.isEligibleWay({...edge,...tags,highway}).eligible;
+    });
+    log('Ineligible roads excluded: '+(roadRes.edges.length-eligible.length));
+    const graph=municipalGraph(eligible,roadRes.nodes,geom);
     roadRes.nodes=graph.nodes;
     const displayEdges=graph.edges,simulationEdges=graph.edges;
     const insideCount=displayEdges.filter(edge=>edge.boundary_status==='INSIDE').length;
@@ -469,7 +457,7 @@ export class CityProvisioningPipeline {
       geom,
       bbox,
       displayEdges,
-      roadRes.nodes
+      graph.nodes
     );
     const roadDist = RoadPolicyEngine.computeDistribution(displayEdges);
     const bboxAudit = RoadPolicyEngine.auditBbox(bbox, clusterAudit.roadBbox);
@@ -536,14 +524,15 @@ export class CityProvisioningPipeline {
             road_name_source: resolvedName.source_field || 'none',
             road_name_language: resolvedName.language,
             is_named: resolvedName.is_named,
-            highway_class: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
-            highway: (edge as any).highway_class || (edge as any).highway || (edge as any).type || 'residential',
+            highway_class: (edge as any).highway_class || (edge as any).highway || (edge as any).tags?.highway || 'road',
+            highway: (edge as any).highway_class || (edge as any).highway || (edge as any).tags?.highway || 'road',
             type: (edge as any).type || (edge as any).highway_class || 'road_segment',
-            lanes: (edge as any).lanes ?? 2,
-            speed_limit_kmh: (edge as any).speed_limit_kmh ?? 40,
-            surface: (edge as any).surface ?? 'asphalt',
-            rci: (edge as any).rci ?? null,
-            failure_probability: (edge as any).failure_probability ?? null,
+            lanes: (edge as any).lanes ?? null,
+            speed_limit_kmh: (edge as any).speed_limit_kmh ?? null,
+            surface: (edge as any).surface ?? null,
+            condition_source:edge.condition_source??'UNVERIFIED',
+            rci: edge.condition_source==='MODEL_DEFAULT'?null:edge.rci??null,
+            failure_probability: edge.condition_source==='MODEL_DEFAULT'?null:edge.failure_probability??null,
             boundary_status: (edge as any).boundary_status,
             city_id: cityId
           }
@@ -569,6 +558,28 @@ export class CityProvisioningPipeline {
     const compressedBuf = zlib.gzipSync(Buffer.from(rawJsonStr, 'utf-8'));
     const compressedSha256 = crypto.createHash('sha256').update(compressedBuf).digest('hex');
 
+    // Persist verified polygon and metadata to disk cache
+    const polyDir = MunicipalBoundaryClipper.getPolygonCacheDir();
+    if (!fs.existsSync(polyDir)) fs.mkdirSync(polyDir, { recursive: true });
+    const polyPath = path.join(polyDir, `${cityId}.json`);
+    const metaPath = path.join(polyDir, `${cityId}.meta.json`);
+
+    fs.writeFileSync(polyPath, JSON.stringify(geom, null, 2), 'utf-8');
+    fs.writeFileSync(metaPath, JSON.stringify({
+      city_id: cityId,
+      city_name: officialName,
+      source: boundarySource,
+      source_id: boundarySourceId,
+      sha256: boundaryHash,
+      boundary_hash: boundaryHash,
+      area_sq_km: calcAreaSqKm,
+      bbox,
+      vertex_count: vertexCount,
+      ring_count: ringCount,
+      two_source_validation: twoSourceValidation,
+      retrieval_date: new Date().toISOString()
+    }, null, 2), 'utf-8');
+
     fs.writeFileSync(gzPath, compressedBuf);
 
     // Viewport camera bounds strictly derived from municipal boundary bbox
@@ -579,6 +590,7 @@ export class CityProvisioningPipeline {
       city_id: cityId,
       city_name: officialName,
       snapshot_version: '4.0.0-snapshot',
+      state: stateName, road_source:roadRes.provider,
       schema_version: '2.0.0',
       created_at: new Date().toISOString(),
       feature_count: displayFeatures.length,
@@ -594,19 +606,14 @@ export class CityProvisioningPipeline {
       compressed_size_bytes: compressedBuf.length,
       raw_sha256: rawSha256,
       compressed_sha256: compressedSha256,
-      baseline_metrics: {
-        health_score: 85,
-        mean_rci: 76.5,
-        high_risk_roads_count: Math.round(displayFeatures.length * 0.05),
-        critical_corridors_count: 0
-      }
+      coverage_status:coverageStatusStr==='COMPLETE'?'UNKNOWN':'PARTIAL'
     };
 
     fs.writeFileSync(dispMetaPath, JSON.stringify(displayMeta, null, 2), 'utf-8');
     log(`Generated display snapshot: ${displayFeatures.length} features, ${compressedBuf.length} bytes compressed.`);
 
     // Simulation graph preparation: only municipal simulation edges
-    const simEdges = simulationEdges.length > 0 ? simulationEdges : displayEdges;
+    const simEdges = simulationEdges;
     const simNodes: Record<string, any> = {};
     for (const edge of simEdges) {
       if (roadRes.nodes[edge.source]) simNodes[edge.source] = roadRes.nodes[edge.source];
@@ -630,12 +637,6 @@ export class CityProvisioningPipeline {
       total_nodes: Object.keys(simNodes).length,
       emergency_services: [],
       satellite_telemetry: null,
-      baseline_metrics: {
-        health_score: 85,
-        mean_rci: 76.5,
-        high_risk_roads_count: Math.round(simEdges.length * 0.05),
-        critical_corridors_count: 0
-      },
       coverage_status: cityCoverageStatus,
       road_query_bbox: bbox,
       road_geometry_bbox: bbox,

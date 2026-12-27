@@ -78,5 +78,70 @@
       "idempotencyKey": "WILDFIRE::bengaluru::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
       "severity": "WARNING"
     }
+  },
+  {
+    "timestamp": "2026-12-27T06:42:52.428Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T08:35:39.035Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T08:41:36.455Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T09:30:36.815Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "WILDFIRE::chennai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T09:36:37.294Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T10:36:37.782Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T11:00:37.854Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1798369237854_07z5",
+      "idempotencyKey": "WILDFIRE::techno_hyderabad::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T11:36:39.518Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T12:00:29.797Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "OTHER::delhi::RULE_AIR_QUALITY_SEVERE_CPCB"
+    }
   }
 ]

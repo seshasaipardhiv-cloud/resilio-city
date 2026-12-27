@@ -34,6 +34,7 @@ export interface TrafficObservation {
 }
 
 export interface GraphEdge {
+  condition_source?: string;
   id: string;
   source: string;
   target: string;

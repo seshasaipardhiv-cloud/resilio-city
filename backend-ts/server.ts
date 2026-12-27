@@ -1,3 +1,5 @@
+import {nearby,fetchFacilities,roadOrigin} from './engine/station_search.js';
+import {mountVision} from './engine/road_vision.js';
 import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
@@ -95,6 +97,7 @@ const app = express();
 app.use(cors());
 app.use(compression());
 app.use(express.json({ limit: '50mb' }));
+mountVision(app);
 app.use(monitoringRouter);
 
 // ── In-memory global state ───────────────────────────────────────────────────
@@ -213,6 +216,9 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
   res.json({
     status: 'HEALTHY',
     service: 'resilio-city-api',
+    municipal_geometry: 2,
+    terrain_screen: 1,
+    road_coverage: 1,
     version: '4.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || null,
     environment: process.env.NODE_ENV || 'local',
@@ -259,6 +265,9 @@ app.get(['/health/memory', '/api/health/memory'], (_req: Request, res: Response)
   res.json({
     status: 'HEALTHY',
     service: 'resilio-city-api',
+    municipal_geometry: 2,
+    terrain_screen: 1,
+    road_coverage: 1,
     uptime_seconds: Math.round(process.uptime()),
     active_city: activeCity?.city_id || null,
     active_snapshot: activeSnapshotId,
@@ -291,6 +300,9 @@ app.get(['/diagnostics', '/api/diagnostics', '/api/admin/diagnostics'], (_req: R
   const snapshotCount = fs.existsSync(displayDir) ? fs.readdirSync(displayDir).filter(f => f.endsWith('.geojson.gz')).length : 0;
   res.json({
     service: 'resilio-city-api',
+    municipal_geometry: 2,
+    terrain_screen: 1,
+    road_coverage: 1,
     service_version: '4.0.0',
     git_commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '42226b9',
     environment: process.env.NODE_ENV || 'production',
@@ -418,7 +430,7 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
 
 function directoryIds() {
   const installed = fs.readdirSync(DisplaySnapshotService.getDisplayStorageDirectory())
-    .filter(file => /^[a-z0-9_]+\.geojson\.gz$/.test(file))
+    .filter(file => /^[a-z0-9_-]+\.geojson\.gz$/.test(file))
     .map(file => file.split('.')[0]!);
   return [...new Set([...Object.keys(CITY_OSM_CONFIG), ...installed])]
     .filter(id => !/^(synthetic_|hypothetical_)/.test(id));
@@ -494,7 +506,16 @@ function resetRoadsToHealthyBaseline(city: any): void {
 // ── 3b. Future City Registration Pipeline (Stage 9.1) ────────────────────────
 app.post(['/api/cities/register', '/cities/register'], async (req: Request, res: Response): Promise<void> => {
   try {
-    const result = await FutureCityPipeline.prepareCity(req.body);
+    const cityId=String(req.body?.city_id??'').trim();
+    if(!/^[a-z0-9_-]+$/.test(cityId)){
+      res.status(400).json({success:false,reason:'Invalid city identifier'});return;
+    }
+    if(DisplaySnapshotService.hasDisplaySnapshot(cityId)){
+      res.status(409).json({success:false,reason:'An installed network already exists for this city.'});return;
+    }
+    const result = await CityProvisioningPipeline.provisionCity({
+      ...req.body,city_id:cityId,official_name:req.body.official_name??req.body.display_name
+    });
     if (result.success) {
       res.status(201).json(result);
     } else {
@@ -965,87 +986,47 @@ app.get(['/city/emergency-services', '/cities/emergency-services', '/emergency/f
 
 // ── 10. Road Emergency ETAs (Google Maps Grounded — Dynamic Real-Time) ───────
 // ── 10. Road Emergency ETAs (Google Maps Grounded — Dynamic Real-Time) ───────
-app.get('/city/road/:road_id/emergency', async (req: Request, res: Response): Promise<void> => {
-  res.setHeader('Cache-Control', 'public, max-age=30, must-revalidate');
-  const paramId = String(req.params['road_id'] || '').trim();
-  const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : null;
-  const queryLon = req.query['lon'] ? parseFloat(String(req.query['lon'])) : null;
-
-  let midLat = 0, midLon = 0;
-  let roadName = 'Municipal Arterial Corridor';
-  let trafficLoad = 1.15;
-
-  const road = activeCity?.edges?.find(e => 
-    String(e.id) === paramId || 
-    String((e as any).osm_id) === paramId || 
-    String(e.id).includes(paramId) ||
-    String((e as any).properties?.id) === paramId
-  );
-
-  if (road && activeCity) {
-    roadName = road.road_name || road.name || `Corridor (${road.id})`;
-    trafficLoad = (road as any).traffic_load || (road as any).congestion || 1.15;
-    const src = activeCity.nodes[road.source], tgt = activeCity.nodes[road.target];
-    if (src && tgt) {
-      midLat = (src.lat + tgt.lat) / 2;
-      midLon = (src.lon + tgt.lon) / 2;
-    }
+async function stationLookup(req:Request,res:Response,cityId:string,lon:number,lat:number,road?:any){
+  res.setHeader('Cache-Control','no-store');
+  const radius=Number(req.query.radius_km??5);
+  if(!cityId||!Number.isFinite(lon)||Math.abs(lon)>180||!Number.isFinite(lat)||Math.abs(lat)>90||
+     !Number.isFinite(radius)||radius<=0||radius>20){
+    res.status(400).json({error:'Supply city, coordinates and a radius up to 20 km.'});return;
   }
-
-  if (queryLat !== null && !isNaN(queryLat) && queryLon !== null && !isNaN(queryLon)) {
-    midLat = queryLat;
-    midLon = queryLon;
+  const types:Record<string,string>={AMBULANCE:'hospital',HOSPITAL_TRANSFER:'hospital',HOSPITAL:'hospital',
+    POLICE:'police',POLICE_STATION:'police',FIRE:'fire_station',FIRE_STATION:'fire_station'};
+  const category=String(req.query.emergency_type||'').toUpperCase();
+  if(category&&!Object.hasOwn(types,category)){res.status(400).json({error:'Unknown station category'});return;}
+  const controller=new AbortController();
+  res.on('close',()=>{if(!res.writableEnded)controller.abort();});
+  try{
+    const elements=await fetchFacilities([lon,lat],radius,controller.signal);
+    const stations=nearby(elements,[lon,lat],radius).filter(f=>!category||types[category]===f.type)
+      .map(f=>({...f,distance_km:f.km,facility_type:f.type==='police'?'POLICE_STATION':f.type.toUpperCase()}));
+    res.json({city_id:cityId,query_origin:{lat,lon},search_radius_km:radius,source:'OpenStreetMap',
+      distance_method:'great_circle',facility_count:stations.length,candidates:stations,
+      ...(road?{road_id:road.id,road_name:road.road_name??road.name,road_lat:lat,road_lon:lon,nearest_services:stations}:{})});
+  }catch{
+    res.status(503).json({error:'Station lookup unavailable',status:'FACILITY_DATA_UNAVAILABLE'});
   }
-
-  if (midLat === 0 && activeCity) {
-    const nodeValues = Object.values(activeCity.nodes);
-    if (nodeValues.length > 0 && nodeValues[0]) {
-      midLat = nodeValues[0].lat;
-      midLon = nodeValues[0].lon;
-    }
-  }
-
-  if (midLat === 0) {
-    midLat = 17.432;
-    midLon = 78.411;
-  }
-
-  const currentCityId = activeCity?.city_id || 'techno_hyderabad';
-  const currentCityName = activeCity?.city_name || 'Hyderabad';
-
-  const nearest_services = await calculateEmergencyDispatchMatrix(
-    currentCityId,
-    midLat,
-    midLon,
-    currentCityName,
-    trafficLoad
-  );
-
-  res.json({
-    road_id: paramId,
-    road_name: roadName,
-    road_lat: midLat,
-    road_lon: midLon,
-    city_id: currentCityId,
-    city_name: currentCityName,
-    data_source: 'Google Maps Platform Healthcare & Emergency Registry (Live Grounded)',
-    nearest_services,
-    summary: {
-      total_facilities: nearest_services.length,
-      live_routes: nearest_services.filter(s => s.is_live).length,
-      cached_routes: nearest_services.filter(s => !s.is_fallback && !s.is_live).length,
-      modeled_fallback_routes: nearest_services.filter(s => s.is_fallback).length
-    }
-  });
+}
+app.get('/city/road/:road_id/emergency',async(req:Request,res:Response)=>{
+  const id=String(req.query.city_id||activeCity?.city_id||'');
+  if(!/^[a-z0-9_-]+$/i.test(id)){res.status(400).json({error:'Select a city first.'});return;}
+  const graph=CitySnapshotService.getSimulationGraph(id);
+  const road=graph?.edges.find(e=>String(e.id)===String(req.params.road_id));
+  if(!road){res.status(404).json({error:'Road missing from this network.'});return;}
+  const pos=roadOrigin({properties:road,selectedPosition:[Number(req.query.lon),Number(req.query.lat)]});
+  if(!pos){res.status(422).json({error:'Road has no usable location.'});return;}
+  await stationLookup(req,res,id,pos[0],pos[1],road);
 });
 
-// ── 10b. Stage 8 Resilient Emergency Route & Green Corridor Analysis ─────────
 app.all('/city/road/:road_id/resilient-emergency-route', async (req: Request, res: Response): Promise<void> => {
   res.setHeader('Cache-Control', 'public, max-age=15, must-revalidate');
   const paramId = String(req.params['road_id'] || '').trim();
   const queryLat = req.query['lat'] ? parseFloat(String(req.query['lat'])) : (req.body?.lat ? parseFloat(String(req.body.lat)) : null);
   const queryLon = req.query['lon'] ? parseFloat(String(req.query['lon'])) : (req.body?.lon ? parseFloat(String(req.body.lon)) : null);
-  const requestedCityId = String(req.query['city_id'] || req.body?.city_id || activeCity?.city_id || 'techno_hyderabad').trim();
+  const requestedCityId = String(req.query['city_id'] || req.body?.city_id || activeCity?.city_id || '').trim();
   const maxCandidates = Number(req.query['max_candidates'] || req.body?.max_candidates || 3);
   const scenarioId = String(req.query['scenario_id'] || req.body?.scenario_id || (latestSimulationResult?.job_id ? `${latestSimulationResult.hazard}_${latestSimulationResult.intensity_value}` : 'baseline')).trim();
 
@@ -1055,7 +1036,8 @@ app.all('/city/road/:road_id/resilient-emergency-route', async (req: Request, re
     citySnapshot = await CitySnapshotService.buildAndPersistSnapshot(requestedCityId);
   }
 
-  const nodes = citySnapshot?.nodes || activeCity?.nodes || {};
+  if(!citySnapshot){res.status(404).json({error:'City network unavailable'});return;}
+  const nodes = citySnapshot.nodes;
   const edges = (citySnapshot?.edges || activeCity?.edges || []) as any;
   const snapshotVersion = citySnapshot?.version || activeCity?.version || 'v1.0';
 
@@ -1084,8 +1066,7 @@ app.all('/city/road/:road_id/resilient-emergency-route', async (req: Request, re
   }
 
   if (midLat === 0) {
-    midLat = 17.432;
-    midLon = 78.411;
+    res.status(422).json({error:'Road location unavailable.'});return;
   }
 
   // Resolve failed road ids and edge updates from scenario
@@ -5365,62 +5346,8 @@ app.get(['/api/cities/:cityId/emergency-facilities', '/cities/:cityId/emergency-
 
 // 8. GET /api/cities/:cityId/emergency-facilities/nearby — Nearby Facilities Query
 app.get(['/api/cities/:cityId/emergency-facilities/nearby', '/cities/:cityId/emergency-facilities/nearby'], async (req: Request, res: Response): Promise<void> => {
-  const cityId = CityRegistry.normalizeCityId(String(req.params['cityId'] || ''));
-  if (!cityId) { res.status(400).json({ error: 'Missing city_id' }); return; }
-
-  const lat = Number(req.query['lat']);
-  const lon = Number(req.query['lon']);
-  const radiusKm = Number(req.query['radius_km'] || 25);
-  const emergencyType = String(req.query['emergency_type'] || '').toUpperCase();
-
-  const allFacs = LocationEmergencyRoutingEngine.getFacilitiesForCity(cityId);
-  if (allFacs.length === 0) {
-    res.status(404).json({
-      city_id: cityId,
-      facility_count: 0,
-      candidates: [],
-      status: 'FACILITY_DATA_UNAVAILABLE'
-    });
-    return;
-  }
-
-  let filtered = allFacs;
-  if (emergencyType === 'AMBULANCE' || emergencyType === 'HOSPITAL_TRANSFER') {
-    filtered = allFacs.filter(f => f.facility_type === 'HOSPITAL');
-  } else if (emergencyType === 'FIRE') {
-    filtered = allFacs.filter(f => f.facility_type === 'FIRE_STATION');
-  } else if (emergencyType === 'POLICE') {
-    filtered = allFacs.filter(f => f.facility_type === 'POLICE_STATION');
-  } else if (emergencyType === 'DISASTER_RESPONSE') {
-    filtered = allFacs.filter(f => f.facility_type === 'SHELTER' || f.facility_type === 'EMERGENCY_OPERATIONS_CENTER' || f.facility_type === 'HOSPITAL');
-  }
-
-  const withDist = (filtered.length > 0 ? filtered : allFacs).map(f => {
-    let dKm = 0;
-    if (!isNaN(lat) && !isNaN(lon)) {
-      dKm = Math.hypot(
-        (f.lat - lat) * 111,
-        (f.lon - lon) * 111 * Math.cos((lat * Math.PI) / 180)
-      );
-    }
-    return {
-      ...f,
-      distance_km: Number(dKm.toFixed(2)),
-      estimated_travel_minutes: Number((dKm / (50 / 60)).toFixed(1))
-    };
-  });
-
-  const withinRadius = isNaN(lat) || isNaN(lon)
-    ? withDist
-    : withDist.filter(f => f.distance_km <= radiusKm).sort((a, b) => a.distance_km - b.distance_km);
-
-  res.json({
-    city_id: cityId,
-    query_origin: { lat, lon },
-    search_radius_km: radiusKm,
-    facility_count: withinRadius.length,
-    candidates: withinRadius
-  });
+  await stationLookup(req,res,CityRegistry.normalizeCityId(String(req.params.cityId||'')),
+    Number(req.query.lon||NaN),Number(req.query.lat||NaN));
 });
 
 // ============================================================================

@@ -833,30 +833,30 @@ export class OSMOverpassRoadProvider implements MunicipalRoadProvider {
     boundaryPolygon?: any
   ): Promise<RoadProviderResult | null> {
     const [minLon, minLat, maxLon, maxLat] = boundaryBbox;
-    const bboxStr = `${minLat},${minLon},${maxLat},${maxLon}`; // south, west, north, east
-    const query = `
-[out:json][timeout:60];
-(
-  way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|service|living_street|road|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link|track)"](${bboxStr});
-);
-out body;
->;
-out skel qt;
-`.trim();
-
+    // A halo catches ways whose segment crosses the polygon but has no node inside it.
+    // Overpass can return partial data with HTTP 200. Retry smaller extents and
+    // merge complete OSM ways before building junctions, never publish a subset.
+    const elements=new Map<string,any>();
+    async function load(w:number,s:number,e:number,n:number,depth:number):Promise<void>{
+      const query='[out:json][timeout:60];way["highway"]["area"!="yes"]('+[s,w,n,e].join(',')+');out body;>;out skel qt;';
+      try{
+        const {data}=await axios.get('https://overpass-api.de/api/interpreter',{
+          params:{data:query},headers:{'User-Agent':'ResilioCity-Engine/4.0','Accept':'application/json'},timeout:68000
+        });
+        if(data?.remark||!Array.isArray(data?.elements))throw Error('Incomplete Overpass document');
+        for(const el of data.elements)elements.set(el.type+'/'+el.id,el);
+      }catch(err:any){
+        const status=err.response?.status;
+        if(depth>=2||[400,401,403,429].includes(status)||['ENOTFOUND','EAI_AGAIN','ENETUNREACH'].includes(err.code))throw err;
+        const x=(w+e)/2,y=(s+n)/2;
+        await load(w,s,x,y,depth+1);await load(x,s,e,y,depth+1);
+        await load(w,y,x,n,depth+1);await load(x,y,e,n,depth+1);
+      }
+    }
     try {
-      console.log(`[OSMOverpassRoadProvider] Querying Overpass API for complete authentic road network in municipal bbox [${boundaryBbox.map(n => n.toFixed(3)).join(', ')}]...`);
-      const res = await axios.get('https://overpass-api.de/api/interpreter', {
-        params: { data: query },
-        headers: {
-          'User-Agent': 'ResilioCity-Engine/4.0',
-          'Accept': '*/*'
-        },
-        timeout: 60000
-      });
-
-      if (res.data && !res.data.remark && Array.isArray(res.data.elements) && res.data.elements.length > 0) {
-        const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, res.data.elements);
+      await load(minLon-.01,minLat-.01,maxLon+.01,maxLat+.01,0);
+      if(elements.size){
+        const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, [...elements.values()]);
         if (parsed && parsed.edges && parsed.edges.length > 0) {
           console.log(`[OSMOverpassRoadProvider] Successfully acquired ${parsed.edges.length} authentic municipal road corridors for '${cityId}' (Source ways: ${parsed.source_feature_count}, Eligible: ${parsed.eligible_feature_count}).`);
 

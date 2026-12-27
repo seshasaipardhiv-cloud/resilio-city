@@ -1,0 +1,6 @@
+numpy>=1.26
+pillow>=10.4
+scikit-image>=0.26
+safetensors>=0.5
+torch>=2.4
+transformers>=4.57,<6
