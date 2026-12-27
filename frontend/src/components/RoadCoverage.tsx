@@ -45,7 +45,7 @@ export default function RoadCoverage({city,cacheKey,paths,mask,roads,extra,onStr
         signal.throwIfAborted();
         onStreets(found,places);
         const saved=await streetCache(cacheKey,found,places).then(()=>true,()=>false);
-        note((found.length-extra.length).toLocaleString()+' additional mapped segments in blue and '+places.length+' station records. '+(saved?'Saved on this device for 7 days.':'This session only.'));
+        note((found.length-extra.length).toLocaleString()+' additional mapped segments and '+places.length+' station records. '+(saved?'Saved on this device for 7 days.':'This session only.'));
       }
     }catch(err){
       if(!signal.aborted)note((err instanceof Error?err.message:'Scan unavailable')+' No partial results applied.');
@@ -59,7 +59,7 @@ export default function RoadCoverage({city,cacheKey,paths,mask,roads,extra,onStr
       <p>{roads.length.toLocaleString()} saved segments · {extra.length.toLocaleString()} additional mapped segments</p>
       <div><h3><Map size={18}/> Check the full municipality</h3>
         <p>Look for public streets missing from this snapshot. The scan queries OpenStreetMap one area at a time and clips roads at the boundary. Large cities may take several minutes.</p>
-        <p>Blue streets join terrain screening. The repair and routing network stays unchanged.</p>
+        <p>Mapped additions share condition colors and enter terrain screening. Routing uses the saved network.</p>
         <button disabled={active} onClick={()=>run()}>Scan entire city</button>
         <button disabled={active} onClick={()=>{quick();close();}}>Check map centre</button>
       </div>

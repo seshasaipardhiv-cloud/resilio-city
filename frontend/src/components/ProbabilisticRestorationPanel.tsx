@@ -1,8 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type {
   ProbabilisticRestorationPlan,
-  ProbabilisticRestorationStep,
-  ProbabilisticRestorationCandidate
 } from '../types/probabilistic_restoration_types';
 
 interface ProbabilisticRestorationPanelProps {

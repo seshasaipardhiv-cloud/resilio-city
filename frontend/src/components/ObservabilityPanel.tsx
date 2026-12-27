@@ -72,7 +72,7 @@ export const ObservabilityPanel: React.FC<ObservabilityPanelProps> = ({
   );
   const [searchRoadId, setSearchRoadId] = useState<string>(selectedRoadId || '');
   const [roadLineage, setRoadLineage] = useState<RoadEvidenceRecord | null>(null);
-  const [roadEvidenceList, setRoadEvidenceList] = useState<any[]>([]);
+  const [, setRoadEvidenceList] = useState<any[]>([]);
   const [roadLoading, setRoadLoading] = useState<boolean>(false);
 
   useEffect(() => {

@@ -79,8 +79,6 @@ const DAMAGE_STYLE: Record<string, { color: string; bg: string }> = {
 export const PavementCrossSectionPanel: React.FC<Props> = ({
   data,
   loading = false,
-  onRefresh,
-  disasterContext,
   damageFusion,
 }) => {
   const [expandedLayer, setExpandedLayer] = useState<string | null>('SURFACE');

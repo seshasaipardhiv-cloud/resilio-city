@@ -24,7 +24,7 @@ async function healthy(){
   try {
     const result=await fetch(url()+'/api/health',{signal:AbortSignal.timeout(1800),redirect:'error'});
     const info=result.ok && await result.json();
-    return info?.service==='resilio-city-api' && info.municipal_geometry===2 && info.terrain_screen===1 && info.road_coverage===1;
+    return info?.service==='resilio-city-api' && info.municipal_geometry===2 && info.terrain_screen===1 && info.road_coverage===2;
   } catch {return false;}
 }
 if(!existsSync('frontend/dist/index.html') || !existsSync('backend-ts/server.js')) {

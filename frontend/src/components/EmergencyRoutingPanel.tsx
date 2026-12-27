@@ -106,7 +106,6 @@ export const EmergencyRoutingPanel: React.FC<EmergencyRoutingPanelProps> = ({
   onClose,
   initialOriginMode,
   initialRoadId,
-  initialRoadName,
   isEmbedded = false
 }) => {
   // Origin states

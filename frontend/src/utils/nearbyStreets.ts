@@ -1,7 +1,7 @@
 import { municipalMask } from '../../../backend-ts/engine/municipal_geometry.ts';
 
 type Point = [number, number];
-export type Street = { name: string; path: Point[]; way: number; bridge?: boolean; tunnel?: boolean };
+export type Street = { name: string; highway?:string; smoothness?:string; surface?:string; path: Point[]; way: number; bridge?: boolean; tunnel?: boolean };
 export type Mask = ReturnType<typeof municipalMask>;
 
 export async function fetchStreets(lon:number, lat:number, signal:AbortSignal) {
@@ -40,7 +40,7 @@ export function missingStreets(elements:any[],mask:Mask,roads:any[],previous:Str
       for(const [x,y] of path){
         left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);
       }
-      incoming.push({path,name:way.tags?.name||way.tags?.highway||'Unnamed street',way:way.id,
+      incoming.push({path,name:way.tags?.name||'Unnamed street',way:way.id,highway:t.highway,smoothness:t.smoothness,surface:t.surface,
         ...(t.bridge&&t.bridge!=='no'?{bridge:true}:{}),...(t.tunnel&&t.tunnel!=='no'?{tunnel:true}:{})});
     }
   }

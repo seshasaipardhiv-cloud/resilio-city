@@ -1,3 +1,4 @@
+import {API as validationBase} from '../utils/api';
 import React, { useState, useEffect } from 'react';
 import type {
   HistoricalDisasterEvent,
@@ -35,14 +36,14 @@ export const ValidationEvidenceExplorer: React.FC<ValidationEvidenceExplorerProp
       setLoading(true);
       try {
         // Fetch event forensics
-        const fRes = await fetch(`http://localhost:3000/api/validation/events/${eventId}/forensics`);
+        const fRes = await fetch(`${validationBase}/api/validation/events/${eventId}/forensics`);
         const fData = await fRes.json();
         if (fData.success) {
           setForensics(fData.forensics);
         }
 
         // Fetch backtest result
-        const bRes = await fetch('http://localhost:3000/api/validation/backtest', {
+        const bRes = await fetch(validationBase+'/api/validation/backtest', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ event_id: eventId })
@@ -53,7 +54,7 @@ export const ValidationEvidenceExplorer: React.FC<ValidationEvidenceExplorerProp
         }
 
         // Fetch catalog for event metadata if needed
-        const cRes = await fetch('http://localhost:3000/api/validation/catalog');
+        const cRes = await fetch(validationBase+'/api/validation/catalog');
         const cData = await cRes.json();
         if (cData.success && cData.events) {
           const match = cData.events.find((e: HistoricalDisasterEvent) => e.event_id === eventId);

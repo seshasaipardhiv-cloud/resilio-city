@@ -1,27 +1,31 @@
+import {compareScreens} from '../utils/roadStudy';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Mountain, LocateFixed, Layers, ArrowUpRight} from 'lucide-react';
-import {floodSpeed,methods,packRoads,type Assessment,type Scenario} from '../../../backend-ts/engine/terrain_screen.ts';
+import {methods,packRoads,type Field,type Assessment,type Scenario} from '../../../backend-ts/engine/terrain_screen.ts';
 import './ground.css';
 
 type Step='loading'|'error'|'ready'|'calculating';
 type Input=Exclude<keyof Scenario,'hazard'>;
 const fields:Record<string,[Input,string,number,number,number][]>={
-  Flood:[['rain','Storm total · mm',0,2000,5],['hours','Duration · h',0.5,72,0.5],['cn','Curve number',30,100,1],['drain','Drainage · mm/h',0,100,1]],
-  Landslide:[['friction','Friction angle · °',15,50,1],['saturation','Saturated fraction',0,1,.05]],
-  Earthquake:[['magnitude','Magnitude · Mw',4,8,.1],['depth','Focal depth · km',1,120,1]],
-  Cyclone:[['wind','Peak wind · km/h',0,350,5],['radius','Peak radius · km',1,150,1]],
-  Heatwave:[['temperature','Air · °C',0,60,.5],['solar','Sun · W/m²',0,1400,10],['albedo','Albedo',.03,.8,.01],['wind','Wind · km/h',0,120,1]],
-  Wildfire:[]
+  Flood:[['burst','Early runoff share shifted',0,1,.05],['rain','Storm total · mm',0,2000,5],['hours','Duration · h',0.5,72,0.5],['cn','Curve number',30,100,1],['drain','Drainage · mm/h',0,100,1]],
+  Landslide:[['cohesion','Total cohesion (kPa)',0,50,.5],['soilDepth','Soil depth (m)',.1,20,.1],['friction','Friction angle · °',15,50,1],['saturation','Saturated fraction',0,1,.05]],
+  Earthquake:[['weakGain','Gain at 0.05 g',.2,5,.1],['strongGain','Gain at 0.4 g',.2,5,.1],['magnitude','Magnitude · Mw',4,8,.1],['depth','Focal depth · km',1,120,1]],
+  Cyclone:[['translation','Motion (km/h)',0,80,1],['heading','Heading (deg true)',0,360,1],['wind','Peak wind · km/h',0,350,5],['radius','Peak radius · km',1,150,1]],
+  Heatwave:[['shade','Shade fraction',0,1,.05],['temperature','Air · °C',0,60,.5],['solar','Sun · W/m²',0,1400,10],['albedo','Albedo',.03,.8,.01],['wind','Wind · km/h',0,120,1]],
+  Wildfire:[['heading','Major axis (deg true)',0,360,1],['aspect','Length / width',1,10,.1]]
 };
 const limits:Record<string,[number,number,number]>={
   Flood:[1,1500,1],Landslide:[.1,5,.1],Earthquake:[.01,2,.01],Cyclone:[1,350,1],Heatwave:[15,100,1],Wildfire:[.05,80,.05]
 };
 export function useGroundStudy(cityId:string,paths:{path:[number,number][]}[],roads:any[],hazard:string){
   const worker=useRef<Worker|null>(null);
+  const runId=useRef(0);
+  const prior=useRef<Pick<Assessment,'classes'|'scenario'>|null>(null);
+  const [comparison,compare]=useState<ReturnType<typeof compareScreens>>(null);
   const [attempt,retry]=useState(0);
   const [state,set]=useState<Step>('loading');
   const [message,note]=useState('Locating elevation tiles');
-  const [dem,info]=useState<{cell:number;high:number;low:number;zoom:number}|null>(null);
+  const [dem,info]=useState<{cell:number;high:number;low:number;zoom:number;grid:Field}|null>(null);
   const [result,report]=useState<Assessment|null>(null);
   const [inspect,pick]=useState<number|null>(null);
   const [legacy,setLegacy]=useState(false);
@@ -33,7 +37,7 @@ export function useGroundStudy(cityId:string,paths:{path:[number,number][]}[],ro
     return [west,south,east,north];
   },[paths]);
   const [west,south,east,north]=bounds;
-  const [p,edit]=useState<Scenario>({hazard,rain:175,cn:85,drain:8,hours:6,friction:32,saturation:.5,
+  const [p,edit]=useState<Scenario>({hazard,burst:0,cohesion:0,soilDepth:1,shade:0,weakGain:1,strongGain:1,heading:0,translation:0,aspect:1,rain:175,cn:85,drain:8,hours:6,friction:32,saturation:.5,
     magnitude:6,depth:12,lon:0,lat:0,wind:130,radius:30,temperature:42,solar:850,albedo:.14,threshold:100});
   useEffect(()=>{
     report(null);pick(null);
@@ -49,8 +53,13 @@ export function useGroundStudy(cityId:string,paths:{path:[number,number][]}[],ro
       if(worker.current!==w)return;
       if(data.type==='progress')note('Elevation tiles '+data.done+' / '+data.total);
       if(data.type==='ready'){info(data);set('ready');}
-      if(data.type==='result'){report(data.result);set('ready');}
-      if(data.type==='error'){set('error');note(data.message);}
+      if(data.type==='result'){if(data.run===runId.current){
+        const a:Assessment=data.result;
+        compare(prior.current?compareScreens(prior.current,a):null);
+        prior.current={classes:a.classes,scenario:a.scenario};
+        report(a);
+      }set('ready');}
+      if(data.type==='error'){set('error');note(data.message);info(null);report(null);}
     };
     w.onerror=()=>{set('error');note('Could not load the terrain worker.');};
     w.postMessage({bounds:[west,south,east,north]});
@@ -61,11 +70,14 @@ export function useGroundStudy(cityId:string,paths:{path:[number,number][]}[],ro
     if(!worker.current||state!=='ready'||!roads.length)return;
     const payload=packRoads(roads);
     report(null);pick(null);set('calculating');
-    worker.current.postMessage({scenario:p,roads:payload},[payload.xy.buffer,payload.offsets.buffer,payload.structures.buffer]);
+    worker.current.postMessage({run:++runId.current,scenario:p,roads:payload},[payload.xy.buffer,payload.offsets.buffer,payload.structures.buffer]);
   };
+  useEffect(()=>{
+    runId.current++;prior.current=null;compare(null);report(null);pick(null);
+  },[roads,hazard,legacy,cityId,west,south,east,north,attempt]);
   const active=!legacy&&result?.scenario.hazard===hazard&&result?.count===roads.length?result:null;
-  return {state,message,dem,legacy,setLegacy,p,edit,run,retry:()=>retry(a=>a+1),result:active,
-    inspect,pick,clear:()=>{report(null);pick(null);}};
+  return {state,message,dem,comparison,legacy,setLegacy,p,edit,run,retry:()=>retry(a=>a+1),result:active,
+    inspect,pick,clear:()=>{runId.current++;report(null);pick(null);}};
 }
 type Study=ReturnType<typeof useGroundStudy>;
 export function GroundControls({study:g,center,disabled,onRun}:{study:Study;center:number[];disabled:boolean;onRun:()=>void}){
@@ -88,7 +100,7 @@ export function GroundControls({study:g,center,disabled,onRun}:{study:Study;cent
       {geo&&<>{field(['lat','Centre latitude',-80,80,.00001])}{field(['lon','Centre longitude',-180,180,.00001])}</>}
     </div>
     {geo&&<button type="button" disabled={busy} onClick={()=>{update('lon',+center[0].toFixed(5));update('lat',+center[1].toFixed(5));}}><LocateFixed size={14}/> Use map centre</button>}
-    {field(['threshold',p.hazard==='Wildfire'?'Fire footprint radius · km':'Flag '+(p.hazard==='Landslide'?'at or below':'at or above')+' · '+method.unit,...limits[p.hazard]])}
+    {field(['threshold',p.hazard==='Wildfire'?'Semi-major axis · km':'Flag '+(p.hazard==='Landslide'?'at or below':'at or above')+' · '+method.unit,...limits[p.hazard]])}
     <p>{method.description}</p>
     <div className="ground-links"><a target="_blank" rel="noreferrer" href={method.url}>{method.paper} ↗</a>
       {p.hazard==='Flood'&&<a href="https://infosys.ars.usda.gov/svn/code/third_party/climate/dat2par/tr55t.pdf" target="_blank" rel="noreferrer">TR-55 ↗</a>}</div>
@@ -117,14 +129,20 @@ export function GroundResults({study:g,roads,onFocus}:{study:Study;roads:any[];o
     <p>{m.label} · {['Landslide','Wildfire'].includes(p.hazard)?'≤':'≥'} {p.threshold} {m.unit}.
       {p.hazard==='Flood'&&' '+a.runoff.toFixed(1)+' mm runoff before drainage.'}
       {Number.isFinite(a.min)&&' Road terrain '+Math.round(a.min)+' to '+Math.round(a.max)+' m.'}</p>
+    {g.comparison&&<section className="ri-card">
+      <small>PREVIOUS RUN / SAME NETWORK</small>
+      <p>{g.comparison.added.toLocaleString()} newly flagged, {g.comparison.removed.toLocaleString()} no longer flagged.
+        {' '}{g.comparison.unknown.toLocaleString()} excluded due to missing coverage.</p>
+      <p>{g.comparison.changed.join(', ')||'Same inputs'}</p>
+    </section>}
     {i!==null&&roads[i]&&<div className="ground-source"><div><strong>{name(i)}</strong>
       <span>{roads[i].properties.id}</span>
       <span>{m.label} · {value(i)}</span>
       {a.classes[i]!==0?<><span>Ground {a.low[i].toFixed(1)}–{a.high[i].toFixed(1)} m</span>
         <span>Steepest terrain {a.steep[i].toFixed(1)}°</span>
-        {p.hazard==='Flood'&&<span>Illustrative speed limit from ponding {floodSpeed(a.value[i]).toFixed(1)} km/h</span>}</>
+        </>
         :<span>Unknown ground or structure height</span>}</div></div>}
-    <p>Screening only. Flags do not establish road damage, closure or safe passage. Mapped OSM additions are included. Image candidates are excluded. The repair planner uses separate inputs.</p>
+    <p>Screening only. Flags do not establish road damage, closure or safe passage. Mapped OSM additions are included. Image candidates are excluded. Only flagged segments enter the inspection plan.</p>
     {ranked.map(k=><button key={k} onClick={()=>onFocus(k)}><span>{name(k)}</span><b>{value(k)}</b></button>)}
     <button onClick={g.clear}>Return to road conditions</button>
   </div>;

@@ -124,7 +124,7 @@ export function invalidateCityCache(cityId?: string): void {
 export function getAllCachedCities(): Array<{ cityId: string; cityName: string; snapshotVersion: string; roads: number }> {
   const seen = new Set<string>();
   const list: Array<{ cityId: string; cityName: string; snapshotVersion: string; roads: number }> = [];
-  for (const [key, entry] of CITY_CACHE.entries()) {
+  for (const entry of CITY_CACHE.values()) {
     if (!seen.has(entry.cityId)) {
       seen.add(entry.cityId);
       list.push({

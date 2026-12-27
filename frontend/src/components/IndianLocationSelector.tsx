@@ -583,6 +583,8 @@ export default function IndianLocationSelector({ onLocationSelect, initialPlaceI
                         <button
                           type="button"
                           className="place-select-btn"
+                        aria-pressed={isSelected}
+                        onClick={event=>{event.stopPropagation();applySelection(p);}}
                           style={{
                             background: isSelected ? '#00ff9d' : 'rgba(0,212,255,0.2)',
                             color: isSelected ? '#020508' : '#00d4ff',

@@ -11,11 +11,11 @@
     ],
     "status": "LIVE",
     "consecutive_failures": 0,
-    "total_observations_ingested": 13145,
+    "total_observations_ingested": 16170,
     "freshness_status": "FRESH",
-    "last_poll_attempt": "2026-12-27T12:05:23.906Z",
-    "latency_ms": 2270,
-    "last_successful_fetch": "2026-12-27T12:05:23.906Z"
+    "last_poll_attempt": "2026-12-27T14:06:24.967Z",
+    "latency_ms": 2294,
+    "last_successful_fetch": "2026-12-27T14:06:24.967Z"
   },
   {
     "source_id": "SRC_USGS_REALTIME_SEISMIC",
@@ -27,11 +27,11 @@
     ],
     "status": "LIVE",
     "consecutive_failures": 0,
-    "total_observations_ingested": 546,
+    "total_observations_ingested": 718,
     "freshness_status": "FRESH",
-    "last_poll_attempt": "2026-12-27T12:05:24.571Z",
-    "latency_ms": 662,
-    "last_successful_fetch": "2026-12-27T12:05:24.571Z"
+    "last_poll_attempt": "2026-12-27T14:06:25.561Z",
+    "latency_ms": 592,
+    "last_successful_fetch": "2026-12-27T14:06:25.561Z"
   },
   {
     "source_id": "SRC_OPEN_METEO_AIR_QUALITY",
@@ -42,11 +42,11 @@
     ],
     "status": "LIVE",
     "consecutive_failures": 0,
-    "total_observations_ingested": 2620,
+    "total_observations_ingested": 3225,
     "freshness_status": "FRESH",
-    "last_poll_attempt": "2026-12-27T12:05:27.144Z",
-    "latency_ms": 2570,
-    "last_successful_fetch": "2026-12-27T12:05:27.144Z"
+    "last_poll_attempt": "2026-12-27T14:06:28.210Z",
+    "latency_ms": 2644,
+    "last_successful_fetch": "2026-12-27T14:06:28.210Z"
   },
   {
     "source_id": "SRC_IMD_AWS_RAIN",
@@ -59,7 +59,7 @@
     "consecutive_failures": 0,
     "total_observations_ingested": 0,
     "freshness_status": "UNKNOWN",
-    "last_poll_attempt": "2026-12-27T12:05:27.146Z",
+    "last_poll_attempt": "2026-12-27T14:06:28.211Z",
     "latency_ms": 0,
     "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: IMD AWS telemetry requires MoES API key (IMD_API_KEY) not present in environment."
   },
@@ -86,9 +86,9 @@
     "consecutive_failures": 0,
     "total_observations_ingested": 0,
     "freshness_status": "FRESH",
-    "last_poll_attempt": "2026-12-27T12:05:27.146Z",
+    "last_poll_attempt": "2026-12-27T14:06:28.211Z",
     "latency_ms": 25,
-    "last_successful_fetch": "2026-12-27T12:05:27.146Z"
+    "last_successful_fetch": "2026-12-27T14:06:28.211Z"
   },
   {
     "source_id": "SRC_GSI_LANDSLIDE_OBS",
@@ -113,7 +113,7 @@
     "consecutive_failures": 0,
     "total_observations_ingested": 0,
     "freshness_status": "UNKNOWN",
-    "last_poll_attempt": "2026-12-27T12:05:27.146Z",
+    "last_poll_attempt": "2026-12-27T14:06:28.211Z",
     "latency_ms": 0,
     "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: Forest Survey of India VAN AGNI portal requires FSI_API_KEY."
   },
@@ -128,7 +128,7 @@
     "consecutive_failures": 0,
     "total_observations_ingested": 0,
     "freshness_status": "UNKNOWN",
-    "last_poll_attempt": "2026-12-27T12:05:27.146Z",
+    "last_poll_attempt": "2026-12-27T14:06:28.211Z",
     "latency_ms": 0,
     "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: IITM Damini Lightning Network requires DAMINI_API_KEY token."
   },

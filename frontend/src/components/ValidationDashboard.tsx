@@ -1,3 +1,4 @@
+import {API as validationBase} from '../utils/api';
 import React, { useState, useEffect, useRef } from 'react';
 import type {
   ValidationObservation,
@@ -12,7 +13,6 @@ import type {
   ValidationCoverageScorecard,
   ValidationRunHistory,
   ValidationRunComparison,
-  ValidationEvidenceItem
 } from '../types/validation_types';
 import { ValidationEvidenceExplorer } from './ValidationEvidenceExplorer';
 
@@ -156,7 +156,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
       setError(null);
       try {
         // 1. Fetch catalog
-        const catRes = await fetch('http://localhost:3000/api/validation/catalog');
+        const catRes = await fetch(validationBase+'/api/validation/catalog');
         const catData = await catRes.json();
         if (catData.success) {
           setEvents(catData.events || []);
@@ -167,28 +167,28 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
         }
 
         // 2. Fetch calibration report
-        const calRes = await fetch('http://localhost:3000/api/validation/calibration');
+        const calRes = await fetch(validationBase+'/api/validation/calibration');
         const calData = await calRes.json();
         if (calData.success) {
           setCalibrationReport(calData.report);
         }
 
         // 3. Fetch city matrix
-        const matRes = await fetch('http://localhost:3000/api/validation/city-matrix');
+        const matRes = await fetch(validationBase+'/api/validation/city-matrix');
         const matData = await matRes.json();
         if (matData.success) {
           setCityMatrix(matData.matrix || []);
         }
 
         // 4. Fetch adaptation report
-        const adRes = await fetch('http://localhost:3000/api/validation/adaptation');
+        const adRes = await fetch(validationBase+'/api/validation/adaptation');
         const adData = await adRes.json();
         if (adData.success) {
           setAdaptationReport(adData.report);
         }
 
         // 5. Fetch coverage summary
-        const covRes = await fetch('http://localhost:3000/api/validation/coverage');
+        const covRes = await fetch(validationBase+'/api/validation/coverage');
         const covData = await covRes.json();
         if (covData.success) {
           setCoverageSummary(covData.summary);
@@ -196,7 +196,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
         // 6. Fetch canonical evidence registry (Stage R11.2)
         try {
-          const regRes = await fetch('http://localhost:3000/api/validation/registry');
+          const regRes = await fetch(validationBase+'/api/validation/registry');
           const regData = await regRes.json();
           if (regData.success) {
             setRegistry(regData.registry);
@@ -207,7 +207,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
         // 7. Fetch network validation coverage (Stage R11.2)
         try {
-          const netRes = await fetch('http://localhost:3000/api/validation/network-coverage');
+          const netRes = await fetch(validationBase+'/api/validation/network-coverage');
           const netData = await netRes.json();
           if (netData.success) {
             setNetworkCoverage(netData.coverage);
@@ -218,7 +218,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
         // 8. Fetch validation coverage scorecard (Stage R11.2)
         try {
-          const scoreRes = await fetch('http://localhost:3000/api/validation/scorecard');
+          const scoreRes = await fetch(validationBase+'/api/validation/scorecard');
           const scoreData = await scoreRes.json();
           if (scoreData.success) {
             setScorecard(scoreData.scorecard);
@@ -229,7 +229,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
         // 9. Fetch validation run history (Stage R11.2)
         try {
-          const histRes = await fetch('http://localhost:3000/api/validation/history');
+          const histRes = await fetch(validationBase+'/api/validation/history');
           const histData = await histRes.json();
           if (histData.success) {
             setHistory(histData.history);
@@ -242,7 +242,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
         await runBacktestForEvent('EV_IND_FLOOD_2020_HYDERABAD');
       } catch (err: any) {
         console.error('Failed to load validation dashboard data:', err);
-        setError('Failed to connect to validation backend service on http://localhost:3000');
+        setError('Failed to connect to validation backend service');
       } finally {
         setLoading(false);
       }
@@ -253,7 +253,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
   const handleCompareRuns = async (runA: string, runB: string) => {
     try {
-      const res = await fetch('http://localhost:3000/api/validation/compare', {
+      const res = await fetch(validationBase+'/api/validation/compare', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ run_a_id: runA, run_b_id: runB })
@@ -269,7 +269,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
 
   const runBacktestForEvent = async (eventId: string) => {
     try {
-      const res = await fetch('http://localhost:3000/api/validation/backtest', {
+      const res = await fetch(validationBase+'/api/validation/backtest', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event_id: eventId })

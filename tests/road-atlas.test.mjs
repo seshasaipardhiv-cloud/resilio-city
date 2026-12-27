@@ -15,7 +15,7 @@ function section(source, from, to) {
 const moduleOf = source => import('data:text/javascript;charset=utf-8,'+
   encodeURIComponent(stripTypeScriptTypes(source,{mode:'strip'})));
 const gis = await moduleOf(section(read('frontend/src/utils/gis_pipeline.ts'),'export function isValidCoord','export class ThreeGISRendererEngine'));
-const colors = await moduleOf(section(read('frontend/src/pages/MapView.tsx'),'type Color =','const SVC_COLORS')+'\nexport { roadColor, riskText };');
+import * as colors from '../frontend/src/utils/roadStudy.ts';
 const backend=read('backend-ts/server.ts');
 const handlers=["app.get('/cities',","app.get('/city/analysis',","app.get(['/city/emergency-services',"]
   .map(prefix=>section(backend,prefix,'\n});')+'\n});').join('\n');

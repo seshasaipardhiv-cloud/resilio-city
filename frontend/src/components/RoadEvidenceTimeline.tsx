@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import type { CorridorTimeSeriesResult, TimelineEvent, ObservationFreshness, MetadataClass } from '../types/stage9_types';
+import type { CorridorTimeSeriesResult, ObservationFreshness, MetadataClass } from '../types/stage9_types';
 
 interface RoadEvidenceTimelineProps {
   corridorId: string;

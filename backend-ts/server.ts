@@ -210,6 +210,16 @@ function releaseHeavyJobSlot(): void {
 console.log(`[Config] SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD} | MEMORY_PROTECTION_THRESHOLD=${MEMORY_PROTECTION_THRESHOLD_MB}MB | MAX_HEAVY_JOBS=${MAX_SIMULTANEOUS_HEAVY_JOBS} | LOW_MEMORY_MODE=${LOW_MEMORY_MODE}`);
 
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
+import {googleRoute} from './engine/road_names.js';
+app.get('/api/map-route-name',googleRoute);
+import {surveys} from './engine/surveys.js';
+app.get('/api/cities/:cityId/verified-road-surveys',async(req:Request,res:Response)=>{
+  const city=CityRegistry.normalizeCityId(String(req.params['cityId']));
+  res.set('Cache-Control','no-store');
+  try{res.json({city,...await surveys(city)});}
+  catch{res.status(503).json({error:'Survey file unavailable.'});}
+});
+
 app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
   const cacheDiag = WildfireStaticTerrainCache.getDiagnosticsSummary();
   const resourceStatus = HeavySimulationResourceManager.getTelemetry();
@@ -218,7 +228,7 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
     service: 'resilio-city-api',
     municipal_geometry: 2,
     terrain_screen: 1,
-    road_coverage: 1,
+    road_coverage: 2,
     version: '4.0.0',
     commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || null,
     environment: process.env.NODE_ENV || 'local',
@@ -267,7 +277,7 @@ app.get(['/health/memory', '/api/health/memory'], (_req: Request, res: Response)
     service: 'resilio-city-api',
     municipal_geometry: 2,
     terrain_screen: 1,
-    road_coverage: 1,
+    road_coverage: 2,
     uptime_seconds: Math.round(process.uptime()),
     active_city: activeCity?.city_id || null,
     active_snapshot: activeSnapshotId,
@@ -302,7 +312,7 @@ app.get(['/diagnostics', '/api/diagnostics', '/api/admin/diagnostics'], (_req: R
     service: 'resilio-city-api',
     municipal_geometry: 2,
     terrain_screen: 1,
-    road_coverage: 1,
+    road_coverage: 2,
     service_version: '4.0.0',
     git_commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '42226b9',
     environment: process.env.NODE_ENV || 'production',

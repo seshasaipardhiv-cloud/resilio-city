@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import type { RiskExplainabilityReport, ScientificDecomposition } from '../types/stage9_types';
+import type { RiskExplainabilityReport } from '../types/stage9_types';
 
 interface RoadRiskExplainabilityPanelProps {
   roadId: string;
