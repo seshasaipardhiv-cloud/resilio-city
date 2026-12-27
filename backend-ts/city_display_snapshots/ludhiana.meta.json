@@ -1,0 +1,22 @@
+{
+  "city_id": "ludhiana",
+  "total_features": 54062,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "567887b280045f1f440cb2d82ec24938834b52ab6033ed19d47cd16b7aeed670",
+  "road_class_distribution": {
+    "motorway": 3,
+    "trunk": 143,
+    "primary": 670,
+    "secondary": 373,
+    "tertiary": 3776,
+    "unclassified": 1181,
+    "residential": 40537,
+    "service": 1775,
+    "living_street": 76,
+    "track": 23,
+    "links": 0,
+    "other_eligible": 5505
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:53.939Z"
+}

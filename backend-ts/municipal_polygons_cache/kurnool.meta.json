@@ -1,0 +1,26 @@
+{
+  "city_id": "kurnool",
+  "city_name": "Kurnool",
+  "source": "OSM_ADMIN_RELATION",
+  "source_id": "OSM_REL",
+  "sha256": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+  "boundary_hash": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+  "area_sq_km": 65.73,
+  "bbox": [
+    77.9923056,
+    15.745299,
+    78.0892325,
+    15.855755
+  ],
+  "vertex_count": 77,
+  "ring_count": 1,
+  "two_source_validation": {
+    "is_verified": true,
+    "primary_source": "OsmAdminBoundaryProvider",
+    "primary_area_sq_km": 65.73,
+    "bbox_overlap": true,
+    "validation_status": "VERIFIED",
+    "notes": "Single authoritative boundary from OsmAdminBoundaryProvider (65.73 km²)."
+  },
+  "retrieval_date": "2026-09-08T18:42:16.399Z"
+}

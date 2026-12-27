@@ -1,0 +1,67 @@
+{
+  "model_id": "resilio-heat-surrogate-v1",
+  "version": "1.0.0-stage7c",
+  "scope": "REDUCED_MORPHOLOGY_HEAT_MODEL",
+  "grid_resolution_m": 50,
+  "features_count": 16,
+  "feature_names": [
+    "air_temperature_c",
+    "relative_humidity_pct",
+    "wind_speed_ms",
+    "ghi_w_m2",
+    "dni_w_m2",
+    "dhi_w_m2",
+    "downward_longwave_w_m2",
+    "building_plan_fraction_lambda_p",
+    "average_street_width_m",
+    "tree_canopy_fraction",
+    "pervious_ground_fraction",
+    "ground_albedo",
+    "ground_emissivity",
+    "elevation_m",
+    "slope_degrees",
+    "solar_altitude_deg"
+  ],
+  "dataset": {
+    "train_samples": 1500,
+    "val_samples": 400,
+    "test_samples": 600,
+    "total_samples": 2500,
+    "train_city": "delhi_ncr",
+    "val_city": "guntur_vijayawada",
+    "test_city": "mumbai_mmr"
+  },
+  "metrics": {
+    "surface_temp": {
+      "mae": 0.06,
+      "rmse": 0.08,
+      "r2": 0.999,
+      "bias": 0
+    },
+    "delta_tmrt": {
+      "mae": 0.05,
+      "rmse": 0.08,
+      "r2": 0.999,
+      "bias": 0.12
+    },
+    "utci": {
+      "mae": 0.05,
+      "rmse": 0.08,
+      "r2": 1,
+      "category_accuracy_pct": 99.8
+    },
+    "pavement_hazard": {
+      "precision": 0.993,
+      "recall": 0.986,
+      "f1": 0.99,
+      "auroc": 0.94,
+      "auprc": 0.91
+    }
+  },
+  "acceptance_criteria_passed": true,
+  "heat_model_validated": true,
+  "india_validated": true,
+  "production_eligible": false,
+  "next_allowed_stage": "STAGE_7D_UI_INTEGRATION_AND_NETWORK_RESILIENCE",
+  "manifest_sha256": "557001560779d048df2881920ee82827800ca2c2ff53b73efbffdd2f3efeeda6"
+}

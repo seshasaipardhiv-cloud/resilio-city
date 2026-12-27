@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Earthquake External Validation Requirements Specification",
+  "version": "1.0.0",
+  "EARTHQUAKE_EXTERNAL_VALIDATION_READY": false,
+  "validation_status": "NOT_READY_FOR_OFFICIAL_SAFETY_CERTIFICATION",
+  "summary": "Mandatory empirical observation, instrumentation, and sample size requirements before Resilio City earthquake hazard models can be certified for external engineering or municipal life-safety planning.",
+  "unavailability_reasons": [
+    "Municipal deployment lacks borehole shear-wave velocity profiles (Vs30) across road corridors; currently relying on regional cratonic proxy (540 m/s).",
+    "Zero dense-array strong motion accelerograph records exist within municipal boundaries for ground motion attenuation calibration.",
+    "Joyner-Boore distance (Rjb) is uncomputable due to lack of finite-fault rupture plane geometry; point-source hypocentral proxy is currently used.",
+    "Permanent ground deformation (PGD) and soil strain / liquefaction models are unmodeled due to missing geotechnical borehole logs.",
+    "Holdout sample size is statistically small (N=4 road segments across 2 historical events), preventing meaningful statistical generalization.",
+    "Single-class holdout distribution renders AUROC non-interpretable in current holdout split."
+  ],
+  "mandatory_empirical_requirements": {
+    "strong_motion_instrumentation": {
+      "min_station_density_per_100_sqkm": 5,
+      "required_channels": ["triaxial_acceleration_g", "integrated_velocity_cm_s", "response_spectra_psa_0_2s_1_0s"],
+      "sensor_standard": "Class-A 24-bit digital strong-motion seismograph"
+    },
+    "geotechnical_and_site_conditions": {
+      "min_borehole_vs30_measurements_per_municipality": 25,
+      "measurement_method": "Downhole / crosshole seismic logging or Spectral Analysis of Surface Waves (SASW)",
+      "liquefaction_susceptibility_data": "Standard Penetration Test (SPT) blow counts (N60) and groundwater table elevation logs along critical lifelines"
+    },
+    "rupture_geometry_parameters": {
+      "finite_rupture_geometry_required": true,
+      "mandatory_fault_parameters": ["strike_deg", "dip_deg", "rake_deg", "top_of_rupture_depth_km", "rupture_length_km", "rupture_width_km"],
+      "distance_metric_upgrade": "Joyner-Boore distance (Rjb) and rupture distance (Rrup) must replace epicentral point-source proxy"
+    },
+    "damage_and_closure_ground_truth": {
+      "mandatory_inspection_protocols": "Post-earthquake structural engineering visual inspection reports adhering to ATC-20 / HAZUS damage states",
+      "bridge_inspection_coverage": "100% of major highway bridges and grade-separated flyovers along evacuation routes",
+      "debris_blockage_ground_truth": "High-resolution satellite optical/SAR or LiDAR debris volume scans along urban street canyons"
+    }
+  },
+  "minimum_statistical_criteria": {
+    "min_historical_events_in_holdout": 10,
+    "min_total_holdout_road_segments": 50,
+    "min_per_class_holdout_samples": 15,
+    "prohibition_single_class_holdout": true,
+    "max_acceptable_brier_score": 0.10,
+    "max_acceptable_ece": 0.05,
+    "min_acceptable_auroc": 0.85,
+    "bootstrap_ci_stability_threshold": "95% CI width for Brier score must be <= 0.08 across 1000 resamples"
+  },
+  "governance": {
+    "certified_for_scenario_exploration": true,
+    "certified_for_civil_defense_life_safety": false,
+    "compliance_verdict": "R3 IMPLEMENTATION COMPLETE — SCIENTIFIC VALIDATION NOT READY",
+    "updated_at": "2026-09-15T19:30:00Z"
+  }
+}

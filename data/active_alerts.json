@@ -1,0 +1,282 @@
+[
+  {
+    "alert_id": "ALT_EARTHQUAKE_1798309290193_6m9e",
+    "idempotency_key": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "hazard_category": "EARTHQUAKE",
+    "severity": "WATCH",
+    "action_type": "UPDATE",
+    "title": "M4.6 Seismic Event Detected near Delhi NCR Region (49 km NNE of Chamba, India)",
+    "description": "USGS Seismological Network recorded M4.6 event at 32.937, 76.406. Depth: 21.843 km. Light to Moderate tremor recorded by global seismograph network.",
+    "city_id": "delhi",
+    "city_name": "Delhi NCR Region (49 km NNE of Chamba, India)",
+    "region_name": "National Territory",
+    "latitude": 32.9365,
+    "longitude": 76.4055,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+    "triggering_rule_name": "USGS Authoritative Earthquake Magnitude Scale",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "source_provider": "United States Geological Survey (USGS)",
+    "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u8mn",
+    "observation_timestamp": "2026-12-26T08:56:05.974Z",
+    "received_timestamp": "2026-12-27T06:34:54.163Z",
+    "issued_at": "2026-12-27T05:42:20.777Z",
+    "valid_until": "2026-12-26T19:21:30.193Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "EARTHQUAKE_MAGNITUDE",
+      "value": 4.6,
+      "unit": "richter_magnitude",
+      "threshold": "M4.0 (Watch), M5.0 (Warning), M6.0 (Severe), M7.0+ (Emergency)",
+      "raw_hash": "1337828e220993442571626e9da0ba084cf88ef3aabf02c3a8af63d585c029e3"
+    },
+    "uncertainty_notes": "Seismic location and magnitude determined from automated waveform telemetry; subject to authoritative review by NCS / USGS seismologists.",
+    "recommended_actions": [
+      "Check surroundings for falling debris. Drop, Cover, and Hold On."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-26T18:21:30.193Z",
+        "action": "NEW",
+        "to_severity": "WATCH",
+        "reason": "Initial trigger from rule USGS Authoritative Earthquake Magnitude Scale. Variable: EARTHQUAKE_MAGNITUDE=4.6 richter_magnitude",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-26T21:46:51.782Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T02:41:22.038Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T03:41:22.770Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T04:42:20.128Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T05:42:20.777Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1798339281328_1hy8",
+    "idempotency_key": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 25.6)",
+    "description": "Elevated Fire Weather Index (25.6) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Mumbai.",
+    "city_id": "mumbai",
+    "city_name": "Mumbai",
+    "region_name": "Maharashtra",
+    "latitude": 19.076,
+    "longitude": 72.8777,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-12-27T06:30:00.000Z",
+    "received_timestamp": "2026-12-27T06:34:51.606Z",
+    "issued_at": "2026-12-27T02:41:21.328Z",
+    "valid_until": "2026-12-27T08:41:21.328Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 39.3,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "07722e5e5dc688cc2545cc70a3d606f6ea7f33fb5b9937a6ee29bd7989a10760"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-27T02:41:21.328Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25.6 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_OTHER_1798339284636_b3nb",
+    "idempotency_key": "OTHER::delhi::RULE_AIR_QUALITY_SEVERE_CPCB",
+    "hazard_category": "OTHER",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Hazardous Air Quality Alert (PM2.5: 143 µg/m³)",
+    "description": "Continuous Ambient Air Quality station in Delhi NCR recorded PM2.5 concentration of 142.5 µg/m³, exceeding CPCB Severe threshold.",
+    "city_id": "delhi",
+    "city_name": "Delhi NCR",
+    "region_name": "National Territory",
+    "latitude": 28.6139,
+    "longitude": 77.209,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_AIR_QUALITY_SEVERE_CPCB",
+    "triggering_rule_name": "CPCB Severe Air Quality Emergency Index",
+    "provenance_type": "MEASURED_OBSERVATION",
+    "source_id": "SRC_OPEN_METEO_AIR_QUALITY",
+    "source_provider": "Copernicus Atmosphere Monitoring Service (CAMS)",
+    "observation_timestamp": "2026-12-27T06:00:00.000Z",
+    "received_timestamp": "2026-12-27T06:34:56.450Z",
+    "issued_at": "2026-12-27T02:41:24.636Z",
+    "valid_until": "2026-12-27T08:41:24.636Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "PM25_UG_M3",
+      "value": 122,
+      "unit": "ug_m3",
+      "threshold": "120 µg/m³ (Very Poor), 250 µg/m³ (Severe / Hazardous)",
+      "raw_hash": "481a0af3730668297247bad7bbf2f0983dc0085568af5911400217684b1373bc"
+    },
+    "uncertainty_notes": "Measured by Beta Attenuation Monitor (BAM) surface ambient air quality sensor.",
+    "recommended_actions": [
+      "Avoid all strenuous outdoor physical activity.",
+      "High-efficiency particle masks (N95) recommended for vulnerable citizens."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-27T02:41:24.636Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule CPCB Severe Air Quality Emergency Index. Variable: PM25_UG_M3=142.5 ug_m3",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1798342221715_bsxy",
+    "idempotency_key": "WILDFIRE::chennai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 25.2)",
+    "description": "Elevated Fire Weather Index (25.2) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Chennai.",
+    "city_id": "chennai",
+    "city_name": "Chennai",
+    "region_name": "Tamil Nadu",
+    "latitude": 13.0827,
+    "longitude": 80.2707,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-12-27T06:30:00.000Z",
+    "received_timestamp": "2026-12-27T06:34:52.792Z",
+    "issued_at": "2026-12-27T03:30:21.715Z",
+    "valid_until": "2026-12-27T09:30:21.715Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 28.9,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "91fd888319678f040b7763ac59118699d9d29da05ef8b0424255204f0cbc2469"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-27T03:30:21.715Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=25.2 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  },
+  {
+    "alert_id": "ALT_WILDFIRE_1798352120359_y29w",
+    "idempotency_key": "WILDFIRE::bengaluru::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "hazard_category": "WILDFIRE",
+    "severity": "WARNING",
+    "action_type": "NEW",
+    "title": "Forest Fire / Wildfire Risk Alert (FWI 26.0)",
+    "description": "Elevated Fire Weather Index (26.0) under high temperatures, low humidity, and gusting winds in peripheral peri-urban forest zone near Bengaluru.",
+    "city_id": "bengaluru",
+    "city_name": "Bengaluru",
+    "region_name": "Karnataka",
+    "latitude": 12.9716,
+    "longitude": 77.5946,
+    "affected_radius_km": 15,
+    "triggering_rule_id": "RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+    "triggering_rule_name": "Forest Survey of India High Fire Danger Index",
+    "provenance_type": "MODEL_DERIVED_RISK",
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "source_provider": "Open-Meteo Meteorological Derived Fire Index",
+    "observation_timestamp": "2026-12-27T06:30:00.000Z",
+    "received_timestamp": "2026-12-27T06:34:52.009Z",
+    "issued_at": "2026-12-27T06:15:20.359Z",
+    "valid_until": "2026-12-27T12:15:20.359Z",
+    "is_active": true,
+    "is_acknowledged": false,
+    "email_dispatch_status": "NOT_CONFIGURED",
+    "evidence_summary": {
+      "variable": "FIRE_WEATHER_INDEX",
+      "value": 27,
+      "unit": "fwi_index",
+      "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
+      "raw_hash": "cad2154b150fbef05d29fff1dc950d4feb2904d01f1951f427759e3d67d41f10"
+    },
+    "uncertainty_notes": "Calculated using Canadian FWI standard adapted for Indian subtropical forest fuel types.",
+    "recommended_actions": [
+      "Zero open-field stubble burning or untended fires permitted.",
+      "Deploy forest department fire-watch patrols along sanctuary boundaries."
+    ],
+    "history": [
+      {
+        "timestamp": "2026-12-27T06:15:20.359Z",
+        "action": "NEW",
+        "to_severity": "WARNING",
+        "reason": "Initial trigger from rule Forest Survey of India High Fire Danger Index. Variable: FIRE_WEATHER_INDEX=26 fwi_index",
+        "actor": "SYSTEM_RULE_ENGINE"
+      }
+    ]
+  }
+]

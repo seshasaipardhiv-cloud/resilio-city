@@ -1,0 +1,18 @@
+{
+  "city_id": "stage9_4_test_city",
+  "city_name": "Stage 9.4 Test Municipality",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "995444b78d1d6ddf8d377474fc0d2c695abbef02d502e458eca2d12e35776885",
+  "boundary_hash": "995444b78d1d6ddf8d377474fc0d2c695abbef02d502e458eca2d12e35776885",
+  "area_sq_km": 118.55,
+  "bbox": [
+    80.45,
+    16.45,
+    80.55,
+    16.55
+  ],
+  "vertex_count": 5,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-10T04:18:40.779Z"
+}

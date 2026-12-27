@@ -8,6 +8,8 @@
     "build:backend": "npm --prefix backend-ts install && npm --prefix backend-ts run build",
     "build": "npm run build:frontend && npm run build:backend",
     "start": "node --expose-gc backend-ts/server.js",
+    "start:local": "node --expose-gc start-local.mjs",
+    "test:local": "node --test tests/road-atlas.test.mjs && node --expose-gc tests/full-stack.mjs",
     "start:py": "uvicorn main:app --app-dir backend --host 0.0.0.0 --port 3000",
     "test:py": "python backend/test_python_pipeline.py",
     "wildfire:train-external": "npm --prefix backend-ts run wildfire:train-external"

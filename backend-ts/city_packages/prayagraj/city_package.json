@@ -1,0 +1,91 @@
+{
+  "city_id": "prayagraj",
+  "official_name": "Prayagraj",
+  "entity_name": "Prayagraj Municipal Corporation (PMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Prayagraj Municipal Corporation (PMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttar Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Allahabad (Esri Living Atlas)",
+  "boundary_hash": "518c11d192f056633762ffad50c125094fc363694dd69667809eeb8a077b4d51",
+  "boundary_area": 82.57,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 25936,
+  "inside_count": 25409,
+  "crossing_count": 520,
+  "outside_count": 7,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:50.994Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Allahabad (Esri Living Atlas)",
+    "source_id": "Town: Allahabad (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 82.57,
+    "bbox": [
+      81.72283978458246,
+      25.377465393549343,
+      81.89932728699553,
+      25.528413139513898
+    ],
+    "sha256": "518c11d192f056633762ffad50c125094fc363694dd69667809eeb8a077b4d51",
+    "retrieved_at": "2026-09-06T20:20:38Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 25936,
+    "node_count": 23914,
+    "inside_count": 25381,
+    "crossing_count": 555,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.8,
+    "source_feature_count": 25936,
+    "eligible_feature_count": 25936,
+    "road_class_distribution": {
+      "motorway": 4,
+      "trunk": 387,
+      "primary": 354,
+      "secondary": 1154,
+      "tertiary": 1725,
+      "unclassified": 423,
+      "residential": 16488,
+      "service": 517,
+      "living_street": 36,
+      "track": 9,
+      "links": 0,
+      "other_eligible": 4839
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 84,
+    "grid_cells_covered": 83
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/prayagraj.geojson.gz",
+    "simulation_snapshot": "city_snapshots/prayagraj.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:50.997Z"
+  },
+  "fit_bounds": [
+    [
+      81.72283978458246,
+      25.377465393549343
+    ],
+    [
+      81.89932728699553,
+      25.528413139513898
+    ]
+  ],
+  "center_lat": 25.452939266531622,
+  "center_lon": 81.811083535789,
+  "theme": "#8d6e63",
+  "emoji": "⛵",
+  "subtitle": "Uttar Pradesh Triveni Sangam Hub"
+}

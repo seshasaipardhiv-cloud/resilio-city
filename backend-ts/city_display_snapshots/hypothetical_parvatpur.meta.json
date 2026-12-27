@@ -1,0 +1,40 @@
+{
+  "city_id": "hypothetical_parvatpur",
+  "city_name": "Parvatpur",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-10T04:18:36.754Z",
+  "feature_count": 1,
+  "total_roads": 1,
+  "boundary_area_sq_km": 106.7,
+  "boundary_hash": "d5aeec1c333a9acd99dea30b1fdb44ffb1b1dec46921bfd09832bb0fff41b64d",
+  "sha256": "d5aeec1c333a9acd99dea30b1fdb44ffb1b1dec46921bfd09832bb0fff41b64d",
+  "bbox": [
+    77.1,
+    30.3,
+    77.2,
+    30.4
+  ],
+  "fit_bounds": [
+    [
+      77.1,
+      30.3
+    ],
+    [
+      77.2,
+      30.4
+    ]
+  ],
+  "center_lat": 30.35,
+  "center_lon": 77.15,
+  "raw_size_bytes": 527,
+  "compressed_size_bytes": 322,
+  "raw_sha256": "d7ff0e312b1a8b10d52fae7abedd807159d4474972fe3b799d2be9313e6e309a",
+  "compressed_sha256": "7e7eda8ae8c21f104ecff364e6670507600a95855ddcbf031613f30dc86469cc",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 0,
+    "critical_corridors_count": 0
+  }
+}

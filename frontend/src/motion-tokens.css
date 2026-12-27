@@ -1,0 +1,288 @@
+/*
+ * Creative Motion Library — Shared CSS Tokens & Accessible Base Primitives
+ * Original, dependency-free CSS. Adapts cleanly to any project's design tokens.
+ */
+
+:root {
+  --cml-bg: #0c0e12;
+  --cml-surface: #141821;
+  --cml-surface-elevated: rgba(255, 255, 255, 0.06);
+  --cml-border: rgba(255, 255, 255, 0.12);
+  --cml-text: #f3f5f8;
+  --cml-text-muted: #98a2b3;
+  --cml-accent: #5eead4;
+  --cml-accent-2: #60a5fa;
+  --cml-accent-3: #c084fc;
+  --cml-gold-1: #fef08a;
+  --cml-gold-2: #eab308;
+  --cml-gold-3: #a16207;
+  --cml-radius-sm: 10px;
+  --cml-radius-md: 16px;
+  --cml-radius-lg: 24px;
+  --cml-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --cml-ease-spring: cubic-bezier(0.34, 1.45, 0.64, 1);
+  --cml-focus-ring: CanvasText;
+}
+
+/* Clear, high-contrast keyboard focus without affecting pointer clicks */
+:where(.cml-focusable):focus-visible {
+  outline: 2px solid var(--cml-focus-ring);
+  outline-offset: 3px;
+}
+
+/* Keyframes shared across lightweight pure-CSS motion components */
+@keyframes cml-aurora-drift {
+  0% {
+    transform: translate3d(-4%, -3%, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(-4%, -3%, 0) scale(1);
+  }
+}
+
+@keyframes cml-shimmer-spin {
+  to {
+    --cml-border-angle: 1turn;
+  }
+}
+
+@keyframes cml-shimmer-sweep {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes cml-marquee-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes cml-pulse-dot {
+  0%, 80%, 100% {
+    opacity: 0.35;
+    transform: scale(0.78);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cml-progress-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@keyframes cml-progress-dash {
+  from {
+    --cml-arc-start: 0deg;
+    --cml-arc-end: 6deg;
+  }
+  50% {
+    --cml-arc-start: 100deg;
+    --cml-arc-end: 356deg;
+  }
+  to {
+    --cml-arc-start: 360deg;
+    --cml-arc-end: 366deg;
+  }
+}
+
+@keyframes cml-grow-scroll {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes cml-iris-reveal {
+  from {
+    clip-path: circle(8% at 50% 50%);
+    opacity: 0.45;
+  }
+  to {
+    clip-path: circle(120% at 50% 50%);
+    opacity: 1;
+  }
+}
+
+@keyframes cml-parallax-shift {
+  from {
+    transform: translate3d(0, var(--cml-parallax-from, 60px), 0);
+  }
+  to {
+    transform: translate3d(0, var(--cml-parallax-to, -60px), 0);
+  }
+}
+
+@keyframes cml-depth-scale {
+  from {
+    transform: scale(1) translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  to {
+    transform: scale(0.92) translate3d(0, -24px, 0);
+    opacity: 0.85;
+  }
+}
+
+@keyframes cml-wave-ripple {
+  from {
+    transform: translate(-50%, -50%) scale(0.6);
+    opacity: 0.72;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(2.1);
+    opacity: 0;
+  }
+}
+
+/* Registered custom properties for animated border angles & spinner arcs */
+@property --cml-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --cml-arc-start {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --cml-arc-end {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 150deg;
+}
+
+@property --cml-dash-anim {
+  syntax: '*';
+  inherits: false;
+  initial-value: , cml-progress-dash 2.8s ease-in-out infinite;
+}
+
+/* Indeterminate native <progress> ring spinner (Modern Web Guidance compliant) */
+progress.cml-spinner:indeterminate::-webkit-progress-bar,
+progress.cml-spinner:indeterminate::-webkit-progress-value,
+progress.cml-spinner:indeterminate::-moz-progress-bar {
+  display: none;
+  background: none;
+}
+
+progress.cml-spinner:indeterminate {
+  --_size: var(--cml-spinner-size, 40px);
+  --_thickness: var(--cml-spinner-thickness, 3px);
+  --_color: var(--cml-spinner-color, var(--cml-accent));
+  --_track: var(--cml-spinner-track, rgba(255, 255, 255, 0.14));
+  --_dur: var(--cml-spinner-duration, 1.3s);
+
+  appearance: none;
+  position: relative;
+  display: inline-block;
+  width: var(--_size);
+  height: var(--_size);
+  border-radius: 50%;
+  background: conic-gradient(
+      from calc(90deg + var(--cml-arc-start, 0deg)),
+      var(--_color) calc(var(--cml-arc-end, 150deg) - var(--cml-arc-start, 0deg)),
+      transparent 0
+    )
+    var(--_track);
+  animation: cml-progress-spin var(--_dur) linear infinite var(--cml-dash-anim, );
+}
+
+@supports (background-clip: border-area) {
+  progress.cml-spinner:indeterminate {
+    background-clip: border-area;
+    border: var(--_thickness) solid transparent;
+    background-origin: border-box;
+  }
+}
+
+@supports not (background-clip: border-area) {
+  progress.cml-spinner:indeterminate {
+    --_inner: calc(100% - var(--_thickness));
+    mask-image: radial-gradient(
+      farthest-side,
+      transparent var(--_inner),
+      #000 var(--_inner)
+    );
+    border: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  progress.cml-spinner:indeterminate {
+    forced-color-adjust: none;
+    --_color: CanvasText;
+    --_track: Canvas;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  progress.cml-spinner:indeterminate {
+    --_dur: 6s;
+    --cml-dash-anim: ;
+    --cml-arc-end: 150deg;
+  }
+}
+
+/* Hover-revealed actions remain reachable by keyboard focus and touch */
+.cml-hover-reveal {
+  opacity: 0;
+  transition: opacity 160ms var(--cml-ease-out);
+}
+:is(:hover, :focus-within) > .cml-hover-reveal,
+.cml-hover-reveal:focus-within {
+  opacity: 1;
+}
+@media (hover: none) {
+  .cml-hover-reveal {
+    opacity: 1;
+  }
+}
+
+/* CSS Scroll-Driven Animations with explicit feature detection */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .cml-scroll-progress-native {
+      transform-origin: 0 50%;
+      animation: cml-grow-scroll auto linear;
+      animation-timeline: scroll(root block);
+    }
+  }
+
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    .cml-iris-native {
+      animation: cml-iris-reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 45%;
+    }
+
+    .cml-parallax-native {
+      animation: cml-parallax-shift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% exit 100%;
+    }
+
+    .cml-depth-card-native {
+      animation: cml-depth-scale linear both;
+      animation-timeline: view();
+      animation-range: exit 0% exit 100%;
+    }
+  }
+}

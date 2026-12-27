@@ -1,0 +1,18 @@
+{
+  "hazard": "CYCLONE",
+  "target": "STORM_SURGE_STRUCTURAL_VS_WIND_DEBRIS",
+  "calibration_status": "INSUFFICIENT_DATA",
+  "algorithm": "LITERATURE_PRIOR_LOOKUP",
+  "sample_size_total": 13,
+  "events_total": 10,
+  "sample_size_train": 0,
+  "sample_size_val": 0,
+  "sample_size_holdout": 0,
+  "events_train": [],
+  "events_val": [],
+  "events_holdout": [],
+  "fit_timestamp": "2026-12-27T06:06:18.391Z",
+  "dataset_version": "v1.0-r1",
+  "dataset_provenance_hash": "53bc92216ebe570922a7563e50577e68bfb1c64d919b0bcc0685d6504c1b1138",
+  "status_rationale": "Cyclone total verified observations N=13 < 15 threshold (Storm surge structural records N=6 < 15). Small-sample protection halts empirical fitting to prevent overfitting. Decoupled physics-based literature prior preserved."
+}

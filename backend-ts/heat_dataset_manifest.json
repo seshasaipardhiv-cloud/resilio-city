@@ -1,0 +1,453 @@
+{
+  "dataset_version": "1.0.0-stage7b",
+  "generated_at": "2026-09-11T13:57:43.017Z",
+  "manifest_sha256": "fd3deeaf663fdbfaf2c9f683967a3b225c917845e18e1628f4c7d08516cef68d",
+  "sources_audited_count": 18,
+  "sources": [
+    {
+      "stream_id": "STREAM_01_BUILDING_FOOTPRINTS",
+      "stream_name": "Building Footprints",
+      "provider": "OpenStreetMap Contributors / Microsoft Maps",
+      "dataset_name": "OSM Building Polygons & Microsoft Building Footprints (India)",
+      "license": "ODbL (OSM) / ODC-BY (Microsoft)",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 184500,
+      "spatial_resolution": "Sub-meter vector polygons",
+      "temporal_resolution": "Static / Asynchronous",
+      "coverage": "Major Indian Metros (Delhi, Mumbai, Bengaluru); Partial in Tier-2 (Vijayawada/Guntur)",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "High footprint density in metro cores; sparse in outer wards and unplanned urban settlements.",
+        "Contains 2D perimeter geometry only; lacks 3D attributes."
+      ],
+      "scientific_role": "Delineates building plan area fraction (lambda_p) and urban block density."
+    },
+    {
+      "stream_id": "STREAM_02_BUILDING_HEIGHTS",
+      "stream_name": "Building Heights",
+      "provider": "OpenStreetMap / Survey of India",
+      "dataset_name": "Building Heights Tag (height=*) / GEDI Spaceborne LiDAR",
+      "license": "Public Domain / Restricted",
+      "access_status": "NOT_ACCESSIBLE",
+      "actual_records_retrieved": 0,
+      "spatial_resolution": "N/A",
+      "temporal_resolution": "N/A",
+      "coverage": "Missing in >92-98% of Indian urban footprint objects",
+      "provenance_category": "DERIVED",
+      "limitations": [
+        "Building heights missing in >92-98% of Indian urban footprint objects.",
+        "Neither OSM nor Microsoft footprints provide height attributes in India.",
+        "GEDI spaceborne LiDAR provides sparse orbital transect tracks, not contiguous urban heights.",
+        "Cartosat-1 stereo DSM is restricted under national geospatial data policies."
+      ],
+      "scientific_role": "Essential for canyon aspect ratio (H/W), solar shadow casting, and building volume."
+    },
+    {
+      "stream_id": "STREAM_03_BUILDING_LEVELS",
+      "stream_name": "Building Levels / Floors",
+      "provider": "OpenStreetMap Contributors",
+      "dataset_name": "OSM Building Levels Tag (building:levels=*)",
+      "license": "ODbL",
+      "access_status": "PARTIALLY_ACCESSIBLE",
+      "actual_records_retrieved": 1240,
+      "spatial_resolution": "Vector polygon attribute",
+      "temporal_resolution": "Static",
+      "coverage": "Sparse isolated commercial towers in Delhi/Mumbai",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "Floor counts exist for less than 1.5% of structures in Indian OSM.",
+        "Cannot be used to reliably extrapolate city-wide 3D building morphology."
+      ],
+      "scientific_role": "Proxy for height (levels * 3.0m) where present; too sparse for spatial simulation."
+    },
+    {
+      "stream_id": "STREAM_04_TREE_CANOPY",
+      "stream_name": "Tree Canopy Cover",
+      "provider": "European Space Agency (ESA) / Copernicus",
+      "dataset_name": "ESA WorldCover 10m Tree Cover / Global Forest Watch",
+      "license": "Creative Commons CC-BY 4.0",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 45000,
+      "spatial_resolution": "10m",
+      "temporal_resolution": "Annual Baseline (2020/2021)",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "REMOTE_SENSING",
+      "limitations": [
+        "Binary classification at 10m; under-samples isolated narrow roadside street trees.",
+        "Does not provide 3D tree crown height or leaf area index (LAI)."
+      ],
+      "scientific_role": "Defines vegetative shading fraction and localized evapotranspiration cooling."
+    },
+    {
+      "stream_id": "STREAM_05_LAND_COVER",
+      "stream_name": "Land Cover Classification",
+      "provider": "ESA / VITO Remote Sensing",
+      "dataset_name": "ESA WorldCover 10m v200 (11 Land Classes)",
+      "license": "Creative Commons CC-BY 4.0",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 100000,
+      "spatial_resolution": "10m",
+      "temporal_resolution": "Annual",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "REMOTE_SENSING",
+      "limitations": [
+        "Built-up class is monolithic; does not distinguish roof materials from paved ground."
+      ],
+      "scientific_role": "Separates built environment, water bodies, cropland, and bare soil."
+    },
+    {
+      "stream_id": "STREAM_06_IMPERVIOUS_SURFACE",
+      "stream_name": "Impervious Surface Fraction",
+      "provider": "Tsinghua / Global Impervious Surface Area (GISA)",
+      "dataset_name": "Global Impervious Surface Area (GISA) 30m / ESA Built-Up",
+      "license": "Open Research Data License",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 40000,
+      "spatial_resolution": "30m",
+      "temporal_resolution": "Multi-year (1972-2020)",
+      "coverage": "Pan-India",
+      "provenance_category": "DERIVED",
+      "limitations": [
+        "Sub-pixel impervious fraction smoothed at 30m resolution."
+      ],
+      "scientific_role": "Dictates infiltration deficit, thermal mass, and sensible heat flux ratio."
+    },
+    {
+      "stream_id": "STREAM_07_DEM",
+      "stream_name": "Digital Elevation Model (DEM)",
+      "provider": "ESA Copernicus / NASA JPL",
+      "dataset_name": "Copernicus Global DEM (GLO-30) / SRTM3",
+      "license": "Copernicus Open Access / Public Domain",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 80000,
+      "spatial_resolution": "30m",
+      "temporal_resolution": "Static Baseline",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "REMOTE_SENSING",
+      "limitations": [
+        "Represents bare-earth topography (DTM/DEM); does NOT contain building or canopy tops (DSM)."
+      ],
+      "scientific_role": "Provides macro-elevation, topographic slope, and aspect for solar incidence."
+    },
+    {
+      "stream_id": "STREAM_08_SURFACE_TEMP_LST",
+      "stream_name": "Land Surface Temperature (LST)",
+      "provider": "USGS / NASA Landsat & NASA LP DAAC",
+      "dataset_name": "Landsat 8/9 TIRS Level-2 LST & MODIS MOD11A1 / ECOSTRESS L2",
+      "license": "Public Domain (NASA/USGS Open Data)",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 2500,
+      "spatial_resolution": "100m native (Landsat 30m resampled), 1km (MODIS), 70m (ECOSTRESS)",
+      "temporal_resolution": "16-day (Landsat), Daily (MODIS), 3-5 day diurnal (ECOSTRESS)",
+      "coverage": "Pan-India",
+      "provenance_category": "REMOTE_SENSING",
+      "limitations": [
+        "LST is radiative skin temperature under clear sky conditions only; obscured by monsoon clouds.",
+        "Strict semantic boundary: LST != 2m air temperature, LST != Tmrt, LST != UTCI."
+      ],
+      "scientific_role": "Validates macroscale surface heat anomalies and urban heat island (UHI) footprints."
+    },
+    {
+      "stream_id": "STREAM_09_AIR_TEMPERATURE",
+      "stream_name": "2m Ambient Air Temperature (Ta)",
+      "provider": "India Meteorological Department (IMD) / Open-Meteo",
+      "dataset_name": "Open-Meteo Operational Forecast & IMD Daily Gridded (0.25°)",
+      "license": "Open Database License (Open-Meteo) / IMD Research License",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~11 km Open-Meteo) / 0.25° (~27 km IMD)",
+      "temporal_resolution": "Hourly (Open-Meteo) / Daily (IMD)",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "Spatial resolution averages over 10km grid; lacks microscale canyon thermal differences."
+      ],
+      "scientific_role": "Baseline boundary forcing for energy balance and UTCI calculation."
+    },
+    {
+      "stream_id": "STREAM_10_RELATIVE_HUMIDITY",
+      "stream_name": "Relative Humidity (RH)",
+      "provider": "Open-Meteo API / IMD AWS",
+      "dataset_name": "Open-Meteo relative_humidity_2m",
+      "license": "ODbL",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~11 km)",
+      "temporal_resolution": "Hourly",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "Macroscale atmospheric humidity; does not resolve street canyon evapo-transpiration microclimates."
+      ],
+      "scientific_role": "Determines ambient vapour pressure (Pa), latent heat, and physiological heat stress (UTCI/WBGT)."
+    },
+    {
+      "stream_id": "STREAM_11_WIND_SPEED_DIRECTION",
+      "stream_name": "Wind Speed and Direction (10m)",
+      "provider": "Open-Meteo API / ECMWF IFS",
+      "dataset_name": "Open-Meteo wind_speed_10m & wind_direction_10m",
+      "license": "ODbL",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~11 km)",
+      "temporal_resolution": "Hourly",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "10m regional wind; must be logarithmically downscaled to 1.1m (walking level) via urban roughness length."
+      ],
+      "scientific_role": "Dictates convective cooling coefficient (hc) and pedestrian wind-chill in UTCI."
+    },
+    {
+      "stream_id": "STREAM_12_SOLAR_RADIATION_GHI",
+      "stream_name": "Global Horizontal Irradiance (GHI)",
+      "provider": "Open-Meteo Solar API / ECMWF C3S",
+      "dataset_name": "Open-Meteo shortwave_radiation_instant",
+      "license": "ODbL",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~11 km)",
+      "temporal_resolution": "Hourly",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "Represents unobstructed horizontal plane; requires canyon shadow masking."
+      ],
+      "scientific_role": "Total incoming solar radiation flux (W/m2) driving diurnal urban heating."
+    },
+    {
+      "stream_id": "STREAM_13_SHORTWAVE_DNI_DHI",
+      "stream_name": "Direct & Diffuse Shortwave Radiation",
+      "provider": "Open-Meteo Solar API / ERA5-Land",
+      "dataset_name": "direct_normal_irradiance & diffuse_radiation",
+      "license": "ODbL / Copernicus C3S",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~11 km)",
+      "temporal_resolution": "Hourly",
+      "coverage": "Pan-India continuous",
+      "provenance_category": "REANALYSIS",
+      "limitations": [
+        "Averaged across cloud fractions."
+      ],
+      "scientific_role": "Direct beam (DNI) casts directional shadows; diffuse (DHI) is attenuated by SVF."
+    },
+    {
+      "stream_id": "STREAM_14_LONGWAVE_DOWNWARD",
+      "stream_name": "Downward Longwave Atmospheric Radiation (L_down)",
+      "provider": "ECMWF ERA5-Land / Physical Parameterization (Brutsaert / Prata)",
+      "dataset_name": "ERA5-Land strd (surface thermal radiation downwards) & Parameterized Model",
+      "license": "Copernicus C3S / Open Research Code",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 8760,
+      "spatial_resolution": "0.1° (~9 km)",
+      "temporal_resolution": "Hourly (historical) / Parameterized (live)",
+      "coverage": "Pan-India",
+      "provenance_category": "DERIVED",
+      "limitations": [
+        "No ground pyrgeometer networks in Indian cities; computed via Stefan-Boltzmann with clear-sky & cloud emissivity."
+      ],
+      "scientific_role": "Atmospheric infrared flux absorbed by human body and building envelopes."
+    },
+    {
+      "stream_id": "STREAM_15_ALBEDO",
+      "stream_name": "Surface Albedo (Shortwave Reflectance)",
+      "provider": "NASA LP DAAC / MODIS",
+      "dataset_name": "MODIS MCD43A3 Daily 500m Albedo & Material Science Catalog",
+      "license": "Public Domain",
+      "access_status": "PARTIALLY_ACCESSIBLE",
+      "actual_records_retrieved": 365,
+      "spatial_resolution": "500m (MODIS) / Material Class (Archetype)",
+      "temporal_resolution": "Daily (MODIS) / Static (Material)",
+      "coverage": "Pan-India",
+      "provenance_category": "DERIVED",
+      "limitations": [
+        "500m MODIS averages entire neighborhoods; urban canyon walls require material assignment.",
+        "Marked strictly as MATERIAL_CLASS proxies; not measured in-situ building spectral reflectivity."
+      ],
+      "scientific_role": "Governs fraction of shortwave solar radiation reflected by roofs, walls, and roads."
+    },
+    {
+      "stream_id": "STREAM_16_EMISSIVITY",
+      "stream_name": "Thermal Surface Emissivity",
+      "provider": "NASA ASTER Global Emissivity Dataset (GED) / MODIS",
+      "dataset_name": "ASTER GED 100m / MOD11A1 Emissivity Bands",
+      "license": "Public Domain",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 12,
+      "spatial_resolution": "100m (ASTER) / 1km (MODIS)",
+      "temporal_resolution": "Climatological Monthly / Daily",
+      "coverage": "Pan-India",
+      "provenance_category": "REMOTE_SENSING",
+      "limitations": [
+        "Narrow spectral bands resampled to broadband thermal emissivity (0.90-0.98)."
+      ],
+      "scientific_role": "Governs longwave infrared radiation emission according to Stefan-Boltzmann law."
+    },
+    {
+      "stream_id": "STREAM_17_POPULATION_EXPOSURE",
+      "stream_name": "Population & Vulnerability Exposure",
+      "provider": "WorldPop / Census of India",
+      "dataset_name": "WorldPop 100m Unconstrained Population Density / Ward-Level Demographics",
+      "license": "Creative Commons CC-BY 4.0",
+      "access_status": "ACCESSIBLE",
+      "actual_records_retrieved": 25000,
+      "spatial_resolution": "100m (WorldPop) / Ward Polygons (Census)",
+      "temporal_resolution": "Annual Projections (2020/2026)",
+      "coverage": "Pan-India",
+      "provenance_category": "DERIVED",
+      "limitations": [
+        "Residential population density; does not capture daytime outdoor transit or street worker exposure."
+      ],
+      "scientific_role": "Quantifies human population exposed to hazardous heat stress categories (UTCI > 38°C)."
+    },
+    {
+      "stream_id": "STREAM_18_STREET_THERMAL_CAMPAIGNS",
+      "stream_name": "Street-Level / Mobile Thermal Observations",
+      "provider": "Academic Institutions (IIT Delhi / IIIT Hyderabad / CSTEP Bengaluru)",
+      "dataset_name": "Urban Microclimate Sensor Mesh & Mobile Bicyle/Car Transects",
+      "license": "Research Paper Citation / Restricted",
+      "access_status": "PORTAL_RESTRICTED",
+      "actual_records_retrieved": 0,
+      "spatial_resolution": "Point / Transect track",
+      "temporal_resolution": "Specific campaign dates (e.g. May 2022 / June 2023)",
+      "coverage": "Isolated university campus corridors / selected arterial roads only",
+      "provenance_category": "OBSERVED",
+      "limitations": [
+        "No continuous real-time public data feeds exist for Indian municipal scales.",
+        "STREET_THERMAL_LABELS must be recorded as NOT_AVAILABLE. Never synthesize ground truth."
+      ],
+      "scientific_role": "Valuable for offline academic validation; unavailable for live automated pipeline."
+    }
+  ],
+  "cities": [
+    {
+      "city_id": "delhi_ncr",
+      "city_name": "Delhi National Capital Region",
+      "climatic_classification": "Composite / Semi-Arid Subtropical (BSh/Cwa)",
+      "split_role": "TRAIN"
+    },
+    {
+      "city_id": "guntur_vijayawada",
+      "city_name": "Vijayawada / Guntur Urban Region",
+      "climatic_classification": "Tropical Wet and Dry / Savanna (Aw)",
+      "split_role": "VALIDATION"
+    },
+    {
+      "city_id": "mumbai_mmr",
+      "city_name": "Mumbai Metropolitan Region",
+      "climatic_classification": "Tropical Maritime Coastal (Am)",
+      "split_role": "TEST_HOLDOUT"
+    }
+  ],
+  "spatial_resolution_m": 50,
+  "temporal_resolution": "Hourly (Meteorological Forcing) / 16-day (Satellite Thermal LST)",
+  "feature_schema": {
+    "air_temperature_celsius": "float32",
+    "relative_humidity_pct": "float32",
+    "wind_speed_ms": "float32",
+    "wind_direction_deg": "float32",
+    "shortwave_downward_Wm2": "float32",
+    "direct_normal_irradiance_Wm2": "float32",
+    "diffuse_horizontal_irradiance_Wm2": "float32",
+    "longwave_downward_Wm2": "float32",
+    "building_density_lambda_p": "float32",
+    "street_width_m": "float32",
+    "street_orientation_deg": "float32",
+    "dem_elevation_m": "float32",
+    "tree_canopy_fraction": "float32"
+  },
+  "target_schema": {
+    "observed_satellite_lst_celsius": "float32 (OBSERVED_SKIN_TEMPERATURE)",
+    "simulated_ground_surface_temp_celsius": "float32 (SIMULATED_PHYSICS_REFERENCE)",
+    "simulated_mean_radiant_temp_celsius": "float32 (SIMULATED_PHYSICS_REFERENCE)",
+    "simulated_utci_celsius": "float32 (SIMULATED_PHYSICS_REFERENCE)",
+    "simulated_wbgt_celsius": "float32 (SIMULATED_PHYSICS_REFERENCE)"
+  },
+  "physics_engine_specification": {
+    "engine_name": "UMEP-SOLWEIG",
+    "version": "2024.1",
+    "license": "GPL-3.0",
+    "status": "OFFLINE_REFERENCE_GENERATOR",
+    "lcz_archetypes_modeled": 10,
+    "total_physics_scenarios": 50
+  },
+  "readiness_gates": [
+    {
+      "gate_id": "REAL_WEATHER_DATA",
+      "description": "Ingestion of validated hourly meteorological observations (Ta, RH, Wind, Solar).",
+      "passed": true,
+      "remediation_required": "Open-Meteo live API and ERA5-Land reanalysis active."
+    },
+    {
+      "gate_id": "REAL_THERMAL_DATA",
+      "description": "Ingestion of validated satellite thermal observations (Landsat/MODIS/ECOSTRESS).",
+      "passed": true,
+      "remediation_required": "Landsat 8/9 Level-2 LST and MODIS LST accessible."
+    },
+    {
+      "gate_id": "URBAN_MORPHOLOGY",
+      "description": "Derivation of 2D urban morphology (footprint density, street width, street orientation).",
+      "passed": true,
+      "remediation_required": "Computed from OpenStreetMap vector layers."
+    },
+    {
+      "gate_id": "BUILDING_HEIGHTS",
+      "description": "Actual measured 3D building heights across target city networks.",
+      "passed": false,
+      "blocker_reason": "Building heights are missing in >90% of Indian urban footprint objects. Direct heights not available.",
+      "remediation_required": "Acquire official municipal GIS 3D footprints or stereo satellite DSM before proceeding to live production."
+    },
+    {
+      "gate_id": "SVF",
+      "description": "Sky-View Factor (SVF) genuinely computed from 3D surface geometry.",
+      "passed": false,
+      "blocker_reason": "SVF cannot be computed without 3D building heights. SVF_STATUS is UNAVAILABLE.",
+      "remediation_required": "Requires 3D surface geometry; cannot be fabricated."
+    },
+    {
+      "gate_id": "PHYSICS_REFERENCE_DATA",
+      "description": "Offline SOLWEIG/UMEP radiative physics simulation dataset generated across LCZ archetypes.",
+      "passed": true,
+      "remediation_required": "Generated 50 reference scenarios across LCZ 1 to 10."
+    },
+    {
+      "gate_id": "OBSERVED_SIMULATED_SEPARATION",
+      "description": "Strict semantic and schema segregation between observed LST and simulated Tmrt/UTCI.",
+      "passed": true,
+      "remediation_required": "Provenances strictly labeled as REMOTE_SENSING vs SIMULATED_PHYSICS_REFERENCE."
+    },
+    {
+      "gate_id": "TEMPORAL_LEAKAGE_ZERO",
+      "description": "Mathematical enforcement that t0 < t1 < t2 <= t3.",
+      "passed": true,
+      "remediation_required": "TemporalLeakageGuard verified."
+    },
+    {
+      "gate_id": "SPATIAL_SPLIT_VALID",
+      "description": "City-level disjoint holdouts (Delhi, Guntur, Mumbai) preventing pixel leakage.",
+      "passed": true,
+      "remediation_required": "Zero spatial overlap between training and holdout cities."
+    },
+    {
+      "gate_id": "FEATURE_PROVENANCE",
+      "description": "All 18 data streams audited with license, access status, and provider metadata.",
+      "passed": true,
+      "remediation_required": "18 streams documented in DataStreamAuditRecord."
+    },
+    {
+      "gate_id": "MEMORY_SAFE",
+      "description": "Offline scenario generation and 50m tile processing operate strictly under 350 MB RAM.",
+      "passed": true,
+      "remediation_required": "Memory footprint verified < 60 MB."
+    },
+    {
+      "gate_id": "MANIFEST_REPRODUCIBLE",
+      "description": "Deterministic JSON manifest with verifiable SHA-256 checksum.",
+      "passed": true,
+      "remediation_required": "Manifest hash computed deterministically."
+    }
+  ],
+  "heat_model_training_ready": false,
+  "next_allowed_stage": "STAGE_7B_MORE_DATA_ACQUISITION"
+}

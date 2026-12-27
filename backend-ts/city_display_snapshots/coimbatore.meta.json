@@ -1,0 +1,22 @@
+{
+  "city_id": "coimbatore",
+  "total_features": 57203,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 846,
+    "primary": 1488,
+    "secondary": 1930,
+    "tertiary": 3233,
+    "unclassified": 2812,
+    "residential": 43583,
+    "service": 2520,
+    "living_street": 59,
+    "track": 130,
+    "links": 152,
+    "other_eligible": 450
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:02.145Z"
+}

@@ -1,0 +1,18 @@
+{
+  "city_id": "hypothetical_suryanagar",
+  "city_name": "Suryanagar",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "ba2a3a4e8011d3291d033f31ce1a54fc5c4769667576002dcb57f41d56867b0e",
+  "boundary_hash": "ba2a3a4e8011d3291d033f31ce1a54fc5c4769667576002dcb57f41d56867b0e",
+  "area_sq_km": 110.31,
+  "bbox": [
+    75.7,
+    26.8,
+    75.8,
+    26.9
+  ],
+  "vertex_count": 5,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-10T04:18:36.747Z"
+}

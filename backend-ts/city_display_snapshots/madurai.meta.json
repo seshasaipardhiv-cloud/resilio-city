@@ -1,0 +1,22 @@
+{
+  "city_id": "madurai",
+  "total_features": 36139,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "c3b3f080f1af6583677f2c9655ae63b68fb23a2e456bb1ad7e7e55a3cbf49e44",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 273,
+    "primary": 1700,
+    "secondary": 1216,
+    "tertiary": 1472,
+    "unclassified": 2675,
+    "residential": 23966,
+    "service": 622,
+    "living_street": 231,
+    "track": 78,
+    "links": 0,
+    "other_eligible": 3906
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:02.606Z"
+}

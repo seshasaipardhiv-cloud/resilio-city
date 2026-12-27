@@ -1,0 +1,40 @@
+{
+  "city_id": "tirunelveli",
+  "city_name": "Tirunelveli",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-08T17:53:57.877Z",
+  "feature_count": 397,
+  "total_roads": 397,
+  "boundary_area_sq_km": 269.56,
+  "boundary_hash": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+  "sha256": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+  "bbox": [
+    77.5527476,
+    8.6786926,
+    77.7705451,
+    8.8614722
+  ],
+  "fit_bounds": [
+    [
+      77.5527476,
+      8.6786926
+    ],
+    [
+      77.7705451,
+      8.8614722
+    ]
+  ],
+  "center_lat": 8.7700824,
+  "center_lon": 77.66164635000001,
+  "raw_size_bytes": 257788,
+  "compressed_size_bytes": 57515,
+  "raw_sha256": "d047816294ede1053fe9761cf6f86f2f303908c27331e85f9d83928d73643099",
+  "compressed_sha256": "147787974c57b202606ff656d6eab01344b44c872afda4d2b0fc89b4f3651e67",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 20,
+    "critical_corridors_count": 0
+  }
+}

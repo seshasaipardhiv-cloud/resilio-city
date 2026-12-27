@@ -1,0 +1,18 @@
+{
+  "city_id": "kakinada",
+  "city_name": "kakinada",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DISK_CACHE_kakinada",
+  "sha256": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+  "boundary_hash": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+  "area_sq_km": 36.64,
+  "bbox": [
+    82.196617,
+    16.9144055,
+    82.2671699,
+    16.9889126
+  ],
+  "vertex_count": 144,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-08T18:42:05.670Z"
+}

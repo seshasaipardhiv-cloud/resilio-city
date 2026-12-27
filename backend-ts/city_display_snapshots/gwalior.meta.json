@@ -1,0 +1,22 @@
+{
+  "city_id": "gwalior",
+  "total_features": 45935,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "ede1fd247b250292fa995a713afccbc975a5fd47734c0be14a3de68b274198d9",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 354,
+    "primary": 823,
+    "secondary": 1303,
+    "tertiary": 2897,
+    "unclassified": 702,
+    "residential": 32282,
+    "service": 3209,
+    "living_street": 44,
+    "track": 447,
+    "links": 0,
+    "other_eligible": 3874
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:16.637Z"
+}

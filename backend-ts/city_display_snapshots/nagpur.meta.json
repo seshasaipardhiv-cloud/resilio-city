@@ -1,0 +1,22 @@
+{
+  "city_id": "nagpur",
+  "total_features": 65849,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 1017,
+    "primary": 1059,
+    "secondary": 2358,
+    "tertiary": 4029,
+    "unclassified": 96,
+    "residential": 53137,
+    "service": 2889,
+    "living_street": 259,
+    "track": 173,
+    "links": 339,
+    "other_eligible": 493
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:49.207Z"
+}

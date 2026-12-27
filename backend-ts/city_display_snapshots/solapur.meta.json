@@ -1,0 +1,22 @@
+{
+  "city_id": "solapur",
+  "total_features": 23428,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "8a91c2b1664e3fa4bf0ab177f7b663af38fc272b816261a8f94056b4207ac974",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 335,
+    "primary": 391,
+    "secondary": 520,
+    "tertiary": 1383,
+    "unclassified": 199,
+    "residential": 17526,
+    "service": 55,
+    "living_street": 2,
+    "track": 14,
+    "links": 0,
+    "other_eligible": 3003
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:18.768Z"
+}

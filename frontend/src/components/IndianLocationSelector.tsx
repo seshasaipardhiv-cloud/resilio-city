@@ -66,6 +66,7 @@ export default function IndianLocationSelector({ onLocationSelect, initialPlaceI
 
   // Catalogs
   const [states, setStates] = useState<StateOption[]>([]);
+  const [limited, setLimited] = useState(false);
   const [districts, setDistricts] = useState<DistrictOption[]>([]);
   const [subdistricts, setSubdistricts] = useState<SubdistrictOption[]>([]);
 
@@ -99,6 +100,7 @@ export default function IndianLocationSelector({ onLocationSelect, initialPlaceI
         const { data } = await axios.get(`${API}/api/india/states`);
         if (data.success && data.states) {
           setStates(data.states);
+          setLimited(data.scope==='bundled');
         }
       } catch (err) {
         console.warn('Failed to load Indian states:', err);
@@ -310,9 +312,9 @@ export default function IndianLocationSelector({ onLocationSelect, initialPlaceI
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* 1. Country: Fixed Sovereign India */}
+      {limited && <div role="status" style={{fontSize:14,color:'#ffbc96'}}>Limited local directory. The national gazetteer is unavailable.</div>}
       <div>
-        <label style={labelStyle}>1. Sovereign Territory (Fixed)</label>
+        <label style={labelStyle}>1. Country</label>
         <div style={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           background: 'rgba(0,212,255,0.06)', border: '1px solid rgba(0,212,255,0.3)',
@@ -325,7 +327,7 @@ export default function IndianLocationSelector({ onLocationSelect, initialPlaceI
                 INDIA (BHARAT)
               </div>
               <div style={{ fontSize: 10, color: 'rgba(0,212,255,0.6)', letterSpacing: 1 }}>
-                ISO 3166-2:IN · SOVEREIGN TERRITORY ONLY · 36 STATES & UTs · 763 DISTRICTS
+                Choose a location from the Indian administrative directory.
               </div>
             </div>
           </div>

@@ -256,6 +256,7 @@ export type DashboardRuntimeStatus = 'FULL' | 'DEGRADED' | 'UNAVAILABLE';
 export type DashboardComputationType = 'FRESH_COMPUTATION' | 'CACHED_RESULT' | 'LAST_VALID_RESULT' | 'LIGHTWEIGHT_FALLBACK' | 'UNAVAILABLE';
 
 export interface MunicipalResilienceDashboardData {
+  observation_semantics?: { current_city_has_observations?: boolean };
   city_id: string;
   timestamp: string;
   status: DashboardRuntimeStatus;

@@ -1,0 +1,22 @@
+{
+  "city_id": "surat",
+  "total_features": 88231,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "872db0dd36ca7f883bacc582f12de58794bfbb154258fc5773c6da07fc7eb157",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 720,
+    "primary": 1596,
+    "secondary": 3354,
+    "tertiary": 10378,
+    "unclassified": 2665,
+    "residential": 59351,
+    "service": 4850,
+    "living_street": 164,
+    "track": 413,
+    "links": 0,
+    "other_eligible": 4740
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:42.272Z"
+}

@@ -1,0 +1,91 @@
+{
+  "city_id": "kochi",
+  "official_name": "Kochi",
+  "entity_name": "Kochi Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Kochi Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Kerala",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278098,
+  "boundary_hash": "87d5637d1a3dabab33f03617f800565cee47a9bbf1f346dcf2bd1900c32924d8",
+  "boundary_area": 99.82,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 23024,
+  "inside_count": 22929,
+  "crossing_count": 95,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:39.347Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278098",
+    "source_id": 2278098,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 99.82,
+    "bbox": [
+      76.2369445,
+      9.8902872,
+      76.3401317,
+      10.0518321
+    ],
+    "sha256": "87d5637d1a3dabab33f03617f800565cee47a9bbf1f346dcf2bd1900c32924d8",
+    "retrieved_at": "2026-09-06T13:45:35.243Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 23024,
+    "node_count": 19415,
+    "inside_count": 22929,
+    "crossing_count": 95,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 90.2,
+    "source_feature_count": 23024,
+    "eligible_feature_count": 23024,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 216,
+      "primary": 850,
+      "secondary": 1280,
+      "tertiary": 2067,
+      "unclassified": 1811,
+      "residential": 12159,
+      "service": 2402,
+      "living_street": 1320,
+      "track": 12,
+      "links": 199,
+      "other_eligible": 708
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 102,
+    "grid_cells_covered": 92
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/kochi.geojson.gz",
+    "simulation_snapshot": "city_snapshots/kochi.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:39.348Z"
+  },
+  "fit_bounds": [
+    [
+      76.2369445,
+      9.8902872
+    ],
+    [
+      76.3401317,
+      10.0518321
+    ]
+  ],
+  "center_lat": 9.97105965,
+  "center_lon": 76.28853810000001,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Kerala Municipal Grid"
+}

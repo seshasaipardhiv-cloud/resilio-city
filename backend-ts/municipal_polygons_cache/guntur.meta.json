@@ -1,0 +1,18 @@
+{
+  "city_id": "guntur",
+  "city_name": "Guntur",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "7200de125b746c34163694fbe9c112fab48900b84c37421e3fc3d59f16a1f2a7",
+  "boundary_hash": "7200de125b746c34163694fbe9c112fab48900b84c37421e3fc3d59f16a1f2a7",
+  "area_sq_km": 168.61,
+  "bbox": [
+    80.3236471,
+    16.2193691,
+    80.498071,
+    16.367801
+  ],
+  "vertex_count": 194,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-09T05:51:41.966Z"
+}

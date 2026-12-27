@@ -1,0 +1,91 @@
+{
+  "city_id": "chennai",
+  "official_name": "Chennai",
+  "entity_name": "Greater Chennai Corporation (GCC)",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Greater Chennai Corporation (GCC)",
+  "municipality_type": "Municipal Corporation",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1984232,
+  "boundary_hash": "781347fbe6e90f304a40b3d32e08d6d0bd1176a7dd2d52c5cdeb44a6c27eb59b",
+  "boundary_area": 433.08,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 118627,
+  "inside_count": 118256,
+  "crossing_count": 371,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:04.496Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1984232",
+    "source_id": 1984232,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 433.08,
+    "bbox": [
+      80.1401875,
+      12.8519771,
+      80.3328982,
+      13.235158
+    ],
+    "sha256": "781347fbe6e90f304a40b3d32e08d6d0bd1176a7dd2d52c5cdeb44a6c27eb59b",
+    "retrieved_at": "2026-09-06T13:45:32.708Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 118627,
+    "node_count": 93566,
+    "inside_count": 118256,
+    "crossing_count": 371,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.4,
+    "source_feature_count": 118627,
+    "eligible_feature_count": 118627,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 432,
+      "primary": 5645,
+      "secondary": 5950,
+      "tertiary": 9486,
+      "unclassified": 429,
+      "residential": 75613,
+      "service": 13548,
+      "living_street": 3847,
+      "track": 249,
+      "links": 662,
+      "other_eligible": 2766
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 182,
+    "grid_cells_covered": 179
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/chennai.geojson.gz",
+    "simulation_snapshot": "city_snapshots/chennai.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:04.508Z"
+  },
+  "fit_bounds": [
+    [
+      80.1401875,
+      12.8519771
+    ],
+    [
+      80.3328982,
+      13.235158
+    ]
+  ],
+  "center_lat": 13.043567549999999,
+  "center_lon": 80.23654285,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Tamil Nadu Municipal Grid"
+}

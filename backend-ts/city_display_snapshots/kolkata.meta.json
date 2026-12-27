@@ -1,0 +1,22 @@
+{
+  "city_id": "kolkata",
+  "total_features": 70608,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 27,
+    "trunk": 288,
+    "primary": 2270,
+    "secondary": 3702,
+    "tertiary": 4924,
+    "unclassified": 180,
+    "residential": 44872,
+    "service": 11291,
+    "living_street": 1558,
+    "track": 63,
+    "links": 219,
+    "other_eligible": 1214
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:38.242Z"
+}

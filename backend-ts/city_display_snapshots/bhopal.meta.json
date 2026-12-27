@@ -1,0 +1,22 @@
+{
+  "city_id": "bhopal",
+  "total_features": 83128,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "096875c917e8a042de74a3fca88a7a841bd87728307a8c375a61e9bcefb8ac6c",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 168,
+    "primary": 1616,
+    "secondary": 1801,
+    "tertiary": 4157,
+    "unclassified": 1997,
+    "residential": 64438,
+    "service": 4428,
+    "living_street": 70,
+    "track": 434,
+    "links": 0,
+    "other_eligible": 4019
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:51.017Z"
+}

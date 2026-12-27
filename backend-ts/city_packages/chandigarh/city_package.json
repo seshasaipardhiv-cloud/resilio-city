@@ -1,0 +1,91 @@
+{
+  "city_id": "chandigarh",
+  "official_name": "Chandigarh",
+  "entity_name": "Municipal Corporation Chandigarh",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Municipal Corporation Chandigarh",
+  "municipality_type": "Municipal Corporation",
+  "state": "Chandigarh UT",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1184741,
+  "boundary_hash": "8dd118d3b6705dcf85c31dcf724fa4dc6591eeb6284766cd85d16ba4be956dae",
+  "boundary_area": 116.53,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 23435,
+  "inside_count": 23189,
+  "crossing_count": 244,
+  "outside_count": 2,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:02.777Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1184741",
+    "source_id": 1184741,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 116.53,
+    "bbox": [
+      76.7049857,
+      30.664974,
+      76.849028,
+      30.7949512
+    ],
+    "sha256": "8dd118d3b6705dcf85c31dcf724fa4dc6591eeb6284766cd85d16ba4be956dae",
+    "retrieved_at": "2026-09-06T20:07:10Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 23435,
+    "node_count": 20880,
+    "inside_count": 23180,
+    "crossing_count": 255,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100,
+    "source_feature_count": 23435,
+    "eligible_feature_count": 23435,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 313,
+      "primary": 17,
+      "secondary": 1735,
+      "tertiary": 2368,
+      "unclassified": 203,
+      "residential": 14092,
+      "service": 2075,
+      "living_street": 150,
+      "track": 42,
+      "links": 0,
+      "other_eligible": 2440
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 119,
+    "grid_cells_covered": 119
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/chandigarh.geojson.gz",
+    "simulation_snapshot": "city_snapshots/chandigarh.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:02.779Z"
+  },
+  "fit_bounds": [
+    [
+      76.7049857,
+      30.664974
+    ],
+    [
+      76.849028,
+      30.7949512
+    ]
+  ],
+  "center_lat": 30.7299626,
+  "center_lon": 76.77700684999999,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Chandigarh UT Municipal Grid"
+}

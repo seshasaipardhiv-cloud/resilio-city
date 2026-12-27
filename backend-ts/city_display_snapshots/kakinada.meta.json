@@ -1,0 +1,22 @@
+{
+  "city_id": "kakinada",
+  "total_features": 7362,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "d859c9a3335f04dbfd16ef35c8d5edf7fc463a95f076c692236343856ad14a2f",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 162,
+    "primary": 145,
+    "secondary": 144,
+    "tertiary": 809,
+    "unclassified": 38,
+    "residential": 5880,
+    "service": 125,
+    "living_street": 28,
+    "track": 7,
+    "links": 7,
+    "other_eligible": 17
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:19.529Z"
+}

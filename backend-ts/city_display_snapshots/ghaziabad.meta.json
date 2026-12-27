@@ -1,0 +1,22 @@
+{
+  "city_id": "ghaziabad",
+  "total_features": 50404,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "a15bd4e67b6360ea59c818669324fe10f55bf74557982237958b4b80b54ac63d",
+  "road_class_distribution": {
+    "motorway": 57,
+    "trunk": 806,
+    "primary": 65,
+    "secondary": 733,
+    "tertiary": 3869,
+    "unclassified": 119,
+    "residential": 35117,
+    "service": 2627,
+    "living_street": 581,
+    "track": 132,
+    "links": 0,
+    "other_eligible": 6298
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:17.547Z"
+}

@@ -1,0 +1,22 @@
+{
+  "city_id": "jodhpur",
+  "total_features": 36535,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "88f39c1f1f1738e93781a6fb119753e6b53bb20956bb0c7a6057530eb1c2894f",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 398,
+    "primary": 504,
+    "secondary": 807,
+    "tertiary": 2518,
+    "unclassified": 1066,
+    "residential": 26682,
+    "service": 1556,
+    "living_street": 47,
+    "track": 2,
+    "links": 0,
+    "other_eligible": 2955
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:14.827Z"
+}

@@ -1,0 +1,22 @@
+{
+  "city_id": "patna",
+  "total_features": 37346,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 37,
+    "trunk": 927,
+    "primary": 931,
+    "secondary": 1152,
+    "tertiary": 2367,
+    "unclassified": 380,
+    "residential": 26915,
+    "service": 3012,
+    "living_street": 273,
+    "track": 86,
+    "links": 241,
+    "other_eligible": 1025
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:53.308Z"
+}

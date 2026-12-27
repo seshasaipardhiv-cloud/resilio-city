@@ -1,0 +1,91 @@
+{
+  "city_id": "ranchi",
+  "official_name": "Ranchi",
+  "entity_name": "Ranchi Municipal Corporation (RMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Ranchi Municipal Corporation (RMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Jharkhand",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Ranchi (Esri Living Atlas / Smart Cities Mission)",
+  "boundary_hash": "58280552d431d416a54d5c579535bcab6cf9db157956de4eea644c17b4f7c53e",
+  "boundary_area": 161.91,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 30960,
+  "inside_count": 30629,
+  "crossing_count": 331,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:56.710Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Ranchi (Esri Living Atlas / Smart Cities Mission)",
+    "source_id": "Town: Ranchi (Esri Living Atlas / Smart Cities Mission)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 161.91,
+    "bbox": [
+      85.24976159586805,
+      23.24357220345042,
+      85.40046371443194,
+      23.436510872332676
+    ],
+    "sha256": "58280552d431d416a54d5c579535bcab6cf9db157956de4eea644c17b4f7c53e",
+    "retrieved_at": "2026-09-08T11:39:45.715Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 30960,
+    "node_count": 25005,
+    "inside_count": 30629,
+    "crossing_count": 331,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 95.6,
+    "source_feature_count": 30960,
+    "eligible_feature_count": 30960,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 54,
+      "primary": 374,
+      "secondary": 1489,
+      "tertiary": 1321,
+      "unclassified": 1781,
+      "residential": 23370,
+      "service": 1834,
+      "living_street": 232,
+      "track": 140,
+      "links": 50,
+      "other_eligible": 315
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 160,
+    "grid_cells_covered": 153
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/ranchi.geojson.gz",
+    "simulation_snapshot": "city_snapshots/ranchi.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:56.712Z"
+  },
+  "fit_bounds": [
+    [
+      85.24976159586805,
+      23.24357220345042
+    ],
+    [
+      85.40046371443194,
+      23.436510872332676
+    ]
+  ],
+  "center_lat": 23.340041537891548,
+  "center_lon": 85.32511265515,
+  "theme": "#4db6ac",
+  "emoji": "🌲",
+  "subtitle": "Jharkhand Capital Plateau Grid"
+}

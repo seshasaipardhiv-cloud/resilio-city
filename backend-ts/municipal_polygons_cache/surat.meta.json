@@ -1,0 +1,23 @@
+{
+  "city_id": "surat",
+  "city_name": "Surat",
+  "municipality_name": "Surat Municipal Corporation (SMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Surat, Gujarat",
+  "admin_level": "Municipal Corporation (30 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:26Z",
+  "ward_count": 30,
+  "area_km2": 462.35,
+  "reference_area_km2": 326.0,
+  "area_diff_pct": 41.8,
+  "bbox": [
+    72.669823,
+    21.034163,
+    72.969116,
+    21.318114
+  ],
+  "sha256": "872db0dd36ca7f883bacc582f12de58794bfbb154258fc5773c6da07fc7eb157",
+  "validation_status": "VERIFIED"
+}

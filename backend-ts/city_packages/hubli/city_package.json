@@ -1,0 +1,91 @@
+{
+  "city_id": "hubli",
+  "official_name": "Hubballi-Dharwad",
+  "entity_name": "Hubballi-Dharwad Municipal Corporation (HDMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Hubballi-Dharwad Municipal Corporation (HDMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Karnataka",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Hubballi Dharwad (Esri Living Atlas)",
+  "boundary_hash": "d3dafde8e6fb84910d76a043f2d1470016e1b958d8926cb4d53523b4abe3c131",
+  "boundary_area": 211.47,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 35438,
+  "inside_count": 35187,
+  "crossing_count": 250,
+  "outside_count": 1,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:33.528Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Hubballi Dharwad (Esri Living Atlas)",
+    "source_id": "Town: Hubballi Dharwad (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 211.47,
+    "bbox": [
+      74.95957739508641,
+      15.312042798342771,
+      75.18505474519947,
+      15.496860796437065
+    ],
+    "sha256": "d3dafde8e6fb84910d76a043f2d1470016e1b958d8926cb4d53523b4abe3c131",
+    "retrieved_at": "2026-09-06T20:24:11Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 35438,
+    "node_count": 28851,
+    "inside_count": 35180,
+    "crossing_count": 258,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 97.7,
+    "source_feature_count": 35438,
+    "eligible_feature_count": 35438,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 174,
+      "primary": 625,
+      "secondary": 901,
+      "tertiary": 1726,
+      "unclassified": 1464,
+      "residential": 26301,
+      "service": 933,
+      "living_street": 22,
+      "track": 39,
+      "links": 0,
+      "other_eligible": 3253
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 213,
+    "grid_cells_covered": 208
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/hubli.geojson.gz",
+    "simulation_snapshot": "city_snapshots/hubli.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:33.530Z"
+  },
+  "fit_bounds": [
+    [
+      74.95957739508641,
+      15.312042798342771
+    ],
+    [
+      75.18505474519947,
+      15.496860796437065
+    ]
+  ],
+  "center_lat": 15.404451797389918,
+  "center_lon": 75.07231607014293,
+  "theme": "#26a69a",
+  "emoji": "🚂",
+  "subtitle": "Karnataka Commercial Twin-City Grid"
+}

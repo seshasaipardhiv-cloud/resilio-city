@@ -1,0 +1,18 @@
+{
+  "hazard": "HEATWAVE",
+  "target": "ASPHALT_RUTTING_AND_THERMAL_SOFTENING",
+  "calibration_status": "LITERATURE_PRIOR",
+  "algorithm": "LITERATURE_PRIOR_LOOKUP",
+  "sample_size_total": 15,
+  "events_total": 10,
+  "sample_size_train": 0,
+  "sample_size_val": 0,
+  "sample_size_holdout": 0,
+  "events_train": [],
+  "events_val": [],
+  "events_holdout": [],
+  "fit_timestamp": "2026-12-27T06:06:18.391Z",
+  "dataset_version": "v1.0-r1",
+  "dataset_provenance_hash": "187a145795afa8e39607f309c5326ab05635aa8d4eadf2444666271a084bd635",
+  "status_rationale": "Authentic ground-truth road damage surface temperature observations absent in local repository (synthetic values retracted in R0.1). Zero-fabrication policy prohibits calibration against synthetic data. Mechanistic IRC/AASHTO engineering heuristic preserved."
+}

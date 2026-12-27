@@ -1,0 +1,22 @@
+{
+  "city_id": "nova_delhi",
+  "total_features": 32656,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "52a2acad861530a5edcc4d492d262639fb0ea4d0dd530c098dd9ecfa41518371",
+  "road_class_distribution": {
+    "motorway": 67,
+    "trunk": 97,
+    "primary": 461,
+    "secondary": 2307,
+    "tertiary": 1894,
+    "unclassified": 229,
+    "residential": 13938,
+    "service": 5585,
+    "living_street": 445,
+    "track": 103,
+    "links": 0,
+    "other_eligible": 7530
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:28.213Z"
+}

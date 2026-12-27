@@ -1,0 +1,82 @@
+[
+  {
+    "timestamp": "2026-12-26T18:21:30.193Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_EARTHQUAKE_1798309290193_6m9e",
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE",
+      "severity": "WATCH"
+    }
+  },
+  {
+    "timestamp": "2026-12-26T21:46:51.783Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T02:41:21.328Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1798339281328_1hy8",
+      "idempotencyKey": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T02:41:22.038Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T02:41:24.636Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_OTHER_1798339284636_b3nb",
+      "idempotencyKey": "OTHER::delhi::RULE_AIR_QUALITY_SEVERE_CPCB",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T03:30:21.715Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1798342221715_bsxy",
+      "idempotencyKey": "WILDFIRE::chennai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T03:41:22.770Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T04:42:20.128Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T05:42:20.777Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T06:15:20.359Z",
+    "event": "ALERT_CREATED",
+    "details": {
+      "alertId": "ALT_WILDFIRE_1798352120359_y29w",
+      "idempotencyKey": "WILDFIRE::bengaluru::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL",
+      "severity": "WARNING"
+    }
+  }
+]

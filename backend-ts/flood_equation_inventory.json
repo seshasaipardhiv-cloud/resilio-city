@@ -1,0 +1,1287 @@
+{
+  "_schema_version": "1.0.0-R12.1",
+  "_generated_at": "2026-09-20T23:00:00Z",
+  "_stage": "R12.1",
+  "_stage_modernization": "R12.2",
+  "_purpose": "Exhaustive scientific equation inventory and literature provenance audit of the Resilio City flood and inundation simulation pipeline, including Stage R12.2 physics modernization.",
+  "flood_engine_version": "4.4.0-R12.2",
+  "flood_parameter_version": "2.1.0-R12.2",
+  "flood_literature_registry_version": "1.6.0-R12.2",
+  "_classification_taxonomy": {
+    "FOUNDATIONAL": "Canonical governing physical law or standard mathematical theorem; cannot be replaced without altering underlying physics (e.g. Manning overland flow, Dijkstra shortest paths, Gibbs-Markov equivalence).",
+    "DIRECT": "Materially faithful implementation of an equation from the cited peer-reviewed publication.",
+    "ADAPTED": "Published mechanism adapted for available municipal spatial/topographic data with explicit documented modifications.",
+    "PROXY": "Topographic, empirical, or parametric proxy used when high-resolution 2D hydrodynamic data or sensor networks are unavailable.",
+    "REVIEW_CONTEXT": "Seminal literature cited for historical context, review framing, or foundational definitions whose specific equation has been subsumed or superseded by modern formulations.",
+    "NEEDS_NEWER_EVIDENCE": "Active production formulation where older literature (e.g. 2011/2017) should be supplemented or validated against contemporary empirical studies.",
+    "CANDIDATE_FOR_REPLACEMENT": "Legacy fallback or heuristic formula slated for deprecation once real-world continuous sensor/hydrodynamic grids are fully operational."
+  },
+  "summary_metrics": {
+    "total_equations_cataloged": 41,
+    "direct_implementations": 28,
+    "adapted_implementations": 5,
+    "foundational_laws": 3,
+    "proxies_and_fallbacks": 2,
+    "review_context_subsumed": 1,
+    "needs_newer_evidence": 2,
+    "candidates_for_replacement": 2
+  },
+  "equations": [
+    {
+      "equation_id": "LIU_EQ1_RAINFALL_VISIBILITY_SPEED",
+      "exact_equation": "v_vis(t) = v0 * max(0.20, min(0.984, 0.984 - 0.0563 * sqrt(p(t))))",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 103-112, Liu2026FloodTransportEngine.computeRainfallVisibilitySpeed",
+      "variables": {
+        "v_vis": "Rainfall-degraded free-flow visibility speed",
+        "v0": "Baseline dry-weather free-flow speed",
+        "p": "Precipitation rainfall rate"
+      },
+      "units": {
+        "v_vis": "km/h",
+        "v0": "km/h",
+        "p": "mm/h"
+      },
+      "parameter_names": ["alpha_vis_intercept", "beta_vis_slope", "min_vis_factor", "max_vis_factor"],
+      "parameter_values_defaults": {
+        "alpha_vis_intercept": 0.984,
+        "beta_vis_slope": 0.0563,
+        "min_vis_factor": 0.20,
+        "max_vis_factor": 0.984
+      },
+      "valid_domain": "p in [0, 300] mm/h; v0 in [20, 120] km/h",
+      "assumptions": "Driver sight-distance reduction from raindrop atmospheric scattering scales with square root of rainfall intensity.",
+      "current_literature_source": "Liu, Y., et al. (2026). Road transport resilience under extreme rainfall. IJDRR 134: 106024.",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "PRIMARY_TRANSPORT_SPEED_DEGRADATION",
+      "validation_coverage": "R8.1 (Test A, Behavior 1) / R8.2 (Gate D) / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ2_FLOOD_DEPTH_SPEED",
+      "exact_equation": "v_flood(t) = (h <= 0.001) ? v0 : ((h > 0.30) ? 0.0 : max(0.0, min(v0, 0.09 * (100*h)^2 - 5.529 * (100*h) + 86.9448)))",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 125-144, Liu2026FloodTransportEngine.computeFloodedSpeed",
+      "variables": {
+        "v_flood": "Vehicle operating speed through flooded water",
+        "v0": "Baseline free-flow speed",
+        "h": "Water depth over roadway"
+      },
+      "units": {
+        "v_flood": "km/h",
+        "v0": "km/h",
+        "h": "meters (converted to cm in polynomial)"
+      },
+      "parameter_names": ["quad_a", "quad_b", "quad_c", "critical_depth_cm"],
+      "parameter_values_defaults": {
+        "quad_a": 0.09,
+        "quad_b": -5.529,
+        "quad_c": 86.9448,
+        "critical_depth_cm": 30.0
+      },
+      "valid_domain": "h in [0.0, 3.5] m; critical_depth_cm = 30.0 cm",
+      "assumptions": "Vehicle exhaust/intake submersion and hydrodynamic drag cause progressive speed drop up to 30 cm, where passenger vehicles become impassable.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024 (incorporating Pregnolato et al. 2017 subcomponent)",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "PRIMARY_FLOOD_DEPTH_SPEED_DEGRADATION",
+      "validation_coverage": "R8.1 (Test B, Behavior 2) / R8.2 (Gate E) / R8.3 / R8.4",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "PREGNOLATO_OPERATIONAL_PASSABILITY_LIMITS",
+      "exact_equation": "Operational_State(h) = (h < 0.05) ? OPEN : ((h < 0.15) ? MINOR_RESTRICTION : ((h < 0.30) ? MODERATE_DEGRADED : SEVERED_IMPASSABLE))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 538-545, 624-654, UniversalFloodModel.evaluateRoadImpact",
+      "variables": {
+        "h": "Inundation water depth",
+        "Operational_State": "Discrete passability classification"
+      },
+      "units": {
+        "h": "meters"
+      },
+      "parameter_names": ["h_minor_m", "h_moderate_m", "h_severed_passenger_m", "h_severed_heavy_m"],
+      "parameter_values_defaults": {
+        "h_minor_m": 0.05,
+        "h_moderate_m": 0.15,
+        "h_severed_passenger_m": 0.30,
+        "h_severed_heavy_m": 0.50
+      },
+      "valid_domain": "h in [0.0, 5.0] m",
+      "assumptions": "Empirical road passability thresholds derived from UK/European flood-traffic trials; 30cm severs cars, 50cm severs emergency vehicles.",
+      "current_literature_source": "Pregnolato, M., et al. (2017). The impact of flooding on road transport. NHESS 17(8): 1277-1299.",
+      "literature_year": 2017,
+      "doi": "10.5194/nhess-17-1277-2017",
+      "source_classification": "REVIEW_CONTEXT",
+      "model_role": "SUBCOMPONENT_SUBSUMED_IN_LIU_2026",
+      "validation_coverage": "R8.1 / R8.2 / R8.5 / R11",
+      "replacement_status": "MAINTAINED_AS_SUBSUMED_THRESHOLD"
+    },
+    {
+      "equation_id": "LIU_EQ3_SIGNAL_FAILURE_SPEED",
+      "exact_equation": "v_signal(t) = is_failed ? (0.50 * v0) : v0",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 155-160, Liu2026FloodTransportEngine.computeSignalSpeed",
+      "variables": {
+        "v_signal": "Signal-conditioned free-flow speed",
+        "v0": "Baseline speed",
+        "is_failed": "Boolean flag for electrical/signal outage"
+      },
+      "units": {
+        "v_signal": "km/h",
+        "v0": "km/h",
+        "is_failed": "boolean"
+      },
+      "parameter_names": ["signal_failure_penalty"],
+      "parameter_values_defaults": {
+        "signal_failure_penalty": 0.50
+      },
+      "valid_domain": "is_failed in {true, false}",
+      "assumptions": "Failure of traffic signal controller due to water intrusion reduces intersection throughput capacity by 50%.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "INFRASTRUCTURE_COUPLING",
+      "validation_coverage": "R8.1 (Test C) / R8.2 (Gate F)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ4_COMBINED_OPERATING_SPEED",
+      "exact_equation": "v_eff(t) = max(0.0, min(v_visibility(t), v_flood(t), v_signal(t)))",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 167-174, Liu2026FloodTransportEngine.computeCombinedOperatingSpeed",
+      "variables": {
+        "v_eff": "Effective bottleneck operating speed",
+        "v_visibility": "Visibility-limited speed",
+        "v_flood": "Flood-limited speed",
+        "v_signal": "Signal-limited speed"
+      },
+      "units": {
+        "v_eff": "km/h",
+        "v_visibility": "km/h",
+        "v_flood": "km/h",
+        "v_signal": "km/h"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "All input speeds >= 0 km/h",
+      "assumptions": "Drivers are governed by the most restrictive physical or operational constraint.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "PRIMARY_SPEED_SYNTHESIS",
+      "validation_coverage": "R8.1 (Test D) / R8.2 (Gate G) / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ5_DYNAMIC_CAPACITY_TRIANGULAR",
+      "exact_equation": "c_a(t) = ((v0 + w) / (v_eff + w)) * rho_crit * v_eff * lanes",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 189-206, Liu2026FloodTransportEngine.computeTimeVaryingCapacity",
+      "variables": {
+        "c_a": "Dynamic link discharge capacity",
+        "v0": "Baseline free-flow speed",
+        "v_eff": "Operating speed from Eq. 4",
+        "w": "Backward shockwave speed",
+        "rho_crit": "Critical vehicle density per lane",
+        "lanes": "Number of open carriageway lanes"
+      },
+      "units": {
+        "c_a": "vehicles/hour",
+        "v0": "km/h",
+        "v_eff": "km/h",
+        "w": "km/h",
+        "rho_crit": "veh/km/lane",
+        "lanes": "count"
+      },
+      "parameter_names": ["w_kmh", "rho_crit_per_lane"],
+      "parameter_values_defaults": {
+        "w_kmh": 18.0,
+        "rho_crit_per_lane": 28.0
+      },
+      "valid_domain": "v_eff in [0, v0]; lanes >= 1",
+      "assumptions": "Link traffic flow adheres to a triangular fundamental diagram where capacity contracts nonlinearly as free-flow speed decreases.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "DYNAMIC_NETWORK_CAPACITY",
+      "validation_coverage": "R8.1 (Test E) / R8.2 (Gate H)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ6_LTM_SENDING_CAPACITY",
+      "exact_equation": "s_a(t) = min(N_in(t - T_a) - N_out(t), c_a(t) * dt)",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 352-365, Liu2026FloodTransportEngine.simulateLTMCorridorNetwork",
+      "variables": {
+        "s_a": "Sending flow capacity of link a during dt",
+        "N_in": "Cumulative inflow curve",
+        "N_out": "Cumulative outflow curve",
+        "T_a": "Free-flow link traversal travel time",
+        "c_a": "Link capacity from Eq. 5",
+        "dt": "Simulation timestep duration"
+      },
+      "units": {
+        "s_a": "vehicles",
+        "N_in": "vehicles",
+        "N_out": "vehicles",
+        "T_a": "hours",
+        "c_a": "veh/hour",
+        "dt": "hours"
+      },
+      "parameter_names": ["dt_hours"],
+      "parameter_values_defaults": {
+        "dt_hours": 0.25
+      },
+      "valid_domain": "s_a >= 0",
+      "assumptions": "Link Transmission Model (Yperman 2007; Liu 2026): sending capacity is bounded by vehicular demand that has traversed link and discharge capacity.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "TRAFFIC_SIMULATION_LTM",
+      "validation_coverage": "R8.1 (Test F) / R8.2 (Gate I)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ7_LTM_RECEIVING_CAPACITY",
+      "exact_equation": "r_a(t) = min(N_out(t - l_a / w) + k_jam * l_a - N_in(t), c_a(t) * dt)",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 367-380, Liu2026FloodTransportEngine.simulateLTMCorridorNetwork",
+      "variables": {
+        "r_a": "Receiving capacity of link a during dt",
+        "k_jam": "Jam density of link",
+        "l_a": "Length of link",
+        "w": "Backward wave speed",
+        "N_out": "Cumulative outflow",
+        "N_in": "Cumulative inflow"
+      },
+      "units": {
+        "r_a": "vehicles",
+        "k_jam": "veh/km",
+        "l_a": "km",
+        "w": "km/h"
+      },
+      "parameter_names": ["jam_density_per_lane", "w_kmh"],
+      "parameter_values_defaults": {
+        "jam_density_per_lane": 120.0,
+        "w_kmh": 18.0
+      },
+      "valid_domain": "r_a >= 0",
+      "assumptions": "Receiving capacity prevents vehicle entry when downstream congestion creates backward queue spillback.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "TRAFFIC_SIMULATION_QUEUE_SPILLBACK",
+      "validation_coverage": "R8.1 (Test G) / R8.2 (Gate J)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ8_LTM_TRANSFER_CONSERVATION",
+      "exact_equation": "f_ab(t) = min(s_a(t), r_b(t))",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 382-392, Liu2026FloodTransportEngine.simulateLTMCorridorNetwork",
+      "variables": {
+        "f_ab": "Vehicle transfer volume from link a to link b",
+        "s_a": "Sending capacity of link a",
+        "r_b": "Receiving capacity of link b"
+      },
+      "units": {
+        "f_ab": "vehicles",
+        "s_a": "vehicles",
+        "r_b": "vehicles"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "f_ab >= 0",
+      "assumptions": "Mass conservation of vehicles passing across intersection nodes under capacity constraints.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "TRAFFIC_FLOW_CONSERVATION",
+      "validation_coverage": "R8.1 (Test H) / R8.2 (Gate I)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ14_SEGMENT_DELAY",
+      "exact_equation": "D_a(t) = max(0.0, (T_a(t)/l_a - T_a,0/l_a) * 3600)",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 213-222, Liu2026FloodTransportEngine.computeSegmentDelay",
+      "variables": {
+        "D_a": "Segment travel delay per unit distance",
+        "T_a": "Current traversal travel time",
+        "T_a,0": "Free-flow travel time",
+        "l_a": "Segment length"
+      },
+      "units": {
+        "D_a": "seconds/km",
+        "T_a": "hours",
+        "T_a,0": "hours",
+        "l_a": "km"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "l_a > 0 km; D_a >= 0",
+      "assumptions": "Unit delay normalized by corridor length allows unbiased spatial comparisons between arterial highways and neighborhood connectors.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "LINK_DELAY_QUANTIFICATION",
+      "validation_coverage": "R8.1 (Test K) / R8.2 (Gate K)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ15_NETWORK_AVERAGE_DELAY",
+      "exact_equation": "D_theta(t) = sum_a( q_a(t) * D_a(t) ) / sum_a( q_a(t) )",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 229-243, Liu2026FloodTransportEngine.computeNetworkAverageDelay",
+      "variables": {
+        "D_theta": "Flow-weighted network average delay",
+        "q_a": "Vehicular occupancy / storage on link a",
+        "D_a": "Segment delay from Eq. 14"
+      },
+      "units": {
+        "D_theta": "seconds/km",
+        "q_a": "vehicles",
+        "D_a": "seconds/km"
+      },
+      "parameter_names": ["min_veh_floor"],
+      "parameter_values_defaults": {
+        "min_veh_floor": 1.0
+      },
+      "valid_domain": "D_theta >= 0",
+      "assumptions": "Network average delay is weighted by active vehicular exposure rather than unweighted link geometry.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "SYSTEM_LEVEL_PERFORMANCE",
+      "validation_coverage": "R8.1 (Test L)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ16_DELAY_SPILLOVER_RATIO",
+      "exact_equation": "Spillover_Ratio(t) = sum_{a notin flood} Delta D_a(t) / sum_{all a} Delta D_a(t)",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 251-268, Liu2026FloodTransportEngine.computeDelaySpilloverRatio",
+      "variables": {
+        "Spillover_Ratio": "Fraction of system delay propagating outside flooded boundaries",
+        "Delta D_a": "Increase in segment delay relative to normal baseline"
+      },
+      "units": {
+        "Spillover_Ratio": "dimensionless in [0.0, 1.0]",
+        "Delta D_a": "seconds/km"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "[0.0, 1.0]",
+      "assumptions": "Flooding at key network chokepoints causes upstream queuing and re-routing delay in dry municipal wards.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "SYSTEMIC_SPILLOVER_EVALUATION",
+      "validation_coverage": "R8.1 (Test M, Spatial) / R8.2 (Gate L)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "LIU_EQ17_NETWORK_RESILIENCE_INDEX",
+      "exact_equation": "R_theta = int( D0(t) dt ) / max( int( D0(t) dt ), int( D_theta(t) dt ) )",
+      "source_file": "backend-ts/engine/models/liu_2026_flood_transport_engine.ts",
+      "line_function": "Lines 277-299, Liu2026FloodTransportEngine.computeNetworkResilienceIndex",
+      "variables": {
+        "R_theta": "Time-integrated network resilience index",
+        "D0": "Normal baseline delay trajectory",
+        "D_theta": "Disaster-perturbed delay trajectory"
+      },
+      "units": {
+        "R_theta": "dimensionless in [0.0, 1.0]",
+        "D0": "seconds/km",
+        "D_theta": "seconds/km"
+      },
+      "parameter_names": ["baseline_floor_sec_km"],
+      "parameter_values_defaults": {
+        "baseline_floor_sec_km": 10.0
+      },
+      "valid_domain": "R_theta in [0.0, 1.0]",
+      "assumptions": "Resilience is defined as the ratio of baseline delay work to disaster delay work across the storm lifecycle.",
+      "current_literature_source": "Liu, Y., et al. (2026) IJDRR 134: 106024",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ijdrr.2026.106024",
+      "source_classification": "DIRECT",
+      "model_role": "PRIMARY_FLOOD_RESILIENCE_METRIC",
+      "validation_coverage": "R8.1 (Test N, Temporal) / R8.2 (Gate M)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "WU_GLOBAL_NETWORK_EFFICIENCY",
+      "exact_equation": "E(G) = 1 / (N * (N - 1)) * sum_{i != j} (1 / d_ij)",
+      "source_file": "backend-ts/engine/models/wu_2026_connectivity_engine.ts",
+      "line_function": "Lines 120-185, Wu2026ConnectivityEngine.computeNetworkEfficiency",
+      "variables": {
+        "E(G)": "Latora-Marchiori Global Network Efficiency",
+        "N": "Number of graph nodes",
+        "d_ij": "Shortest path road distance between node i and node j"
+      },
+      "units": {
+        "E(G)": "km^-1",
+        "N": "count",
+        "d_ij": "km"
+      },
+      "parameter_names": ["sampleLimit"],
+      "parameter_values_defaults": {
+        "sampleLimit": 50
+      },
+      "valid_domain": "E(G) >= 0; N >= 2",
+      "assumptions": "Harmonic mean of pairwise shortest path lengths represents network fault tolerance and topological throughput efficiency without singularity when disconnected (1/infty = 0).",
+      "current_literature_source": "Wu, M., et al. (2026). Urban road connectivity assessment. RESS 274: 112459; Latora & Marchiori (2001) Phys. Rev. Lett.",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ress.2026.112459",
+      "source_classification": "DIRECT",
+      "model_role": "TOPOLOGICAL_CONNECTIVITY_EFFICIENCY",
+      "validation_coverage": "R8.1 (Test O) / R8.2 (Gate N) / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "WU_FLOOD_CONNECTIVITY_LOSS",
+      "exact_equation": "C_loss = (E(G0) - E(G_flood)) / E(G0)",
+      "source_file": "backend-ts/engine/models/wu_2026_connectivity_engine.ts",
+      "line_function": "Lines 226-234, Wu2026ConnectivityEngine.evaluateRestorationSequencing",
+      "variables": {
+        "C_loss": "Fractional loss in global network connectivity",
+        "E(G0)": "Pre-disaster intact network efficiency",
+        "E(G_flood)": "Post-flood residual network efficiency"
+      },
+      "units": {
+        "C_loss": "dimensionless in [0.0, 1.0]",
+        "E(G0)": "km^-1",
+        "E(G_flood)": "km^-1"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "C_loss in [0.0, 1.0]",
+      "assumptions": "Connectivity loss measures the fractional degradation of systemic navigability under physical road cuts.",
+      "current_literature_source": "Wu, M., et al. (2026) RESS 274: 112459",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ress.2026.112459",
+      "source_classification": "DIRECT",
+      "model_role": "SYSTEM_CONNECTIVITY_LOSS",
+      "validation_coverage": "R8.1 (Test O) / R8.2 (Gate N) / R8.7 (Gate O)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "WU_DYNAMIC_RESTORATION_SEQUENCING",
+      "exact_equation": "Delta E_r = E(G_flood U {r}) - E(G_flood), ranked descending",
+      "source_file": "backend-ts/engine/models/wu_2026_connectivity_engine.ts",
+      "line_function": "Lines 240-275, Wu2026ConnectivityEngine.evaluateRestorationSequencing",
+      "variables": {
+        "Delta E_r": "Marginal network efficiency gain from restoring impassable link r",
+        "G_flood": "Flooded road graph",
+        "r": "Candidate road being evaluated for emergency restoration"
+      },
+      "units": {
+        "Delta E_r": "km^-1"
+      },
+      "parameter_names": ["maxCandidates"],
+      "parameter_values_defaults": {
+        "maxCandidates": 30
+      },
+      "valid_domain": "Delta E_r >= 0",
+      "assumptions": "Optimal municipal restoration priority is dynamic and scenario-dependent, driven by network marginal gain rather than static pre-disaster traffic volume alone.",
+      "current_literature_source": "Wu, M., et al. (2026) RESS 274: 112459",
+      "literature_year": 2026,
+      "doi": "10.1016/j.ress.2026.112459",
+      "source_classification": "DIRECT",
+      "model_role": "OPTIMAL_RESTORATION_SEQUENCING",
+      "validation_coverage": "R8.1 (Test P) / R8.2 (Gate O) / R8.8",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ2_GIBBS_POSTERIOR_ENERGY",
+      "exact_equation": "U(X) = sum_{i in V} psi_u(x_i) + sum_{(i,j) in E} psi_p(x_i, x_j) + sum_{k in Obs} psi_obs(x_k, y_k)",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 169-195, FloodMRFEngine.computeTotalEnergy",
+      "variables": {
+        "U(X)": "Total Gibbs energy of spatial binary lattice configuration X",
+        "psi_u": "Unary physical potential (elevation, flow, intersection)",
+        "psi_p": "Pairwise spatial-topographic coherence potential",
+        "psi_obs": "Observation clamping penalty potential"
+      },
+      "units": {
+        "U(X)": "dimensionless energy",
+        "psi_u": "energy",
+        "psi_p": "energy",
+        "psi_obs": "energy"
+      },
+      "parameter_names": ["w_elev", "w_flow", "w_int", "beta_spatial", "m_obs"],
+      "parameter_values_defaults": {
+        "w_elev": 1.5,
+        "w_flow": 1.0,
+        "w_int": 0.5,
+        "beta_spatial": 1.2,
+        "m_obs": 1000.0
+      },
+      "valid_domain": "x_i in {0, 1} for all lattice cells",
+      "assumptions": "Hammersley-Clifford theorem applies: joint posterior distribution of discrete binary inundation follows Gibbs canonical distribution.",
+      "current_literature_source": "Cao, S., Ji, W., Li, Z., Fang, D. (2026). Physics-Informed Bayesian MRF. Adv. Eng. Inform. 72: 104432.",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "PRIMARY_BAYESIAN_MRF_SPATIAL_INFERENCE",
+      "validation_coverage": "R8.5 (Gate B, Gate D) / R8.6 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ3_ELEVATION_PRIOR",
+      "exact_equation": "phi_elev(x_i) = -(2 * x_i - 1) * (2 * (1 - (z_i - z_min) / (z_max - z_min)) - 1)",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 93-108, FloodMRFEngine.computeUnaryPotential",
+      "variables": {
+        "phi_elev": "Topographic elevation unary prior potential",
+        "x_i": "Binary flood state of cell i in {0, 1}",
+        "z_i": "Elevation of cell i",
+        "z_min": "Minimum elevation in local catchment lattice",
+        "z_max": "Maximum elevation in local catchment lattice"
+      },
+      "units": {
+        "phi_elev": "dimensionless energy in [-1.0, 1.0]",
+        "z_i": "meters",
+        "z_min": "meters",
+        "z_max": "meters"
+      },
+      "parameter_names": ["w_elev", "numerical_epsilon"],
+      "parameter_values_defaults": {
+        "w_elev": 1.5,
+        "numerical_epsilon": 0.001
+      },
+      "valid_domain": "z_max >= z_min",
+      "assumptions": "Low-lying areas (valleys) have higher physical prior probability of inundation; ridge cells favor dry state.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "TOPOGRAPHIC_UNARY_PRIOR",
+      "validation_coverage": "R8.5 (Gate B, Gate L) / R8.6",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ4_FLOW_ACCUMULATION_PRIOR",
+      "exact_equation": "phi_flow(x_i) = -(2 * x_i - 1) * (2 * ln(1 + A_i) / ln(1 + A_max) - 1)",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 110-121, FloodMRFEngine.computeUnaryPotential",
+      "variables": {
+        "phi_flow": "Hydrological flow accumulation unary prior potential",
+        "A_i": "Upstream catchment flow accumulation area at cell i",
+        "A_max": "Maximum upstream flow accumulation in lattice"
+      },
+      "units": {
+        "phi_flow": "dimensionless energy in [-1.0, 1.0]",
+        "A_i": "cell count or upstream area (m^2)"
+      },
+      "parameter_names": ["w_flow"],
+      "parameter_values_defaults": {
+        "w_flow": 1.0
+      },
+      "valid_domain": "A_i >= 0",
+      "assumptions": "Natural drainage channels with high upstream contributing area channel flood water and favor inundation.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "ADAPTED",
+      "model_role": "HYDROLOGICAL_UNARY_PRIOR",
+      "validation_coverage": "R8.5 (Gate B, Gate M) / R8.6",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ5_INTERSECTION_PRIOR",
+      "exact_equation": "phi_int(x_i) = -x_i * I_i",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 123-130, FloodMRFEngine.computeUnaryPotential",
+      "variables": {
+        "phi_int": "Intersection vulnerability prior potential",
+        "x_i": "Flood state in {0, 1}",
+        "I_i": "Binary indicator whether cell contains road network intersection"
+      },
+      "units": {
+        "phi_int": "dimensionless energy",
+        "I_i": "binary in {0, 1}"
+      },
+      "parameter_names": ["w_int"],
+      "parameter_values_defaults": {
+        "w_int": 0.5
+      },
+      "valid_domain": "I_i in {0, 1}",
+      "assumptions": "Road intersections are topological collection points where multi-directional stormwater runoff converges.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "NETWORK_VULNERABILITY_PRIOR",
+      "validation_coverage": "R8.5 (Gate B, Gate N) / R8.6",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ6_PAIRWISE_TOPOGRAPHIC_COHERENCE",
+      "exact_equation": "psi_p(x_i, x_j) = (x_i != x_j) ? (beta * exp(-abs(z_i - z_j) / sigma_z)) : 0.0",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 134-150, FloodMRFEngine.computePairwisePotential",
+      "variables": {
+        "psi_p": "Pairwise topographic coherence potential between neighbor cells i and j",
+        "x_i, x_j": "Flood states of adjacent cells",
+        "z_i, z_j": "Surface elevations",
+        "beta": "Spatial coupling strength",
+        "sigma_z": "Elevation attenuation scale length"
+      },
+      "units": {
+        "psi_p": "dimensionless energy",
+        "z_i, z_j": "meters",
+        "sigma_z": "meters"
+      },
+      "parameter_names": ["beta_spatial", "sigma_z_m"],
+      "parameter_values_defaults": {
+        "beta_spatial": 1.2,
+        "sigma_z_m": 5.0
+      },
+      "valid_domain": "beta > 0; sigma_z > 0",
+      "assumptions": "Adjacent flat cells strongly tend to share the same flood state; steep elevation breaks decouple spatial flood continuity.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "SPATIAL_COHERENCE_SMOOTHING",
+      "validation_coverage": "R8.5 (Gate C, Gate O) / R8.6",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ7_OBSERVATION_CLAMPING_POTENTIAL",
+      "exact_equation": "psi_obs(x_k, y_k) = (x_k == y_k) ? 0.0 : M_obs",
+      "source_file": "backend-ts/engine/models/flood_mrf_engine.ts",
+      "line_function": "Lines 154-165, FloodMRFEngine.computeObservationPotential",
+      "variables": {
+        "psi_obs": "Observation clamping penalty",
+        "x_k": "Candidate lattice cell state",
+        "y_k": "Ground-truth authoritative observation state in {0, 1}",
+        "M_obs": "Hard clamping penalty constant"
+      },
+      "units": {
+        "psi_obs": "dimensionless energy",
+        "M_obs": "dimensionless energy"
+      },
+      "parameter_names": ["m_obs"],
+      "parameter_values_defaults": {
+        "m_obs": 1000.0
+      },
+      "valid_domain": "M_obs >> max(U_prior)",
+      "assumptions": "Authoritative ground truth observations must strictly clamp state in Gibbs sampling without being overridden by prior energetics.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "EVIDENCE_CONDITIONING_CLAMP",
+      "validation_coverage": "R8.5 (Gate E, Gate P) / R8.6 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ9_GIBBS_CONDITIONAL_PROBABILITY",
+      "exact_equation": "P(x_i = 1 | X_{-i}) = 1.0 / (1.0 + exp((U_i(1) - U_i(0)) / T))",
+      "source_file": "backend-ts/engine/models/flood_mrf_inference.ts",
+      "line_function": "Lines 145-165, FloodMRFInference.runInference",
+      "variables": {
+        "P(x_i=1)": "Local conditional probability that cell i is flooded given Markov blanket",
+        "U_i(1)": "Local energy with x_i = 1",
+        "U_i(0)": "Local energy with x_i = 0",
+        "T": "MCMC pseudo-temperature"
+      },
+      "units": {
+        "P": "probability in [0.0, 1.0]",
+        "U_i": "energy",
+        "T": "dimensionless (1.0)"
+      },
+      "parameter_names": ["temperature"],
+      "parameter_values_defaults": {
+        "temperature": 1.0
+      },
+      "valid_domain": "T > 0",
+      "assumptions": "Gibbs sampler samples from the exact joint distribution by iterative updates of local Markov blankets.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432; Geman & Geman (1984)",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "MCMC_SAMPLER_KERNEL",
+      "validation_coverage": "R8.5 (Gate F, Gate H) / R8.6",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ10_GELMAN_RUBIN_DIAGNOSTIC",
+      "exact_equation": "R_hat = sqrt(Var_plus / W), Var_plus = ((n - 1) / n) * W + (1 / n) * B",
+      "source_file": "backend-ts/engine/models/flood_mrf_inference.ts",
+      "line_function": "Lines 279-330, FloodMRFInference.computeGelmanRubin",
+      "variables": {
+        "R_hat": "Gelman-Rubin potential scale reduction factor",
+        "W": "Within-chain variance",
+        "B": "Between-chain variance",
+        "n": "Number of retained stationary MCMC iterations per chain"
+      },
+      "units": {
+        "R_hat": "dimensionless diagnostic ratio",
+        "W": "variance",
+        "B": "variance"
+      },
+      "parameter_names": ["convergence_threshold_r_hat", "n_chains", "burn_in_steps", "sampling_steps"],
+      "parameter_values_defaults": {
+        "convergence_threshold_r_hat": 1.10,
+        "n_chains": 3,
+        "burn_in_steps": 50,
+        "sampling_steps": 100
+      },
+      "valid_domain": "n >= 2; m >= 2 chains; R_hat >= 1.0",
+      "assumptions": "Stationary convergence is proven when multiple dispersed chains converge to the same target distribution with R-hat < 1.10.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432; Gelman & Rubin (1992)",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "FOUNDATIONAL",
+      "model_role": "MCMC_CONVERGENCE_CERTIFICATION",
+      "validation_coverage": "R8.5 (Gate I) / R8.6 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CAO_EQ11_SEQUENTIAL_BAYESIAN_UPDATE",
+      "exact_equation": "P(X | X_obs^(t+1)) proportional to P(y_{t+1} | x_k) * P(X | X_obs^(t))",
+      "source_file": "backend-ts/engine/models/flood_mrf_inference.ts",
+      "line_function": "Lines 368-421, FloodMRFInference.updatePosteriorWithObservation",
+      "variables": {
+        "P(X | X_obs^(t+1))": "Updated posterior flood probability field",
+        "y_{t+1}": "New ground truth observation at time t+1",
+        "P(X | X_obs^(t))": "Prior stationary state distribution"
+      },
+      "units": {
+        "P": "probability in [0.0, 1.0]"
+      },
+      "parameter_names": ["relaxation_steps"],
+      "parameter_values_defaults": {
+        "relaxation_steps": 40
+      },
+      "valid_domain": "y_{t+1} in {0, 1}",
+      "assumptions": "New evidence is absorbed online without full cold-start retraining by warm-starting MCMC chains from the previous stationary configuration.",
+      "current_literature_source": "Cao, S., et al. (2026) Adv. Eng. Inform. 72: 104432",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "DIRECT",
+      "model_role": "ONLINE_EVIDENCE_ABSORPTION",
+      "validation_coverage": "R8.5 (Gate K) / R8.9 (Gate N)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "R8_7_BERNOULLI_STATE_SAMPLING",
+      "exact_equation": "x_{i,s} ~ Bernoulli(P_flooded(i)), for s = 1 ... S",
+      "source_file": "backend-ts/engine/models/probabilistic_flood_impact_engine.ts",
+      "line_function": "Lines 153-157, ProbabilisticFloodImpactEngine._runBernoulliEnsemble",
+      "variables": {
+        "x_{i,s}": "Realized flood state of road i in Monte Carlo sample s in {0, 1}",
+        "P_flooded": "Posterior marginal flood probability from Cao MRF",
+        "S": "Ensemble size"
+      },
+      "units": {
+        "x_{i,s}": "binary in {0, 1}",
+        "P_flooded": "probability in [0.0, 1.0]",
+        "S": "count"
+      },
+      "parameter_names": ["ensemble_size"],
+      "parameter_values_defaults": {
+        "ensemble_size": 100
+      },
+      "valid_domain": "P_flooded in [0.0, 1.0]; S >= 10",
+      "assumptions": "Road impact under qualitative inundation probability must be evaluated over a discrete Bernoulli mixture rather than fabricating continuous water depth.",
+      "current_literature_source": "Resilio Stage R8.7 Probabilistic Framework (Bridging Cao 2026 and Liu 2026)",
+      "literature_year": 2026,
+      "doi": "N/A (Resilio Architectural Invariant Specification R8.7)",
+      "source_classification": "DIRECT",
+      "model_role": "ZERO_FABRICATION_UNCERTAINTY_PROPAGATION",
+      "validation_coverage": "R8.7 (Tests A-F) / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "R8_7_PROBABILISTIC_CLOSURE_RATE",
+      "exact_equation": "P_closure = (1 / S) * sum_{s=1}^S I(v_eff,s <= v_closure_threshold)",
+      "source_file": "backend-ts/engine/models/probabilistic_flood_impact_engine.ts",
+      "line_function": "Lines 169-176, 188, ProbabilisticFloodImpactEngine._runBernoulliEnsemble",
+      "variables": {
+        "P_closure": "Modelled probabilistic road closure frequency",
+        "v_eff,s": "Effective speed in sample s from Liu Eq. 1 and Eq. 3",
+        "v_closure_threshold": "Speed threshold below which road is considered closed"
+      },
+      "units": {
+        "P_closure": "probability in [0.0, 1.0]",
+        "v_eff,s": "km/h",
+        "v_closure_threshold": "km/h"
+      },
+      "parameter_names": ["CLOSURE_SPEED_THRESHOLD_KMH"],
+      "parameter_values_defaults": {
+        "CLOSURE_SPEED_THRESHOLD_KMH": 5.0
+      },
+      "valid_domain": "P_closure in [0.0, 1.0]",
+      "assumptions": "Without measured water depth, physical road closure can only occur if extreme rainfall visibility or failed signals reduce vehicle speed below walking pace (5 km/h). P(flooded) != P(closed).",
+      "current_literature_source": "Resilio Stage R8.7 Probabilistic Framework",
+      "literature_year": 2026,
+      "doi": "N/A (Resilio R8.7 Guard Specification)",
+      "source_classification": "DIRECT",
+      "model_role": "STRICT_SEPARATION_OF_FLOOD_AND_CLOSURE",
+      "validation_coverage": "R8.7 (Test F, Test Q, Test W) / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "R8_7_BERNOULLI_CLOSURE_VARIANCE",
+      "exact_equation": "sigma_p^2 = P_closure * (1.0 - P_closure)",
+      "source_file": "backend-ts/engine/models/probabilistic_flood_impact_engine.ts",
+      "line_function": "Lines 193, ProbabilisticFloodImpactEngine._runBernoulliEnsemble",
+      "variables": {
+        "sigma_p^2": "Variance of Bernoulli closure probability estimator",
+        "P_closure": "Estimated closure rate"
+      },
+      "units": {
+        "sigma_p^2": "dimensionless variance"
+      },
+      "parameter_names": [],
+      "parameter_values_defaults": {},
+      "valid_domain": "sigma_p^2 in [0.0, 0.25]",
+      "assumptions": "Exact binomial sampling variance for Bernoulli trial ensemble.",
+      "current_literature_source": "Foundational Probability Theory",
+      "literature_year": 2026,
+      "doi": "N/A",
+      "source_classification": "FOUNDATIONAL",
+      "model_role": "EPISTEMIC_UNCERTAINTY_QUANTIFICATION",
+      "validation_coverage": "R8.7 (Test V)",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "SHAND_VEHICLE_STABILITY_CRITERION",
+      "exact_equation": "Hazard_Product = d_w * v_flow; Impassability_Condition = (Hazard_Product >= 0.45 m^2/s) or (d_w >= 0.50 m)",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 375-377, 546-555, UniversalFloodModel.evaluateRoadImpact",
+      "variables": {
+        "Hazard_Product": "Hydrodynamic vehicle stability product (d * v)",
+        "d_w": "Water depth over road surface",
+        "v_flow": "Overland sheet flow velocity"
+      },
+      "units": {
+        "Hazard_Product": "m^2/s",
+        "d_w": "meters",
+        "v_flow": "m/s"
+      },
+      "parameter_names": ["criticalDvLimit", "criticalDepthHeavyM"],
+      "parameter_values_defaults": {
+        "criticalDvLimit": 0.45,
+        "criticalDepthHeavyM": 0.50
+      },
+      "valid_domain": "Hazard_Product >= 0",
+      "assumptions": "Flowing water exerts buoyancy and hydrodynamic drag; high-velocity shallow flows sweep vehicles off roads even when water depth is below static exhaust intake limits.",
+      "current_literature_source": "Shand, T. D., et al. (2011). ARR Project 10: Appropriate Safety Criteria for People and Vehicles in Floods. Engineers Australia.",
+      "literature_year": 2011,
+      "doi": "ARR-P10-2011",
+      "source_classification": "NEEDS_NEWER_EVIDENCE",
+      "model_role": "HYDRODYNAMIC_STABILITY_CHECK",
+      "validation_coverage": "R8.1 / R8.2",
+      "replacement_status": "RETAINED_WITH_CONTEMPORARY_CROSS_CHECK"
+    },
+    {
+      "equation_id": "OVERLAND_MANNING_VELOCITY",
+      "exact_equation": "v_flow = min(4.5, (1.0 / n) * (min(0.5, d_w))^(2/3) * sqrt(S))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 365-374, UniversalFloodModel.generateHazardIntensity",
+      "variables": {
+        "v_flow": "Overland sheet flow velocity",
+        "n": "Manning roughness coefficient for pavement",
+        "d_w": "Water depth (hydraulic radius proxy for wide shallow sheet flow)",
+        "S": "Hydraulic / topographic slope"
+      },
+      "units": {
+        "v_flow": "m/s",
+        "n": "s / m^(1/3)",
+        "d_w": "meters",
+        "S": "dimensionless (m/m)"
+      },
+      "parameter_names": ["manningRoughness", "max_overland_vel_mps"],
+      "parameter_values_defaults": {
+        "manningRoughness": 0.020,
+        "max_overland_vel_mps": 4.5
+      },
+      "valid_domain": "d_w in [0.01, 3.5] m; S in [0.001, 0.20]",
+      "assumptions": "Kinematic wave approximation: shallow overland street drainage obeys Manning steady uniform sheet flow equation.",
+      "current_literature_source": "Chow, V. T. (1959). Open-Channel Hydraulics. McGraw-Hill; USACE EM 1110-2-1415",
+      "literature_year": 1959,
+      "doi": "ISBN:0070107769",
+      "source_classification": "FOUNDATIONAL",
+      "model_role": "OVERLAND_FLOW_PHYSICS",
+      "validation_coverage": "R8.1 / R8.2",
+      "replacement_status": "FOUNDATIONAL_PERMANENT"
+    },
+    {
+      "equation_id": "PLUVIAL_NET_RUNOFF_CHOW",
+      "exact_equation": "R_net = max(0.0, Rainfall - S_dep - min(max(0, Rainfall - S_dep), f_inf * t_dur * 0.35))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 351-363, UniversalFloodModel.generateHazardIntensity",
+      "variables": {
+        "R_net": "Net surface pluvial runoff",
+        "Rainfall": "Total storm precipitation volume",
+        "S_dep": "Depression storage retention capacity",
+        "f_inf": "Infiltration / drainage evacuation rate",
+        "t_dur": "Storm duration"
+      },
+      "units": {
+        "R_net": "mm",
+        "Rainfall": "mm",
+        "S_dep": "mm",
+        "f_inf": "mm/h",
+        "t_dur": "hours"
+      },
+      "parameter_names": ["depressionStorageMm", "infiltrationRateMmHr", "drainage_efficiency_factor"],
+      "parameter_values_defaults": {
+        "depressionStorageMm": 5.0,
+        "infiltrationRateMmHr": 15.0,
+        "drainage_efficiency_factor": 0.35
+      },
+      "valid_domain": "Rainfall >= 0; t_dur > 0",
+      "assumptions": "Macro-scale pluvial mass balance subtraction proxy: initial abstraction followed by steady sewer evacuation. Active ONLY as fallback when high-resolution hydrodynamic depth layers are unavailable.",
+      "current_literature_source": "Chow, V. T., Maidment, D. R., Mays, L. W. (1988). Applied Hydrology. McGraw-Hill.",
+      "literature_year": 1988,
+      "doi": "ISBN:0070108102",
+      "source_classification": "PROXY",
+      "model_role": "DATA_UNAVAILABLE_FALLBACK_RUNOFF",
+      "validation_coverage": "R8.1 / R8.2 / R8.3",
+      "replacement_status": "CANDIDATE_FOR_REPLACEMENT_WITH_MUNICIPAL_SWMM"
+    },
+    {
+      "equation_id": "TOPOGRAPHIC_WETNESS_INDEX_BEVEN",
+      "exact_equation": "TWI = ln(a / tan(beta))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 324-328, UniversalFloodModel.generateHazardIntensity",
+      "variables": {
+        "TWI": "Topographic Wetness Index",
+        "a": "Specific upslope contributing catchment area proxy",
+        "beta": "Local hydraulic slope"
+      },
+      "units": {
+        "TWI": "dimensionless",
+        "a": "m^2",
+        "beta": "radians / slope gradient"
+      },
+      "parameter_names": ["min_catchment_proxy"],
+      "parameter_values_defaults": {
+        "min_catchment_proxy": 10.0
+      },
+      "valid_domain": "beta in [0.001, 0.20]",
+      "assumptions": "Topography controls local groundwater table and surface saturation tendency. Demoted to auxiliary proxy when authoritative flood raster or MRF lattice is present.",
+      "current_literature_source": "Beven, K. J., & Kirkby, M. J. (1979). Hydrol. Sci. Bull. 24(1): 43-69.",
+      "literature_year": 1979,
+      "doi": "10.1080/02626667909491834",
+      "source_classification": "PROXY",
+      "model_role": "DATA_UNAVAILABLE_FALLBACK_TERRAIN",
+      "validation_coverage": "R8.1 / R8.2",
+      "replacement_status": "CANDIDATE_FOR_REPLACEMENT_WITH_D8_FLOW_RASTER"
+    },
+    {
+      "equation_id": "EMBANKMENT_DSM_DTM_ELEVATION_ADJUSTMENT",
+      "exact_equation": "h_effective = max(0.0, h_sample - (h_DSM - h_DTM))",
+      "source_file": "backend-ts/engine/models/flood_depth_provider.ts",
+      "line_function": "Lines 180-195, FloodDepthProvider.sampleRoadSegmentDepth",
+      "variables": {
+        "h_effective": "Effective flood depth impacting road surface",
+        "h_sample": "Ground-level spatial flood depth sample",
+        "h_DSM": "Digital Surface Model elevation (bridge/flyover deck)",
+        "h_DTM": "Digital Terrain Model bare-earth elevation (ground)"
+      },
+      "units": {
+        "h_effective": "meters",
+        "h_sample": "meters",
+        "h_DSM": "meters",
+        "h_DTM": "meters"
+      },
+      "parameter_names": ["default_bridge_clearance_m"],
+      "parameter_values_defaults": {
+        "default_bridge_clearance_m": 1.5
+      },
+      "valid_domain": "h_sample >= 0",
+      "assumptions": "Elevated civil structures (flyovers, viaducts, bridge decks) sit above overland terrain flood pooling unless river stage exceeds deck clearance.",
+      "current_literature_source": "FlowsDT 2026 Urban Flood Digital Twin Architecture Guidance; Municipal PWD Bridge Standards",
+      "literature_year": 2026,
+      "doi": "N/A (Engineering Design Standard)",
+      "source_classification": "DIRECT",
+      "model_role": "INFRASTRUCTURE_EXPOSURE_ADJUSTMENT",
+      "validation_coverage": "R8.3 (Gate G) / R8.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "EXPONENTIAL_FLOOD_RECESSION_HYDROGRAPH",
+      "exact_equation": "d(t) = d_peak * exp((-ln(2) / T_half) * t_post_peak)",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 763-766, UniversalFloodModel.evaluateRecessionStage",
+      "variables": {
+        "d(t)": "Water depth at post-peak time t",
+        "d_peak": "Peak water depth",
+        "T_half": "Recession half-life duration",
+        "t_post_peak": "Hours elapsed since peak flood"
+      },
+      "units": {
+        "d": "meters",
+        "d_peak": "meters",
+        "T_half": "hours",
+        "t_post_peak": "hours"
+      },
+      "parameter_names": ["recessionHalflifeHrs"],
+      "parameter_values_defaults": {
+        "recessionHalflifeHrs": 12.0
+      },
+      "valid_domain": "t_post_peak >= 0; T_half > 0",
+      "assumptions": "Post-event floodwater evacuation via gravity drainage and stormwater pumping follows exponential storage decay.",
+      "current_literature_source": "Barnes (1939) Hydrograph Analysis; Chow (1988) Applied Hydrology",
+      "literature_year": 1988,
+      "doi": "ISBN:0070108102",
+      "source_classification": "ADAPTED",
+      "model_role": "TEMPORAL_RESTABILITY_LIFECYCLE",
+      "validation_coverage": "R8.1 (Temporal) / R8.3 (Gate F) / R8.8",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "STRUCTURAL_PAVEMENT_SCOUR_FRAGILITY",
+      "exact_equation": "P_structural = (v > 2.0 && d_w > 0.30) ? min(0.85, (v - 2.0) * 0.30 + d_w * 0.15) : 0.0",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "Lines 573-577, UniversalFloodModel.evaluateRoadImpact",
+      "variables": {
+        "P_structural": "Probability of permanent pavement structural failure / embankment washout",
+        "v": "Flow velocity across carriageway",
+        "d_w": "Water depth"
+      },
+      "units": {
+        "P_structural": "probability in [0.0, 1.0]",
+        "v": "m/s",
+        "d_w": "meters"
+      },
+      "parameter_names": ["critical_scour_vel_mps", "critical_scour_depth_m"],
+      "parameter_values_defaults": {
+        "critical_scour_vel_mps": 2.0,
+        "critical_scour_depth_m": 0.30
+      },
+      "valid_domain": "v >= 0; d_w >= 0",
+      "assumptions": "Separates temporary water logging closure from permanent structural destruction. Structural pavement washout requires high tractive velocity (> 2 m/s).",
+      "current_literature_source": "Melville & Sutherland (1988) J. Hydr. Eng. 114; IRC:SP:13-2004",
+      "literature_year": 1988,
+      "doi": "10.1061/(ASCE)0733-9429(1988)114:8(1010)",
+      "source_classification": "NEEDS_NEWER_EVIDENCE",
+      "model_role": "PHYSICAL_STRUCTURAL_DAMAGE_FRAGILITY",
+      "validation_coverage": "R8.1 / R8.2",
+      "replacement_status": "RETAINED_NEEDS_IRC_UPDATE"
+    },
+    {
+      "equation_id": "CASCADE_STORM_SURGE_SETUP",
+      "exact_equation": "eta = (C_d * rho_a * U10^2 * Fetch) / (rho_w * g * H_shelf)",
+      "source_file": "backend-ts/engine/models/compound_cascade_engine.ts",
+      "line_function": "Lines 355-367, CompoundCascadeEngine.CAUSAL_EDGES[EDGE_CYCLONE_TO_SURGE]",
+      "variables": {
+        "eta": "Storm surge sea surface setup elevation",
+        "C_d": "Surface wind drag coefficient = 0.001 * (0.8 + 0.065 * U10)",
+        "rho_a": "Air density (1.225 kg/m^3)",
+        "U10": "10m sustained cyclone wind speed",
+        "Fetch": "Coastal wind fetch length (40 km)",
+        "rho_w": "Seawater density (1025 kg/m^3)",
+        "g": "Gravitational acceleration (9.81 m/s^2)",
+        "H_shelf": "Continental shelf depth (20 m)"
+      },
+      "units": {
+        "eta": "meters",
+        "U10": "m/s"
+      },
+      "parameter_names": ["fetch_m", "h_shelf_m", "rho_a", "rho_w"],
+      "parameter_values_defaults": {
+        "fetch_m": 40000.0,
+        "h_shelf_m": 20.0,
+        "rho_a": 1.225,
+        "rho_w": 1025.0
+      },
+      "valid_domain": "U10 >= 17.2 m/s (Gale threshold); eta in [0, 8.0] m",
+      "assumptions": "Analytical 1D wind setup equation on shallow shelf under steady cyclone wind stress.",
+      "current_literature_source": "Holland (1980) Mon. Wea. Rev. 108; Resio & Westerink (2008) Phys. Today 61; Wu (1982) J. Geophys. Res.",
+      "literature_year": 2008,
+      "doi": "10.1063/1.2982122",
+      "source_classification": "DIRECT",
+      "model_role": "COMPOUND_CASCADE_ATMOSPHERE_OCEAN",
+      "validation_coverage": "R9 / R9.1 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CASCADE_EMBANKMENT_OVERTOPPING",
+      "exact_equation": "w = max(0.0, eta - z_crest) - d_drainage",
+      "source_file": "backend-ts/engine/models/compound_cascade_engine.ts",
+      "line_function": "Lines 378-386, CompoundCascadeEngine.CAUSAL_EDGES[EDGE_SURGE_TO_INUNDATION]",
+      "variables": {
+        "w": "Roadway overtopping inundation depth",
+        "eta": "Storm surge elevation from Eq. CASCADE_STORM_SURGE_SETUP",
+        "z_crest": "Coastal bund / seawall crest elevation",
+        "d_drainage": "Inland stormwater retention storage damping"
+      },
+      "units": {
+        "w": "meters",
+        "eta": "meters",
+        "z_crest": "meters"
+      },
+      "parameter_names": ["crest_elevation", "drainageCapacityM"],
+      "parameter_values_defaults": {
+        "crest_elevation": 1.5,
+        "drainageCapacityM": 0.15
+      },
+      "valid_domain": "eta >= 0; w in [0, 4.0] m",
+      "assumptions": "Weir overtopping law damped by inland stormwater drainage evacuation capacity.",
+      "current_literature_source": "Battjes & Janssen (1978) Coastal Eng.; FEMA CHAMP Manual",
+      "literature_year": 1978,
+      "doi": "10.9753/icce.v16.15",
+      "source_classification": "ADAPTED",
+      "model_role": "COMPOUND_CASCADE_SURGE_TO_ROAD_INUNDATION",
+      "validation_coverage": "R9 / R9.1 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "CASCADE_BED_SHEAR_HYDRAULIC_SCOUR",
+      "exact_equation": "d_s = (d_w >= 0.20 && v > 1.1) ? (0.45 * d_w * min(2.0, (v - 1.1) / 1.1)) : 0.0",
+      "source_file": "backend-ts/engine/models/compound_cascade_engine.ts",
+      "line_function": "Lines 397-405, CompoundCascadeEngine.CAUSAL_EDGES[EDGE_INUNDATION_TO_SCOUR]",
+      "variables": {
+        "d_s": "Hydraulic pavement scour depth",
+        "d_w": "Overtopping water depth",
+        "v": "Flow velocity across road"
+      },
+      "units": {
+        "d_s": "meters",
+        "d_w": "meters",
+        "v": "m/s"
+      },
+      "parameter_names": ["criticalVelocity_mps", "scour_coefficient"],
+      "parameter_values_defaults": {
+        "criticalVelocity_mps": 1.1,
+        "scour_coefficient": 0.45
+      },
+      "valid_domain": "d_s in [0.0, 2.5] m",
+      "assumptions": "Excess shear stress above critical scour velocity erodes granular sub-base causing structural pavement cavity collapse.",
+      "current_literature_source": "Melville & Sutherland (1988) ASCE J. Hydr. Eng. & IRC:37-2018 §6.4",
+      "literature_year": 2018,
+      "doi": "IRC:37-2018",
+      "source_classification": "DIRECT",
+      "model_role": "COMPOUND_CASCADE_INUNDATION_TO_STRUCTURAL_SCOUR",
+      "validation_coverage": "R9 / R9.1 / R11",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "PLUVIAL_URBAN_MASS_BALANCE_IMPERVIOUS_PARTITIONING",
+      "exact_equation": "R_net = max(0.0, Rainfall - (f_imp * S_dep_imp + (1 - f_imp) * S_dep_perv) - min(Rainfall * (1 - f_imp), f_inf * t_dur * (1 - f_imp)) - min(gross_excess, Q_drain * t_dur * 0.40))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "UniversalFloodModel.generateHazardIntensity (Stage R12.2 Modernized Urban Pluvial)",
+      "variables": {
+        "R_net": "Net surface pluvial runoff depth",
+        "Rainfall": "Total storm precipitation volume",
+        "f_imp": "Impervious fraction of roadway corridor (default 0.90)",
+        "S_dep_imp": "Pavement depression storage retention capacity (2.0 mm)",
+        "S_dep_perv": "Pervious verge depression retention capacity (5.0 mm)",
+        "f_inf": "Infiltration capacity rate on pervious fraction",
+        "Q_drain": "Municipal curb inlet / storm drain intake evacuation rate (15.0 mm/hr)",
+        "t_dur": "Storm duration"
+      },
+      "units": {
+        "R_net": "mm",
+        "Rainfall": "mm",
+        "f_imp": "dimensionless ratio in [0.0, 1.0]",
+        "S_dep_imp": "mm",
+        "S_dep_perv": "mm",
+        "f_inf": "mm/h",
+        "Q_drain": "mm/h",
+        "t_dur": "hours"
+      },
+      "parameter_names": ["imperviousFraction", "depressionStorageMm", "infiltrationRateMmHr", "drainageCapacityMmHr"],
+      "parameter_values_defaults": {
+        "imperviousFraction": 0.90,
+        "depressionStorageMm": 2.0,
+        "infiltrationRateMmHr": 15.0,
+        "drainageCapacityMmHr": 15.0
+      },
+      "valid_domain": "Rainfall >= 0; t_dur > 0; f_imp in [0.0, 1.0]",
+      "assumptions": "Urban pluvial mass balance partitioning rainfall between impervious asphalt roadway and pervious roadside verge. Street curb inlets provide bounded drainage intake capacity. Explicitly exposes that subsurface 1D pipe-network hydraulics, surcharged manholes, and conduit pressure flows are unrepresented due to municipal GIS data limits.",
+      "current_literature_source": "Chow, V. T., Maidment, D. R., Mays, L. W. (1988). Applied Hydrology; FlowsDT 2026 Urban Flood Twin Architecture",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "ADAPTED",
+      "model_role": "URBAN_PLUVIAL_MASS_BALANCE",
+      "validation_coverage": "R8.1 / R8.2 / R12.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "TOPOGRAPHIC_WETNESS_INDEX_D8_FLOW_ACCUMULATION",
+      "exact_equation": "TWI = ln((flow_accumulation_proxy * cellSizeMeters) / max(0.001, slope))",
+      "source_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "line_function": "UniversalFloodModel.generateHazardIntensity (Stage R12.2 D8 Grid Sampling)",
+      "variables": {
+        "TWI": "Topographic Wetness Index",
+        "flow_accumulation_proxy": "D8 topological upslope contributing cell count derived from DEM steepest descent routing",
+        "cellSizeMeters": "Grid cell resolution dimension (e.g. 100 m)",
+        "slope": "Local hydraulic gradient"
+      },
+      "units": {
+        "TWI": "dimensionless",
+        "flow_accumulation_proxy": "cells count (>= 1.0)",
+        "cellSizeMeters": "meters",
+        "slope": "m/m gradient"
+      },
+      "parameter_names": ["cellSizeMeters", "min_slope"],
+      "parameter_values_defaults": {
+        "cellSizeMeters": 100.0,
+        "min_slope": 0.001
+      },
+      "valid_domain": "flow_accumulation_proxy >= 1.0; slope in [0.001, 0.20]",
+      "assumptions": "Surface topography and upstream contributing catchment area govern soil moisture saturation and pluvial pooling. Deterministically computed from FloodMRFGrid elevation lattice via D8 flow direction routing. Preserves strict distinction: Topographic Prior Accumulation, not observed hydrological flow.",
+      "current_literature_source": "Beven, K. J., & Kirkby, M. J. (1979) Hydrol. Sci. Bull. & Cao et al. (2026) Advanced Engineering Informatics",
+      "literature_year": 2026,
+      "doi": "10.1016/j.aei.2026.104432",
+      "source_classification": "ADAPTED",
+      "model_role": "TOPOGRAPHIC_PRIOR_ACCUMULATION",
+      "validation_coverage": "R8.5 / R8.6 / R12.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    },
+    {
+      "equation_id": "RAINFALL_FREQUENCY_PROVIDER_IDF_SCALING",
+      "exact_equation": "R(T, t_dur) = R_6h(T) * (t_dur / 6.0)^0.42",
+      "source_file": "backend-ts/engine/models/rainfall_frequency_provider.ts",
+      "line_function": "RainfallFrequencyProvider.getRainfallFrequency",
+      "variables": {
+        "R": "Expected total storm precipitation volume",
+        "T": "Return period recurrence interval",
+        "t_dur": "Storm duration",
+        "R_6h": "Authentic city-specific 6-hour rainfall depth from official IMD / CWC / GHMC IDF tables"
+      },
+      "units": {
+        "R": "mm",
+        "T": "years",
+        "t_dur": "hours",
+        "R_6h": "mm"
+      },
+      "parameter_names": ["return_period_years", "rainfall_duration_hrs"],
+      "parameter_values_defaults": {
+        "return_period_years": 25.0,
+        "rainfall_duration_hrs": 6.0
+      },
+      "valid_domain": "T in [2, 100] years; t_dur in [0.5, 72.0] hours",
+      "assumptions": "Authentic municipal IDF relationships replace ungrounded logarithmic scaling. If authentic meteorological tables are unavailable, strictly returns RAINFALL_FREQUENCY_DATA_UNAVAILABLE rather than inventing fabricated curves. Legacy Gumbel proxy permitted only as an explicitly labeled fallback (LEGACY_FALLBACK_RAINFALL_MODEL).",
+      "current_literature_source": "IMD Met Monograph Hydrology No. 24/2018; CWC Flood Estimation Reports; GHMC SWMM IDF Guidelines",
+      "literature_year": 2018,
+      "doi": "IMD-HYD-IDF-2018",
+      "source_classification": "DIRECT",
+      "model_role": "AUTHENTIC_MUNICIPAL_IDF_EVALUATION",
+      "validation_coverage": "R12.2",
+      "replacement_status": "ACTIVE_PRODUCTION"
+    }
+  ]
+}

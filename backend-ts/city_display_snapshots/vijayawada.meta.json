@@ -1,0 +1,22 @@
+{
+  "city_id": "vijayawada",
+  "total_features": 18590,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 187,
+    "primary": 569,
+    "secondary": 491,
+    "tertiary": 2623,
+    "unclassified": 20,
+    "residential": 13715,
+    "service": 547,
+    "living_street": 27,
+    "track": 122,
+    "links": 59,
+    "other_eligible": 230
+  },
+  "coverage_classification": "TRUNCATED",
+  "updated_at": "2026-09-09T05:34:10.124Z"
+}

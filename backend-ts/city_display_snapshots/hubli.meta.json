@@ -1,0 +1,22 @@
+{
+  "city_id": "hubli",
+  "total_features": 35438,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "d3dafde8e6fb84910d76a043f2d1470016e1b958d8926cb4d53523b4abe3c131",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 174,
+    "primary": 625,
+    "secondary": 901,
+    "tertiary": 1726,
+    "unclassified": 1464,
+    "residential": 26301,
+    "service": 933,
+    "living_street": 22,
+    "track": 39,
+    "links": 0,
+    "other_eligible": 3253
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:12.831Z"
+}

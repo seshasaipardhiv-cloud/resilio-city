@@ -1,0 +1,22 @@
+{
+  "city_id": "mangaluru",
+  "total_features": 13799,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "b0b05c9c028491be0d2eeb832591ad4e7f60dee5054c3baf94c6df676b7c73d6",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 324,
+    "primary": 474,
+    "secondary": 495,
+    "tertiary": 1172,
+    "unclassified": 1248,
+    "residential": 7024,
+    "service": 582,
+    "living_street": 72,
+    "track": 25,
+    "links": 0,
+    "other_eligible": 2383
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:13.023Z"
+}

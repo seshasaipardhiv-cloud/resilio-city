@@ -1,0 +1,24 @@
+{
+  "city_id": "thrissur",
+  "city_name": "Thrissur",
+  "municipality_name": "Thrissur Municipal Corporation",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "KERALA_LSGD_OFFICIAL_GIS (LSGI_Code: C08004, 101.99 km²)",
+  "source_2": "KERALA_STATE_ELECTION_COMMISSION (55 Wards Delimitation, 101.42 km²)",
+  "selected_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "selection_reason": "Official Kerala Local Self Government Department statutory municipal corporation GIS polygon (101.99 km²).",
+  "source_id": "LSGI_Code: C08004, Wikidata: Q7798279",
+  "admin_level": "Municipal Corporation (55 Wards)",
+  "ward_count": 55,
+  "area_km2": 101.99,
+  "reference_area_km2": 101.42,
+  "bbox": [
+    76.14687,
+    10.44438,
+    76.30903,
+    10.57332
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "f11d4c0a23f041381cf4ba9d42a5fc6d8e7375b5efb206ef12d06557b3730d5a"
+}

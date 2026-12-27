@@ -1,0 +1,321 @@
+{
+  "_schema_version": "1.4.0-R8.2",
+  "_generated": "2026-09-18",
+  "_stage": "R8.2",
+  "_purpose": "Forensically audited input-to-output parameter traceability matrix proving UI input -> API field -> simulation parameter -> model function -> mathematical equation -> output field -> map visualization connectivity. Every parameter is classified as DIRECT, ADAPTED, or PROXY.",
+  "_audit_rule": "If changing a physically active parameter causes NO result change, that parameter is DECORATIVE and fails validation.",
+  "hazards": [
+    {
+      "hazard": "Flood",
+      "model_id": "resilio_universal_flood_2026_liu_wu",
+      "model_file": "backend-ts/engine/models/universal_flood_model.ts",
+      "implementation_classification": "DIRECT",
+      "primary_literature": [
+        "Liu, Y. et al. (2026) Int. J. Disaster Risk Reduction 134, 106024. DOI: 10.1016/j.ijdrr.2026.106024",
+        "Wu, M. et al. (2026) Reliability Engineering & System Safety 274, 112459. DOI: 10.1016/j.ress.2026.112459"
+      ],
+      "parameters": [
+        {
+          "parameter_name": "rainfall_intensity_mm_hr",
+          "ui_field": "Rainfall (mm) input / Storm Duration (hrs)",
+          "api_field": "req.body.rainfall_mm, req.body.rainfall_duration_hrs",
+          "simulation_parameter": "scenario.rainfall_intensity_mm_hr = rainfall_mm / duration_hrs",
+          "model_function": "Liu2026FloodTransportEngine.computeRainfallVisibilitySpeed",
+          "equation": "v_vis = v0 * (0.984 - 0.0563 * sqrt(p_theta(t)))",
+          "output_field": "update.hazard_specific_metrics.v_vis_km_h, update.hazard_specific_metrics.v_eff_km_h",
+          "map_visualization": "Deck.gl PathLayer: Road speed color shifts from green to yellow/amber during high-intensity rain even before inundation forms",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (1) rainfall visibility reduction",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "flood_depth_cm",
+          "ui_field": "Authoritative Raster Inundation Layer / Hydraulic Depth Output",
+          "api_field": "req.body.flood_depth_raster / hydraulic model output",
+          "simulation_parameter": "waterDepthM * 100.0 (converted to cm)",
+          "model_function": "Liu2026FloodTransportEngine.computeFloodDepthSpeed",
+          "equation": "h <= 30 cm: v_flood = min(v0, 0.09*h^2 - 5.529*h + 86.9448); h > 30 cm: v_flood = 0 (impassable)",
+          "output_field": "update.hazard_specific_metrics.water_depth_cm, update.hazard_specific_metrics.v_flood_km_h, update.is_closed",
+          "map_visualization": "Deck.gl PathLayer: Roads with water depth > 30 cm flagged as impassable (crimson); depths 0-30 cm show non-linear velocity degradation",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (2) flood depth velocity fragility curve",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "traffic_signal_flooded",
+          "ui_field": "Signal / Substation Inundation Overlay",
+          "api_field": "req.body.signals / signalExposureProvider",
+          "simulation_parameter": "signal_flooded = (water_depth_cm > 15.0)",
+          "model_function": "Liu2026FloodTransportEngine.computeSignalSpeed",
+          "equation": "v_signal = is_flooded ? 0.5 * v0 : v0",
+          "output_field": "update.hazard_specific_metrics.signal_operational, update.hazard_specific_metrics.v_signal_km_h",
+          "map_visualization": "Deck.gl IconLayer/PathLayer: Signal icons toggle to black/warning; junction road speeds capped at 50% free-flow",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (3) traffic signal immersion failure",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "effective_speed_km_h",
+          "ui_field": "Calculated Segment Velocity Display",
+          "api_field": "road_update.current_speed_kmh",
+          "simulation_parameter": "v_eff = min(v_vis, v_flood, v_signal)",
+          "model_function": "Liu2026FloodTransportEngine.computeCombinedSpeed",
+          "equation": "v_eff(t) = min(v_vis(t), v_flood(t), v_signal(t))",
+          "output_field": "update.hazard_specific_metrics.effective_speed_kmh, update.rci",
+          "map_visualization": "Deck.gl PathLayer: Road segment stroke color and tooltip speed reflect active bottleneck constraint",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (4) multiple-impact minimum speed mechanism",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "dynamic_capacity_veh_hr",
+          "ui_field": "Segment Capacity / Bottleneck Inspector",
+          "api_field": "road_update.dynamic_capacity_veh_hr",
+          "simulation_parameter": "capacity_veh_hr",
+          "model_function": "Liu2026FloodTransportEngine.computeDynamicCapacity",
+          "equation": "c(t) = [(v0 + w) / (v_eff(t) + w)] * rho_crit * v_eff(t)",
+          "output_field": "update.hazard_specific_metrics.dynamic_capacity_veh_hr",
+          "map_visualization": "Deck.gl PathLayer: Road thickness / dash animation dynamically modulates according to throughput reduction",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (5) dynamic capacity under triangular fundamental diagram",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "ltm_dta_queue_delay",
+          "ui_field": "Congestion Spillover & Queue Heatmap",
+          "api_field": "simulation_summary.ltm_metrics",
+          "simulation_parameter": "LTM cumulative curves N_up(t), N_down(t)",
+          "model_function": "Liu2026FloodTransportEngine.runLinkTransmissionModel",
+          "equation": "D_a(t) = [T_a(t)/l_a - T_0/l_a]*3600; SpilloverRatio = sum(D_unflooded) / sum(D_total)",
+          "output_field": "summary.ltm_metrics.delay_spillover_ratio, summary.ltm_metrics.network_delay_sec_veh",
+          "map_visualization": "Deck.gl PathLayer: Upstream dry roads light up in dark red as queues spill backward from flooded chokepoints",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (6)-(16) Link Transmission Model DTA and delay spillover",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "time_integrated_resilience",
+          "ui_field": "Network Flood Transport Resilience Index Gauge",
+          "api_field": "simulation_summary.liu_resilience_index_R_theta",
+          "simulation_parameter": "R_theta",
+          "model_function": "Liu2026FloodTransportEngine.computeNetworkResilienceIndex",
+          "equation": "R_theta = integral(D_0(t) dt) / integral(D_theta(t) dt)",
+          "output_field": "summary.liu_resilience_index_R_theta",
+          "map_visualization": "Dashboard Resilience Gauge: Displays 0.0 - 1.0 resilience score with time-integrated loss profile",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Liu et al. (2026) Eq (17) resilience index",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "network_efficiency_loss",
+          "ui_field": "Global Connectivity Loss Meter",
+          "api_field": "simulation_summary.wu_connectivity.connectivity_loss",
+          "simulation_parameter": "C_loss = (E(G_0) - E(G_flood)) / E(G_0)",
+          "model_function": "Wu2026ConnectivityEngine.evaluateConnectivityLoss",
+          "equation": "E(G) = [1 / (N*(N-1))] * sum_{i != j} (1 / d_ij)",
+          "output_field": "summary.wu_connectivity.global_efficiency_pre, summary.wu_connectivity.global_efficiency_post, summary.wu_connectivity.connectivity_loss",
+          "map_visualization": "Network Status Bar: Global accessibility metric showing percentage loss in harmonic shortest paths",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Wu et al. (2026) Eq (1)-(2) global network efficiency and connectivity loss",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "scenario_restoration_sequencing",
+          "ui_field": "Optimal Restoration Queue Table",
+          "api_field": "simulation_summary.wu_connectivity.restoration_sequence",
+          "simulation_parameter": "Delta_E_r = E(G_flood + {r}) - E(G_flood)",
+          "model_function": "Wu2026ConnectivityEngine.computeRestorationSequence",
+          "equation": "Delta_E_r = E(G_flood U {r}) - E(G_flood)",
+          "output_field": "summary.wu_connectivity.restoration_sequence",
+          "map_visualization": "Deck.gl PathLayer: Road markers with priority tags (1, 2, 3...) indicating maximum network efficiency gain per restored link",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Wu et al. (2026) Eq (3) marginal connectivity restoration priority",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    },
+    {
+      "hazard": "Earthquake",
+      "model_id": "resilio_universal_earthquake_2026_ba08_proxy",
+      "model_file": "backend-ts/engine/models/universal_earthquake_model.ts",
+      "implementation_classification": "ADAPTED",
+      "parameters": [
+        {
+          "parameter_name": "magnitude_mw",
+          "ui_field": "Hazard Intensity Slider (0.0 - 1.0)",
+          "api_field": "req.body.intensity",
+          "simulation_parameter": "scenario.magnitudeMw = 4.80 + intensity * 3.20",
+          "model_function": "UniversalEarthquakeModel.computePointSourcePGA_g",
+          "equation": "ln(PGA) = Fm(M) + Fd(R_hyp, M) + Fs(Vs30); Fm(M) = e1 + e5*(M-6.75) + e6*(M-6.75)^2",
+          "output_field": "update.pga_g, update.failure_probability, update.damage_state",
+          "map_visualization": "Deck.gl PathLayer: roads colored by seismic damage state; bridges show crimson structural collapse when PGA exceeds HAZUS 0.58g threshold",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Boore & Atkinson (2008) Table 3 regression for Mw 4.80 - 8.00",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "epicenter_coordinates",
+          "ui_field": "Epicenter Lat & Lon inputs (Sidebar Earthquake Drawer)",
+          "api_field": "req.body.epicenter { lat, lon }",
+          "simulation_parameter": "scenario.epicenter { lat, lon }",
+          "model_function": "UniversalEarthquakeModel.generateHazardIntensity",
+          "equation": "R_epi = haversine(roadMidpoint, epicenter); R_hyp = sqrt(R_epi^2 + h^2)",
+          "output_field": "update.epicentral_distance_km, update.pga_g",
+          "map_visualization": "Deck.gl PathLayer: concentric gradient of ground motion radiating from user-placed epicenter; nearest roads exhibit peak PGA and structural damage",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Geodesic Haversine + Pythagoras hypocentral distance",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "focal_depth_km",
+          "ui_field": "Focal Depth h Slider (1 - 60 km) (Sidebar Earthquake Drawer)",
+          "api_field": "req.body.epicenter.depth_km",
+          "simulation_parameter": "scenario.epicenter.depth_km",
+          "model_function": "UniversalEarthquakeModel.computePointSourcePGA_g",
+          "equation": "R_hyp = sqrt(R_epi^2 + h^2); Fd = (c1 + c2*(M-Mref))*ln(sqrt(R_hyp^2 + 2.9^2)) + c3*(sqrt(R_hyp^2 + 2.9^2) - 1)",
+          "output_field": "update.hazard_specific_metrics.focal_depth_km, update.pga_g",
+          "map_visualization": "Deck.gl PathLayer: shallow focus (h = 5 km) creates high localized surface PGA and bridge deck damage; deep focus (h = 50 km) attenuates surface shaking to moderate green/yellow levels",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Boore & Atkinson (2008) hypocentral depth attenuation",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "building_debris_blockage",
+          "ui_field": "Adjacent Building Canyon & Setback (Implicit OSM)",
+          "api_field": "edge.highway_class & OSM tags",
+          "simulation_parameter": "exposure.adjacentBuildingHeightMeanM, exposure.adjacentBuildingDensity",
+          "model_function": "UniversalEarthquakeModel.evaluateRoadImpact",
+          "equation": "W_debris = min(W_street, H_bldg * 0.40); W_encroach = max(0, W_debris - 2.0m); P(Blockage) = P(Bldg Collapse) * density * min(1, W_encroach / (W_road - 3.0m))",
+          "output_field": "update.is_blocked_by_debris, update.blockage_probability, update.debris_extent_m",
+          "map_visualization": "Deck.gl PathLayer: narrow street canyons with tall buildings turn crimson with 'Blocked by Debris' badge; bridges remain unaffected by debris",
+          "implementation_classification": "PROXY",
+          "parameter_provenance": "Zheng et al. (2026) / Argyroudis (2015) geometric debris runout ratio alpha = 0.40",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    },
+    {
+      "hazard": "Cyclone",
+      "model_id": "resilio_hybrid_cyclone_road_network_model_2026",
+      "model_file": "backend-ts/engine/models/universal_cyclone_model.ts",
+      "implementation_classification": "ADAPTED",
+      "parameters": [
+        {
+          "parameter_name": "maximum_wind_speed_kmh",
+          "ui_field": "Max Wind (km/h) input (Sidebar Cyclone Drawer)",
+          "api_field": "req.body.max_wind_speed_kmh",
+          "simulation_parameter": "cycloneScenario.maximum_wind_speed_kmh",
+          "model_function": "UniversalCycloneModel.hollandWindSpeed",
+          "equation": "V(r) = Vmax * (r/Rmax) (r <= Rmax) or Vmax * [(Rmax/r)^B * exp(1 - (Rmax/r)^B)]^(1/2) (r > Rmax)",
+          "output_field": "update.hazard_specific_metrics.wind_speed_kmh, update.hazard_specific_metrics.wind_pressure_kpa, update.rci",
+          "map_visualization": "Deck.gl PathLayer: road speeds drop and RCI degrades based on dynamic wind pressure and tree blowdown criteria; high winds trigger partial/full closures",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Holland (1980) gradient wind equation + Rankine eyewall rotational core",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "storm_center_coordinates",
+          "ui_field": "Storm Eye Lat & Lon inputs (Sidebar Cyclone Drawer)",
+          "api_field": "req.body.storm_center { lat, lon }",
+          "simulation_parameter": "cycloneScenario.center_lat, cycloneScenario.center_lon",
+          "model_function": "UniversalCycloneModel.generateHazardIntensity",
+          "equation": "r = haversine(roadMidpoint, stormEye); local_wind = hollandWindSpeed(Vmax, Rmax, r, B)",
+          "output_field": "update.hazard_specific_metrics.r_km, update.hazard_specific_metrics.wind_speed_kmh",
+          "map_visualization": "Deck.gl PathLayer: annular peak damage ring corresponds spatially to Rmax (30 km) around the user-specified eye coordinates; winds attenuate with radial distance",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Holland (1980) radial distance mapping",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "storm_surge_m",
+          "ui_field": "Storm Surge (m) input (Sidebar Cyclone Drawer)",
+          "api_field": "req.body.storm_surge_m",
+          "simulation_parameter": "cycloneScenario.storm_surge_m",
+          "model_function": "UniversalCycloneModel.generateHazardIntensity & evaluateRoadImpact",
+          "equation": "S(x) = surge_m * exp(-x_coast / 4.0km); P(Bridge Uplift) = Phi[(ln(S) - ln(0.80m)) / 0.35]",
+          "output_field": "update.structural_state, update.failure_probability, update.damage_state",
+          "map_visualization": "Deck.gl PathLayer: coastal bridges within surge zone turn crimson with structural failure ('bridge_deck_wave_unseating'); inland roads unaffected by surge",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Ni & Koliou (2026) coastal bridge surge uplift fragility",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    },
+    {
+      "hazard": "Landslide",
+      "model_id": "resilio_universal_landslide_shalstab_2024",
+      "model_file": "backend-ts/engine/models/universal_landslide_model.ts",
+      "implementation_classification": "PROXY",
+      "parameters": [
+        {
+          "parameter_name": "slope_angle_deg",
+          "ui_field": "Digital Elevation & Terrain Topography (OSM SRTM nodes)",
+          "api_field": "uNode.elevation_m, vNode.elevation_m",
+          "simulation_parameter": "context.slope_deg = atan(abs(elU - elV) / length_m)",
+          "model_function": "UniversalLandslideModel.calculateSlope & LandslideModel.shalstabIndex",
+          "equation": "FS = (tan(phi) / tan(theta)) * (1 - (m * rho_w / rho_s)); q/T = (rho_s/rho_w) * (C / (gamma*z*cos2*tanphi) + 1 - tantheta/tanphi) * (1/a)",
+          "output_field": "update.failure_probability, update.damage_state, update.is_closed",
+          "map_visualization": "Deck.gl PathLayer: roads traversing steep slopes (> 25 deg) in hilly terrain (e.g. Western Ghats Pune) exhibit high landslide susceptibility",
+          "implementation_classification": "PROXY",
+          "parameter_provenance": "Montgomery & Dietrich (1994) SHALSTAB limit equilibrium proxy (phi = 32 deg, C = 5 kPa, rho_s/rho_w = 1.3)",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    },
+    {
+      "hazard": "Wildfire",
+      "model_id": "resilio_ndvi_rothermel_wildfire_susceptibility_2024",
+      "model_file": "backend-ts/engine/models/wildfire_model.ts",
+      "implementation_classification": "PROXY",
+      "parameters": [
+        {
+          "parameter_name": "temperature_and_humidity",
+          "ui_field": "Telemetry & Wildfire Scenario Sliders (Temp C, RH %)",
+          "api_field": "req.body.temperature_c, req.body.relative_humidity_pct",
+          "simulation_parameter": "input.tempC, input.rhPercent",
+          "model_function": "WildfireModel.vegetationIgnitionIndex",
+          "equation": "fuel_moisture = max(0, min(1, (RH/100)*0.7 + (40 - max(25, TempC))/100)); ignition_risk = NDVI * (1 - fuel_moisture); spread_mult = 1 + 0.08 * v_wind",
+          "output_field": "update.hazard_specific_metrics.susceptibility_index, update.is_affected, update.rci",
+          "map_visualization": "Deck.gl PathLayer: hot, dry conditions with high wind speed elevate vegetative corridor risk, turning peri-urban/rural roads into obstructed smoke zones",
+          "implementation_classification": "PROXY",
+          "parameter_provenance": "Rothermel (1972) wind spread factor proxy + empirical equilibrium fuel moisture proxy",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    },
+    {
+      "hazard": "Heatwave",
+      "model_id": "resilio_utci_material_thermal_degradation_2026",
+      "model_file": "backend-ts/engine/simulation_worker_pool.ts",
+      "implementation_classification": "DIRECT",
+      "parameters": [
+        {
+          "parameter_name": "ambient_temperature_and_humidity",
+          "ui_field": "Ambient Temp C & Relative Humidity % (Sidebar Heatwave Drawer)",
+          "api_field": "req.body.ambient_temp_c, req.body.relative_humidity_pct",
+          "simulation_parameter": "telemetry.temperature_celsius, telemetry.humidity_percent",
+          "model_function": "SimulationWorkerPool.processBatchPhaseA (Heatwave branch)",
+          "equation": "UTCI = Ta + 0.60756*D_Tmrt - 0.02277*D_Tmrt^2 + ... + 0.14495*Pa - 0.01056*Ta*Pa + 1.988e-3*D_Tmrt*Pa",
+          "output_field": "update.hazard_specific_metrics.utci_c, update.damage_state, update.rci",
+          "map_visualization": "Deck.gl PathLayer: corridors color-coded by biometeorological heat stress; extreme heat (> 46 C UTCI) triggers caution states for transport work crews",
+          "implementation_classification": "DIRECT",
+          "parameter_provenance": "Bröde et al. (2012) 6th-order polynomial operational approximation",
+          "status": "ACTIVE_VERIFIED"
+        },
+        {
+          "parameter_name": "pavement_surface_material",
+          "ui_field": "Road Surface Type (OSM asphalt / concrete / paved)",
+          "api_field": "edge.surface",
+          "simulation_parameter": "edge.surface",
+          "model_function": "SimulationWorkerPool.processBatchPhaseA (Material degradation)",
+          "equation": "T_surf = Ta * albedo_factor + 5C; severity = (T_surf - T_soft) / (T_crit - T_soft) (Asphalt: 55C/70C, Concrete: 65C/80C)",
+          "output_field": "update.hazard_specific_metrics.material_severity, update.rci",
+          "map_visualization": "Deck.gl PathLayer: asphalt roads suffer binder softening and rutting degradation under extreme summer temperatures faster than rigid concrete pavements",
+          "implementation_classification": "ADAPTED",
+          "parameter_provenance": "Ulmgren (2019) asphalt softening + ACI 305R-10 hot-weather concrete cracking",
+          "status": "ACTIVE_VERIFIED"
+        }
+      ]
+    }
+  ]
+}

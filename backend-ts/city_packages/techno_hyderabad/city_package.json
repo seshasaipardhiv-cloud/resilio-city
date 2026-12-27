@@ -1,0 +1,91 @@
+{
+  "city_id": "techno_hyderabad",
+  "official_name": "Hyderabad",
+  "entity_name": "Greater Hyderabad Municipal Corporation (GHMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Greater Hyderabad Municipal Corporation (GHMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Telangana",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1990818,
+  "boundary_hash": "cc6b4e5d38560cf36cd471aca94a981441216046ef4bb20881410ce70f90730b",
+  "boundary_area": 610.98,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-ghmc-full",
+  "road_feature_count": 234985,
+  "inside_count": 232668,
+  "crossing_count": 2293,
+  "outside_count": 24,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:17:05.120Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1990818",
+    "source_id": 1990818,
+    "admin_level": 7,
+    "geometry_type": "MultiPolygon",
+    "area_km2": 610.98,
+    "bbox": [
+      78.2387067,
+      17.2916377,
+      78.6223912,
+      17.5608321
+    ],
+    "sha256": "cc6b4e5d38560cf36cd471aca94a981441216046ef4bb20881410ce70f90730b",
+    "retrieved_at": "2026-09-06T16:35:59Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-ghmc-full",
+    "feature_count": 234985,
+    "node_count": 198405,
+    "inside_count": 232610,
+    "crossing_count": 2375,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 96,
+    "source_feature_count": 234985,
+    "eligible_feature_count": 234985,
+    "road_class_distribution": {
+      "motorway": 62,
+      "trunk": 2287,
+      "primary": 3858,
+      "secondary": 5783,
+      "tertiary": 13147,
+      "unclassified": 820,
+      "residential": 180918,
+      "service": 12572,
+      "living_street": 3403,
+      "track": 811,
+      "links": 0,
+      "other_eligible": 11324
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 329,
+    "grid_cells_covered": 316
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/techno_hyderabad.geojson.gz",
+    "simulation_snapshot": "city_snapshots/techno_hyderabad.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:17:05.148Z"
+  },
+  "fit_bounds": [
+    [
+      78.2387067,
+      17.2916377
+    ],
+    [
+      78.6223912,
+      17.5608321
+    ]
+  ],
+  "center_lat": 17.426234899999997,
+  "center_lon": 78.43054895,
+  "theme": "#ce93d8",
+  "emoji": "🏙️",
+  "subtitle": "Telangana Tech Capital Grid"
+}

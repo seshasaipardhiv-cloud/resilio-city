@@ -1,0 +1,22 @@
+{
+  "city_id": "indore",
+  "total_features": 68724,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "3a303db10bbe45e28446fc507141c33c43ffbd3a0948517643d227bfaa4097e8",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 399,
+    "primary": 682,
+    "secondary": 2751,
+    "tertiary": 4001,
+    "unclassified": 569,
+    "residential": 53486,
+    "service": 2344,
+    "living_street": 129,
+    "track": 250,
+    "links": 0,
+    "other_eligible": 4113
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:49.949Z"
+}

@@ -1,0 +1,23 @@
+{
+  "city_id": "prayagraj",
+  "city_name": "Prayagraj",
+  "municipality_name": "Prayagraj Municipal Corporation (PMC)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Allahabad, Uttar Pradesh",
+  "admin_level": "Municipal Corporation (81 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:35:41Z",
+  "ward_count": 81,
+  "area_km2": 82.19,
+  "reference_area_km2": 70.0,
+  "area_diff_pct": 17.4,
+  "bbox": [
+    81.72284,
+    25.377465,
+    81.899327,
+    25.528413
+  ],
+  "sha256": "518c11d192f056633762ffad50c125094fc363694dd69667809eeb8a077b4d51",
+  "validation_status": "VERIFIED"
+}

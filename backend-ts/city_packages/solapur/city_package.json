@@ -1,0 +1,91 @@
+{
+  "city_id": "solapur",
+  "official_name": "Solapur",
+  "entity_name": "Solapur Municipal Corporation (SMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Solapur Municipal Corporation (SMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Solapur (Esri Living Atlas)",
+  "boundary_hash": "8a91c2b1664e3fa4bf0ab177f7b663af38fc272b816261a8f94056b4207ac974",
+  "boundary_area": 180.5,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 23428,
+  "inside_count": 23335,
+  "crossing_count": 92,
+  "outside_count": 1,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:57.669Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Solapur (Esri Living Atlas)",
+    "source_id": "Town: Solapur (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 180.5,
+    "bbox": [
+      75.81298525406075,
+      17.58023096070385,
+      75.9636165404645,
+      17.731128021395232
+    ],
+    "sha256": "8a91c2b1664e3fa4bf0ab177f7b663af38fc272b816261a8f94056b4207ac974",
+    "retrieved_at": "2026-09-06T20:19:16Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 23428,
+    "node_count": 18939,
+    "inside_count": 23328,
+    "crossing_count": 100,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 91.3,
+    "source_feature_count": 23428,
+    "eligible_feature_count": 23428,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 335,
+      "primary": 391,
+      "secondary": 520,
+      "tertiary": 1383,
+      "unclassified": 199,
+      "residential": 17526,
+      "service": 55,
+      "living_street": 2,
+      "track": 14,
+      "links": 0,
+      "other_eligible": 3003
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 183,
+    "grid_cells_covered": 167
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/solapur.geojson.gz",
+    "simulation_snapshot": "city_snapshots/solapur.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:57.671Z"
+  },
+  "fit_bounds": [
+    [
+      75.81298525406075,
+      17.58023096070385
+    ],
+    [
+      75.9636165404645,
+      17.731128021395232
+    ]
+  ],
+  "center_lat": 17.65567949104954,
+  "center_lon": 75.88830089726262,
+  "theme": "#8d6e63",
+  "emoji": "🧵",
+  "subtitle": "Maharashtra Textile & Industrial Centre"
+}

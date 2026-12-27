@@ -1,0 +1,91 @@
+{
+  "city_id": "mangaluru",
+  "official_name": "Mangaluru",
+  "entity_name": "Mangaluru City Corporation (MCC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Mangaluru City Corporation (MCC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Karnataka",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278082,
+  "boundary_hash": "742a753d281a754366acc1cc46adce1080f49ec083dc7946e58637cc7de99986",
+  "boundary_area": 135.34,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 13799,
+  "inside_count": 13626,
+  "crossing_count": 173,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:44.997Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278082",
+    "source_id": 2278082,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 135.34,
+    "bbox": [
+      74.8,
+      12.835,
+      74.904,
+      12.986
+    ],
+    "sha256": "742a753d281a754366acc1cc46adce1080f49ec083dc7946e58637cc7de99986",
+    "retrieved_at": "2026-09-06T20:25:09Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 13799,
+    "node_count": 13439,
+    "inside_count": 13619,
+    "crossing_count": 180,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 97.1,
+    "source_feature_count": 13799,
+    "eligible_feature_count": 13799,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 324,
+      "primary": 474,
+      "secondary": 495,
+      "tertiary": 1172,
+      "unclassified": 1248,
+      "residential": 7024,
+      "service": 582,
+      "living_street": 72,
+      "track": 25,
+      "links": 0,
+      "other_eligible": 2383
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 136,
+    "grid_cells_covered": 132
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/mangaluru.geojson.gz",
+    "simulation_snapshot": "city_snapshots/mangaluru.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:44.999Z"
+  },
+  "fit_bounds": [
+    [
+      74.8,
+      12.835
+    ],
+    [
+      74.904,
+      12.986
+    ]
+  ],
+  "center_lat": 12.9105,
+  "center_lon": 74.852,
+  "theme": "#26c6da",
+  "emoji": "⛵",
+  "subtitle": "Karnataka Arabian Sea Port Hub"
+}

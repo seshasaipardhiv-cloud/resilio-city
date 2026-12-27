@@ -1,0 +1,18 @@
+{
+  "id": "guntur",
+  "name": "Guntur",
+  "administrative_authority": "Guntur Municipal Administration",
+  "bbox": [
+    16.199369100000002,
+    80.3036471,
+    16.387801,
+    80.51807099999999
+  ],
+  "center_lat": 16.29358505,
+  "center_lon": 80.41085905,
+  "area_sq_km": 478,
+  "major_rivers": [],
+  "average_elevation_meters": 100,
+  "state": "Andhra Pradesh",
+  "osm_relation_id": 20783721
+}

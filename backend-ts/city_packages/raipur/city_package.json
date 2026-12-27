@@ -1,0 +1,91 @@
+{
+  "city_id": "raipur",
+  "official_name": "Raipur",
+  "entity_name": "Raipur Municipal Corporation (RMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Raipur Municipal Corporation (RMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Chhattisgarh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Raipur (Esri Living Atlas)",
+  "boundary_hash": "a204848eeb2fe41eaa7468d3457e95751327ca6cb59f15f1486148ab73216597",
+  "boundary_area": 178.36,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 36945,
+  "inside_count": 28791,
+  "crossing_count": 166,
+  "outside_count": 7988,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:56.173Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Raipur (Esri Living Atlas)",
+    "source_id": "Town: Raipur (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 178.36,
+    "bbox": [
+      81.53747199900465,
+      21.176439213234,
+      81.73553335414456,
+      21.309679412907396
+    ],
+    "sha256": "a204848eeb2fe41eaa7468d3457e95751327ca6cb59f15f1486148ab73216597",
+    "retrieved_at": "2026-09-06T13:48:21.761Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 28957,
+    "node_count": 27835,
+    "inside_count": 28791,
+    "crossing_count": 166,
+    "outside_count": 7988,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.3,
+    "source_feature_count": 36945,
+    "eligible_feature_count": 36945,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 541,
+      "primary": 794,
+      "secondary": 438,
+      "tertiary": 2307,
+      "unclassified": 1749,
+      "residential": 28621,
+      "service": 1238,
+      "living_street": 558,
+      "track": 108,
+      "links": 147,
+      "other_eligible": 444
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 151,
+    "grid_cells_covered": 150
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/raipur.geojson.gz",
+    "simulation_snapshot": "city_snapshots/raipur.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:56.176Z"
+  },
+  "fit_bounds": [
+    [
+      81.53747199900465,
+      21.176439213234
+    ],
+    [
+      81.73553335414456,
+      21.309679412907396
+    ]
+  ],
+  "center_lat": 21.2430593130707,
+  "center_lon": 81.63650267657461,
+  "theme": "#42a5f5",
+  "emoji": "🌾",
+  "subtitle": "Chhattisgarh Capital Industrial Hub"
+}

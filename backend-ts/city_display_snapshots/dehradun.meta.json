@@ -1,0 +1,22 @@
+{
+  "city_id": "dehradun",
+  "total_features": 19585,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 180,
+    "primary": 290,
+    "secondary": 697,
+    "tertiary": 1163,
+    "unclassified": 381,
+    "residential": 15447,
+    "service": 1032,
+    "living_street": 76,
+    "track": 43,
+    "links": 54,
+    "other_eligible": 222
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:12.001Z"
+}

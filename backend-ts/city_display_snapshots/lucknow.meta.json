@@ -1,0 +1,22 @@
+{
+  "city_id": "lucknow",
+  "total_features": 89268,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 223,
+    "trunk": 1142,
+    "primary": 1407,
+    "secondary": 1386,
+    "tertiary": 11010,
+    "unclassified": 2061,
+    "residential": 82537,
+    "service": 19239,
+    "living_street": 742,
+    "track": 168,
+    "links": 528,
+    "other_eligible": 2249
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:46.170Z"
+}

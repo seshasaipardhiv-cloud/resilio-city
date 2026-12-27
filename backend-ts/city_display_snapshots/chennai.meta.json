@@ -1,0 +1,22 @@
+{
+  "city_id": "chennai",
+  "total_features": 118627,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 432,
+    "primary": 5645,
+    "secondary": 5950,
+    "tertiary": 9486,
+    "unclassified": 429,
+    "residential": 75613,
+    "service": 13548,
+    "living_street": 3847,
+    "track": 249,
+    "links": 662,
+    "other_eligible": 2766
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:36.285Z"
+}

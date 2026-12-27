@@ -1,0 +1,22 @@
+{
+  "city_id": "techno_hyderabad",
+  "total_features": 234985,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "e1423088c8ec6ebea432f9c4f20b682e192c599ff34b2b790edba6c90a4e5677",
+  "road_class_distribution": {
+    "motorway": 62,
+    "trunk": 2287,
+    "primary": 3858,
+    "secondary": 5783,
+    "tertiary": 13147,
+    "unclassified": 820,
+    "residential": 180918,
+    "service": 12572,
+    "living_street": 3403,
+    "track": 811,
+    "links": 0,
+    "other_eligible": 11324
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:27.501Z"
+}

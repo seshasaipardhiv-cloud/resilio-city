@@ -1,0 +1,22 @@
+{
+  "city_id": "chandigarh",
+  "total_features": 23435,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "8dd118d3b6705dcf85c31dcf724fa4dc6591eeb6284766cd85d16ba4be956dae",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 313,
+    "primary": 17,
+    "secondary": 1735,
+    "tertiary": 2368,
+    "unclassified": 203,
+    "residential": 14092,
+    "service": 2075,
+    "living_street": 150,
+    "track": 42,
+    "links": 0,
+    "other_eligible": 2440
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:06.266Z"
+}

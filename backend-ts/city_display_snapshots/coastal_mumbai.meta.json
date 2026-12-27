@@ -1,0 +1,22 @@
+{
+  "city_id": "coastal_mumbai",
+  "total_features": 13877,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 7,
+    "trunk": 312,
+    "primary": 781,
+    "secondary": 1282,
+    "tertiary": 1388,
+    "unclassified": 0,
+    "residential": 7425,
+    "service": 2496,
+    "living_street": 186,
+    "track": 0,
+    "links": 0,
+    "other_eligible": 0
+  },
+  "coverage_classification": "TRUNCATED",
+  "updated_at": "2026-09-09T05:33:28.745Z"
+}

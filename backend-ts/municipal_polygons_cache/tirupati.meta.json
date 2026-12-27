@@ -1,0 +1,24 @@
+{
+  "city_id": "tirupati",
+  "city_name": "Tirupati",
+  "municipality_name": "Tirupati Municipal Corporation (TMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "ESRI_INDIA_WARD_BOUNDARIES (Town = Tirupati, 101 wards, 33.54 km²)",
+  "source_2": "OSM_ADMIN_RELATION (rel/10229752 Tirupati Urban)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Official Smart Cities Mission urban corporation ward dataset for Tirupati (33.54 km²), eliminating 10,019 km² revenue district polygon.",
+  "source_id": "Town: Tirupati (Esri Living Atlas / Smart Cities Mission)",
+  "admin_level": "Municipal Corporation (101 Wards)",
+  "ward_count": 101,
+  "area_km2": 33.54,
+  "reference_area_km2": 33.54,
+  "bbox": [
+    79.3697,
+    13.61345,
+    79.45769,
+    13.65999
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "966310c5e89a042117997e4e8b32f4f9707c70bcfcf88234c3f4f27a2f0fca77"
+}

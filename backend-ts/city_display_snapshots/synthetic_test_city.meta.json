@@ -1,0 +1,40 @@
+{
+  "city_id": "synthetic_test_city",
+  "city_name": "Synthetic Test City",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-10T04:18:36.735Z",
+  "feature_count": 2,
+  "total_roads": 2,
+  "boundary_area_sq_km": 266.64,
+  "boundary_hash": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
+  "sha256": "64afdcf7699186fbddf180ed1e79bec265ee286190f8983b4c46abe62a2f7276",
+  "bbox": [
+    80.5,
+    16.5,
+    80.65,
+    16.65
+  ],
+  "fit_bounds": [
+    [
+      80.5,
+      16.5
+    ],
+    [
+      80.65,
+      16.65
+    ]
+  ],
+  "center_lat": 16.575,
+  "center_lon": 80.575,
+  "raw_size_bytes": 923,
+  "compressed_size_bytes": 347,
+  "raw_sha256": "8eac6b328af677b6fdda6075b556bfc0fbbb7b8d177390b08e0991c21623626c",
+  "compressed_sha256": "7c1130743b95094cdc97fd7dccf0cba2a712e5c4187a160eb2d98ccadcd7d4af",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 0,
+    "critical_corridors_count": 0
+  }
+}

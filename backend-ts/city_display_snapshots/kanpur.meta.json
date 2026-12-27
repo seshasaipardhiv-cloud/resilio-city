@@ -1,0 +1,22 @@
+{
+  "city_id": "kanpur",
+  "total_features": 68028,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 542,
+    "primary": 203,
+    "secondary": 1345,
+    "tertiary": 6098,
+    "unclassified": 2259,
+    "residential": 60074,
+    "service": 5138,
+    "living_street": 282,
+    "track": 229,
+    "links": 157,
+    "other_eligible": 466
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:48.057Z"
+}

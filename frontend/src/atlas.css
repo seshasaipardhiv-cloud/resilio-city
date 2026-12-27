@@ -1,0 +1,133 @@
+/* Road atlas. Paper for navigation, asphalt for analytical instruments. */
+:root { --ink:#162129; --paper:#f7f7f2; --paint:#ff5726; --rule:#c7cccb; --ease:cubic-bezier(.2,.8,.19,1); --mono:'SFMono-Regular',Consolas,monospace }
+.atlas {--pad:clamp(24px,5.6vw,120px); background:var(--paper); color:var(--ink); height:100dvh; overflow:auto; font:16px/1.45 Arial,Helvetica,sans-serif; padding:0 var(--pad); display:flex; flex-direction:column; isolation:isolate}
+.atlas button,.map-bar button,.atlas input,.atlas textarea {font:inherit;color:inherit}
+.atlas button {display:inline-flex;align-items:center;justify-content:center;gap:10px; font-weight:600; cursor:pointer; background:none; border:0; min-height:42px;transition:background .25s,color .25s,transform .3s var(--ease)}
+.atlas button:disabled {opacity:.55;cursor:wait}
+.atlas button:hover {color:#bb3409}
+.atlas button:active {transform:scale(.97)}
+.atlas button svg {transition:transform .3s var(--ease)}
+.atlas button:hover svg:last-child {transform:translateX(4px)}
+.atlas :focus-visible,.workbench :focus-visible {outline:3px solid #e3612b!important;outline-offset:3px}
+.atlas header,.atlas nav,.actions,.brand,.atlas .back {display:flex;align-items:center}
+.atlas header {height:clamp(76px,10.2vh,114px);flex-shrink:0;justify-content:space-between;border-bottom:1px solid var(--rule);font-size:15px}
+.brand {font:bold 25px/1 Arial,sans-serif;letter-spacing:-1.4px;gap:10px;white-space:nowrap}
+.atlas .request {display:none}
+.atlas nav {gap:clamp(24px,3vw,60px)}
+.atlas .outline {border:1px solid #939c9e;padding:0 21px;border-radius:30px}
+.atlas .outline:hover {background:var(--ink);color:white}
+.atlas .primary {background:var(--paint);color:#141c20;border-radius:8px;min-height:56px;gap:34px;padding:0 24px;font-weight:700}
+.atlas .primary:hover {background:var(--ink);color:white;transform:translateY(-2px)}
+.hero,.sheet-grid {display:grid;grid-template-columns:44% 56%;align-items:center;flex:1;position:relative}
+.hero {min-height:max(470px,37vw);grid-template-columns:minmax(0,44%) minmax(0,56%)}
+.lead {min-width:0;z-index:2;animation:enter .75s var(--ease) both}
+.overline, .atlas small,.atlas figcaption {font:600 12px/1.4 var(--mono);letter-spacing:.095em;text-transform:uppercase}
+.overline {display:flex;align-items:center;gap:12px}
+.overline:before {content:'';width:34px;height:12px;background:repeating-linear-gradient(112deg,transparent 0 4px,var(--paint) 4px 8px)}
+.atlas h1 {font:600 clamp(60px,6.55vw,150px)/.96 Arial,sans-serif;letter-spacing:-.079em;margin:28px 0}
+.atlas h1 em {font-style:normal;color:#ed4a19}
+.lead p,.atlas dialog p,.sheet p,.directory p {color:#505e67;font-size:clamp(17px,1.36vw,24px);line-height:1.5;max-width:23em}
+.actions {gap:28px;margin-top:36px}
+.text-link {text-decoration:underline;text-underline-offset:6px}
+.hero figure {position:relative;display:grid;place-items:center;align-self:stretch;min-width:0}
+.hero figure:before {content:'';position:absolute;inset:0 -4vw 0 -11vw;background-image:linear-gradient(29deg,#8193a42b 1px,transparent 1px),linear-gradient(-29deg,#8193a42b 1px,transparent 1px);background-size:65px 36px;mask-image:radial-gradient(ellipse,#000 40%,transparent 71%);pointer-events:none}
+.street-model {width:100%;overflow:visible;filter:drop-shadow(0 20px 14px #27364828);--line:#ff5520;animation:tileIn .65s var(--ease) both}
+.hero .street-model {position:absolute;top:50%;translate:0 -50%;width:108%;max-height:101%;right:-3%}
+.street-model.mode-1 {--line:#e53424}
+.street-model.mode-2 {--line:#008268}
+.route-line,.ring {stroke:var(--line);transition:stroke .6s}
+.pin {fill:var(--line)}
+.beacons {animation:enter .55s var(--ease) both}
+.ring {animation:ripple 2s ease-out infinite}
+.flow {animation:travel 2.4s linear infinite}
+.cars {animation:drive 10s linear infinite}
+.cars.reverse {animation-direction:reverse;animation-duration:8s}
+.traffic {animation:drift 6s linear infinite}
+.paused,.paused * {animation-play-state:paused!important}
+.atlas figcaption {position:absolute;right:0;bottom:4%;display:flex;align-items:center;gap:18px;font-size:10px;color:#54636a}
+.atlas figcaption button {border:1px solid var(--rule);border-radius:50%;min-height:36px;width:36px}
+.stops {display:grid;grid-template-columns:repeat(3,1fr);border-block:1px solid var(--rule)}
+.stops button {position:relative;justify-content:start;gap:24px;min-height:104px;font-size:clamp(18px,1.5vw,27px);letter-spacing:-.04em;text-align:left;padding:18px 2vw}
+.stops button+button {border-left:1px solid var(--rule)}
+.stops button:before {content:'';background:var(--paint);height:4px;position:absolute;inset:-2px 0 auto;transform:scaleX(0);transform-origin:left;transition:transform .5s var(--ease)}
+.stops button[aria-pressed=true]:before {transform:scaleX(1)}
+.stops button[aria-pressed=true] svg:first-child,.stops button[aria-pressed=true] small {color:#d63d10}
+.stops button:hover {background:#eeefe9}
+.stops small {display:block;color:#687278;margin-bottom:4px}
+.stops button svg:last-child {margin-left:auto;rotate:-45deg}
+.feature-note {font-size:15px;color:#49565f;padding:21px 0;min-height:68px}
+.feature-note,.atlas figcaption span,.sheet-content,.atlas form,.atlas dialog[open],.city-list>button,.admin-content,.workbench [role=dialog],.workbench [style*="position: fixed"],.workbench [data-testid$="-panel"] {animation:enter .45s var(--ease) both}
+.atlas dialog {margin:auto;border:0;padding:clamp(24px,4vw,56px);border-radius:18px;background:var(--paper);color:inherit;width:min(92%,530px)}
+.atlas dialog::backdrop {background:#121e28a8;backdrop-filter:blur(7px)}
+.atlas h2 {font-size:36px;letter-spacing:-.055em;margin-block:16px}
+.atlas dialog section {margin-bottom:22px}
+.atlas dialog p,.sheet p,.directory p {font-size:16px;max-width:48em}
+.sheet-grid {gap:6vw;grid-template-columns:40% 1fr;padding:40px 0}
+.sheet-grid>section {align-self:start;position:sticky;top:6vh}
+.sheet-grid h1,.directory h1 {font-size:clamp(50px,5.6vw,104px)}
+.sheet-content {width:min(100%,500px);margin:auto;min-width:0}
+.wide .sheet-content {width:100%}
+.sheet form,.sheet-content,.stack {display:grid;gap:20px}
+.sheet label.field,.directory label {display:grid;gap:8px;font-size:14px;font-weight:600;min-width:0}
+.field input,.field textarea,.directory input {padding:14px;border:1px solid #acb5b7;background:white;border-radius:7px;width:100%;font-size:16px;font-weight:400;resize:vertical}
+.sheet .switch {display:flex;background:#e5e8e5;border-radius:10px;padding:4px}
+.switch button {flex:1;font-size:14px;border-radius:7px}
+.switch [aria-pressed=true] {background:white;box-shadow:0 2px 7px #14253515}
+.sheet .place-search {background:#17232c;color:white;border-radius:12px;padding:18px;min-width:0;overflow-wrap:anywhere}
+.place-search select,.place-search input {max-width:100%;min-width:0}
+.sheet .alert,.directory .alert {color:#9c2815;background:#ffebe4;border-left:3px solid var(--paint);padding:14px;overflow-wrap:anywhere}
+.directory section {padding:clamp(32px,6vh,88px) 0 28px}
+.directory label {max-width:580px;margin-top:26px}
+.city-list {padding-bottom:50px}
+.city-list>button {display:grid;grid-template-columns:50px 1fr 1fr auto;width:100%;border-top:1px solid var(--rule);padding:22px 10px;text-align:left;font-size:24px;letter-spacing:-.035em}
+.city-list>button:hover {background:#eceee8}
+.city-list .region {font-size:16px;font-weight:400;letter-spacing:0;color:#495761}
+@keyframes enter {from{opacity:0;translate:0 12px}to{opacity:1;translate:none}}
+@keyframes tileIn {from{opacity:0;transform:translateY(34px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes travel {to{stroke-dashoffset:-132}}
+@keyframes drive {to{stroke-dashoffset:-420}}
+@keyframes drift {to{stroke-dashoffset:209}}
+@keyframes ripple {from{transform:scale(.5);opacity:1}to{transform:scale(2);opacity:0}}
+@media(max-width:960px){
+ .atlas {--pad:4vw}
+ .stops button {gap:12px}
+ .stops button svg:last-child,.atlas nav .request {display:none}
+ .hero {grid-template-columns:48% 52%}
+ .actions {gap:14px;font-size:14px}
+ .atlas .primary {gap:14px;padding:0 16px}
+ .sheet-grid {grid-template-columns:34% minmax(0,1fr);gap:4vw}
+}
+@media(max-width:740px){
+ .atlas {--pad:5vw}
+ .atlas header {height:68px;font-size:13px}
+ .brand {font-size:20px;gap:6px}
+ .brand svg {width:28px}
+ .atlas nav {gap:12px}
+ .atlas .outline {padding:0 12px;min-height:36px}
+ .atlas nav svg,.directory nav .text-link {display:none}
+ .hero,.sheet-grid {display:flex;flex-direction:column;align-items:stretch;min-height:auto}
+ .hero {padding-top:38px}
+ .lead p {font-size:16px}
+ .atlas h1 {font-size:clamp(48px,12.8vw,78px);margin:18px 0}
+ .overline {font-size:10px}
+ .actions {margin-top:22px;gap:20px}
+ .atlas .primary {min-height:48px}
+ .hero figure {min-height:78vw;margin:0 0 14px}
+ .hero .street-model {right:-4%;top:45%}
+ .atlas figcaption {bottom:0;font-size:9px}
+ .stops button {flex-direction:column;align-items:start;justify-content:flex-start;font-size:15px;line-height:1.15;gap:8px;padding:13px 2vw}
+ .stops button svg:first-child {width:23px;height:23px}
+ .stops small {display:none}
+ .feature-note {font-size:14px}
+ .sheet-grid>section {position:static}
+ .sheet-grid>section svg {display:none}
+ .sheet-grid {padding-top:32px}
+ .sheet-content {width:100%}
+ .city-list>button {grid-template-columns:30px 1fr auto;font-size:21px;gap:4px}
+ .city-list .region {grid-area:2/2;font-size:14px}
+ .place-search [style*="grid-template-columns"] {grid-template-columns:1fr!important}
+}
+@media(prefers-reduced-motion:reduce){
+ *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+ .atlas figcaption button {display:none}
+}

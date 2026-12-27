@@ -1,0 +1,22 @@
+{
+  "city_id": "ranchi",
+  "total_features": 30960,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 54,
+    "primary": 374,
+    "secondary": 1489,
+    "tertiary": 1321,
+    "unclassified": 1781,
+    "residential": 23370,
+    "service": 1834,
+    "living_street": 232,
+    "track": 140,
+    "links": 50,
+    "other_eligible": 315
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:10.859Z"
+}

@@ -1,0 +1,91 @@
+{
+  "city_id": "ludhiana",
+  "official_name": "Ludhiana",
+  "entity_name": "Municipal Corporation Ludhiana (MCL)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Municipal Corporation Ludhiana (MCL)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Punjab",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Ludhiana (Esri Living Atlas)",
+  "boundary_hash": "567887b280045f1f440cb2d82ec24938834b52ab6033ed19d47cd16b7aeed670",
+  "boundary_area": 144.52,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 54062,
+  "inside_count": 53314,
+  "crossing_count": 746,
+  "outside_count": 2,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:44.572Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Ludhiana (Esri Living Atlas)",
+    "source_id": "Town: Ludhiana (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 144.52,
+    "bbox": [
+      75.76512707610794,
+      30.833653749614573,
+      75.95792561881647,
+      30.95594834030915
+    ],
+    "sha256": "567887b280045f1f440cb2d82ec24938834b52ab6033ed19d47cd16b7aeed670",
+    "retrieved_at": "2026-09-06T20:09:40Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 54062,
+    "node_count": 45161,
+    "inside_count": 53301,
+    "crossing_count": 761,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100,
+    "source_feature_count": 54062,
+    "eligible_feature_count": 54062,
+    "road_class_distribution": {
+      "motorway": 3,
+      "trunk": 143,
+      "primary": 670,
+      "secondary": 373,
+      "tertiary": 3776,
+      "unclassified": 1181,
+      "residential": 40537,
+      "service": 1775,
+      "living_street": 76,
+      "track": 23,
+      "links": 0,
+      "other_eligible": 5505
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 144,
+    "grid_cells_covered": 144
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/ludhiana.geojson.gz",
+    "simulation_snapshot": "city_snapshots/ludhiana.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:44.576Z"
+  },
+  "fit_bounds": [
+    [
+      75.76512707610794,
+      30.833653749614573
+    ],
+    [
+      75.95792561881647,
+      30.95594834030915
+    ]
+  ],
+  "center_lat": 30.89480104496186,
+  "center_lon": 75.86152634746222,
+  "theme": "#5c6bc0",
+  "emoji": "🏭",
+  "subtitle": "Punjab Manufacturing & Industrial Heart"
+}

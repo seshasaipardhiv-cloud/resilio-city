@@ -1,0 +1,22 @@
+{
+  "city_id": "aurangabad",
+  "total_features": 37269,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "76a85792b5b6c4ef87ae13350beaa620f1eb6a68c76eff9c1eef03e969c2511c",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 495,
+    "primary": 331,
+    "secondary": 436,
+    "tertiary": 2413,
+    "unclassified": 1064,
+    "residential": 27430,
+    "service": 1258,
+    "living_street": 37,
+    "track": 117,
+    "links": 0,
+    "other_eligible": 3688
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:18.472Z"
+}

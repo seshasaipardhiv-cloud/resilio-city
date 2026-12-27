@@ -1,0 +1,22 @@
+{
+  "city_id": "jabalpur",
+  "total_features": 16874,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "70fd0c198135239efe8663c823c004ab0f5b4e02003ed6a98632527cfd68a88a",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 230,
+    "primary": 513,
+    "secondary": 83,
+    "tertiary": 1432,
+    "unclassified": 299,
+    "residential": 11431,
+    "service": 398,
+    "living_street": 8,
+    "track": 4,
+    "links": 0,
+    "other_eligible": 2476
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:11.561Z"
+}

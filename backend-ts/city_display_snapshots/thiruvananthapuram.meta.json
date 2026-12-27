@@ -1,0 +1,22 @@
+{
+  "city_id": "thiruvananthapuram",
+  "total_features": 50418,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 328,
+    "primary": 2259,
+    "secondary": 5533,
+    "tertiary": 5769,
+    "unclassified": 5737,
+    "residential": 51929,
+    "service": 5102,
+    "living_street": 574,
+    "track": 142,
+    "links": 151,
+    "other_eligible": 1908
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:09.355Z"
+}

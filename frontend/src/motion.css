@@ -1,0 +1,99 @@
+/* Short transitions follow the direction of travel. The scene stays interactive. */
+.route-frame::before {display:none}
+.lane-change {position:fixed;inset:0;z-index:90000;pointer-events:none;overflow:hidden;animation:retire .84s steps(1) forwards}
+.lane-change i {position:absolute;top:0;left:0;width:100%;height:5px;background:var(--paint);transform-origin:left;animation:express .8s cubic-bezier(.7,0,.2,1) both}
+.lane-change i:nth-child(2) {background:repeating-linear-gradient(90deg,#fff 0 19px,transparent 19px 43px);top:2px;height:1.5px;animation-delay:.03s}
+.lane-change i:nth-child(3) {width:14vw;top:1px;height:3px;background:linear-gradient(90deg,transparent,white);animation:overtake .65s .08s ease-in-out both}
+@keyframes express {from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@keyframes overtake {from{transform:translateX(-14vw)}to{transform:translateX(101vw)}}
+@keyframes retire {to{visibility:hidden}}
+@keyframes settle {from{opacity:0;transform:translateY(15px) rotateX(-6deg)}}
+@keyframes trace {from{stroke-dashoffset:1}}
+@keyframes pan {from{opacity:.1;transform:translate3d(9%,3%,0) scale(1.16) rotate(-5deg)}}
+@keyframes scan {0%{translate:-100% 0;opacity:0}15%,63%{opacity:1}100%{translate:10% 0;opacity:0}}
+@keyframes macadam {to{background-position:38px center}}
+@keyframes reveal {from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@keyframes upshift {from{opacity:0;translate:0 100%}}
+@keyframes waves {to{stroke-dashoffset:-60}}
+@keyframes widen {from{transform:scaleY(0)}}
+@keyframes approach {from{opacity:0;transform:scale(.975) translateY(10px)}}
+@keyframes headlights {to{transform:translateX(122vw)}}
+.plate-scan,.map-sweep {position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(105deg,transparent 30%,#c88a5b18 52%,#c88a5b38 55%,transparent 55.3%);animation:scan 1s var(--ease) both}
+.load-mileage,.sim-lane,.road-wait:after {position:relative;background:#29211e;border-block:3px solid #443731;height:22px;border-radius:5px}
+.load-mileage:before,.sim-lane:before,.road-wait:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ffffffb0 0 16px,transparent 16px 38px) center / 38px 1.5px repeat-x;animation:macadam 1s linear infinite reverse}
+.load-mileage>div {position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,transparent,#e85d358a);transition:width .52s var(--ease)}
+.load-mileage i,.sim-lane i {position:absolute;top:2px;right:0;width:25px;height:12px;background:linear-gradient(90deg,#e85d35 16%,#2b1710 17% 24%,#e85d35 24% 59%,#33211a 60% 73%,#e85d35 74%);border:1px solid #ffd2c2;border-radius:3px 5px 5px 3px;box-shadow:4px 0 10px #f59e0b;translate:45% 0}
+.road-wait {position:relative}
+.road-wait:after {inset:calc(50% + 26px) auto auto 50%;translate:-50% 0;width:210px;border-color:#e85d35}
+.journey [data-step=COMPLETE] p {animation:enter .35s var(--ease)}
+.map-stage {isolation:isolate}
+.repair-control {padding:18px 16px;border-block:1px solid #ffffff19;display:grid;gap:12px;min-width:294px;font-size:13px}
+.repair-control h3 {font-size:17px;letter-spacing:-.03em}
+.repair-control p {font-size:13px;line-height:1.45;color:#d6cbc0}
+.repair-control [role=alert] {color:#fdba74}
+.repair-control label {display:flex;align-items:center;justify-content:space-between}
+.repair-control input[type=number] {width:94px;padding:9px 11px;border:1px solid;border-radius:6px;font-variant-numeric:tabular-nums}
+.repair-control input[type=range] {width:100%;cursor:ew-resize}
+.repair-control summary {cursor:pointer;color:#d4b396}
+.repair-control select {width:100%;padding:8px;border-radius:6px;margin-block:10px}
+.repair-control button,.export-plan {border:1px solid #ffffff36;background:#ffffff0a;color:white;border-radius:7px;font:600 13px Arial,sans-serif;min-height:38px;width:100%}
+.export-plan {margin-block:12px}
+.repair-control details[open]>*:not(summary) {animation:enter .38s var(--ease)}
+.repair-control .plan-action {background:#f5f2ed;color:#141210;font-size:14px;min-height:42px}
+.repair-control .plan-action:enabled:hover {background:#e2c2a8;box-shadow:0 6px 22px #c88a5b2e;translate:0 -2px}
+.repair-control button:disabled {cursor:not-allowed}
+.map-bar,.admin-tabs {animation:approach .42s var(--ease)}
+.map-style button[aria-pressed=true] {color:#141210!important;background:#f5f2ed!important}
+.map-style button[aria-pressed=false] {color:#e4d9cd!important}
+.drawer[data-open=true]>div,.road-box,.admin-content>section,.map-bar [role=listbox] {animation:approach .44s var(--ease) both}
+.drawer[data-open=true]>div:nth-child(2) {animation-delay:.07s}
+.drawer[data-open=true]>div:nth-child(3) {animation-delay:.12s}
+.layers-bar button[aria-pressed=true] {position:relative}
+.layers-bar button[aria-pressed=true]:after {content:'';position:absolute;inset:auto 10px 1px;height:2px;background:var(--paint);animation:reveal .36s var(--ease)}
+.sim-lane {position:absolute;inset:0 0 auto;z-index:22;pointer-events:none;overflow:hidden}
+.sim-lane i {left:-34px;animation:headlights 3s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){
+ .map-sweep,.lane-change,.plate-scan,.sim-lane {display:none}
+}
+
+.map-attribution {
+  position:absolute;bottom:5px;right:6px;z-index:24;display:flex;align-items:center;
+  flex-wrap:wrap;justify-content:flex-end;max-width:92%;gap:6px;padding:5px 8px;
+  background:#141110e8;color:#faf7f2;border-radius:7px;font:11px/1.3 system-ui
+}
+.map-attribution a {color:inherit}
+.map-attribution button {background:none;border:0;padding:0 4px;color:#fdba74;cursor:pointer;font:inherit}
+.network-note {display:grid;gap:6px;padding:11px;border-radius:9px;background:#261d1a;color:#e5d8cb;line-height:1.45}
+.network-note strong {color:#fdba74;font-size:13px}
+.street-check:before {content:'';width:8px;height:8px;border-radius:50%;display:inline-block;border:1.5px solid #e85d35;box-shadow:0 0 0 3px #e85d3526;margin-right:6px}
+.street-check:disabled {opacity:.65}
+@media (prefers-reduced-motion:no-preference) {
+  .street-check[aria-busy=true]:before {animation:street-signal .9s ease-in-out infinite alternate}
+  .lane-pulse {
+    --size:50px;position:fixed;display:block;pointer-events:none;user-select:none;z-index:2147483600;
+    width:var(--size);height:var(--size);translate:-50% -50%;border-radius:50%;
+    box-shadow:inset 0 0 0 1px #e85d35cc,inset 0 0 8px #f59e0b48,0 0 0 1px #14111055;
+    animation:lane-ripple .49s cubic-bezier(.19,.81,.31,1) both;
+  }
+  .lane-pulse.on-map {--size:78px;animation-duration:.62s}
+  .lane-pulse:before,.lane-pulse:after {content:'';position:absolute;border-radius:50%}
+  .lane-pulse:before {inset:5px;border:1px dashed #ffffffe0;box-shadow:0 0 4px #24161266}
+  .lane-pulse:after {
+    inset:0;background:conic-gradient(#fff 0deg 8deg, transparent 12deg 280deg,#fb923c);
+    mask:radial-gradient(closest-side,transparent 86%,black 90%);
+    animation:lane-orbit .53s cubic-bezier(.2,.65,.18,1) both
+  }
+  .map-attribution,.map-stage>div:has(.network-note),[role=dialog]:not(dialog) {
+    animation:panel-arrive .32s cubic-bezier(.21,.83,.22,1) both
+  }
+  @keyframes panel-arrive {from {opacity:0;translate:0 8px}}
+  @keyframes lane-ripple {0%{opacity:0;transform:scale(.16)}17%{opacity:1}100%{opacity:0;transform:scale(1.15)}}
+  @keyframes lane-orbit {from {transform:rotate(-125deg)}to{transform:rotate(205deg)}}
+  @keyframes street-signal {to{box-shadow:0 0 0 6px #e85d3518;background:#e85d35}}
+}
+
+.map-stage {container-type:inline-size}
+.road-help {position:absolute;bottom:23px;left:18px;z-index:15;pointer-events:none;font:500 12px/1.5 system-ui;
+  border-radius:8px;background:#141110e0;color:#efe9e1;padding:6px 10px}
+.map-stage .map-attribution {bottom:62px;right:14px}
+@container (max-width:415px){.road-help{display:none}}

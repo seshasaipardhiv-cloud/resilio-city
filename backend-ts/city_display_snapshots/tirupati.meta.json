@@ -1,0 +1,22 @@
+{
+  "city_id": "tirupati",
+  "total_features": 74239,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "85dc30153a79ed753f2acee144d4a9970dce9edeb582b4c71b965c5f1dd0ac7f",
+  "road_class_distribution": {
+    "motorway": 6,
+    "trunk": 1261,
+    "primary": 2065,
+    "secondary": 4095,
+    "tertiary": 4721,
+    "unclassified": 4937,
+    "residential": 31792,
+    "service": 2864,
+    "living_street": 294,
+    "track": 905,
+    "links": 0,
+    "other_eligible": 21299
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:14.293Z"
+}

@@ -1,0 +1,23 @@
+{
+  "city_id": "thiruvananthapuram",
+  "city_name": "Thiruvananthapuram",
+  "municipality_name": "Thiruvananthapuram Municipal Corporation",
+  "source": "KERALA_LSGD_OFFICIAL_GIS",
+  "source_url": "https://raw.githubusercontent.com/opendatakerala/lsg-kerala-data/main/data/kerala_lsg_data.geojson",
+  "source_id": "LSGI_Code: C01001, Wikidata: Q7785507",
+  "admin_level": "Municipal Corporation (100 Wards)",
+  "dataset_version": "2024-Kerala-LSGD-OpenData",
+  "retrieved_at": "2026-09-07T20:23:27.393Z",
+  "ward_count": 100,
+  "area_km2": 215.97,
+  "reference_area_km2": 214,
+  "area_diff_pct": 0.9,
+  "bbox": [
+    76.854816,
+    8.361352,
+    77.022443,
+    8.609218
+  ],
+  "sha256": "715cb97065563073a77c2f1905bdd0df62b503e9d2e571afe15f110252062ea1",
+  "validation_status": "VERIFIED"
+}

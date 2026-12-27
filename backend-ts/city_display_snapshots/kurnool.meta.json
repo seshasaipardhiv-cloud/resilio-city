@@ -1,0 +1,40 @@
+{
+  "city_id": "kurnool",
+  "city_name": "Kurnool",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-08T18:42:26.253Z",
+  "feature_count": 824,
+  "total_roads": 824,
+  "boundary_area_sq_km": 65.73,
+  "boundary_hash": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+  "sha256": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+  "bbox": [
+    77.9923056,
+    15.745299,
+    78.0892325,
+    15.855755
+  ],
+  "fit_bounds": [
+    [
+      77.9923056,
+      15.745299
+    ],
+    [
+      78.0892325,
+      15.855755
+    ]
+  ],
+  "center_lat": 15.800526999999999,
+  "center_lon": 78.04076905,
+  "raw_size_bytes": 327627,
+  "compressed_size_bytes": 47370,
+  "raw_sha256": "525d46da9afc6fd63c00a30642c7c0cfb074c44bf9818f69337d8b9ccc004f39",
+  "compressed_sha256": "9a7e11ebbe5a620b84a61686215cb720dee17a9009ab611196d9f1ee4f3d2d82",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 41,
+    "critical_corridors_count": 0
+  }
+}

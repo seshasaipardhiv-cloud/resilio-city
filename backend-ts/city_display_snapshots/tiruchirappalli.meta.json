@@ -1,0 +1,22 @@
+{
+  "city_id": "tiruchirappalli",
+  "total_features": 24929,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "72ade70e3b7414ee88caad760e6e7bfd165cd72cdeb51cdb0e94d0cbe67a7f42",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 625,
+    "primary": 379,
+    "secondary": 1053,
+    "tertiary": 1418,
+    "unclassified": 1330,
+    "residential": 17798,
+    "service": 818,
+    "living_street": 8,
+    "track": 39,
+    "links": 0,
+    "other_eligible": 1461
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:19.310Z"
+}

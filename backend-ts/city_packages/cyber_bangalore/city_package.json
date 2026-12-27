@@ -1,0 +1,91 @@
+{
+  "city_id": "cyber_bangalore",
+  "official_name": "Bengaluru",
+  "entity_name": "Bruhat Bengaluru Mahanagara Palike (BBMP)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Bruhat Bengaluru Mahanagara Palike (BBMP)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Karnataka",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1984536,
+  "boundary_hash": "08123a57319b329bb0130e9d902ee3e119ff0ae99754e83fdbcd106e972e6740",
+  "boundary_area": 719.1,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 267745,
+  "inside_count": 266622,
+  "crossing_count": 1116,
+  "outside_count": 7,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:23.509Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1984536",
+    "source_id": 1984536,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 719.1,
+    "bbox": [
+      77.4598797,
+      12.8334905,
+      77.7840639,
+      13.1426196
+    ],
+    "sha256": "08123a57319b329bb0130e9d902ee3e119ff0ae99754e83fdbcd106e972e6740",
+    "retrieved_at": "2026-09-06T19:44:51Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 267745,
+    "node_count": 241386,
+    "inside_count": 266584,
+    "crossing_count": 1161,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99,
+    "source_feature_count": 267745,
+    "eligible_feature_count": 267745,
+    "road_class_distribution": {
+      "motorway": 177,
+      "trunk": 1426,
+      "primary": 4641,
+      "secondary": 10145,
+      "tertiary": 23138,
+      "unclassified": 1029,
+      "residential": 180952,
+      "service": 23085,
+      "living_street": 2840,
+      "track": 813,
+      "links": 0,
+      "other_eligible": 19499
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 526,
+    "grid_cells_covered": 521
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/cyber_bangalore.geojson.gz",
+    "simulation_snapshot": "city_snapshots/cyber_bangalore.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:23.542Z"
+  },
+  "fit_bounds": [
+    [
+      77.4598797,
+      12.8334905
+    ],
+    [
+      77.7840639,
+      13.1426196
+    ]
+  ],
+  "center_lat": 12.98805505,
+  "center_lon": 77.62197180000001,
+  "theme": "#69f0ae",
+  "emoji": "💻",
+  "subtitle": "Karnataka Silicon Valley Grid"
+}

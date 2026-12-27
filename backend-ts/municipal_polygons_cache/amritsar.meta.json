@@ -1,0 +1,23 @@
+{
+  "city_id": "amritsar",
+  "city_name": "Amritsar",
+  "municipality_name": "Municipal Corporation Amritsar (MCA)",
+  "source": "ESRI_INDIA_LIVING_ATLAS_WARDS",
+  "source_url": "https://livingatlas.esri.in/server1/rest/services/Wards/India_Ward_Boundaries/MapServer/0",
+  "source_id": "Town: Amritsar, Punjab",
+  "admin_level": "Municipal Corporation (65 Wards)",
+  "dataset_version": "2024-Esri-LivingAtlas-IndiaWards",
+  "retrieved_at": "2026-09-06T17:36:01Z",
+  "ward_count": 65,
+  "area_km2": 142.12,
+  "reference_area_km2": 152.0,
+  "area_diff_pct": 6.5,
+  "bbox": [
+    74.772395,
+    31.579824,
+    74.963083,
+    31.692461
+  ],
+  "sha256": "b8f46f77d8f4012cb7aeaa3f93e3034093abff423723529a2901c01a7f8ab59f",
+  "validation_status": "VERIFIED"
+}

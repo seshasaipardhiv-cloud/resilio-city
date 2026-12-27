@@ -1,0 +1,40 @@
+{
+  "city_id": "hypothetical_suryanagar",
+  "city_name": "Suryanagar",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-10T04:18:36.749Z",
+  "feature_count": 1,
+  "total_roads": 1,
+  "boundary_area_sq_km": 110.31,
+  "boundary_hash": "ba2a3a4e8011d3291d033f31ce1a54fc5c4769667576002dcb57f41d56867b0e",
+  "sha256": "ba2a3a4e8011d3291d033f31ce1a54fc5c4769667576002dcb57f41d56867b0e",
+  "bbox": [
+    75.7,
+    26.8,
+    75.8,
+    26.9
+  ],
+  "fit_bounds": [
+    [
+      75.7,
+      26.8
+    ],
+    [
+      75.8,
+      26.9
+    ]
+  ],
+  "center_lat": 26.85,
+  "center_lon": 75.75,
+  "raw_size_bytes": 517,
+  "compressed_size_bytes": 319,
+  "raw_sha256": "d5556efc832a213c5dae78b723811f7789833ba05b4545b9b647b94e377cd76b",
+  "compressed_sha256": "f41475aac5ad83ccb87824201cd2c1d20aa357507005169fc8814e1de8ae046f",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 0,
+    "critical_corridors_count": 0
+  }
+}

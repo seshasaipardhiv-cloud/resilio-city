@@ -1,0 +1,91 @@
+{
+  "city_id": "bhopal",
+  "official_name": "Bhopal",
+  "entity_name": "Bhopal Municipal Corporation (BMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Bhopal Municipal Corporation (BMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Madhya Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Bhopal (Esri Living Atlas / DataMeet)",
+  "boundary_hash": "096875c917e8a042de74a3fca88a7a841bd87728307a8c375a61e9bcefb8ac6c",
+  "boundary_area": 413.67,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 83128,
+  "inside_count": 82705,
+  "crossing_count": 418,
+  "outside_count": 5,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:02.125Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Bhopal (Esri Living Atlas / DataMeet)",
+    "source_id": "Town: Bhopal (Esri Living Atlas / DataMeet)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 413.67,
+    "bbox": [
+      77.26047493759906,
+      23.11094727274482,
+      77.53583206582131,
+      23.33928650235094
+    ],
+    "sha256": "096875c917e8a042de74a3fca88a7a841bd87728307a8c375a61e9bcefb8ac6c",
+    "retrieved_at": "2026-09-06T20:04:25Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 83128,
+    "node_count": 70365,
+    "inside_count": 82634,
+    "crossing_count": 494,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 94.9,
+    "source_feature_count": 83128,
+    "eligible_feature_count": 83128,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 168,
+      "primary": 1616,
+      "secondary": 1801,
+      "tertiary": 4157,
+      "unclassified": 1997,
+      "residential": 64438,
+      "service": 4428,
+      "living_street": 70,
+      "track": 434,
+      "links": 0,
+      "other_eligible": 4019
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 411,
+    "grid_cells_covered": 390
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/bhopal.geojson.gz",
+    "simulation_snapshot": "city_snapshots/bhopal.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:02.132Z"
+  },
+  "fit_bounds": [
+    [
+      77.26047493759906,
+      23.11094727274482
+    ],
+    [
+      77.53583206582131,
+      23.33928650235094
+    ]
+  ],
+  "center_lat": 23.22511688754788,
+  "center_lon": 77.39815350171018,
+  "theme": "#26c6da",
+  "emoji": "🌊",
+  "subtitle": "Madhya Pradesh City of Lakes"
+}

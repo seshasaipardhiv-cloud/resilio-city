@@ -1,0 +1,22 @@
+{
+  "city_id": "jalandhar",
+  "total_features": 37568,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "22fb929d0fff246e2b359502db29e5621089fadfb8c303654c39417ee4dc15f1",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 448,
+    "primary": 260,
+    "secondary": 310,
+    "tertiary": 2836,
+    "unclassified": 624,
+    "residential": 26544,
+    "service": 1134,
+    "living_street": 2941,
+    "track": 42,
+    "links": 0,
+    "other_eligible": 2429
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:18.051Z"
+}

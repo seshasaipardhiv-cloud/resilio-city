@@ -1,0 +1,40 @@
+{
+  "city_id": "shimla",
+  "city_name": "Shimla",
+  "snapshot_version": "4.0.0-snapshot",
+  "schema_version": "2.0.0",
+  "created_at": "2026-09-08T18:45:01.569Z",
+  "feature_count": 930,
+  "total_roads": 930,
+  "boundary_area_sq_km": 30.28,
+  "boundary_hash": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "sha256": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "bbox": [
+    77.1172964,
+    31.0641835,
+    77.229917,
+    31.1603379
+  ],
+  "fit_bounds": [
+    [
+      77.1172964,
+      31.0641835
+    ],
+    [
+      77.229917,
+      31.1603379
+    ]
+  ],
+  "center_lat": 31.1122607,
+  "center_lon": 77.1736067,
+  "raw_size_bytes": 689790,
+  "compressed_size_bytes": 145071,
+  "raw_sha256": "73d816804ae62f19be410d4e73df9aa80a8ef68e331af93cae5f371505ded46a",
+  "compressed_sha256": "e2ad2d95717e872f808a86e5192f1fa9739d1c89c8d80202596ad58337ca3520",
+  "baseline_metrics": {
+    "health_score": 85,
+    "mean_rci": 76.5,
+    "high_risk_roads_count": 47,
+    "critical_corridors_count": 0
+  }
+}

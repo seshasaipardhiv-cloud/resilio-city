@@ -1,0 +1,22 @@
+{
+  "city_id": "bhubaneswar",
+  "total_features": 31157,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "638a6e81b2f68c76555cc7f69039439444408e4455d5944c2b0fff7946e44886",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 190,
+    "primary": 701,
+    "secondary": 477,
+    "tertiary": 2705,
+    "unclassified": 108,
+    "residential": 21668,
+    "service": 2140,
+    "living_street": 13,
+    "track": 38,
+    "links": 0,
+    "other_eligible": 3117
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:11.358Z"
+}

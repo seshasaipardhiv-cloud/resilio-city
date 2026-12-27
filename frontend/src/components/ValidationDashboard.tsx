@@ -717,7 +717,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
               flexShrink: 0
             }}
           >
-            📋 Evidence ({registry?.total_items ?? 17})
+            📋 Evidence ({registry?.total_evidence_items ?? registry?.items?.length ?? '—'})
           </button>
 
           {/* Pillar 8: Scorecard */}
@@ -914,7 +914,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
                       </td>
                       <td style={{ padding: '10px 12px' }}>
                         <span style={{ fontSize: 10, padding: '2px 6px', borderRadius: 4, background: 'rgba(16, 185, 129, 0.15)', color: '#10b981', fontWeight: 600 }}>
-                          {obs.quality_status || (obs as any).ground_truth_quality || 'VERIFIED'}
+                          {obs.quality_status || (obs as any).ground_truth_quality || 'Not assessed'}
                         </span>
                       </td>
                       <td style={{ padding: '10px 12px', color: '#94a3b8', fontSize: 11, maxWidth: 200 }}>
@@ -1763,15 +1763,15 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
                   Canonical Validation Evidence Registry
                 </h4>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
-                  Registry Version: <span style={{ color: '#c084fc', fontWeight: 600 }}>{registry?.registry_version || '2026.R11.2'}</span> • Disjoint Provenance Enforcement • Zero Synthetic Observations
+                  Registry Version: <span style={{ color: '#c084fc', fontWeight: 600 }}>{registry?.registry_version || 'Unknown'}</span> • Disjoint Provenance Enforcement • Zero Synthetic Observations
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <span style={{ fontSize: 11, padding: '4px 8px', borderRadius: 4, background: 'rgba(16, 185, 129, 0.15)', color: '#34d399', fontWeight: 700 }}>
-                  ✓ {registry?.items_by_class?.OBSERVED ?? 14} OBSERVED
+                  ✓ {registry?.items_by_class?.OBSERVED ?? '—'} OBSERVED
                 </span>
                 <span style={{ fontSize: 11, padding: '4px 8px', borderRadius: 4, background: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24', fontWeight: 700 }}>
-                  § {registry?.items_by_class?.REFERENCE_BENCHMARK ?? 3} BENCHMARKS
+                  § {registry?.items_by_class?.REFERENCE_BENCHMARK ?? '—'} BENCHMARKS
                 </span>
               </div>
             </div>
@@ -1781,21 +1781,21 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
               <div style={{ padding: '12px 14px', background: 'rgba(255, 255, 255, 0.02)', border: '1px solid rgba(255, 255, 255, 0.08)', borderRadius: 8 }}>
                 <div style={{ fontSize: 11, color: '#94a3b8' }}>TOTAL ITEMS</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#f8fafc', marginTop: 2 }}>
-                  {registry?.total_evidence_items ?? (registry?.items?.length ?? 17)}
+                  {registry?.total_evidence_items ?? (registry?.items?.length ?? '—')}
                 </div>
                 <div style={{ fontSize: 10, color: '#64748b', marginTop: 2 }}>Single-Class Provenance</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: 8 }}>
                 <div style={{ fontSize: 11, color: '#6ee7b7' }}>OBSERVED GROUND TRUTH</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#34d399', marginTop: 2 }}>
-                  {registry?.items_by_class?.OBSERVED ?? 14}
+                  {registry?.items_by_class?.OBSERVED ?? '—'}
                 </div>
                 <div style={{ fontSize: 10, color: '#10b981', marginTop: 2 }}>Authentic Disaster Records</div>
               </div>
               <div style={{ padding: '12px 14px', background: 'rgba(245, 158, 11, 0.05)', border: '1px solid rgba(245, 158, 11, 0.2)', borderRadius: 8 }}>
                 <div style={{ fontSize: 11, color: '#fcd34d' }}>REFERENCE BENCHMARKS</div>
                 <div style={{ fontSize: 20, fontWeight: 800, color: '#fbbf24', marginTop: 2 }}>
-                  {registry?.items_by_class?.REFERENCE_BENCHMARK ?? 3}
+                  {registry?.items_by_class?.REFERENCE_BENCHMARK ?? '—'}
                 </div>
                 <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 2 }}>Statutory Civil Standards</div>
               </div>
@@ -1936,7 +1936,7 @@ export const ValidationDashboard: React.FC<ValidationDashboardProps> = ({
                             style={{
                               fontSize: 10,
                               fontWeight: 600,
-                              color: item.quality_status === 'VERIFIED_OFFICIAL' ? '#34d399' : '#fbbf24'
+                              color: item.quality_status === 'OFFICIAL_INSPECTION' ? '#34d399' : '#fbbf24'
                             }}
                           >
                             {item.quality_status}

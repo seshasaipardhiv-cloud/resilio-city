@@ -1,0 +1,22 @@
+{
+  "city_id": "faridabad",
+  "total_features": 75776,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "7916e8180e84ea87e726c9932bfdab0e0a73bb8a22ef2db107382b29a147aed5",
+  "road_class_distribution": {
+    "motorway": 90,
+    "trunk": 144,
+    "primary": 32,
+    "secondary": 787,
+    "tertiary": 5862,
+    "unclassified": 1244,
+    "residential": 52479,
+    "service": 4329,
+    "living_street": 772,
+    "track": 844,
+    "links": 0,
+    "other_eligible": 9193
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:04.030Z"
+}

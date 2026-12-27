@@ -1,0 +1,91 @@
+{
+  "city_id": "nashik",
+  "official_name": "Nashik",
+  "entity_name": "Nashik Municipal Corporation (NMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Nashik Municipal Corporation (NMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Nashik (Esri Living Atlas)",
+  "boundary_hash": "c8b147ca8edf6bdf5886e4435b6775b7e18a8b9b12409344d47fdc61fa59a2a1",
+  "boundary_area": 268.78,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 40244,
+  "inside_count": 40077,
+  "crossing_count": 166,
+  "outside_count": 1,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:48.513Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Nashik (Esri Living Atlas)",
+    "source_id": "Town: Nashik (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 268.78,
+    "bbox": [
+      73.68716970807102,
+      19.905548991329926,
+      73.90247374898252,
+      20.08549682194124
+    ],
+    "sha256": "c8b147ca8edf6bdf5886e4435b6775b7e18a8b9b12409344d47fdc61fa59a2a1",
+    "retrieved_at": "2026-09-06T20:18:05Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 40244,
+    "node_count": 38677,
+    "inside_count": 40066,
+    "crossing_count": 178,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.1,
+    "source_feature_count": 40244,
+    "eligible_feature_count": 40244,
+    "road_class_distribution": {
+      "motorway": 32,
+      "trunk": 547,
+      "primary": 1389,
+      "secondary": 1147,
+      "tertiary": 2856,
+      "unclassified": 1125,
+      "residential": 21819,
+      "service": 1032,
+      "living_street": 428,
+      "track": 71,
+      "links": 0,
+      "other_eligible": 9798
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 270,
+    "grid_cells_covered": 265
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/nashik.geojson.gz",
+    "simulation_snapshot": "city_snapshots/nashik.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:48.516Z"
+  },
+  "fit_bounds": [
+    [
+      73.68716970807102,
+      19.905548991329926
+    ],
+    [
+      73.90247374898252,
+      20.08549682194124
+    ]
+  ],
+  "center_lat": 19.995522906635586,
+  "center_lon": 73.79482172852677,
+  "theme": "#ec407a",
+  "emoji": "🍇",
+  "subtitle": "Maharashtra Godavari Agri-Industrial Grid"
+}

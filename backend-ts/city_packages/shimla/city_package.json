@@ -1,0 +1,71 @@
+{
+  "city_id": "shimla",
+  "official_name": "Shimla",
+  "entity_name": "Shimla",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Shimla",
+  "municipality_type": "Municipal Corporation",
+  "state": "Himachal Pradesh",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": "OSM_REL",
+  "boundary_hash": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+  "boundary_area": 30.28,
+  "road_source": "PreparedSnapshotRoadProvider",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 930,
+  "inside_count": 822,
+  "crossing_count": 108,
+  "outside_count": 4108,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:45:01.581Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "OSM_REL",
+    "source_id": "OSM_REL",
+    "admin_level": "Municipal Corporation ULB",
+    "geometry_type": "MultiPolygon",
+    "area_km2": 30.28,
+    "bbox": [
+      77.1172964,
+      31.0641835,
+      77.229917,
+      31.1603379
+    ],
+    "sha256": "1c2836470b6cb14f6b5c7565db410b46d33827335661aa165dc9c4d2b681f643",
+    "retrieved_at": "2026-09-08T18:45:01.581Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "PreparedSnapshotRoadProvider",
+    "source": "PreparedSnapshotRoadProvider",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 930,
+    "node_count": 718,
+    "inside_count": 822,
+    "crossing_count": 108,
+    "outside_count": 4108,
+    "coverage_status": "COMPLETE",
+    "grid_cells_total": 30,
+    "grid_cells_covered": 27,
+    "grid_coverage_pct": 90
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/shimla.geojson.gz",
+    "simulation_snapshot": "city_snapshots/shimla.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:45:01.581Z"
+  },
+  "fit_bounds": [
+    [
+      77.1172964,
+      31.0641835
+    ],
+    [
+      77.229917,
+      31.1603379
+    ]
+  ],
+  "center_lat": 31.1122607,
+  "center_lon": 77.1736067
+}

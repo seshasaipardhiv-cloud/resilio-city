@@ -1,0 +1,75 @@
+{
+  "city_id": "tirunelveli",
+  "official_name": "Tirunelveli",
+  "entity_name": "Tirunelveli",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Tirunelveli",
+  "municipality_type": "Municipal Corporation",
+  "state": "Tamil Nadu",
+  "country": "India",
+  "boundary_source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "boundary_source_id": "DISK_CACHE_tirunelveli",
+  "boundary_hash": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+  "boundary_area": 269.56,
+  "road_source": "OSMOverpassRoadProvider",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 359,
+  "inside_count": 359,
+  "crossing_count": 0,
+  "outside_count": 0,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T18:17:08.220Z",
+  "boundary": {
+    "source_type": "OFFICIAL_GOVERNMENT_SURVEY",
+    "source": "DISK_CACHE_tirunelveli",
+    "source_id": "DISK_CACHE_tirunelveli",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 269.56,
+    "bbox": [
+      77.5527476,
+      8.6786926,
+      77.7705451,
+      8.8614722
+    ],
+    "sha256": "9d963c180f3dda1b9e92a75b57f5fd5df6cbcadbcf762f96a3786f378a86746e",
+    "retrieved_at": "2026-09-08T17:53:57.878Z",
+    "validation_status": "PARTIAL",
+    "independent_verification_source": "OsmAdminBoundaryProvider",
+    "verification_area_km2": 269.56,
+    "area_discrepancy_pct": 0
+  },
+  "roads": {
+    "source_type": "OSMOverpassRoadProvider",
+    "source": "OSMOverpassRoadProvider",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 359,
+    "node_count": 295,
+    "inside_count": 359,
+    "crossing_count": 0,
+    "outside_count": 0,
+    "coverage_status": "TRUNCATED",
+    "grid_coverage_pct": 23.4
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/tirunelveli.geojson.gz",
+    "simulation_snapshot": "city_snapshots/tirunelveli.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:17:08.220Z"
+  },
+  "fit_bounds": [
+    [
+      77.5527476,
+      8.6786926
+    ],
+    [
+      77.7705451,
+      8.8614722
+    ]
+  ],
+  "center_lat": 8.7700824,
+  "center_lon": 77.66164635000001,
+  "theme": "#00d4ff",
+  "emoji": "🏙️",
+  "subtitle": "Tamil Nadu Municipal Grid"
+}

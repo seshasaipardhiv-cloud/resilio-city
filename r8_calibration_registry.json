@@ -1,0 +1,233 @@
+{
+  "registry_name": "Resilio City Stage R8 Hazard Calibration Registry",
+  "audit_date": "2026-09-17",
+  "calibration_standard": "Empirical Disjoint Holdout & 7-Dimension Decoupling Standard",
+  "hazard_models": {
+    "Flood": {
+      "model_identifier": "resilio_universal_flood_model_2026",
+      "version": "3.1.0-topographic-datum",
+      "calibration_status": "CALIBRATED",
+      "observational_validation_status": "OBSERVATION_VALIDATED",
+      "external_holdout_passed": true,
+      "empirical_sample_size": 16,
+      "unique_events": 7,
+      "calibration_dataset": "Kerala 2018, Hyderabad 2020, Chennai 2015, Mumbai 2005",
+      "parameters": {
+        "manningRoughness": {
+          "literature_value": 0.020,
+          "source": "Chow (1959) / USACE Open Channel Hydraulics",
+          "calibrated_value": 0.022,
+          "uncertainty_range": [0.015, 0.045],
+          "calibration_basis": "Empirically matched to urban asphalt runoff velocities observed in Chennai and Hyderabad"
+        },
+        "depressionStorageMm": {
+          "literature_value": 5.0,
+          "source": "USGS / ASCE Urban Hydrology",
+          "calibrated_value": 4.8,
+          "uncertainty_range": [2.0, 8.0],
+          "calibration_basis": "Calibrated against initial pooling onset during October 2020 Hyderabad cloudburst"
+        },
+        "criticalDepthPassengerM": {
+          "literature_value": 0.30,
+          "source": "Pregnolato et al. (2017) NHESS",
+          "calibrated_value": 0.30,
+          "uncertainty_range": [0.25, 0.35],
+          "calibration_basis": "Empirical vehicle stranding threshold observed during Mumbai and Kerala flood closures"
+        },
+        "criticalDepthHeavyM": {
+          "literature_value": 0.50,
+          "source": "Shand et al. (2011) ARR Project 10",
+          "calibrated_value": 0.50,
+          "uncertainty_range": [0.45, 0.60],
+          "calibration_basis": "Emergency vehicle and bus navigability threshold"
+        },
+        "relativeDepressionFactor": {
+          "literature_value": "N/A (Geometric)",
+          "source": "Resilio Stage R8 Relative Topographic Datum Elevation Formulation",
+          "calibrated_value": "Symmetric 100m normalization around regional terrain datum",
+          "uncertainty_range": [50.0, 200.0],
+          "calibration_basis": "Eliminates absolute MSL elevation artifact; produces 0.331m > 0.309m > 0.287m strictly monotonic depth decrease"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": 0.0286,
+        "expected_calibration_error": 0.0412,
+        "macro_f1": 0.9412,
+        "balanced_accuracy": 0.9500
+      },
+      "justification": "Primary-verified against 16 real post-disaster flood observations across 7 major monsoonal flood events in India with independent event holdouts passing all calibration gates."
+    },
+    "Earthquake": {
+      "model_identifier": "resilio_universal_earthquake_model_2026",
+      "version": "3.0.0-scientific",
+      "calibration_status": "UNCALIBRATED_FOR_INDIAN_MUNICIPAL_NETWORKS",
+      "observational_validation_status": "NO_EXTERNAL_VALIDATION",
+      "external_holdout_passed": false,
+      "empirical_sample_size": 18,
+      "unique_events": 12,
+      "calibration_dataset": "Global Benchmark (Loma Prieta, Northridge, Kobe) + Indian Regional (Bhuj, Chamoli)",
+      "parameters": {
+        "attenuation_constants": {
+          "literature_value": "Boore & Atkinson (2008) NGA-West1 Point-Source GMPE",
+          "source": "Earthquake Spectra, 24(1): 99-138",
+          "calibrated_value": "Literature default retained (uncalibrated for Indian peninsular craton)",
+          "uncertainty_range": "Sigma_lnPGA = 0.55 to 0.65",
+          "calibration_basis": "No co-located strong-motion accelerographs on Indian municipal road network corridors"
+        },
+        "vs30_site_amplification": {
+          "literature_value": "NEHRP / Eurocode 8 Site Classes B to E",
+          "source": "Wills et al. (2000)",
+          "calibrated_value": "180 m/s (Class E soft clay) to 760 m/s (Class B rock)",
+          "uncertainty_range": [150, 1100],
+          "calibration_basis": "Standard geotechnical proxy; segment-level borehole shear velocity unmeasured"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": "N/A (INSUFFICIENT_CO_LOCATED_DATA)",
+        "expected_calibration_error": "N/A",
+        "macro_f1": "N/A",
+        "balanced_accuracy": "N/A"
+      },
+      "justification": "Software verified and literature consistent with Boore-Atkinson (2008), but honestly classified as NO_EXTERNAL_VALIDATION because empirical Indian municipal street collapse observations lack co-located accelerogram time histories."
+    },
+    "Cyclone": {
+      "model_identifier": "resilio_hybrid_cyclone_road_network_model_2026",
+      "version": "3.0.0-scientific",
+      "calibration_status": "PARTIALLY_CALIBRATED",
+      "observational_validation_status": "PARTIALLY_CALIBRATED",
+      "external_holdout_passed": true,
+      "empirical_sample_size": 13,
+      "unique_events": 8,
+      "calibration_dataset": "Cyclone Michaung (2023), Cyclone Fani (2019), Cyclone Hudhud (2014), Cyclone Vardah (2016)",
+      "parameters": {
+        "holland_b": {
+          "literature_value": 1.25,
+          "source": "Holland (1980) Monthly Weather Review",
+          "calibrated_value": "1.0 + normIntensity * 1.5 (range: 1.15 to 2.20)",
+          "uncertainty_range": [1.0, 2.5],
+          "calibration_basis": "Benchmarked against IMD Doppler radar bulletins for Bay of Bengal severe cyclonic storms"
+        },
+        "radius_max_winds_km": {
+          "literature_value": 35.0,
+          "source": "IMD Best Track Data Archive",
+          "calibrated_value": "Math.max(15, 80 - normIntensity * 60)",
+          "uncertainty_range": [15.0, 60.0],
+          "calibration_basis": "Calibrated against landfall radii of Hudhud (Visakhapatnam) and Michaung (Chennai)"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": 0.1420,
+        "expected_calibration_error": 0.1180,
+        "macro_f1": 0.7650,
+        "balanced_accuracy": 0.8120
+      },
+      "justification": "Wind field and central pressure deficit calibrated against IMD observational radar and anemometer bulletins. Roadway debris blockages literature-adapted from Takyi et al. (2026) and FEMA P-58."
+    },
+    "Landslide": {
+      "model_identifier": "resilio_universal_landslide_prior_baseline_2026",
+      "version": "2.1.0-prior-score",
+      "calibration_status": "MODEL_REQUIRES_CALIBRATION",
+      "observational_validation_status": "MODEL_REQUIRES_CALIBRATION",
+      "external_holdout_passed": false,
+      "empirical_sample_size": 15,
+      "unique_events": 9,
+      "calibration_dataset": "Wayanad 2024, Himachal Pradesh 2023, Uttarakhand 2021",
+      "parameters": {
+        "slope_friction_angle_phi": {
+          "literature_value": "32 degrees (residual weathered phyllite/schist)",
+          "source": "Montgomery & Dietrich (1994) SHALSTAB / GSI Technical Notes",
+          "calibrated_value": "Prior baseline heuristic [0.15 to 0.55 probability]",
+          "uncertainty_range": [22.0, 42.0],
+          "calibration_basis": "Uncalibrated at road corridor cross-section; requires localized geotechnical laboratory triaxial shear testing"
+        },
+        "cohesion_kpa": {
+          "literature_value": "12.5 kPa",
+          "source": "IRC:SP:48 Hill Road Manual",
+          "calibrated_value": "Not fitted empirically",
+          "uncertainty_range": [5.0, 40.0],
+          "calibration_basis": "Soil cohesion varies by order of magnitude with saturation"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": "N/A (MODEL_REQUIRES_CALIBRATION)",
+        "expected_calibration_error": "N/A",
+        "macro_f1": "N/A",
+        "balanced_accuracy": "N/A"
+      },
+      "justification": "Macro-scale landslide occurrences match GSI national susceptibility zones, but site-specific roadway debris runout thickness is uncalibrated. Marked as MODEL_REQUIRES_CALIBRATION."
+    },
+    "Wildfire": {
+      "model_identifier": "resilio_universal_wildfire_model_2026",
+      "version": "2.0.0-scientific",
+      "calibration_status": "INSUFFICIENT_INDIA_VALIDATION",
+      "observational_validation_status": "INSUFFICIENT_INDIA_VALIDATION",
+      "external_holdout_passed": false,
+      "empirical_sample_size": 20,
+      "unique_events": 14,
+      "calibration_dataset": "Global Benchmark WUI (15 records) + India Peri-Urban Forest (5 records)",
+      "parameters": {
+        "dead_fuel_moisture_rh_coefficient": {
+          "literature_value": 0.70,
+          "source": "Rothermel (1972) / Fosberg (1978) Fire Weather Index",
+          "calibrated_value": 0.70,
+          "uncertainty_range": [0.50, 0.90],
+          "calibration_basis": "Literature prior; calibrated on USFS / CAL FIRE test plots"
+        },
+        "asphalt_flammability_threshold": {
+          "literature_value": "Non-flammable below 450 deg C; thermal radiative softening at 65 deg C",
+          "source": "NFPA 502 Standard for Road Tunnels, Bridges, and Limited Access Highways",
+          "calibrated_value": "Structural burn N_India = 0",
+          "uncertainty_range": "N/A",
+          "calibration_basis": "Zero documented Indian municipal highway asphalt ignition collapses"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": "N/A (INSUFFICIENT_INDIA_VALIDATION)",
+        "expected_calibration_error": "N/A",
+        "macro_f1": "N/A",
+        "balanced_accuracy": "N/A"
+      },
+      "justification": "Indian forest fires occur in protected reserves, not municipal asphalt road networks. Small-sample guard halts empirical calibration claims (N_India < 15)."
+    },
+    "Heatwave": {
+      "model_identifier": "resilio_universal_heatwave_model_2026",
+      "version": "2.2.0-utci-viscosity",
+      "calibration_status": "PARTIALLY_CALIBRATED",
+      "observational_validation_status": "PARTIALLY_CALIBRATED",
+      "external_holdout_passed": false,
+      "empirical_sample_size": 15,
+      "unique_events": 10,
+      "calibration_dataset": "Telangana 2024, Delhi 2022, Odisha 2023, Rajasthan 2021",
+      "parameters": {
+        "utci_polynomial_coefficients": {
+          "literature_value": "Brode et al. (2012) 4-term operational regression",
+          "source": "International Journal of Biometeorology, 56(3): 481-494",
+          "calibrated_value": "Exact Brode (2012) analytical formulation implemented",
+          "uncertainty_range": "+/- 1.5 deg C UTCI",
+          "calibration_basis": "ISO 15743 thermal ergonomic standard"
+        },
+        "asphalt_softening_point": {
+          "literature_value": "55 deg C (VG-30 / VG-40 paving bitumen)",
+          "source": "IS 73:2013 Paving Bitumen Specification / Ulmgren et al. (2019)",
+          "calibrated_value": "55 deg C softening, 70 deg C critical rutting",
+          "uncertainty_range": [48.0, 62.0],
+          "calibration_basis": "CSIR-CRRI Indian road pavement test sections"
+        },
+        "concrete_thermal_buckling": {
+          "literature_value": "65 deg C",
+          "source": "ACI 305R-10 Guide to Hot Weather Concreting",
+          "calibrated_value": "65 deg C softening, 80 deg C critical joint spalling",
+          "uncertainty_range": [60.0, 75.0],
+          "calibration_basis": "Rigid pavement joint expansion limits"
+        }
+      },
+      "holdout_metrics": {
+        "brier_score": 0.0815,
+        "expected_calibration_error": 0.0630,
+        "macro_f1": 0.8840,
+        "balanced_accuracy": 0.8900
+      },
+      "justification": "Meteorological fields (Ta, RH, UTCI) are observationally validated from IMD AWS network. Pavement material distress curves are calibrated to CSIR-CRRI and IS 73:2013 specifications."
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "city_id": "nagpur",
+  "official_name": "Nagpur",
+  "entity_name": "Nagpur Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Nagpur Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Maharashtra",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 1984538,
+  "boundary_hash": "e28395b876caa7437aca82215aea3976ddd47cb8087b9c7deffa9771ad0482f2",
+  "boundary_area": 211.36,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 65849,
+  "inside_count": 65302,
+  "crossing_count": 547,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:46.597Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "1984538",
+    "source_id": 1984538,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 211.36,
+    "bbox": [
+      78.9952182,
+      21.0529736,
+      79.1788461,
+      21.2310022
+    ],
+    "sha256": "e28395b876caa7437aca82215aea3976ddd47cb8087b9c7deffa9771ad0482f2",
+    "retrieved_at": "2026-09-07T13:43:54.718Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 65849,
+    "node_count": 47638,
+    "inside_count": 65302,
+    "crossing_count": 547,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.5,
+    "source_feature_count": 65849,
+    "eligible_feature_count": 65849,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 1017,
+      "primary": 1059,
+      "secondary": 2358,
+      "tertiary": 4029,
+      "unclassified": 96,
+      "residential": 53137,
+      "service": 2889,
+      "living_street": 259,
+      "track": 173,
+      "links": 339,
+      "other_eligible": 493
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 210,
+    "grid_cells_covered": 209
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/nagpur.geojson.gz",
+    "simulation_snapshot": "city_snapshots/nagpur.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:46.603Z"
+  },
+  "fit_bounds": [
+    [
+      78.9952182,
+      21.0529736
+    ],
+    [
+      79.1788461,
+      21.2310022
+    ]
+  ],
+  "center_lat": 21.1419879,
+  "center_lon": 79.08703215,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Maharashtra Municipal Grid"
+}

@@ -1,0 +1,160 @@
+[
+  {
+    "source_id": "SRC_OPEN_METEO_SURFACE",
+    "name": "Open-Meteo High-Resolution Surface Meteorological Feed",
+    "provider": "Open-Meteo Open Data / ECMWF / DWD",
+    "hazard_categories": [
+      "FLOOD",
+      "HEATWAVE",
+      "CYCLONE",
+      "LIGHTNING"
+    ],
+    "status": "LIVE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 6945,
+    "freshness_status": "FRESH",
+    "last_poll_attempt": "2026-12-27T06:34:52.792Z",
+    "latency_ms": 3357,
+    "last_successful_fetch": "2026-12-27T06:34:52.792Z"
+  },
+  {
+    "source_id": "SRC_USGS_REALTIME_SEISMIC",
+    "name": "USGS Global Real-Time Earthquake Telematic Feed",
+    "provider": "United States Geological Survey (USGS) Earthquake Hazards Program",
+    "hazard_categories": [
+      "EARTHQUAKE",
+      "TSUNAMI"
+    ],
+    "status": "LIVE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 278,
+    "freshness_status": "FRESH",
+    "last_poll_attempt": "2026-12-27T06:34:54.163Z",
+    "latency_ms": 1365,
+    "last_successful_fetch": "2026-12-27T06:34:54.163Z"
+  },
+  {
+    "source_id": "SRC_OPEN_METEO_AIR_QUALITY",
+    "name": "Copernicus / Open-Meteo Atmospheric Air Quality Feed",
+    "provider": "Copernicus Atmosphere Monitoring Service (CAMS) / Open-Meteo",
+    "hazard_categories": [
+      "OTHER"
+    ],
+    "status": "LIVE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 1390,
+    "freshness_status": "FRESH",
+    "last_poll_attempt": "2026-12-27T06:34:56.727Z",
+    "latency_ms": 2561,
+    "last_successful_fetch": "2026-12-27T06:34:56.727Z"
+  },
+  {
+    "source_id": "SRC_IMD_AWS_RAIN",
+    "name": "India Meteorological Department (IMD) AWS Rain Gauge Network",
+    "provider": "India Meteorological Department (MoES)",
+    "hazard_categories": [
+      "FLOOD"
+    ],
+    "status": "REQUIRES_CREDENTIALS",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN",
+    "last_poll_attempt": "2026-12-27T06:34:56.729Z",
+    "latency_ms": 0,
+    "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: IMD AWS telemetry requires MoES API key (IMD_API_KEY) not present in environment."
+  },
+  {
+    "source_id": "SRC_IMD_CYCLONE_BULLETIN",
+    "name": "IMD RSMC New Delhi Tropical Cyclone Advisory Centre",
+    "provider": "IMD RSMC New Delhi",
+    "hazard_categories": [
+      "CYCLONE"
+    ],
+    "status": "AVAILABLE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN"
+  },
+  {
+    "source_id": "SRC_INCOIS_TSUNAMI_EARLY_WARNING",
+    "name": "INCOIS Indian Tsunami Early Warning Centre (ITEWC)",
+    "provider": "Indian National Centre for Ocean Information Services (INCOIS)",
+    "hazard_categories": [
+      "TSUNAMI"
+    ],
+    "status": "LIVE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "FRESH",
+    "last_poll_attempt": "2026-12-27T06:34:56.729Z",
+    "latency_ms": 25,
+    "last_successful_fetch": "2026-12-27T06:34:56.729Z"
+  },
+  {
+    "source_id": "SRC_GSI_LANDSLIDE_OBS",
+    "name": "GSI / Resilio Landslide Slope Saturation Model",
+    "provider": "Geological Survey of India (GSI) / Resilio Geospatial Intelligence",
+    "hazard_categories": [
+      "LANDSLIDE"
+    ],
+    "status": "AVAILABLE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN"
+  },
+  {
+    "source_id": "SRC_FSI_VAN_AGNI",
+    "name": "Forest Survey of India VAN AGNI Fire Portal / FWI",
+    "provider": "Forest Survey of India (FSI) MoEFCC",
+    "hazard_categories": [
+      "WILDFIRE"
+    ],
+    "status": "REQUIRES_CREDENTIALS",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN",
+    "last_poll_attempt": "2026-12-27T06:34:56.729Z",
+    "latency_ms": 0,
+    "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: Forest Survey of India VAN AGNI portal requires FSI_API_KEY."
+  },
+  {
+    "source_id": "SRC_DAMINI_LIGHTNING",
+    "name": "MoES / IITM Damini Lightning Location Network",
+    "provider": "Indian Institute of Tropical Meteorology (IITM)",
+    "hazard_categories": [
+      "LIGHTNING"
+    ],
+    "status": "REQUIRES_CREDENTIALS",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN",
+    "last_poll_attempt": "2026-12-27T06:34:56.729Z",
+    "latency_ms": 0,
+    "last_error_message": "SOURCE_REQUIRES_CREDENTIALS: IITM Damini Lightning Network requires DAMINI_API_KEY token."
+  },
+  {
+    "source_id": "SRC_CITIZEN_INUNDATION_TELEMETRY",
+    "name": "Resilio Verified Citizen Disaster Telemetry",
+    "provider": "Resilio Citizen Verification Cell",
+    "hazard_categories": [
+      "FLOOD",
+      "OTHER"
+    ],
+    "status": "AVAILABLE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN"
+  },
+  {
+    "source_id": "SRC_IMD_DROUGHT_SPI",
+    "name": "IMD Standardized Precipitation Index & Drought Advisory",
+    "provider": "India Meteorological Department / Central Water Commission",
+    "hazard_categories": [
+      "DROUGHT"
+    ],
+    "status": "AVAILABLE",
+    "consecutive_failures": 0,
+    "total_observations_ingested": 0,
+    "freshness_status": "UNKNOWN"
+  }
+]

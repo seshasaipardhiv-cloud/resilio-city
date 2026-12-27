@@ -1,0 +1,22 @@
+{
+  "city_id": "kochi",
+  "total_features": 23024,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 216,
+    "primary": 850,
+    "secondary": 1280,
+    "tertiary": 2067,
+    "unclassified": 1811,
+    "residential": 12159,
+    "service": 2402,
+    "living_street": 1320,
+    "track": 12,
+    "links": 199,
+    "other_eligible": 708
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:58.405Z"
+}

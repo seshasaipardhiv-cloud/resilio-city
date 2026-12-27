@@ -1,0 +1,91 @@
+{
+  "city_id": "amritsar",
+  "official_name": "Amritsar",
+  "entity_name": "Municipal Corporation Amritsar (MCA)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Municipal Corporation Amritsar (MCA)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Punjab",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Amritsar (Esri Living Atlas)",
+  "boundary_hash": "b8f46f77d8f4012cb7aeaa3f93e3034093abff423723529a2901c01a7f8ab59f",
+  "boundary_area": 142.77,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 39755,
+  "inside_count": 39465,
+  "crossing_count": 290,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:15:51.579Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Amritsar (Esri Living Atlas)",
+    "source_id": "Town: Amritsar (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 142.77,
+    "bbox": [
+      74.77239535848607,
+      31.579824327120264,
+      74.96308343609702,
+      31.692460503665114
+    ],
+    "sha256": "b8f46f77d8f4012cb7aeaa3f93e3034093abff423723529a2901c01a7f8ab59f",
+    "retrieved_at": "2026-09-06T20:08:48Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 39755,
+    "node_count": 34775,
+    "inside_count": 39460,
+    "crossing_count": 295,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98.6,
+    "source_feature_count": 39755,
+    "eligible_feature_count": 39755,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 499,
+      "primary": 548,
+      "secondary": 636,
+      "tertiary": 1685,
+      "unclassified": 942,
+      "residential": 29379,
+      "service": 964,
+      "living_street": 91,
+      "track": 92,
+      "links": 0,
+      "other_eligible": 4919
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 141,
+    "grid_cells_covered": 139
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/amritsar.geojson.gz",
+    "simulation_snapshot": "city_snapshots/amritsar.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:15:51.582Z"
+  },
+  "fit_bounds": [
+    [
+      74.77239535848607,
+      31.579824327120264
+    ],
+    [
+      74.96308343609702,
+      31.692460503665114
+    ]
+  ],
+  "center_lat": 31.63614241539269,
+  "center_lon": 74.86773939729154,
+  "theme": "#fbc02d",
+  "emoji": "🛕",
+  "subtitle": "Punjab Heritage & Golden Temple Grid"
+}

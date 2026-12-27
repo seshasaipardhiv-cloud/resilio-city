@@ -1,0 +1,22 @@
+{
+  "city_id": "guwahati",
+  "total_features": 8294,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "e1361afc65705fc603a25ae12eb19d5f6852b253097f3ec075f3f2802c5f0e8d",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 107,
+    "primary": 312,
+    "secondary": 225,
+    "tertiary": 642,
+    "unclassified": 212,
+    "residential": 5263,
+    "service": 186,
+    "living_street": 26,
+    "track": 12,
+    "links": 0,
+    "other_eligible": 1309
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:10.970Z"
+}

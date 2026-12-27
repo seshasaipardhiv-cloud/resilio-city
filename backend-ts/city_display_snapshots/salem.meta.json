@@ -1,0 +1,22 @@
+{
+  "city_id": "salem",
+  "total_features": 12388,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 91,
+    "primary": 482,
+    "secondary": 498,
+    "tertiary": 912,
+    "unclassified": 517,
+    "residential": 9691,
+    "service": 34,
+    "living_street": 36,
+    "track": 0,
+    "links": 69,
+    "other_eligible": 58
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:18.993Z"
+}

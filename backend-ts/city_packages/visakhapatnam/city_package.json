@@ -1,0 +1,91 @@
+{
+  "city_id": "visakhapatnam",
+  "official_name": "Visakhapatnam",
+  "entity_name": "Greater Visakhapatnam Municipal Corporation (GVMC)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Greater Visakhapatnam Municipal Corporation (GVMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Andhra Pradesh",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Visakhapatnam (Esri Living Atlas / Smart Cities Mission)",
+  "boundary_hash": "15e248f027c251c6b22db2317a3c22a141dac102831f0abdaad5120e3df70111",
+  "boundary_area": 654.67,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 69757,
+  "inside_count": 60055,
+  "crossing_count": 177,
+  "outside_count": 9525,
+  "validation_status": "PARTIAL",
+  "provisioning_timestamp": "2026-09-08T18:17:17.870Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Visakhapatnam (Esri Living Atlas / Smart Cities Mission)",
+    "source_id": "Town: Visakhapatnam (Esri Living Atlas / Smart Cities Mission)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 654.67,
+    "bbox": [
+      82.9919410533114,
+      17.545929876650852,
+      83.45665734361556,
+      17.940933245017263
+    ],
+    "sha256": "15e248f027c251c6b22db2317a3c22a141dac102831f0abdaad5120e3df70111",
+    "retrieved_at": "2026-09-06T20:29:36Z",
+    "validation_status": "PARTIAL"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 69757,
+    "node_count": 63989,
+    "inside_count": 69447,
+    "crossing_count": 310,
+    "outside_count": 0,
+    "coverage_status": "PARTIAL",
+    "grid_coverage_pct": 94.4,
+    "source_feature_count": 69757,
+    "eligible_feature_count": 69757,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 84,
+      "primary": 2183,
+      "secondary": 1868,
+      "tertiary": 5705,
+      "unclassified": 4155,
+      "residential": 41304,
+      "service": 4865,
+      "living_street": 286,
+      "track": 306,
+      "links": 0,
+      "other_eligible": 9001
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 161,
+    "grid_cells_covered": 152
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/visakhapatnam.geojson.gz",
+    "simulation_snapshot": "city_snapshots/visakhapatnam.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:17:17.877Z"
+  },
+  "fit_bounds": [
+    [
+      82.9919410533114,
+      17.545929876650852
+    ],
+    [
+      83.45665734361556,
+      17.940933245017263
+    ]
+  ],
+  "center_lat": 17.743431560834058,
+  "center_lon": 83.22429919846348,
+  "theme": "#26c6da",
+  "emoji": "⚓",
+  "subtitle": "Andhra Pradesh Coastal Industrial Port"
+}

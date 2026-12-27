@@ -25,7 +25,6 @@ export const CompoundCascadeDAG: React.FC<CompoundCascadeDAGProps> = ({
   nodes,
   edges,
   selectedHour,
-  _activeHazards = []
 }) => {
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);

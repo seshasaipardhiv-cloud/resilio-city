@@ -1,0 +1,259 @@
+{
+  "hazard": "LANDSLIDE",
+  "target": "DEBRIS_IMPACT_AND_SLOPE_COLLAPSE",
+  "calibration_status": "PARTIALLY_CALIBRATED",
+  "algorithm": "PLATT_SCALING",
+  "fitted_parameters": {
+    "platt": {
+      "method": "PLATT_SCALING",
+      "A": 0.01,
+      "B": 2.188536427063376,
+      "iterations": 54,
+      "converged": true,
+      "log_likelihood": -0.8428120196017552,
+      "n_samples": 8
+    },
+    "isotonic": {
+      "method": "ISOTONIC_REGRESSION",
+      "knots": [
+        {
+          "x": 0.63,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.6719999999999999,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.8473333333333333,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.934,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.9400000000000001,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "weight": 1
+        }
+      ],
+      "n_samples": 8
+    }
+  },
+  "sample_size_total": 15,
+  "events_total": 8,
+  "sample_size_train": 8,
+  "sample_size_val": 2,
+  "sample_size_holdout": 5,
+  "events_train": [
+    "EV_IND_LANDSLIDE_2013_KEDARNATH",
+    "EV_IND_LANDSLIDE_2019_NILGIRIS",
+    "EV_USA_LANDSLIDE_2017_BIGSUR",
+    "EV_IND_LANDSLIDE_2021_CHAMOLI",
+    "EV_IND_LANDSLIDE_2024_WAYANAD"
+  ],
+  "events_val": [
+    "EV_IND_LANDSLIDE_2023_SIKKIM",
+    "EV_IND_LANDSLIDE_2014_MALIN"
+  ],
+  "events_holdout": [
+    "EV_IND_LANDSLIDE_2023_HIMACHAL"
+  ],
+  "holdout_evaluation": {
+    "sample_count": 5,
+    "brier_score": 0.010020101704261852,
+    "brier_skill_score_vs_prevalence": 0,
+    "brier_skill_score_vs_raw_prior": 0.8819958858117566,
+    "ece": 0.10010035218286209,
+    "mce": 0.10018656194142828,
+    "auroc": null,
+    "auroc_interpretability": "NOT_INTERPRETABLE",
+    "single_class_holdout": true,
+    "small_holdout_warning": true,
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=5 < 10 (Software warning threshold); holdout metrics have high variance.",
+    "aucpr": 1,
+    "aucpr_interpretability_note": "Single-class positive holdout detected; AUCPR is not informative for discrimination between classes.",
+    "ci_status": "CI_UNSTABLE",
+    "reliability_curve": [
+      {
+        "bin_index": 0,
+        "lower_bound": 0,
+        "upper_bound": 0.1,
+        "bin_center": 0.05,
+        "sample_count": 0,
+        "mean_confidence": 0.05,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 1,
+        "lower_bound": 0.1,
+        "upper_bound": 0.2,
+        "bin_center": 0.15000000000000002,
+        "sample_count": 0,
+        "mean_confidence": 0.15000000000000002,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 2,
+        "lower_bound": 0.2,
+        "upper_bound": 0.30000000000000004,
+        "bin_center": 0.25,
+        "sample_count": 0,
+        "mean_confidence": 0.25,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 3,
+        "lower_bound": 0.30000000000000004,
+        "upper_bound": 0.4,
+        "bin_center": 0.35000000000000003,
+        "sample_count": 0,
+        "mean_confidence": 0.35000000000000003,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 4,
+        "lower_bound": 0.4,
+        "upper_bound": 0.5,
+        "bin_center": 0.45,
+        "sample_count": 0,
+        "mean_confidence": 0.45,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 5,
+        "lower_bound": 0.5,
+        "upper_bound": 0.6000000000000001,
+        "bin_center": 0.55,
+        "sample_count": 0,
+        "mean_confidence": 0.55,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 6,
+        "lower_bound": 0.6000000000000001,
+        "upper_bound": 0.7000000000000001,
+        "bin_center": 0.6500000000000001,
+        "sample_count": 0,
+        "mean_confidence": 0.6500000000000001,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 7,
+        "lower_bound": 0.7000000000000001,
+        "upper_bound": 0.8,
+        "bin_center": 0.75,
+        "sample_count": 0,
+        "mean_confidence": 0.75,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 8,
+        "lower_bound": 0.8,
+        "upper_bound": 0.9,
+        "bin_center": 0.8500000000000001,
+        "sample_count": 3,
+        "mean_confidence": 0.8998134380585717,
+        "empirical_accuracy": 1,
+        "calibration_gap": 0.10018656194142828
+      },
+      {
+        "bin_index": 9,
+        "lower_bound": 0.9,
+        "upper_bound": 1,
+        "bin_center": 0.95,
+        "sample_count": 2,
+        "mean_confidence": 0.9000289624549872,
+        "empirical_accuracy": 1,
+        "calibration_gap": 0.0999710375450128
+      }
+    ],
+    "confidence_intervals_95": {
+      "brier_score": [
+        0.009998925716581777,
+        0.010045589968608923
+      ],
+      "ece": [
+        0.09999462060986386,
+        0.1002275383781649
+      ],
+      "auroc": [
+        null,
+        null
+      ]
+    },
+    "baselines": {
+      "prevalence_rate": 1,
+      "prevalence_brier_score": 0,
+      "raw_prior_brier_score": 0.08491315555555555
+    },
+    "metric_interpretability_audit": {
+      "auroc": {
+        "value": null,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUROC mathematically undefined (null)."
+      },
+      "aucpr": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: AUCPR baseline equals prevalence (1.0), not informative for class discrimination."
+      },
+      "brier": {
+        "value": 0.010020101704261852,
+        "interpretable": true,
+        "warning": "Holdout is single-class; compare against constant prevalence baseline rather than 50/50 prior."
+      },
+      "f1": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: F1 score cannot measure trade-off with negative class."
+      },
+      "precision": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: False positives undefined when negative class absent."
+      },
+      "recall": {
+        "value": 1,
+        "interpretable": false,
+        "warning": "Single-class holdout: Negative class absent."
+      }
+    },
+    "decision": "CALIBRATION_COMPARABLE"
+  },
+  "fit_timestamp": "2026-12-27T06:06:18.391Z",
+  "dataset_version": "v1.0-r1",
+  "dataset_provenance_hash": "e17c5446e413b0047d953231269482f58b7654c34fae05229b1d4b2199be0c5b",
+  "status_rationale": "Fitted Platt scaling model on FoS and debris depth across 10 events. Declared PARTIALLY_CALIBRATED (N=15).",
+  "distribution_trained_max_intensity": {
+    "debris_depth_m": 12
+  }
+}

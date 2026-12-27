@@ -1,0 +1,91 @@
+{
+  "city_id": "faridabad",
+  "official_name": "Faridabad",
+  "entity_name": "Faridabad Municipal Corporation (MCF)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Faridabad Municipal Corporation (MCF)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Haryana",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Faridabad_Boundary.geojson (DataMeet Municipal Spatial Data)",
+  "boundary_hash": "8875ecc3410d2dd682aecc08fe4683fc2eb5863bf19e3ecbf436bf0fd0ad0c1e",
+  "boundary_area": 195.06,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 75776,
+  "inside_count": 45536,
+  "crossing_count": 462,
+  "outside_count": 29778,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:25.087Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Faridabad_Boundary.geojson (DataMeet Municipal Spatial Data)",
+    "source_id": "Faridabad_Boundary.geojson (DataMeet Municipal Spatial Data)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 195.06,
+    "bbox": [
+      77.2151808534137,
+      28.29627665674235,
+      77.3625929576989,
+      28.512300650654538
+    ],
+    "sha256": "8875ecc3410d2dd682aecc08fe4683fc2eb5863bf19e3ecbf436bf0fd0ad0c1e",
+    "retrieved_at": "2026-09-06T20:11:33Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 75776,
+    "node_count": 69983,
+    "inside_count": 75387,
+    "crossing_count": 389,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 99.3,
+    "source_feature_count": 75776,
+    "eligible_feature_count": 75776,
+    "road_class_distribution": {
+      "motorway": 90,
+      "trunk": 144,
+      "primary": 32,
+      "secondary": 787,
+      "tertiary": 5862,
+      "unclassified": 1244,
+      "residential": 52479,
+      "service": 4329,
+      "living_street": 772,
+      "track": 844,
+      "links": 0,
+      "other_eligible": 9193
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 142,
+    "grid_cells_covered": 141
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/faridabad.geojson.gz",
+    "simulation_snapshot": "city_snapshots/faridabad.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:25.095Z"
+  },
+  "fit_bounds": [
+    [
+      77.2151808534137,
+      28.29627665674235
+    ],
+    [
+      77.3625929576989,
+      28.512300650654538
+    ]
+  ],
+  "center_lat": 28.404288653698444,
+  "center_lon": 77.2888869055563,
+  "theme": "#8d6e63",
+  "emoji": "🏙️",
+  "subtitle": "NCR Industrial Grid"
+}

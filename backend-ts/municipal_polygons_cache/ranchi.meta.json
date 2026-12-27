@@ -1,0 +1,24 @@
+{
+  "city_id": "ranchi",
+  "city_name": "Ranchi",
+  "municipality_name": "Ranchi Municipal Corporation (RMC)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "ESRI_INDIA_WARD_BOUNDARIES (Town = Ranchi, 53 wards, 161.91 km²)",
+  "source_2": "RMC_OFFICIAL_GAZETTE (Ranchi Nagar Nigam 53 Wards)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Official RMC 53-ward municipal delimitation (161.91 km²), providing canonical polygon for previously missing city.",
+  "source_id": "Town: Ranchi (Esri Living Atlas / Smart Cities Mission)",
+  "admin_level": "Municipal Corporation (53 Wards)",
+  "ward_count": 53,
+  "area_km2": 161.91,
+  "reference_area_km2": 161.91,
+  "bbox": [
+    85.24976,
+    23.24357,
+    85.40046,
+    23.43651
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "58280552d431d416a54d5c579535bcab6cf9db157956de4eea644c17b4f7c53e"
+}

@@ -40,7 +40,7 @@ export interface SystemDiagnostics {
 export const getSystemDiagnostics = (): SystemDiagnostics => ({
   service: 'resilio-city-frontend',
   frontend_version: '4.0.0',
-  git_commit: (import.meta.env.VITE_GIT_COMMIT as string) || '42226b9',
+  git_commit: (import.meta.env.VITE_GIT_COMMIT as string) || 'unknown',
   api_base_url: API,
   is_production: Boolean(import.meta.env.PROD)
 });

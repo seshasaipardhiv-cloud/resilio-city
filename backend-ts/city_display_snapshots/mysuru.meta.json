@@ -1,0 +1,22 @@
+{
+  "city_id": "mysuru",
+  "total_features": 33093,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "e0a3e9c01ad674444ff5f7af6ae0ef8fcff97e589c5a66ae6694daa1d71b2f53",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 150,
+    "primary": 655,
+    "secondary": 1093,
+    "tertiary": 2365,
+    "unclassified": 44,
+    "residential": 25535,
+    "service": 953,
+    "living_street": 100,
+    "track": 34,
+    "links": 0,
+    "other_eligible": 2164
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:12.351Z"
+}

@@ -1,0 +1,22 @@
+{
+  "city_id": "raipur",
+  "total_features": 28957,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 541,
+    "primary": 794,
+    "secondary": 438,
+    "tertiary": 2307,
+    "unclassified": 1749,
+    "residential": 28621,
+    "service": 1238,
+    "living_street": 558,
+    "track": 108,
+    "links": 147,
+    "other_eligible": 444
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:15.983Z"
+}

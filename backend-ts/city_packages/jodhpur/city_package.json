@@ -1,0 +1,91 @@
+{
+  "city_id": "jodhpur",
+  "official_name": "Jodhpur",
+  "entity_name": "Jodhpur Municipal Corporation",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Jodhpur Municipal Corporation",
+  "municipality_type": "Municipal Corporation",
+  "state": "Rajasthan",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 2278450,
+  "boundary_hash": "88f39c1f1f1738e93781a6fb119753e6b53bb20956bb0c7a6057530eb1c2894f",
+  "boundary_area": 117.68,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 36535,
+  "inside_count": 35938,
+  "crossing_count": 597,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:36.827Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "2278450",
+    "source_id": 2278450,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 117.68,
+    "bbox": [
+      72.9485753,
+      26.2059842,
+      73.0888716,
+      26.3536661
+    ],
+    "sha256": "88f39c1f1f1738e93781a6fb119753e6b53bb20956bb0c7a6057530eb1c2894f",
+    "retrieved_at": "2026-09-06T20:34:05Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 36535,
+    "node_count": 30624,
+    "inside_count": 35924,
+    "crossing_count": 611,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100,
+    "source_feature_count": 36535,
+    "eligible_feature_count": 36535,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 398,
+      "primary": 504,
+      "secondary": 807,
+      "tertiary": 2518,
+      "unclassified": 1066,
+      "residential": 26682,
+      "service": 1556,
+      "living_street": 47,
+      "track": 2,
+      "links": 0,
+      "other_eligible": 2955
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 119,
+    "grid_cells_covered": 119
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/jodhpur.geojson.gz",
+    "simulation_snapshot": "city_snapshots/jodhpur.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:36.830Z"
+  },
+  "fit_bounds": [
+    [
+      72.9485753,
+      26.2059842
+    ],
+    [
+      73.0888716,
+      26.3536661
+    ]
+  ],
+  "center_lat": 26.27982515,
+  "center_lon": 73.01872345000001,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "Rajasthan Municipal Grid"
+}

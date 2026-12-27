@@ -1,0 +1,22 @@
+{
+  "city_id": "nashik",
+  "total_features": 40244,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "c8b147ca8edf6bdf5886e4435b6775b7e18a8b9b12409344d47fdc61fa59a2a1",
+  "road_class_distribution": {
+    "motorway": 32,
+    "trunk": 547,
+    "primary": 1389,
+    "secondary": 1147,
+    "tertiary": 2856,
+    "unclassified": 1125,
+    "residential": 21819,
+    "service": 1032,
+    "living_street": 428,
+    "track": 71,
+    "links": 0,
+    "other_eligible": 9798
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:03.089Z"
+}

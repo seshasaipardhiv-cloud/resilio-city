@@ -5,7 +5,7 @@
  * and Implementation Phase Demarcation (T0 Planning -> T1 Construction -> T2 Operational).
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import type {
   ScenarioTimelineSlice,
   ImplementationPhase
@@ -26,35 +26,19 @@ export const AdaptationScenarioTimeline: React.FC<AdaptationScenarioTimelineProp
   timelineSlices,
   onYearChange,
   scenarioTitle = 'Current Scenario',
-  _isOperational = false
 }) => {
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<number>(1);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const activeSlice = timelineSlices[currentYear] || timelineSlices[0];
 
   // Playback loop
   useEffect(() => {
-    if (isPlaying) {
-      const intervalMs = Math.round(1500 / playbackSpeed);
-      timerRef.current = setInterval(() => {
-        onYearChange(prev => {
-          if (prev >= maxYear) {
-            setIsPlaying(false);
-            return maxYear;
-          }
-          return prev + 1;
-        });
-      }, intervalMs);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-    }
-
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
-  }, [isPlaying, playbackSpeed, maxYear, onYearChange]);
+    if (!isPlaying) return;
+    if (currentYear >= maxYear) { setIsPlaying(false); return; }
+    const timer = setTimeout(() => onYearChange(currentYear+1), 1500/playbackSpeed);
+    return () => clearTimeout(timer);
+  }, [isPlaying, currentYear, playbackSpeed, maxYear, onYearChange]);
 
   const handleStepBack = () => {
     setIsPlaying(false);

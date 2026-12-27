@@ -1,0 +1,22 @@
+{
+  "city_id": "gurugram",
+  "total_features": 101960,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "8ae56b3a47849182da4af59554df99b753c0625d3631320b04f17e06c25d5513",
+  "road_class_distribution": {
+    "motorway": 237,
+    "trunk": 864,
+    "primary": 605,
+    "secondary": 3053,
+    "tertiary": 6382,
+    "unclassified": 2483,
+    "residential": 63788,
+    "service": 10832,
+    "living_street": 496,
+    "track": 1258,
+    "links": 0,
+    "other_eligible": 11962
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:05.503Z"
+}

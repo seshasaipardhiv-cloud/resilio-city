@@ -1,0 +1,22 @@
+{
+  "city_id": "varanasi",
+  "total_features": 21140,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 1047,
+    "primary": 1157,
+    "secondary": 180,
+    "tertiary": 2656,
+    "unclassified": 3955,
+    "residential": 40492,
+    "service": 3228,
+    "living_street": 48,
+    "track": 387,
+    "links": 108,
+    "other_eligible": 801
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:57.792Z"
+}

@@ -1,0 +1,22 @@
+{
+  "city_id": "noida",
+  "total_features": 37557,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "5f4b0206c84d8796049396965636417ec9da38d38c20a2b6e81e1c18c0ec1ef5",
+  "road_class_distribution": {
+    "motorway": 100,
+    "trunk": 77,
+    "primary": 181,
+    "secondary": 1132,
+    "tertiary": 4296,
+    "unclassified": 281,
+    "residential": 23768,
+    "service": 3014,
+    "living_street": 219,
+    "track": 136,
+    "links": 0,
+    "other_eligible": 4353
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:06.018Z"
+}

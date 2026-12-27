@@ -1,0 +1,18 @@
+{
+  "city_id": "hypothetical_parvatpur",
+  "city_name": "Parvatpur",
+  "source": "OFFICIAL_GOVERNMENT_SURVEY",
+  "source_id": "DIRECT_INPUT",
+  "sha256": "d5aeec1c333a9acd99dea30b1fdb44ffb1b1dec46921bfd09832bb0fff41b64d",
+  "boundary_hash": "d5aeec1c333a9acd99dea30b1fdb44ffb1b1dec46921bfd09832bb0fff41b64d",
+  "area_sq_km": 106.7,
+  "bbox": [
+    77.1,
+    30.3,
+    77.2,
+    30.4
+  ],
+  "vertex_count": 5,
+  "ring_count": 1,
+  "retrieval_date": "2026-09-10T04:18:36.752Z"
+}

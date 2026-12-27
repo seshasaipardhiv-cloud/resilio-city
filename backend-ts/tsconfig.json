@@ -1,0 +1,46 @@
+{
+  // Visit https://aka.ms/tsconfig to read more about this file
+  "compilerOptions": {
+    // File Layout
+    // "rootDir": "./src",
+    // "outDir": "./dist",
+
+    // Environment Settings
+    // See also https://aka.ms/tsconfig/module
+    "module": "nodenext",
+    "rewriteRelativeImportExtensions": true,
+    "target": "esnext",
+    "types": [],
+    // For nodejs:
+    // "lib": ["esnext"],
+    // "types": ["node"],
+    // and npm install -D @types/node
+
+    // Other Outputs
+    "sourceMap": true,
+    "declaration": true,
+    "declarationMap": true,
+
+    // Stricter Typechecking Options
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+
+    // Style Options
+    // "noImplicitReturns": true,
+    // "noImplicitOverride": true,
+    // "noUnusedLocals": true,
+    // "noUnusedParameters": true,
+    // "noFallthroughCasesInSwitch": true,
+    // "noPropertyAccessFromIndexSignature": true,
+
+    // Recommended Options
+    "strict": true,
+    "jsx": "react-jsx",
+    "verbatimModuleSyntax": false,
+    "isolatedModules": true,
+    "noUncheckedSideEffectImports": true,
+    "moduleDetection": "force",
+    "skipLibCheck": true
+  },
+  "include": ["server.ts", "engine/**/*", "scripts/**/*", "test_simulation_engine.ts", "test_stage8_resilient_routing.ts", "test_stage8_1_seismic_model.ts", "audit_stage8_1_sweep.ts", "test_stage9_multi_hazard.ts", "test_stage9_1_city_transition.ts", "audit_global_cities.ts", "test_stage9_1_geospatial_integrity.ts", "measure_stage9_1_performance.ts", "test_stage9_1d_road_provisioning.ts", "test_stage1_earthquake_simulation.ts", "test_stage_r7_hazard_physics.ts"]
+}

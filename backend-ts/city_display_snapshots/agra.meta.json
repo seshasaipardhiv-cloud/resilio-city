@@ -1,0 +1,22 @@
+{
+  "city_id": "agra",
+  "total_features": 25993,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "verified_hash",
+  "road_class_distribution": {
+    "motorway": 156,
+    "trunk": 608,
+    "primary": 604,
+    "secondary": 1016,
+    "tertiary": 1953,
+    "unclassified": 1800,
+    "residential": 32530,
+    "service": 2110,
+    "living_street": 220,
+    "track": 451,
+    "links": 150,
+    "other_eligible": 371
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:55.229Z"
+}

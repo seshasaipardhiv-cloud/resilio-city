@@ -1,0 +1,71 @@
+{
+  "city_id": "kurnool",
+  "official_name": "Kurnool",
+  "entity_name": "Kurnool",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Kurnool",
+  "municipality_type": "Municipal Corporation",
+  "state": "Andhra Pradesh",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": "OSM_REL",
+  "boundary_hash": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+  "boundary_area": 65.73,
+  "road_source": "OSMOverpassRoadProvider",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 824,
+  "inside_count": 791,
+  "crossing_count": 33,
+  "outside_count": 138,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:42:26.259Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "OSM_REL",
+    "source_id": "OSM_REL",
+    "admin_level": "Municipal Corporation ULB",
+    "geometry_type": "Polygon",
+    "area_km2": 65.73,
+    "bbox": [
+      77.9923056,
+      15.745299,
+      78.0892325,
+      15.855755
+    ],
+    "sha256": "c613061c7dde426a0daf93ccfa551fe17026852495e1ded5cc8788db2c4267f9",
+    "retrieved_at": "2026-09-08T18:42:26.259Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "OSMOverpassRoadProvider",
+    "source": "OSMOverpassRoadProvider",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 824,
+    "node_count": 613,
+    "inside_count": 791,
+    "crossing_count": 33,
+    "outside_count": 138,
+    "coverage_status": "COMPLETE",
+    "grid_cells_total": 66,
+    "grid_cells_covered": 52,
+    "grid_coverage_pct": 78.8
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/kurnool.geojson.gz",
+    "simulation_snapshot": "city_snapshots/kurnool.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:42:26.259Z"
+  },
+  "fit_bounds": [
+    [
+      77.9923056,
+      15.745299
+    ],
+    [
+      78.0892325,
+      15.855755
+    ]
+  ],
+  "center_lat": 15.800526999999999,
+  "center_lon": 78.04076905
+}

@@ -1,0 +1,22 @@
+{
+  "city_id": "ahmedabad",
+  "total_features": 121839,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "9d36e94244dab265e235299ffa357f1eeb1f4557560fa03665581f12a6b03919",
+  "road_class_distribution": {
+    "motorway": 12,
+    "trunk": 413,
+    "primary": 2968,
+    "secondary": 4320,
+    "tertiary": 13727,
+    "unclassified": 485,
+    "residential": 63179,
+    "service": 4332,
+    "living_street": 1131,
+    "track": 143,
+    "links": 0,
+    "other_eligible": 31129
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:39.844Z"
+}

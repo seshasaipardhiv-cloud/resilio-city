@@ -1,0 +1,22 @@
+{
+  "city_id": "amritsar",
+  "total_features": 39755,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "b8f46f77d8f4012cb7aeaa3f93e3034093abff423723529a2901c01a7f8ab59f",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 499,
+    "primary": 548,
+    "secondary": 636,
+    "tertiary": 1685,
+    "unclassified": 942,
+    "residential": 29379,
+    "service": 964,
+    "living_street": 91,
+    "track": 92,
+    "links": 0,
+    "other_eligible": 4919
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:09.848Z"
+}

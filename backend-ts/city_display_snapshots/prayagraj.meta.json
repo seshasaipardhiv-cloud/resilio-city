@@ -1,0 +1,22 @@
+{
+  "city_id": "prayagraj",
+  "total_features": 25936,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "518c11d192f056633762ffad50c125094fc363694dd69667809eeb8a077b4d51",
+  "road_class_distribution": {
+    "motorway": 4,
+    "trunk": 387,
+    "primary": 354,
+    "secondary": 1154,
+    "tertiary": 1725,
+    "unclassified": 423,
+    "residential": 16488,
+    "service": 517,
+    "living_street": 36,
+    "track": 9,
+    "links": 0,
+    "other_eligible": 4839
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:34:16.954Z"
+}

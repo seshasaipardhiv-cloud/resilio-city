@@ -1,0 +1,22 @@
+{
+  "city_id": "pune",
+  "total_features": 93351,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "ea48df509778cab12425ea2e20b0868035cd416d1d0c9dd3fe9679e0168b6d18",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 1612,
+    "primary": 2610,
+    "secondary": 2558,
+    "tertiary": 6602,
+    "unclassified": 229,
+    "residential": 52599,
+    "service": 17756,
+    "living_street": 1178,
+    "track": 583,
+    "links": 0,
+    "other_eligible": 7624
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:41.168Z"
+}

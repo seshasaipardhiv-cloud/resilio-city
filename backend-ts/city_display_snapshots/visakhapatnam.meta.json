@@ -1,0 +1,22 @@
+{
+  "city_id": "visakhapatnam",
+  "total_features": 69757,
+  "version": "4.0.0-snapshot",
+  "boundary_hash": "1e7c59ad8ca4caa0b55748e550442f3c38672a3750338383cf248d112cf0fc03",
+  "road_class_distribution": {
+    "motorway": 0,
+    "trunk": 84,
+    "primary": 2183,
+    "secondary": 1868,
+    "tertiary": 5705,
+    "unclassified": 4155,
+    "residential": 41304,
+    "service": 4865,
+    "living_street": 286,
+    "track": 306,
+    "links": 0,
+    "other_eligible": 9001
+  },
+  "coverage_classification": "COMPLETE",
+  "updated_at": "2026-09-09T05:33:51.959Z"
+}

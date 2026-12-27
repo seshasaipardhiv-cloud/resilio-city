@@ -1,0 +1,24 @@
+{
+  "city_id": "dehradun",
+  "city_name": "Dehradun",
+  "municipality_name": "Dehradun Municipal Corporation (Nagar Nigam Dehradun)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "source_1": "ESRI_INDIA_WARD_BOUNDARIES (Town = Dehradun, 60 wards, 82.83 km²)",
+  "source_2": "NAGAR_NIGAM_DEHRADUN_GIS (60 Wards Delimitation)",
+  "selected_source": "DATAMEET_OFFICIAL_WARDS",
+  "selection_reason": "Official Nagar Nigam Dehradun 60-ward municipal corporation polygon (82.83 km²), resolving missing polygon.",
+  "source_id": "Town: Dehradun (Esri Living Atlas / Smart Cities Mission)",
+  "admin_level": "Municipal Corporation (60 Wards)",
+  "ward_count": 60,
+  "area_km2": 82.83,
+  "reference_area_km2": 82.83,
+  "bbox": [
+    77.97698,
+    30.23304,
+    78.10635,
+    30.41071
+  ],
+  "validation_status": "VALID_MUNICIPAL",
+  "classification": "VALID_MUNICIPAL",
+  "sha256": "1ac8674770a5e74ac2ff1dd5147fda05671ae233a370287d2b88f2cab854ea99"
+}

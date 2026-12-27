@@ -1,0 +1,91 @@
+{
+  "city_id": "jalandhar",
+  "official_name": "Jalandhar",
+  "entity_name": "Municipal Corporation Jalandhar (MCJ)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Municipal Corporation Jalandhar (MCJ)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Punjab",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Jalandhar (Esri Living Atlas)",
+  "boundary_hash": "22fb929d0fff246e2b359502db29e5621089fadfb8c303654c39417ee4dc15f1",
+  "boundary_area": 102.08,
+  "road_source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+  "road_snapshot_version": "4.1.0-overture-full",
+  "road_feature_count": 37568,
+  "inside_count": 36948,
+  "crossing_count": 618,
+  "outside_count": 2,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:36.503Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Jalandhar (Esri Living Atlas)",
+    "source_id": "Town: Jalandhar (Esri Living Atlas)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 102.08,
+    "bbox": [
+      75.50526824012279,
+      31.276277981779394,
+      75.67442077545883,
+      31.40164773085502
+    ],
+    "sha256": "22fb929d0fff246e2b359502db29e5621089fadfb8c303654c39417ee4dc15f1",
+    "retrieved_at": "2026-09-06T20:10:17Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "source": "Overture Maps Transportation Release 2026-08-19.0 (STAC/S3 Parquet)",
+    "snapshot_version": "4.1.0-overture-full",
+    "feature_count": 37568,
+    "node_count": 31065,
+    "inside_count": 36904,
+    "crossing_count": 664,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 98,
+    "source_feature_count": 37568,
+    "eligible_feature_count": 37568,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 448,
+      "primary": 260,
+      "secondary": 310,
+      "tertiary": 2836,
+      "unclassified": 624,
+      "residential": 26544,
+      "service": 1134,
+      "living_street": 2941,
+      "track": 42,
+      "links": 0,
+      "other_eligible": 2429
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 102,
+    "grid_cells_covered": 100
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/jalandhar.geojson.gz",
+    "simulation_snapshot": "city_snapshots/jalandhar.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:36.506Z"
+  },
+  "fit_bounds": [
+    [
+      75.50526824012279,
+      31.276277981779394
+    ],
+    [
+      75.67442077545883,
+      31.40164773085502
+    ]
+  ],
+  "center_lat": 31.33896285631721,
+  "center_lon": 75.58984450779081,
+  "theme": "#29b6f6",
+  "emoji": "⚽",
+  "subtitle": "Punjab Sports Goods & Industrial Hub"
+}

@@ -1,0 +1,23 @@
+{
+  "city_id": "tiruchirappalli",
+  "city_name": "Tiruchirappalli",
+  "municipality_name": "Tiruchirappalli City Municipal Corporation",
+  "source": "OSM_ADMIN_RELATION",
+  "source_url": "https://polygons.openstreetmap.fr/get_geojson.py?id=1553009",
+  "source_id": "OSM Relation 1553009 (Trichy Corporation Limits)",
+  "admin_level": "admin_level 8 (Municipal Corporation)",
+  "dataset_version": "OSM-Admin-Rel-1553009",
+  "retrieved_at": "2026-09-06T17:40:21Z",
+  "ward_count": 65,
+  "area_km2": 152.61,
+  "reference_area_km2": 167.2,
+  "area_diff_pct": 8.7,
+  "bbox": [
+    78.630662,
+    10.727301,
+    78.783525,
+    10.880511
+  ],
+  "sha256": "72ade70e3b7414ee88caad760e6e7bfd165cd72cdeb51cdb0e94d0cbe67a7f42",
+  "validation_status": "VERIFIED"
+}

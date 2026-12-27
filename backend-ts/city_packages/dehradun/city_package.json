@@ -1,0 +1,91 @@
+{
+  "city_id": "dehradun",
+  "official_name": "Dehradun",
+  "entity_name": "Dehradun Municipal Corporation (Nagar Nigam Dehradun)",
+  "entity_type": "Municipal Corporation (Urban Local Body)",
+  "municipality_name": "Dehradun Municipal Corporation (Nagar Nigam Dehradun)",
+  "municipality_type": "Municipal Corporation (Urban Local Body)",
+  "state": "Uttarakhand",
+  "country": "India",
+  "boundary_source": "DATAMEET_OFFICIAL_WARDS",
+  "boundary_source_id": "Town: Dehradun (Esri Living Atlas / Smart Cities Mission)",
+  "boundary_hash": "1ac8674770a5e74ac2ff1dd5147fda05671ae233a370287d2b88f2cab854ea99",
+  "boundary_area": 82.83,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 19585,
+  "inside_count": 19110,
+  "crossing_count": 475,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:23.961Z",
+  "boundary": {
+    "source_type": "DATAMEET_OFFICIAL_WARDS",
+    "source": "Town: Dehradun (Esri Living Atlas / Smart Cities Mission)",
+    "source_id": "Town: Dehradun (Esri Living Atlas / Smart Cities Mission)",
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 82.83,
+    "bbox": [
+      77.97697648581507,
+      30.233037579957557,
+      78.10635253934684,
+      30.41070646402758
+    ],
+    "sha256": "1ac8674770a5e74ac2ff1dd5147fda05671ae233a370287d2b88f2cab854ea99",
+    "retrieved_at": "2026-09-08T11:40:17.041Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 19585,
+    "node_count": 16889,
+    "inside_count": 19110,
+    "crossing_count": 475,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 96.4,
+    "source_feature_count": 19585,
+    "eligible_feature_count": 19585,
+    "road_class_distribution": {
+      "motorway": 0,
+      "trunk": 180,
+      "primary": 290,
+      "secondary": 697,
+      "tertiary": 1163,
+      "unclassified": 381,
+      "residential": 15447,
+      "service": 1032,
+      "living_street": 76,
+      "track": 43,
+      "links": 54,
+      "other_eligible": 222
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 84,
+    "grid_cells_covered": 81
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/dehradun.geojson.gz",
+    "simulation_snapshot": "city_snapshots/dehradun.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:23.962Z"
+  },
+  "fit_bounds": [
+    [
+      77.97697648581507,
+      30.233037579957557
+    ],
+    [
+      78.10635253934684,
+      30.41070646402758
+    ]
+  ],
+  "center_lat": 30.32187202199257,
+  "center_lon": 78.04166451258095,
+  "theme": "#81c784",
+  "emoji": "🏔️",
+  "subtitle": "Uttarakhand Foothills Capital Grid"
+}

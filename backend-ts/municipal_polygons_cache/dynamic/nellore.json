@@ -1,0 +1,17 @@
+{
+  "id": "nellore",
+  "name": "Nellore Urban",
+  "administrative_authority": "Nellore Urban Municipal Administration",
+  "bbox": [
+    14.3579492,
+    79.90524640000001,
+    14.498465699999999,
+    80.0751452
+  ],
+  "center_lat": 14.428207449999999,
+  "center_lon": 79.99019580000001,
+  "area_sq_km": 285,
+  "major_rivers": [],
+  "average_elevation_meters": 100,
+  "state": "Andhra Pradesh"
+}

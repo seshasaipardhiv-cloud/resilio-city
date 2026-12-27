@@ -1,0 +1,259 @@
+{
+  "hazard": "EARTHQUAKE",
+  "target": "STRUCTURAL_ROAD_DAMAGE_MODERATE_PLUS",
+  "calibration_status": "PARTIALLY_CALIBRATED",
+  "algorithm": "PLATT_SCALING",
+  "fitted_parameters": {
+    "platt": {
+      "method": "PLATT_SCALING",
+      "A": 0.01,
+      "B": 2.294106863647495,
+      "iterations": 61,
+      "converged": true,
+      "log_likelihood": -0.8577846396407326,
+      "n_samples": 9
+    },
+    "isotonic": {
+      "method": "ISOTONIC_REGRESSION",
+      "knots": [
+        {
+          "x": 0.6375,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.6799999999999999,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.7699999999999998,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.7824999999999999,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.90625,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.9174999999999999,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 0.9450000000000001,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "weight": 1
+        },
+        {
+          "x": 1,
+          "y": 1,
+          "weight": 1
+        }
+      ],
+      "n_samples": 9
+    }
+  },
+  "sample_size_total": 18,
+  "events_total": 9,
+  "sample_size_train": 9,
+  "sample_size_val": 5,
+  "sample_size_holdout": 4,
+  "events_train": [
+    "EV_JPN_EQ_2011_TOHOKU",
+    "EV_IND_EQ_2005_KASHMIR",
+    "EV_IND_EQ_2001_BHUJ",
+    "EV_USA_EQ_1994_NORTHRIDGE"
+  ],
+  "events_val": [
+    "EV_IND_EQ_1999_CHAMOLI",
+    "EV_NZL_EQ_2016_KAIKOURA",
+    "EV_IND_EQ_1993_LATUR"
+  ],
+  "events_holdout": [
+    "EV_IND_EQ_2011_SIKKIM",
+    "EV_IND_EQ_2015_GORKHA"
+  ],
+  "holdout_evaluation": {
+    "sample_count": 4,
+    "brier_score": 0.21265068043852386,
+    "brier_skill_score_vs_prevalence": -0.13413696233879402,
+    "brier_skill_score_vs_raw_prior": 0.12633385717877255,
+    "ece": 0.1587395455065187,
+    "mce": 0.1587395455065187,
+    "auroc": 1,
+    "auroc_interpretability": "INTERPRETABLE",
+    "single_class_holdout": false,
+    "small_holdout_warning": true,
+    "small_holdout_message": "SMALL_HOLDOUT_WARNING: Sample size N=4 < 10 (Software warning threshold); holdout metrics have high variance.",
+    "aucpr": 1,
+    "ci_status": "CI_UNSTABLE",
+    "reliability_curve": [
+      {
+        "bin_index": 0,
+        "lower_bound": 0,
+        "upper_bound": 0.1,
+        "bin_center": 0.05,
+        "sample_count": 0,
+        "mean_confidence": 0.05,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 1,
+        "lower_bound": 0.1,
+        "upper_bound": 0.2,
+        "bin_center": 0.15000000000000002,
+        "sample_count": 0,
+        "mean_confidence": 0.15000000000000002,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 2,
+        "lower_bound": 0.2,
+        "upper_bound": 0.30000000000000004,
+        "bin_center": 0.25,
+        "sample_count": 0,
+        "mean_confidence": 0.25,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 3,
+        "lower_bound": 0.30000000000000004,
+        "upper_bound": 0.4,
+        "bin_center": 0.35000000000000003,
+        "sample_count": 0,
+        "mean_confidence": 0.35000000000000003,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 4,
+        "lower_bound": 0.4,
+        "upper_bound": 0.5,
+        "bin_center": 0.45,
+        "sample_count": 0,
+        "mean_confidence": 0.45,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 5,
+        "lower_bound": 0.5,
+        "upper_bound": 0.6000000000000001,
+        "bin_center": 0.55,
+        "sample_count": 0,
+        "mean_confidence": 0.55,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 6,
+        "lower_bound": 0.6000000000000001,
+        "upper_bound": 0.7000000000000001,
+        "bin_center": 0.6500000000000001,
+        "sample_count": 0,
+        "mean_confidence": 0.6500000000000001,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 7,
+        "lower_bound": 0.7000000000000001,
+        "upper_bound": 0.8,
+        "bin_center": 0.75,
+        "sample_count": 0,
+        "mean_confidence": 0.75,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 8,
+        "lower_bound": 0.8,
+        "upper_bound": 0.9,
+        "bin_center": 0.8500000000000001,
+        "sample_count": 0,
+        "mean_confidence": 0.8500000000000001,
+        "empirical_accuracy": 0,
+        "calibration_gap": 0
+      },
+      {
+        "bin_index": 9,
+        "lower_bound": 0.9,
+        "upper_bound": 1,
+        "bin_center": 0.95,
+        "sample_count": 4,
+        "mean_confidence": 0.9087395455065187,
+        "empirical_accuracy": 0.75,
+        "calibration_gap": 0.1587395455065187
+      }
+    ],
+    "confidence_intervals_95": {
+      "brier_score": [
+        0.008318399457582292,
+        0.6213088132469575
+      ],
+      "ece": [
+        0.09120525240555355,
+        0.6586913196852133
+      ],
+      "auroc": [
+        1,
+        1
+      ]
+    },
+    "baselines": {
+      "prevalence_rate": 0.75,
+      "prevalence_brier_score": 0.1875,
+      "raw_prior_brier_score": 0.24340039062500007
+    },
+    "metric_interpretability_audit": {
+      "auroc": {
+        "value": 1,
+        "interpretable": true
+      },
+      "aucpr": {
+        "value": 1,
+        "interpretable": true
+      },
+      "brier": {
+        "value": 0.21265068043852386,
+        "interpretable": true
+      },
+      "f1": {
+        "value": 0.8571428571428571,
+        "interpretable": true
+      },
+      "precision": {
+        "value": 0.75,
+        "interpretable": true
+      },
+      "recall": {
+        "value": 1,
+        "interpretable": true
+      }
+    },
+    "decision": "CALIBRATION_COMPARABLE"
+  },
+  "fit_timestamp": "2026-12-27T06:06:18.387Z",
+  "dataset_version": "v1.0-r1",
+  "dataset_provenance_hash": "5f1ad0e9bb97a6b398467f810a06ff494ea990fe137177b47de1e43064fb2562",
+  "status_rationale": "Fitted Platt scaling model on 9 observations across 4 independent events; evaluated on holdout (4 obs, 2 events). Declared PARTIALLY_CALIBRATED due to sample size N=18 < 50.",
+  "distribution_trained_max_intensity": {
+    "pga_g": 0.95,
+    "pgd_cm": 120
+  }
+}

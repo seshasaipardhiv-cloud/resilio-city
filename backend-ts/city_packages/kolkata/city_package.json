@@ -1,0 +1,91 @@
+{
+  "city_id": "kolkata",
+  "official_name": "Kolkata",
+  "entity_name": "Kolkata Municipal Corporation (KMC)",
+  "entity_type": "Municipal Corporation",
+  "municipality_name": "Kolkata Municipal Corporation (KMC)",
+  "municipality_type": "Municipal Corporation",
+  "state": "West Bengal",
+  "country": "India",
+  "boundary_source": "OSM_ADMIN_RELATION",
+  "boundary_source_id": 3692825,
+  "boundary_hash": "50b03a6b2ad1f2d518d75290118c3c61c280b6318894a51317635204fb7c1add",
+  "boundary_area": 184.3,
+  "road_source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+  "road_snapshot_version": "4.0.0-snapshot",
+  "road_feature_count": 70608,
+  "inside_count": 69818,
+  "crossing_count": 790,
+  "outside_count": 0,
+  "validation_status": "READY",
+  "provisioning_timestamp": "2026-09-08T18:16:40.615Z",
+  "boundary": {
+    "source_type": "OSM_ADMIN_RELATION",
+    "source": "3692825",
+    "source_id": 3692825,
+    "admin_level": 7,
+    "geometry_type": "Polygon",
+    "area_km2": 184.3,
+    "bbox": [
+      88.233628,
+      22.4520292,
+      88.4610776,
+      22.6188255
+    ],
+    "sha256": "50b03a6b2ad1f2d518d75290118c3c61c280b6318894a51317635204fb7c1add",
+    "retrieved_at": "2026-09-06T13:47:08.442Z",
+    "validation_status": "READY"
+  },
+  "roads": {
+    "source_type": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "source": "City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)",
+    "snapshot_version": "4.0.0-snapshot",
+    "feature_count": 70608,
+    "node_count": 55337,
+    "inside_count": 69818,
+    "crossing_count": 790,
+    "outside_count": 0,
+    "coverage_status": "COMPLETE",
+    "grid_coverage_pct": 100,
+    "source_feature_count": 70608,
+    "eligible_feature_count": 70608,
+    "road_class_distribution": {
+      "motorway": 27,
+      "trunk": 288,
+      "primary": 2270,
+      "secondary": 3702,
+      "tertiary": 4924,
+      "unclassified": 180,
+      "residential": 44872,
+      "service": 11291,
+      "living_street": 1558,
+      "track": 63,
+      "links": 219,
+      "other_eligible": 1214
+    },
+    "coverage_classification": "COMPLETE",
+    "grid_cells_total": 183,
+    "grid_cells_covered": 183
+  },
+  "runtime": {
+    "display_snapshot": "city_display_snapshots/kolkata.geojson.gz",
+    "simulation_snapshot": "city_snapshots/kolkata.json",
+    "package_version": "1.0.0",
+    "provisioned_at": "2026-09-08T18:16:40.622Z"
+  },
+  "fit_bounds": [
+    [
+      88.233628,
+      22.4520292
+    ],
+    [
+      88.4610776,
+      22.6188255
+    ]
+  ],
+  "center_lat": 22.53542735,
+  "center_lon": 88.3473528,
+  "theme": "#4fc3f7",
+  "emoji": "🏙️",
+  "subtitle": "West Bengal Municipal Grid"
+}

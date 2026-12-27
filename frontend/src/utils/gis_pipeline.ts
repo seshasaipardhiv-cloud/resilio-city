@@ -88,8 +88,20 @@ export async function validateAndProcessGISGraph(
       continue;
     }
 
-    // Record valid feature
-    validRoads.push(f);
+    // Validate every vertex, then supply the same coordinate order to bounds and WebGL.
+    let swapped = false;
+    const invalid = coords.some((pt:any) => {
+      if (!Array.isArray(pt) || !isValidCoord(pt[0]) || !isValidCoord(pt[1])) return true;
+      if (pt[0]>=5 && pt[0]<=40 && pt[1]>=65 && pt[1]<=100) {
+        swapped = true;
+        return false;
+      }
+      return Math.abs(pt[0])>180 || Math.abs(pt[1])>90;
+    });
+    if (invalid) { skippedCount++; continue; }
+    validRoads.push(swapped ? {...f,geometry:{...f.geometry,coordinates:coords.map((pt:number[])=>
+      pt[0]>=5 && pt[0]<=40 && pt[1]>=65 && pt[1]<=100 ? [pt[1],pt[0],...pt.slice(2)] : pt
+    )}} : f);
     nodeSet.add(Math.round(lon1 * 100000) * 10000000 + Math.round(lat1 * 100000));
     nodeSet.add(Math.round(lon2 * 100000) * 10000000 + Math.round(lat2 * 100000));
 
@@ -182,10 +194,9 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
 
   const lonDiff = Math.max(0.005, Math.abs(maxLon - minLon));
 
-  // In WebMercator: world is 256 * 2^Z pixels across 360 degrees longitude
-  // width * padding = (lonDiff / 360) * 256 * 2^Z
-  const padding = 0.85;
-  const zoomLon = Math.log2((width * padding * 360) / (lonDiff * 256));
+  // deck.gl projects the world to 512 pixels at zoom zero.
+  const padding = 0.88;
+  const zoomLon = Math.log2((Math.max(1,width) * padding * 360) / (lonDiff * 512));
 
   // For latitude in WebMercator: y = ln(tan(pi/4 + lat/2))
   const latRad1 = Math.max(-85, Math.min(85, minLat)) * Math.PI / 180;
@@ -193,9 +204,10 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
   const y1 = Math.log(Math.tan(Math.PI / 4 + latRad1 / 2));
   const y2 = Math.log(Math.tan(Math.PI / 4 + latRad2 / 2));
   const yDiff = Math.max(0.0001, Math.abs(y2 - y1));
-  const zoomLat = Math.log2((height * padding * 2 * Math.PI) / (yDiff * 256));
+  const zoomLat = Math.log2((Math.max(1,height) * padding * 2 * Math.PI) / (yDiff * 512));
 
-  const computedZoom = Math.max(9, Math.min(16.5, Math.floor(Math.min(zoomLon, zoomLat) * 10) / 10));
+  lat=Math.atan(Math.sinh((y1+y2)/2))*180/Math.PI;
+  const computedZoom = Math.max(0, Math.min(16.5, Math.floor(Math.min(zoomLon, zoomLat) * 10) / 10));
 
   console.log(`[Camera Viewport] Auto-Center: [${lon.toFixed(4)}, ${lat.toFixed(4)}] at zoom ${computedZoom} (LonZoom: ${zoomLon.toFixed(2)}, LatZoom: ${zoomLat.toFixed(2)})`);
 
@@ -203,8 +215,8 @@ export function fitBounds(minLon: number, minLat: number, maxLon: number, maxLat
     longitude: Math.round(lon * 10000) / 10000,
     latitude: Math.round(lat * 10000) / 10000,
     zoom: computedZoom,
-    pitch: 50,
-    bearing: -10,
+    pitch: 0,
+    bearing: 0,
     near: 0.1,
     far: 50000, // Wide clipping plane to prevent distance culling/blackouts
   };
@@ -254,7 +266,7 @@ export function extractBoundaryPaths(boundaryInput: any): Array<{ path: [number,
       const tmp = lon; lon = lat; lat = tmp;
     }
     if (Math.abs(lon) > 180 || Math.abs(lat) > 90) return null;
-    return [Math.round(lon * 100000) / 100000, Math.round(lat * 100000) / 100000];
+    return [lon, lat];
   };
 
   const processRing = (ring: any[]) => {
