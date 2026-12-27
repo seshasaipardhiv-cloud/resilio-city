@@ -5,7 +5,8 @@ import {NearbyPanel,type Lookup} from './NearbyPanel';
 import type {Facility} from '../utils/nearbyFacilities';
 import {RoadAerial,RoadScene} from './RoadScene';
 import {API} from '../utils/api';
-import {bands,corridor,distance,formatExposure,meaning,nameOf,profile,roadColor,roadPalette,type Point} from '../utils/roadStudy';
+import {deriveRouteName,getRouteLookupStatus,type RouteNameLookup} from '../utils/roadNamesClient';
+import {bands,corridor,distance,formatExposure,meaning,nameOf,officialRefOf,profile,roadColor,roadPalette,type Point} from '../utils/roadStudy';
 import {methods,type Field,type Assessment} from '../../../backend-ts/engine/terrain_screen.ts';
 import './inspector.css';
 
@@ -16,29 +17,35 @@ type Survey={id:string;at:string;provider:string;count:number;source:string;dept
 const tabs=['3D road','Condition','Satellite','Nearby services','Names & routes'];
 const coord=(p:Point)=>p[1].toFixed(5)+', '+p[0].toFixed(5);
 const maps=(p:Point)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(coord(p));
-function NameCheck({point,onApply}:{point:Point;onApply?:(name:string)=>void}){
-  const [response,set]=useState<{routes?:string[];error?:string}>();
-  const [busy,wait]=useState(false);
-  async function query(){
-    wait(true);set(undefined);
-    try{
-      const r=await fetch(API+'/api/map-route-name?lat='+point[1]+'&lon='+point[0],{cache:'no-store',signal:AbortSignal.timeout(10000)});
-      const value=await r.json();
-      if(!value.error&&!Array.isArray(value.routes))throw Error();
-      set(value);
-      if(!value.error&&value.routes?.[0]&&onApply)onApply(value.routes[0]);
-    }catch{set({error:'Name lookup unavailable.'});}finally{wait(false);}
-  }
-  return <section className="ri-card"><h3>Google Maps route name</h3>
-    <p>Fetch live Google route name near {coord(point)} and show it in this inspector header for the current session (not stored permanently in the atlas).</p>
-    <div className="ri-row"><button disabled={busy} onClick={query}>{busy?'Checking…':'Fetch & use Google name'}</button>
-      <a target="_blank" rel="noreferrer" href={maps(point)}>Open Google Maps <ExternalLink size={13}/></a></div>
-    {response&&<div role="status">
-      {response.error?<p>{response.error}</p>:
-        response.routes?.length?<p>Matched: {response.routes.map(rName=>(
-          <button key={rName} type="button" style={{marginRight:6}} onClick={()=>onApply?.(rName)}>{rName}</button>
-        ))}</p>:<p>No matching route returned.</p>}
+function NameCheck({
+  point,
+  officialRef,
+  result,
+  busy,
+  onQuery,
+  onApply,
+}: {
+  point: Point;
+  officialRef?: string;
+  result?: RouteNameLookup;
+  busy: boolean;
+  onQuery: () => void;
+  onApply: (name: string) => void;
+}) {
+  const sourceLabel=result?.source==='google_maps'?'Google Maps':result?.source==='public_nominatim'?'Official/Public Map Record (OSM Nominatim)':'Public road-name lookup';
+  return <section className="ri-card"><h3>Official &amp; public road name</h3>
+    {officialRef&&<p><strong>{officialRef}</strong></p>}
+    <p>Derive street/highway names near {coord(point)} using official highway refs and public map records (no API key required; uses Google Maps automatically if configured).</p>
+    <div className="ri-row"><button disabled={busy} onClick={onQuery}>{busy?'Checking…':'Derive road name'}</button>
+      <a target="_blank" rel="noreferrer" href={maps(point)}>Open Maps <ExternalLink size={13}/></a></div>
+    {result&&<div role="status">
+      {result.error?<p>{result.error}</p>:
+        result.routes?.length?<p>Matched ({sourceLabel}): {result.routes.map(rName=>(
+          <button key={rName} type="button" style={{marginRight:6}} onClick={()=>onApply(rName)}>{rName}</button>
+        ))}</p>:<p>No matching route name returned.</p>}
+      {result.formatted_address&&<small style={{display:'block',opacity:.78}}>{result.formatted_address}</small>}
     </div>}
+    <small style={{display:'block',marginTop:6,opacity:.75}}>Source: Government/OSM highway tags &amp; © OpenStreetMap contributors (or Google Maps when key is set).</small>
   </section>;
 }
 export default function RoadModal(props:Props){
@@ -47,7 +54,9 @@ export default function RoadModal(props:Props){
 export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,grid,assessment:a,hazard,onNavigateFrom,onNavigateTo}:Props & {initialTab?:number}){
   const ref=useRef<HTMLDialogElement>(null);
   const [tab,show]=useState(initialTab);
-  const [googleName,setGoogleName]=useState<string|null>(null);
+  const [derivedName,setDerivedName]=useState<string|null>(null);
+  const [nameResult,setNameResult]=useState<RouteNameLookup>();
+  const [nameBusy,setNameBusy]=useState(false);
   const [{records,configured,error},save]=useState<{records:Survey[];configured?:boolean;error?:boolean}>({records:[]});
   useEffect(()=>{
     const dialog=ref.current!;dialog.showModal();
@@ -73,12 +82,37 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
   const closest=useMemo(()=>origin?samples.reduce((k,s,j)=>distance(origin,s.point)<distance(origin,samples[k].point)?j:k,0):Math.floor(samples.length/2),[samples,origin?.[0],origin?.[1]]);
   const [position,jump]=useState<number|null>(null);
   const cursor=Math.min(position??closest,samples.length-1),focus=samples[cursor];
-  const p=roads[i]?.properties??road.properties??{},b=p.baseline??p,osmName=nameOf(p)||'Unnamed street',name=googleName||osmName;
+  const p=roads[i]?.properties??road.properties??{},b=p.baseline??p,osmName=nameOf(p)||'Unnamed street',officialRef=officialRefOf(p),name=derivedName||osmName;
   const survey=records.find(r=>String(r.id)===String(p.id));
   const surveyState=error?'Survey service unavailable':configured===undefined?'Checking survey feed…':!configured?'No live survey feed connected':!survey?'No matching verified survey':'Latest matched survey';
   const result=a&&a.classes[i],legacy=p.simulation;
   const band=bands[roadPalette.indexOf(roadColor(b))];
   const start=samples[0]?.point,end=samples[samples.length-1]?.point,point=origin??focus?.point;
+  async function runNameLookup(){
+    if(!point||nameBusy)return;
+    setNameBusy(true);
+    const res=await deriveRouteName(point[1],point[0]);
+    setNameResult(res);
+    if(!res.error&&res.routes?.[0])setDerivedName(res.routes[0]);
+    setNameBusy(false);
+  }
+  useEffect(()=>{
+    let active=true;
+    const ctrl=new AbortController();
+    getRouteLookupStatus(ctrl.signal).then(status=>{
+      if(!active)return;
+      // Automatically derive official/public street name for unnamed roads (zero key required)
+      if(status.configured&&!nameOf(p)&&point){
+        setNameBusy(true);
+        deriveRouteName(point[1],point[0],ctrl.signal).then(res=>{
+          if(!active)return;
+          setNameResult(res);
+          if(!res.error&&res.routes?.[0])setDerivedName(res.routes[0]);
+        }).finally(()=>{if(active)setNameBusy(false);});
+      }
+    });
+    return ()=>{active=false;ctrl.abort();};
+  },[p.id]);
   const navigate=(action:Navigate)=>{if(point){action(p.id,point[1],point[0],name);onClose();}};
   const observation=<section className="ri-card"><small>FIELD EVIDENCE</small><h3>{surveyState}</h3>
     {survey&&<><p>{new Date(survey.at).toLocaleString()} · {survey.count} reported potholes · {survey.depth==null?'Depth unmeasured':survey.depth+' mm measured depth'}</p>
@@ -104,8 +138,15 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
   return <dialog className="road-inspector" ref={ref} aria-labelledby="ri-title"
     onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className="ri-shell">
-      <header><div><small>ROAD INSPECTOR &nbsp; / &nbsp; {cityId.toUpperCase()}{googleName?' · GOOGLE MAPS NAME':''}</small>
-        <h2 id="ri-title">{name}</h2><small>{p.id} · {parts.length} connected segments{googleName&&googleName!==osmName?` · OSM: ${osmName}`:''}</small></div>
+      <header><div><small>ROAD INSPECTOR &nbsp; / &nbsp; {cityId.toUpperCase()}{officialRef?' · '+officialRef.toUpperCase():''}{derivedName?(nameResult?.source==='google_maps'?' · GOOGLE MAPS':' · PUBLIC RECORD'):''}</small>
+        <h2 id="ri-title">{name}</h2>
+        <small>{p.id} · {parts.length} connected segments{derivedName&&derivedName!==osmName&&osmName!=='Unnamed street'?` · Base: ${osmName}`:''}</small>
+        {point&&<div className="ri-row" style={{marginTop:6}}>
+          <button type="button" disabled={nameBusy} onClick={runNameLookup}>
+            {nameBusy?'Deriving official name…':derivedName?'Refresh road name':'Derive official name'}
+          </button>
+          {nameResult?.error&&<small style={{color:'#ee9b70'}}>{nameResult.error}</small>}
+        </div>}</div>
         <button className="ri-close" aria-label="Close road inspector" onClick={onClose}><X size={19}/></button></header>
       <nav aria-label="Road details">{tabs.map((t,k)=><button key={t} aria-pressed={tab===k} onClick={()=>show(k)}>{t}</button>)}</nav>
       <div className="ri-body" key={tab}>
@@ -127,7 +168,7 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
             <button onClick={()=>navigate(onNavigateFrom)}>Route from here <ArrowUpRight size={14}/></button>
             <button onClick={()=>navigate(onNavigateTo)}>Route to here <ArrowUpRight size={14}/></button></div>}
           <p>Routes use the saved network. Terrain flags do not update routing.</p>
-        </div>{point&&<NameCheck point={point} onApply={setGoogleName}/>}</div>}
+        </div>{point&&<NameCheck point={point} officialRef={officialRef} result={nameResult} busy={nameBusy} onQuery={runNameLookup} onApply={setDerivedName}/>}</div>}
       </div>
     </div>
   </dialog>;

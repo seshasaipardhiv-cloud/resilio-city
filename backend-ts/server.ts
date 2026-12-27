@@ -210,7 +210,8 @@ function releaseHeavyJobSlot(): void {
 console.log(`[Config] SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD} | MEMORY_PROTECTION_THRESHOLD=${MEMORY_PROTECTION_THRESHOLD_MB}MB | MAX_HEAVY_JOBS=${MAX_SIMULTANEOUS_HEAVY_JOBS} | LOW_MEMORY_MODE=${LOW_MEMORY_MODE}`);
 
 // ── 1. Health & Telemetry ───────────────────────────────────────────────────
-import {googleRoute} from './engine/road_names.js';
+import {googleRoute,googleRouteStatus} from './engine/road_names.js';
+app.get('/api/map-route-name/status',googleRouteStatus);
 app.get('/api/map-route-name',googleRoute);
 import {surveys} from './engine/surveys.js';
 app.get('/api/cities/:cityId/verified-road-surveys',async(req:Request,res:Response)=>{
