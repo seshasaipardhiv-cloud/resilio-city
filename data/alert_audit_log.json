@@ -164,5 +164,19 @@
     "details": {
       "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
     }
+  },
+  {
+    "timestamp": "2026-12-27T14:38:25.887Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "EARTHQUAKE::delhi::RULE_EARTHQUAKE_SEISMIC_MAGNITUDE"
+    }
+  },
+  {
+    "timestamp": "2026-12-27T14:42:25.242Z",
+    "event": "ALERT_UPDATED",
+    "details": {
+      "idempotencyKey": "WILDFIRE::mumbai::RULE_WILDFIRE_FIRE_WEATHER_CRITICAL"
+    }
   }
 ]

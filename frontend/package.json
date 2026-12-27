@@ -16,6 +16,7 @@
     "axios": "^1.18.1",
     "deck.gl": "^9.3.7",
     "lucide-react": "^1.26.0",
+    "pdfmake": "0.2.23",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "recharts": "^3.10.0",

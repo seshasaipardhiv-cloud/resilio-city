@@ -16,7 +16,7 @@ type Survey={id:string;at:string;provider:string;count:number;source:string;dept
 const tabs=['3D road','Condition','Satellite','Nearby services','Names & routes'];
 const coord=(p:Point)=>p[1].toFixed(5)+', '+p[0].toFixed(5);
 const maps=(p:Point)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(coord(p));
-function NameCheck({point}:{point:Point}){
+function NameCheck({point,onApply}:{point:Point;onApply?:(name:string)=>void}){
   const [response,set]=useState<{routes?:string[];error?:string}>();
   const [busy,wait]=useState(false);
   async function query(){
@@ -26,13 +26,19 @@ function NameCheck({point}:{point:Point}){
       const value=await r.json();
       if(!value.error&&!Array.isArray(value.routes))throw Error();
       set(value);
+      if(!value.error&&value.routes?.[0]&&onApply)onApply(value.routes[0]);
     }catch{set({error:'Name lookup unavailable.'});}finally{wait(false);}
   }
-  return <section className="ri-card"><h3>Google Maps</h3>
-    <p>Check route names near {coord(point)}. Reverse geocoding can return adjacent streets and cannot confirm legal endpoints.</p>
-    <div className="ri-row"><button disabled={busy} onClick={query}>{busy?'Checking…':'Check route name'}</button>
+  return <section className="ri-card"><h3>Google Maps route name</h3>
+    <p>Fetch live Google route name near {coord(point)} and show it in this inspector header for the current session (not stored permanently in the atlas).</p>
+    <div className="ri-row"><button disabled={busy} onClick={query}>{busy?'Checking…':'Fetch & use Google name'}</button>
       <a target="_blank" rel="noreferrer" href={maps(point)}>Open Google Maps <ExternalLink size={13}/></a></div>
-    {response&&<p role="status">{response.error||response.routes?.join(' · ')||'No matching route returned.'}</p>}
+    {response&&<div role="status">
+      {response.error?<p>{response.error}</p>:
+        response.routes?.length?<p>Matched: {response.routes.map(rName=>(
+          <button key={rName} type="button" style={{marginRight:6}} onClick={()=>onApply?.(rName)}>{rName}</button>
+        ))}</p>:<p>No matching route returned.</p>}
+    </div>}
   </section>;
 }
 export default function RoadModal(props:Props){
@@ -41,6 +47,7 @@ export default function RoadModal(props:Props){
 export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,grid,assessment:a,hazard,onNavigateFrom,onNavigateTo}:Props & {initialTab?:number}){
   const ref=useRef<HTMLDialogElement>(null);
   const [tab,show]=useState(initialTab);
+  const [googleName,setGoogleName]=useState<string|null>(null);
   const [{records,configured,error},save]=useState<{records:Survey[];configured?:boolean;error?:boolean}>({records:[]});
   useEffect(()=>{
     const dialog=ref.current!;dialog.showModal();
@@ -66,7 +73,7 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
   const closest=useMemo(()=>origin?samples.reduce((k,s,j)=>distance(origin,s.point)<distance(origin,samples[k].point)?j:k,0):Math.floor(samples.length/2),[samples,origin?.[0],origin?.[1]]);
   const [position,jump]=useState<number|null>(null);
   const cursor=Math.min(position??closest,samples.length-1),focus=samples[cursor];
-  const p=roads[i]?.properties??road.properties??{},b=p.baseline??p,name=nameOf(p)||'Unnamed street';
+  const p=roads[i]?.properties??road.properties??{},b=p.baseline??p,osmName=nameOf(p)||'Unnamed street',name=googleName||osmName;
   const survey=records.find(r=>String(r.id)===String(p.id));
   const surveyState=error?'Survey service unavailable':configured===undefined?'Checking survey feed…':!configured?'No live survey feed connected':!survey?'No matching verified survey':'Latest matched survey';
   const result=a&&a.classes[i],legacy=p.simulation;
@@ -97,8 +104,8 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
   return <dialog className="road-inspector" ref={ref} aria-labelledby="ri-title"
     onCancel={e=>{e.preventDefault();onClose();}} onClick={e=>{if(e.target===ref.current)onClose();}}>
     <div className="ri-shell">
-      <header><div><small>ROAD INSPECTOR &nbsp; / &nbsp; {cityId.toUpperCase()}</small>
-        <h2 id="ri-title">{name}</h2><small>{p.id} · {parts.length} connected segments</small></div>
+      <header><div><small>ROAD INSPECTOR &nbsp; / &nbsp; {cityId.toUpperCase()}{googleName?' · GOOGLE MAPS NAME':''}</small>
+        <h2 id="ri-title">{name}</h2><small>{p.id} · {parts.length} connected segments{googleName&&googleName!==osmName?` · OSM: ${osmName}`:''}</small></div>
         <button className="ri-close" aria-label="Close road inspector" onClick={onClose}><X size={19}/></button></header>
       <nav aria-label="Road details">{tabs.map((t,k)=><button key={t} aria-pressed={tab===k} onClick={()=>show(k)}>{t}</button>)}</nav>
       <div className="ri-body" key={tab}>
@@ -112,7 +119,7 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
           {a&&<section className="ri-card"><h3>Scenario assumptions</h3><p>{methods[hazard].description}</p>
             <a href={methods[hazard].url} target="_blank" rel="noreferrer">{methods[hazard].paper} <ExternalLink size={12}/></a></section>}
           <p>OpenStreetMap geometry and model scores cannot establish actual pavement distress. Missing observations do not indicate an intact surface.</p></>}
-        {tab===2&&(focus?<RoadAerial samples={samples}/>:<p>No mapped road geometry.</p>)}
+        {tab===2&&(focus?<><RoadAerial samples={samples} roads={roads} assessment={a} survey={survey??null} hazard={hazard}/><div className="ri-grid" style={{marginTop:12}}>{observation}{impact}</div></>:<p>No mapped road geometry.</p>)}
         {tab===3&&<NearbyPanel lookup={nearby} onLocate={locate}/>}
         {tab===4&&<div className="ri-grid"><div className="ri-card"><small>MAPPED EXTENT</small><h3>{name}</h3>
           {start&&end&&<><p>A · {coord(start)}</p><p>B · {coord(end)}</p><p>© OpenStreetMap contributors. Stops at ambiguous intersections, disconnected geometry and municipal limits.</p></>}
@@ -120,7 +127,7 @@ export function Inspector({initialTab=0,road,roads,cityId,nearby,locate,onClose,
             <button onClick={()=>navigate(onNavigateFrom)}>Route from here <ArrowUpRight size={14}/></button>
             <button onClick={()=>navigate(onNavigateTo)}>Route to here <ArrowUpRight size={14}/></button></div>}
           <p>Routes use the saved network. Terrain flags do not update routing.</p>
-        </div>{point&&<NameCheck point={point}/>}</div>}
+        </div>{point&&<NameCheck point={point} onApply={setGoogleName}/>}</div>}
       </div>
     </div>
   </dialog>;

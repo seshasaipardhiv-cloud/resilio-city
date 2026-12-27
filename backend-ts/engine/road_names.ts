@@ -20,7 +20,7 @@ export async function googleRoute(req:Request,res:Response){
     res.status(400).json({error:'Invalid coordinates.'});return;
   }
   const key=process.env['GOOGLE_MAPS_API_KEY'];
-  if(!key){res.status(503).json({error:'Google Maps Geocoding is not configured on this server.'});return;}
+  if(!key){res.status(503).json({error:'Set GOOGLE_MAPS_API_KEY in the server environment to enable live Google route names.'});return;}
   const host=req.get('origin');
   if(!['127.0.0.1','::1','::ffff:127.0.0.1'].includes(req.socket.remoteAddress??'')||
     (host&&!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(host))){

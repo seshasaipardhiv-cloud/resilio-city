@@ -29,9 +29,9 @@ The default worker samples a clipped network against terrain and scenario fields
 
 1. Select **Terrain & exposure**, choose a hazard, check the input units and note the terrain cell size. Run the scenario. In the results drawer, select a flagged segment or pick any mapped line.
 2. The inspector traces the selected line in both directions across matching endpoints with the same name. It stops at ambiguous branches and the municipal boundary. Divided roads, name variants and missing links can shorten the trace. A and B are mapped endpoints only.
-3. In **3D road**, drag to orbit. Use the distance control to compare ground elevation and local values. The line width is symbolic. Displayed terrain is sampled ground, including under bridges. The vertical scale is labeled. Water depth is model ponding above ground. It does not measure pothole depth.
+3. In **3D road**, start in **3D structure**. Drag to orbit, pinch or scroll to zoom, and use Pan to move. Double-click to reframe. The distance slider follows up to 36 metres of the mapped alignment at a time. Select a layer to isolate it and select it again to restore the others. The paved cross-section is schematic, with example layer thicknesses at 4? vertical scale. Width uses the road record when available and otherwise assumes 3.5 m per lane. The fallback is two lanes. **Dotted route** shows the connected corridor with symbolic width. Use the distance control to compare ground elevation and local values. Displayed terrain is sampled ground, including under bridges. The vertical scale is labeled. Water depth is model ponding above ground. It does not measure pothole depth.
 4. Change one parameter and rerun on the same network. The comparison counts added and removed flags, excludes unassessed segments, and lists changed settings. A threshold change alone can change counts. Missing terrain or missing structures are never counted as observed safe roads.
-5. **Repair planning** lists only matched targets from a completed run. Lower slope safety factor or lower wildfire equivalent radius ranks first. Other hazards rank higher values first. Each line is an inspection candidate. Optional budget allocation uses whole clipped lengths and a user-entered rate, skipping unaffordable segments. The export includes all candidates. It does not authorize repairs.
+5. **Budget settings** in the scenario sidebar accepts a budget in crore rupees. **Results ? Budget plan** lists only matched targets from a completed run. The editable starting assumption is ?5 crore with the project's surface treatment rate of ?4,500 per metre. The rates are estimates. Confirm the treatment and supply a current local rate before applying it. Minimum, Balanced and Full set the budget needed to cover at least 25%, 50% and 100% of candidate length respectively, using whole segments in ranked order. Lower slope safety factor or lower wildfire equivalent radius ranks first. Other hazards rank higher values first. Each line is an inspection candidate. Optional budget allocation uses whole clipped lengths and a user-entered rate, skipping unaffordable segments. The export includes all candidates. It does not authorize repairs.
 6. **Legacy models / experimental** retains the older backend comparison tools with their own assumptions and defaults. Its estimates remain separate from terrain screening. Historical reports and satellite imagery cannot establish current safety. Nearby services use distance, with no guarantee of operational status, reachable routes or dispatch time.
 
 ## Connecting external sources
@@ -45,7 +45,7 @@ The default worker samples a clipped network against terrain and scenario fields
 Run after building both packages with Node 24 or later, from the repository root.
 
 ```powershell
-node --test tests/coverage.test.mjs tests/terrain.test.mjs tests/road-atlas.test.mjs tests/road-study.test.mjs tests/dashboard.test.mjs
+node --test tests/budget-section.test.mjs tests/coverage.test.mjs tests/terrain.test.mjs tests/road-atlas.test.mjs tests/road-study.test.mjs tests/dashboard.test.mjs
 python tests/test_road_vision.py
 $env:TEST_ALL_CITIES='1'
 node --expose-gc tests/full-stack.mjs

@@ -1,3 +1,5 @@
+import {RoadSection} from './RoadSection';
+import {Expand,Shrink} from 'lucide-react';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {distance,flagColor,formatExposure,roadColor,type profile} from '../utils/roadStudy';
 import {pixel,methods,type Field,type Assessment} from '../../../backend-ts/engine/terrain_screen.ts';
@@ -7,6 +9,7 @@ const rgb=(c:number[])=>'rgb('+c.slice(0,3).join(',')+')';
 const metres=(m:number)=>m>=1000?(m/1000).toFixed(2)+' km':Math.round(m)+' m';
 
 export function RoadScene({samples,grid,survey,roads,assessment:a,cursor,select}:Props){
+  const [solid,structure]=useState(true),[wide,expand]=useState(false);
   const initial=useRef(true);
   const canvas=useRef<HTMLCanvasElement>(null);
   const legacy=roads[samples[cursor].i]?.properties?.simulation;
@@ -58,6 +61,7 @@ export function RoadScene({samples,grid,survey,roads,assessment:a,cursor,select}
     return ()=>cancelAnimationFrame(id);
   },[rotating,mode,haveDEM]);
   useEffect(()=>{
+    if(solid)return;
     const el=canvas.current!,ctx=el.getContext('2d');
     if(!ctx)return;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -130,25 +134,34 @@ export function RoadScene({samples,grid,survey,roads,assessment:a,cursor,select}
     if(rotating){render();return ()=>cancelAnimationFrame(frame);}
     const observer=new ResizeObserver(render);observer.observe(el);
     return ()=>{observer.disconnect();cancelAnimationFrame(frame);};
-  },[cursor,mode,zoom,yaw,pitch,points,midZ,exaggeration,roads,samples,event,span,haveDEM,max,water,terrain,measured,survey,rotating]);
-  return <section className="ri-scene">
-    <div className="ri-row">
-      <button aria-pressed={mode==='plan'} onClick={()=>{setMode('plan');rotate(false);}}>Top view</button>
-      <button aria-pressed={mode==='terrain'} onClick={()=>setMode('terrain')}>Baseline</button>
-      {(a||legacy)&&<button aria-pressed={mode==='event'} onClick={()=>setMode('event')}>{a?.scenario.hazard??'Scenario'}</button>}
-      {haveDEM&&mode!=='plan'&&<button aria-pressed={rotating} onClick={()=>rotate(v=>!v)}>{rotating?'Pause':'Orbit'}</button>}
-      <button disabled={zoom<=1} onClick={()=>magnify(Math.max(1,zoom/1.5))} aria-label="Zoom out">−</button>
-      <button disabled={zoom>=6} onClick={()=>magnify(Math.min(6,zoom*1.5))} aria-label="Zoom in">+</button>
-      <button onClick={()=>{rotate(false);magnify(1);turn(0);tilt(.73);}}>Reset</button>
+  },[solid,cursor,mode,zoom,yaw,pitch,points,midZ,exaggeration,roads,samples,event,span,haveDEM,max,water,terrain,measured,survey,rotating]);
+  return <section className="ri-scene" data-wide={wide}>
+    <div className="ri-between rs-tabs">
+      <div className="ri-row"><button aria-pressed={solid} onClick={()=>{structure(true);rotate(false);if(mode==='plan')setMode('terrain');}}>3D structure</button>
+        <button aria-pressed={!solid} onClick={()=>structure(false)}>Dotted route</button></div>
+      <button aria-label={wide?'Restore inspector':'Expand 3D view'} title={wide?'Restore inspector':'Expand 3D view'} onClick={()=>expand(!wide)}>{wide?<Shrink size={16}/>:<Expand size={16}/>}</button>
     </div>
-    <canvas ref={canvas} aria-label="Mapped road dots. Drag to rotate and tilt. Zoom follows the selected distance." tabIndex={0}
+    <div className="ri-row">
+      {!solid&&<button aria-pressed={mode==='plan'} onClick={()=>{setMode('plan');rotate(false);}}>Top view</button>}
+      {(!solid||a||legacy)&&<button aria-pressed={mode==='terrain'} onClick={()=>setMode('terrain')}>Baseline</button>}
+      {(a||legacy)&&<button aria-pressed={mode==='event'} onClick={()=>setMode('event')}>{a?.scenario.hazard??'Scenario'}</button>}
+      {!solid&&haveDEM&&mode!=='plan'&&<button aria-pressed={rotating} onClick={()=>rotate(v=>!v)}>{rotating?'Pause':'Orbit'}</button>}
+      {!solid&&<><button disabled={zoom<=1} onClick={()=>magnify(Math.max(1,zoom/1.5))} aria-label="Zoom out">−</button>
+      <button disabled={zoom>=6} onClick={()=>magnify(Math.min(6,zoom*1.5))} aria-label="Zoom in">+</button>
+      <button onClick={()=>{rotate(false);magnify(1);turn(0);tilt(.73);}}>Reset</button></>}
+    </div>
+    {solid?<RoadSection samples={samples} cursor={cursor} road={roads[focus.i]?.properties} event={mode==='event'}
+      flood={!!water} fallback={()=>structure(false)}/>:<canvas ref={canvas} aria-label="Mapped road dots. Drag to rotate and tilt. Zoom follows the selected distance." tabIndex={0}
       onKeyDown={e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();turn(yaw+(e.key==='ArrowLeft'?-.15:.15));}}}
       onPointerDown={e=>{rotate(false);e.currentTarget.setPointerCapture(e.pointerId);}}
-      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){turn(v=>v+e.movementX*.009);tilt(v=>Math.min(1.4,Math.max(.05,v-e.movementY*.006)));}}}/>
-    <div className="ri-between"><strong>{metres(focus.d)} / {metres(total)}</strong>
+      onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){turn(v=>v+e.movementX*.009);tilt(v=>Math.min(1.4,Math.max(.05,v-e.movementY*.006)));}}}/>}
+    <div className="ri-between rs-readings"><strong>{metres(focus.d)} / {metres(total)}</strong>
       <span>{focus.z==null?'No elevation':focus.z.toFixed(1)+' m ASL'}</span>
       {event&&<strong>{methods[event.scenario.hazard].label} · {formatExposure(focus.v,event)}</strong>}</div>
-    <svg className="ri-profile" viewBox="0 0 600 68" preserveAspectRatio="none" aria-label="Elevation profile with selected position">
+    <svg className="ri-profile" viewBox="0 0 600 68" preserveAspectRatio="none" aria-label="Elevation profile with selected position" onClick={e=>{
+      const rect=e.currentTarget.getBoundingClientRect(),d=(e.clientX-rect.left)*total/rect.width;
+      select(samples.reduce((n,s,j)=>Math.abs(s.d-d)<Math.abs(samples[n].d-d)?j:n,0));
+    }}>
       {haveDEM&&samples.map((s,j)=>{
         if(s.z==null)return null;
         const x=s.d*600/(total||1);
@@ -159,28 +172,159 @@ export function RoadScene({samples,grid,survey,roads,assessment:a,cursor,select}
     </svg>
     <input aria-label="Distance along road in metres" type="range" min="0" max={total} step="any" value={focus.d}
       onChange={e=>{const d=e.target.valueAsNumber;select(samples.reduce((n,s,j)=>Math.abs(s.d-d)<Math.abs(samples[n].d-d)?j:n,0));}}/>
-    <small>{haveDEM&&mode!=='plan'?'Drag to orbit · '+exaggeration+'× vertical scale':'Plan view'+(!haveDEM?' · Elevation unavailable':'')} · Symbolic width
-      {water?' · Ice-white dots show model water level.':''}</small>
+    {!solid&&<small>{haveDEM&&mode!=='plan'?'Drag to orbit · '+exaggeration+'× vertical scale':'Plan view'+(!haveDEM?' · Elevation unavailable':'')} · Symbolic width
+      {water?' · Ice-white dots show model water level.':''}</small>}
   </section>;
 }
 
-export function RoadAerial({samples}:{samples:Samples}){
-  const [failed,setFailed]=useState(false);
-  let zoom=20,pts:number[][]=[],x0=0,y0=0,x1=0,y1=0;
-  do{
-    zoom--;x0=y0=Infinity;x1=y1=-Infinity;
-    pts=samples.map(s=>{
-      const [x,y]=pixel(...s.point,zoom);
-      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);return [x,y];
+export function RoadAerial({
+  samples,
+  roads,
+  assessment: a,
+  survey,
+  hazard,
+}: {
+  samples: Samples;
+  roads?: any[];
+  assessment?: Assessment | null;
+  survey?: { lat: number; lon: number; count: number; depth: number | null; at: string; provider: string } | null;
+  hazard?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  const [overlay, setOverlay] = useState<'condition' | 'hazard'>(a ? 'hazard' : 'condition');
+  let zoom = 20,
+    pts: number[][] = [],
+    x0 = 0,
+    y0 = 0,
+    x1 = 0,
+    y1 = 0;
+  do {
+    zoom--;
+    x0 = y0 = Infinity;
+    x1 = y1 = -Infinity;
+    pts = samples.map((s) => {
+      const [x, y] = pixel(...s.point, zoom);
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+      return [x, y];
     });
-  }while((x1-x0>770||y1-y0>430)&&zoom>1);
-  const x=(x0+x1)/2-430,y=(y0+y1)/2-260;
-  const tiles=[];
-  for(let i=Math.floor(x/256);i*256<x+860;i++)for(let j=Math.floor(y/256);j*256<y+520;j++){
-    tiles.push(<image key={i+'/'+j} href={'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+zoom+'/'+j+'/'+i}
-      x={256*i-x} y={256*j-y} width={256} height={256} onError={()=>setFailed(true)}/>);
-  }
-  return <><svg viewBox="0 0 860 520" aria-label="Mapped alignment on satellite imagery">{tiles}
-    <polyline points={pts.map(([u,v])=>[u-x,v-y].join(',')).join(' ')} stroke="#bcff76" strokeWidth="4" strokeLinejoin="round" fill="none"/>
-  </svg><p>{failed?'Some satellite tiles are unavailable. ':''}Esri World Imagery &amp; contributors · Mapped line © OpenStreetMap contributors. Imagery dates vary.</p></>;
+  } while ((x1 - x0 > 770 || y1 - y0 > 430) && zoom > 1);
+  const x = (x0 + x1) / 2 - 430,
+    y = (y0 + y1) / 2 - 260;
+  const tiles = [];
+  for (let i = Math.floor(x / 256); i * 256 < x + 860; i++)
+    for (let j = Math.floor(y / 256); j * 256 < y + 520; j++) {
+      tiles.push(
+        <image
+          key={i + '/' + j}
+          href={
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' +
+            zoom +
+            '/' +
+            j +
+            '/' +
+            i
+          }
+          x={256 * i - x}
+          y={256 * j - y}
+          width={256}
+          height={256}
+          onError={() => setFailed(true)}
+        />,
+      );
+    }
+
+  const surveyXY = survey ? pixel(survey.lon, survey.lat, zoom) : null;
+  const hasHazard = Boolean(a);
+
+  return (
+    <>
+      <div className="ri-between" style={{ marginBottom: 8 }}>
+        <div className="ri-row">
+          <button
+            type="button"
+            aria-pressed={overlay === 'condition'}
+            onClick={() => setOverlay('condition')}
+          >
+            Live condition
+          </button>
+          {hasHazard && (
+            <button
+              type="button"
+              aria-pressed={overlay === 'hazard'}
+              onClick={() => setOverlay('hazard')}
+            >
+              {hazard || 'Hazard'} exposure
+            </button>
+          )}
+        </div>
+        <small style={{ color: '#b8aca0' }}>
+          {survey ? `Survey pin: ${survey.count} potholes` : 'No matched live survey pin'}
+        </small>
+      </div>
+      <svg viewBox="0 0 860 520" aria-label="Mapped alignment colored by live condition on satellite imagery">
+        {tiles}
+        {/* Outer dark halo for sharp readability over satellite imagery */}
+        <polyline
+          points={pts.map(([u, v]) => [u - x, v - y].join(',')).join(' ')}
+          stroke="rgba(18,17,16,0.78)"
+          strokeWidth="9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        {/* Per-segment live condition or hazard exposure coloring */}
+        {samples.slice(1).map((s, idx) => {
+          const prev = samples[idx];
+          if (s.i !== prev.i) return null;
+          const base = roads?.[s.i]?.properties;
+          const col =
+            overlay === 'hazard' && a && s.hit
+              ? rgb(flagColor(s.v!, a))
+              : base
+                ? rgb(roadColor(overlay === 'condition' ? base.baseline ?? base : base))
+                : '#dc6b38';
+          return (
+            <line
+              key={idx}
+              x1={pts[idx][0] - x}
+              y1={pts[idx][1] - y}
+              x2={pts[idx + 1][0] - x}
+              y2={pts[idx + 1][1] - y}
+              stroke={col}
+              strokeWidth="5"
+              strokeLinecap="round"
+            />
+          );
+        })}
+        {/* Endpoint labels */}
+        {pts.length > 1 && (
+          <g fontFamily="Manrope, system-ui, sans-serif" fontSize="11" fontWeight="700">
+            <circle cx={pts[0][0] - x} cy={pts[0][1] - y} r="9" fill="#141110" stroke="#f5f2ed" strokeWidth="2" />
+            <text x={pts[0][0] - x} y={pts[0][1] - y + 4} textAnchor="middle" fill="#f5f2ed">A</text>
+            <circle cx={pts[pts.length - 1][0] - x} cy={pts[pts.length - 1][1] - y} r="9" fill="#141110" stroke="#f5f2ed" strokeWidth="2" />
+            <text x={pts[pts.length - 1][0] - x} y={pts[pts.length - 1][1] - y + 4} textAnchor="middle" fill="#f5f2ed">B</text>
+          </g>
+        )}
+        {/* Matched live field survey pothole marker */}
+        {survey && surveyXY && (
+          <g transform={`translate(${surveyXY[0] - x}, ${surveyXY[1] - y})`}>
+            <circle r="13" fill="rgba(220,107,56,0.35)" />
+            <circle r="7" fill="#dc6b38" stroke="#fff" strokeWidth="2" />
+            <rect x="11" y="-12" width="150" height="24" rx="5" fill="rgba(20,17,16,0.88)" stroke="rgba(220,107,56,0.75)" />
+            <text x="19" y="4" fill="#f7f4ef" fontSize="11" fontWeight="600">
+              {survey.count} potholes{survey.depth != null ? ` · ${survey.depth} mm` : ''}
+            </text>
+          </g>
+        )}
+      </svg>
+      <p>
+        {failed ? 'Some satellite tiles are unavailable. ' : ''}
+        Esri World Imagery &amp; contributors · Road overlay colored by{' '}
+        {overlay === 'hazard' ? `${hazard || 'hazard'} exposure` : 'live condition / RCI snapshot'} · Geometry © OpenStreetMap contributors.
+      </p>
+    </>
+  );
 }

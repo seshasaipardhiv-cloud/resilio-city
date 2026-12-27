@@ -350,6 +350,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [showLegend, setShowLegend] = useState(false);
   const [showTwinStatus, setShowTwinStatus] = useState(false);
   const [budgetSettings,setBudgetSettings]=useState(initialBudget);
+  const [budgetView,showBudget]=useState(false);
+  const resultsPanel=useRef<HTMLDivElement>(null);
+  function switchResults(budget:boolean){
+    showBudget(budget);
+    setResultsOpen(true);
+    if(innerWidth<960)setControlsOpen(false);
+    resultsPanel.current?.scrollTo({top:0});
+  }
   const [controlsOpen, setControlsOpen] = useState(()=>window.innerWidth>=960);
   const [resultsOpen, setResultsOpen] = useState(()=>window.innerWidth>=1200);
   useEffect(()=>{
@@ -1650,6 +1658,11 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const study=useGroundStudy(cityId,boundaryPaths,studyRoads,hazard);
 
   const screening=study.result;
+  const hasPlan=!!(screening||legacyEvent?.edge_updates);
+  useEffect(()=>{
+    showBudget(false);
+    if(resultsPanel.current)resultsPanel.current.scrollTop=0;
+  },[screening,legacyEvent]);
   const relief=is3DMode && !!study.dem;
   const terrainZoom=study.dem?.zoom;
   const [,setPickedAt]=useState<{index:number;point?:RoadPoint}|null>(null);
@@ -3950,7 +3963,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
 
 
 
-          {!(screening||legacyEvent?.edge_updates)&&<section className="rc-budget">
+          {hasPlan?<section className="rc-budget">
+            <button className="rc-export" onClick={()=>switchResults(true)}>Open budget plan</button>
+          </section>:<section className="rc-budget">
             <h3>Budget settings</h3>
             <BudgetControls settings={budgetSettings} change={setBudgetSettings}/>
             <p>Run a scenario to see the budget breakdown and affected roads in Results.</p>
@@ -4637,11 +4652,15 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         </div>
 
         {/* ─ RIGHT ANALYTICS ─ */}
-        <div className="drawer results" inert={!resultsOpen} data-open={resultsOpen}>
+        <div className="drawer results" ref={resultsPanel} inert={!resultsOpen} data-open={resultsOpen}>
           <div className="results-title">Scenario results <small>{study.legacy?'Experimental':'Terrain screen'}</small></div>
           {study.state==='calculating'&&<p className="ground-disclaimer" role="status">Sampling {studyRoads.length.toLocaleString()} segments against the terrain grid...</p>}
           {!screening&&!legacyEvent&&study.state!=='calculating'&&<p className="ground-disclaimer">Run a scenario to review affected roads. Select any street for condition, terrain and nearby services.</p>}
-          {(screening||legacyEvent?.edge_updates)&&<RepairPlan cityId={cityId} settings={budgetSettings} change={setBudgetSettings} key={cityId+hazard+activeEventIdx} roads={studyRoads} assessment={screening} hazard={hazard} open={pickStudy}/>}
+          {hasPlan&&<nav className="rc-result-tabs" aria-label="Scenario reports">
+            <button aria-pressed={!budgetView} onClick={()=>switchResults(false)}>Impact</button>
+            <button aria-pressed={budgetView} onClick={()=>switchResults(true)}>Budget plan</button>
+          </nav>}
+          {hasPlan&&budgetView?<RepairPlan cityId={cityId} settings={budgetSettings} change={setBudgetSettings} key={cityId+hazard+activeEventIdx} roads={studyRoads} assessment={screening} hazard={hazard} open={pickStudy}/>:<>
           <GroundResults study={study} roads={studyRoads} onFocus={i=>{
             pickStudy(i);manualCamera.current=true;
             const path=studyRoads[i].geometry.coordinates;
@@ -4822,6 +4841,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             ))}
           </div>
+          </>}
           </>}
         </div>
       </div>
