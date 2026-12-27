@@ -2,7 +2,6 @@ import {useEffect, useRef, useState} from 'react';
 import {ArrowDown, ArrowRight, ArrowUpRight, ArrowUp, Building2, MapPinned, Route, Pause, Play, Plus, Minus, Waypoints, Activity, Layers, ShieldAlert, Wrench} from 'lucide-react';
 import {Brand} from '../components/Atlas';
 import {CityCard, Header, useNetworks, useSaved, format} from '../components/CityLibrary';
-import {ResilioIntro} from '../components/motion/ResilioIntro';
 import {MaskedLineReveal, ShimmerHeadline} from '../components/motion/KineticText';
 import {SpotlightBentoCard} from '../components/motion/SpotlightBentoCard';
 import {ParticleSphereGlobe} from '../components/motion/ParticleSphereGlobe';
@@ -87,7 +86,6 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
   const {ready,state,feedback}=useNetworks();
   const {saved,toggle}=useSaved();
   const [step,setStep]=useState(0);
-  const [replayCount,setReplayCount]=useState(0);
   const [paused,pause]=useState(false);
   const [visible,show]=useState(true);
   const mainRef=useRef<HTMLElement>(null);
@@ -110,7 +108,6 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
   const toGuide=()=>guide.current?.scrollIntoView({block:'start'});
   const home=()=>top.current?.scrollIntoView({block:'start'});
   return <main ref={mainRef} className="grove home-page">
-    <ResilioIntro replayToken={replayCount}/>
     <ScrollProgressBar containerRef={mainRef} color="linear-gradient(90deg, #dc6b38, #f2b494)"/>
     <section ref={top} className="hero-scene" data-still={paused||!visible}>
       <Interchange/>
@@ -186,6 +183,6 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
       </div>
       <GuideArt step={step}/>
     </section>
-    <footer className="grove-footer"><Brand/><p>Scenario estimates are for exploration only.</p><button onClick={()=>setReplayCount(c=>c+1)}>Replay intro</button><button onClick={onFilePetition}>Request a city <ArrowUpRight size={17}/></button><button aria-label="Back to top" onClick={home}><ArrowUp size={20}/></button></footer>
+    <footer className="grove-footer"><Brand/><p>Scenario estimates are for exploration only.</p><button onClick={onFilePetition}>Request a city <ArrowUpRight size={17}/></button><button aria-label="Back to top" onClick={home}><ArrowUp size={20}/></button></footer>
   </main>
 }
