@@ -43,8 +43,35 @@ export const meaning:Record<string,[string,string]>={
   Wildfire:['The assumed footprint indicates possible contact with fire, smoke or debris.','Inspect barriers, signs, surface distress and visibility.']
 };
 export function nameOf(p:any){
-  const name=String(p?.road_name||p?.name||'').trim();
-  return !name||/^(unnamed|unknown|osm[_ -]edge|road segment|no name)\b/i.test(name)||name===p.id||name===p.highway||/^(service|residential|tertiary|primary|secondary|unclassified|track|living_street)$/.test(name)?'':name;
+  const candidates=[
+    p?.official_name,
+    p?.nat_name,
+    p?.road_name,
+    p?.name,
+    p?.reg_name,
+    p?.loc_name,
+    p?.alt_name,
+    p?.ref,
+    p?.tags?.official_name,
+    p?.tags?.name,
+    p?.tags?.ref,
+  ];
+  for(const raw of candidates){
+    const name=String(raw||'').trim();
+    if(!name)continue;
+    if(/^(unnamed|unknown|osm[_ -]edge|road segment|no name)\b/i.test(name))continue;
+    if(name===p?.id||name===p?.highway)continue;
+    if(/^(service|residential|tertiary|primary|secondary|unclassified|track|living_street)$/.test(name))continue;
+    return name;
+  }
+  return '';
+}
+
+export function officialRefOf(p:any){
+  const ref=String(p?.ref??p?.tags?.ref??'').trim();
+  if(!ref)return '';
+  const cls=/^NH[\s-]?\d/i.test(ref)?'National Highway':/^SH[\s-]?\d/i.test(ref)?'State Highway':/^MDR[\s-]?\d/i.test(ref)?'Major District Road':'Highway ref';
+  return cls+' · '+ref;
 }
 const key=(v:Point)=>v[0].toFixed(6)+','+v[1].toFixed(6);
 export function distance(a:Point,b:Point){
