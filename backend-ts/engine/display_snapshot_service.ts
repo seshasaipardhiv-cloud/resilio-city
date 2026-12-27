@@ -110,9 +110,13 @@ export class DisplaySnapshotService {
     const resolvedId = DisplaySnapshotService.resolveCityId(cityId);
     const dir = DisplaySnapshotService.getDisplayStorageDirectory();
     const raw = path.join(dir, `${resolvedId}.geojson.gz`);
-    return prepareMunicipal(raw)
-      ? path.join(path.dirname(dir), '.cache', 'municipal', path.basename(raw))
-      : raw;
+    const cached = path.join(path.dirname(dir), '.cache', 'municipal', path.basename(raw));
+    if (fs.existsSync(cached)) return cached;
+    // On low-memory containers (e.g. Render 512MB free tier), never synchronously
+    // gunzip/clip/re-gzip large city snapshots on-demand (causes OOM 502).
+    // Stream the raw snapshot directly; CityTransition clips client-side automatically.
+    if (process.env.LOW_MEMORY_MODE === 'true') return raw;
+    return prepareMunicipal(raw) ? cached : raw;
   }
 
   public static getDisplaySnapshotPath(cityId: string): string {
