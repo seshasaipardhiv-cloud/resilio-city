@@ -20,8 +20,8 @@
     "source_provider": "United States Geological Survey (USGS)",
     "source_advisory_url": "https://earthquake.usgs.gov/earthquakes/eventpage/us7000u8mn",
     "observation_timestamp": "2026-12-27T05:33:36.856Z",
-    "received_timestamp": "2026-12-27T14:06:25.561Z",
-    "issued_at": "2026-12-27T13:37:27.171Z",
+    "received_timestamp": "2026-12-27T15:01:41.900Z",
+    "issued_at": "2026-12-27T14:38:25.887Z",
     "valid_until": "2026-12-26T19:21:30.193Z",
     "is_active": true,
     "is_acknowledged": false,
@@ -140,6 +140,14 @@
         "to_severity": "WATCH",
         "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
         "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T14:38:25.887Z",
+        "action": "UPDATE",
+        "from_severity": "WATCH",
+        "to_severity": "WATCH",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
       }
     ]
   },
@@ -162,16 +170,16 @@
     "provenance_type": "MODEL_DERIVED_RISK",
     "source_id": "SRC_OPEN_METEO_SURFACE",
     "source_provider": "Open-Meteo Meteorological Derived Fire Index",
-    "observation_timestamp": "2026-12-27T14:00:00.000Z",
-    "received_timestamp": "2026-12-27T14:06:24.182Z",
-    "issued_at": "2026-12-27T08:41:36.455Z",
+    "observation_timestamp": "2026-12-27T15:00:00.000Z",
+    "received_timestamp": "2026-12-27T15:01:40.334Z",
+    "issued_at": "2026-12-27T14:42:25.242Z",
     "valid_until": "2026-12-27T08:41:21.328Z",
     "is_active": true,
     "is_acknowledged": false,
     "email_dispatch_status": "NOT_CONFIGURED",
     "evidence_summary": {
       "variable": "FIRE_WEATHER_INDEX",
-      "value": 27.1,
+      "value": 25.5,
       "unit": "fwi_index",
       "threshold": "25.0 (High Danger), 40.0 (Very High / Extreme Danger)",
       "raw_hash": "07722e5e5dc688cc2545cc70a3d606f6ea7f33fb5b9937a6ee29bd7989a10760"
@@ -191,6 +199,14 @@
       },
       {
         "timestamp": "2026-12-27T08:41:36.455Z",
+        "action": "UPDATE",
+        "from_severity": "WARNING",
+        "to_severity": "WARNING",
+        "reason": "Subsequent observation confirmed ongoing hazard condition after cooldown window.",
+        "actor": "SYSTEM_RULE_ENGINE"
+      },
+      {
+        "timestamp": "2026-12-27T14:42:25.242Z",
         "action": "UPDATE",
         "from_severity": "WARNING",
         "to_severity": "WARNING",
@@ -219,7 +235,7 @@
     "source_id": "SRC_OPEN_METEO_AIR_QUALITY",
     "source_provider": "Copernicus Atmosphere Monitoring Service (CAMS)",
     "observation_timestamp": "2026-12-27T14:00:00.000Z",
-    "received_timestamp": "2026-12-27T14:06:27.828Z",
+    "received_timestamp": "2026-12-27T14:59:44.473Z",
     "issued_at": "2026-12-27T12:00:29.797Z",
     "valid_until": "2026-12-27T08:41:24.636Z",
     "is_active": true,

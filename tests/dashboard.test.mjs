@@ -23,6 +23,9 @@ test('render all inspector tabs with independent condition and location data',as
   for(const [initialTab,fragment] of ['Distance along road','FIELD EVIDENCE','World_Imagery','Nearby emergency services','Check route name'].entries()){
     const html=render(Inspector,{...params,initialTab});
     assert.ok(html.includes(fragment),fragment);
+    if(initialTab===0){
+      for(const label of ['3D structure','Dotted route','Zoom in','Zoom out','Reset 3D camera','Join layers','Subgrade','Expand 3D view'])assert.ok(html.includes(label),label);
+    }
     assert.ok(html.includes('Lake Street')&&html.includes('Close road inspector'));
     assert.doesNotMatch(html,/NaN|RCI 82\.5/,fragment+' '+html.match(/.{0,28}(?:NaN|82\.5).{0,28}/)?.[0]);
   }
@@ -38,7 +41,8 @@ test('render each hazard control, affected inspector, results and conditional sh
     assert.match(render(GroundControls,{study,center:[77,11]}),/Run simulation/);
     assert.match(render(GroundResults,{study,roads}),/Lake Street/);
     assert.match(render(Inspector,{...params,hazard,assessment:a}),/Flagged/);
-    assert.match(render(Plan,{assessment:a,roads,hazard}),/Repair planning/);
+    const output=render(Plan,{assessment:a,roads,hazard});
+    for(const label of ['Repair planning','Budget plan','Minimum','Balanced','Unspent','Length funded','Lake Street','Export budget PDF','Recommended budget','Apply recommended budget','Repair target'])assert.ok(output.includes(label),label);
     assert.doesNotMatch(render(Plan,{assessment:{...a,classes:[1]},roads,hazard}),/Repair planning/);
   }
 });
@@ -72,6 +76,7 @@ test('dashboard first render at wide and narrow widths has a single toolbar and 
       const html=render(MapView,{cityId:'agra',cityName:'Agra',onSwitchCity(){},onBack(){}});
       assert.equal(html.split('More map tools').length,2);
       assert.match(html,/Scan roads/);
+      assert.match(html,/Budget settings/);
       assert.doesNotMatch(html,/Repair planning|Budget suggestions|timeline-3d-switcher/);
     }
   }finally{delete globalThis.window;delete globalThis.matchMedia;}
