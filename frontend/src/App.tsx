@@ -1,270 +1,103 @@
-import { useState, useEffect } from 'react';
+import { installClickMotion } from './utils/clickMotion';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import EntryPage from './pages/EntryPage';
-import AuthPage from './pages/AuthPage';
-import PetitionPage from './pages/PetitionPage';
-import AdminDashboard from './pages/AdminDashboard';
-import Landing from './pages/Landing';
-import MapView from './pages/MapView';
-import CityTransition, { type CityTransitionReadyPayload } from './components/CityTransition';
+import type { CityTransitionReadyPayload } from './components/CityTransition';
 import ResilioErrorBoundary from './components/ResilioErrorBoundary';
 import { initProductionPrewarm } from './utils/prewarm';
-import './index.css';
+import { invalidateCityCache } from './utils/cityCache';
+import { API } from './utils/api';
+import './workspace.css';
+import './motion.css';
+import './grove.css';
 
-export type Page =
-  | 'entry'
-  | 'auth'
-  | 'petition'
-  | 'admin'
-  | 'landing'
-  | 'transition'
-  | 'map';
+const MapView = lazy(()=>import('./pages/MapView'));
+const CityTransition = lazy(()=>import('./components/CityTransition'));
+const AuthPage = lazy(()=>import('./pages/AuthPage'));
+const PetitionPage = lazy(()=>import('./pages/PetitionPage'));
+const AdminDashboard = lazy(()=>import('./pages/AdminDashboard'));
+const Landing = lazy(()=>import('./pages/Landing'));
 
-interface AuthState {
-  token: string;
-  user: any;
-  role: 'user' | 'admin';
+export type Page = 'entry'|'auth'|'petition'|'admin'|'landing'|'transition'|'map';
+type Session={token:string;user:any;role:'admin'|'user'};
+type Route={page:Page;id?:string;name?:string};
+function locationRoute():Route {
+  const params=new URLSearchParams(location.search);
+  const id=params.get('city');
+  if(id && !/[/?#]/.test(id) && id!=='.' && id!=='..')return {page:'transition',id,name:history.state?.cityName||id.replace(/_/g,' ')};
+  const page=params.get('page');
+  return {page:page==='admin'||page==='petition'||page==='auth'||page==='landing'?page:'entry'};
 }
-
+function clearSession(){
+  for(const key of ['resilio_token','resilio_user','resilio_admin_token'])localStorage.removeItem(key);
+  invalidateCityCache();
+}
 export default function App() {
-  const [page, setPage] = useState<Page>('entry');
-  const [auth, setAuth] = useState<AuthState | null>(null);
-  const [activeCityId, setActiveCityId] = useState<string | null>(null);
-  const [activeCityName, setActiveCityName] = useState<string>('');
-  const [transitionCity, setTransitionCity] = useState<{ id: string; name: string } | null>(null);
-  const [preloadedCityData, setPreloadedCityData] = useState<CityTransitionReadyPayload | null>(null);
+  useEffect(installClickMotion,[]);
+  const [route,setRoute]=useState<Route>(locationRoute);
+  const [auth,setAuth]=useState<Session|null>(null);
+  const [payload,setPayload]=useState<CityTransitionReadyPayload|null>(null);
+  const [restoring,setRestoring]=useState(true);
+  useEffect(()=>{
 
-  // Pre-warm backend and restore session on load
-  useEffect(() => {
-    const cleanupPrewarm = initProductionPrewarm();
-
-    const adminToken = localStorage.getItem('resilio_admin_token');
-    const userToken = localStorage.getItem('resilio_token');
-    const userStr = localStorage.getItem('resilio_user');
-
-    const handleLocationChange = () => {
-      const params = new URLSearchParams(window.location.search);
-      const pageParam = params.get('page');
-      if (pageParam === 'petition') {
-        setPage('petition');
-      } else if (pageParam === 'admin') {
-        setPage('admin');
-      }
-      const cityParam = params.get('city');
-      if (cityParam) {
-        const cleanName = cityParam.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
-        setActiveCityId(cityParam);
-        setActiveCityName(cleanName);
-        setPage('map');
-      }
-    };
-
-    handleLocationChange();
-    window.addEventListener('popstate', handleLocationChange);
-
-    if (adminToken) {
-      setAuth({ token: adminToken, user: { username: 'Pardhiv', role: 'admin' }, role: 'admin' });
-      // Don't auto-redirect to admin — stay on entry for clean UX
-    } else if (userToken && userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        setAuth({ token: userToken, user, role: 'user' });
-        // Don't auto-redirect — let them choose from entry
-      } catch { /* ignore */ }
+    let mounted=true;
+    const cleanup=initProductionPrewarm();
+    const controller=new AbortController();
+    const token=localStorage.getItem('resilio_admin_token')||localStorage.getItem('resilio_token');
+    const pop=()=>{setPayload(null);setRoute(locationRoute())};
+    window.addEventListener('popstate',pop);
+    if(!token)setRestoring(false);
+    else {
+      const timer=setTimeout(()=>controller.abort(),7500);
+      fetch(API+'/auth/me',{headers:{Authorization:'Bearer '+token},signal:controller.signal})
+        .then(async res=>{
+          if(res.status===401 && !controller.signal.aborted){clearSession();return}
+          if(!res.ok)return;
+          const data=await res.json();
+          if(controller.signal.aborted||!data.success||!data.user)return;
+          const role=data.user.role==='admin'?'admin':'user';
+          let user=data.user;
+          if(role==='user')try{const profile=JSON.parse(localStorage.getItem('resilio_user')||'null');if(profile?.email===user.email)user={...profile,...user}}catch{/* use verified profile */}
+          setAuth({token,user,role});
+        }).catch(()=>{}).finally(()=>{clearTimeout(timer);if(mounted)setRestoring(false)});
     }
 
-    return () => {
-      window.removeEventListener('popstate', handleLocationChange);
-      cleanupPrewarm();
-    };
-  }, []);
-
-  const handleAuthSuccess = (token: string, user: any, role: 'user' | 'admin') => {
-    setAuth({ token, user, role });
-    if (role === 'admin') {
-      setPage('admin');
-    } else {
-      setPage('landing');
-    }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('resilio_token');
-    localStorage.removeItem('resilio_user');
-    localStorage.removeItem('resilio_admin_token');
-    setAuth(null);
-    setPage('entry');
-  };
-
-  const handleSelectCity = (cityId: string, cityName: string) => {
-    setTransitionCity({ id: cityId, name: cityName });
-    setPage('transition');
-  };
-
-  const handleTransitionReady = (payload: CityTransitionReadyPayload) => {
-    setActiveCityId(payload.cityId);
-    setActiveCityName(payload.cityName);
-    setPreloadedCityData(payload);
-    setPage('map');
-  };
-
-  const handleTransitionCancel = () => {
-    setTransitionCity(null);
-    setPage('landing');
-  };
-
-  // ─── Entry page: Visit Website → Auth → Landing, Petition → Petition form ──
-  if (page === 'entry') {
-    return (
-      <>
-        <div className="app-bg" />
-        <div className="app-bg-reflection" />
-        <div className="scanlines" />
-        <EntryPage
-          onVisitWebsite={() => {
-            if (auth) {
-              if (auth.role === 'admin') setPage('admin');
-              else setPage('landing');
-            } else {
-              setPage('auth');
-            }
-          }}
-          onFilePetition={() => setPage('petition')}
-        />
-      </>
-    );
+    return ()=>{mounted=false;controller.abort();cleanup();window.removeEventListener('popstate',pop)};
+  },[]);
+  function go(page:Page,id?:string,name?:string,replace=false){
+    const url=new URL(location.href);
+    url.searchParams.delete('page');url.searchParams.delete('city');
+    if(id)url.searchParams.set('city',id);
+    else if(page!=='entry')url.searchParams.set('page',page);
+    history[replace?'replaceState':'pushState']({cityName:name,from:route.page},'',url);
+    setPayload(null);setRoute({page,id,name});
   }
-
-  if (page === 'auth') {
-    return (
-      <>
-        <div className="app-bg" />
-        <div className="scanlines" />
-        <AuthPage
-          onSuccess={handleAuthSuccess}
-          onBack={() => setPage('entry')}
-        />
-      </>
-    );
+  function signedIn(token:string,user:any,role:Session['role']){
+    clearSession();
+    localStorage.setItem(role==='admin'?'resilio_admin_token':'resilio_token',token);
+    if(role==='user')localStorage.setItem('resilio_user',JSON.stringify(user));
+    setAuth({token,user,role});
+    go(role==='admin'?'admin':'landing',undefined,undefined,true);
   }
-
-  if (page === 'petition') {
-    return (
-      <>
-        <div className="app-bg" />
-        <div className="scanlines" />
-        <PetitionPage
-          onBack={() => setPage('entry')}
-          prefilledFromUser={auth?.role === 'user' ? auth.user : null}
-        />
-      </>
-    );
+  function logout(){clearSession();setAuth(null);go('entry',undefined,undefined,true)}
+  const select=(id:string,name:string)=>go('transition',id,name);
+  const directory=()=>go(auth?.role==='admin'?'admin':'landing');
+  const home=()=>go('entry');
+  const petition=()=>go('petition');
+  const loading=<div className="road-wait" role="status">Opening workspace…</div>;
+  const {page,id,name}=route;
+  function screen(){
+    if(restoring && page!=='entry')return loading;
+    if(page==='petition')return <PetitionPage onBack={history.state?.from==='landing'?directory:home} prefilledFromUser={auth?.role==='user'?auth.user:null}/>;
+    if(page==='admin' && auth?.role==='admin')return <AdminDashboard token={auth.token} onLogout={logout} onGoToCity={select}/>;
+    if(page==='auth'||page==='admin')return <AuthPage onBack={home} onSuccess={signedIn}/>;
+    if(page==='landing')return <Landing onSelectCity={select} onHome={home} signedIn={!!auth} onLogout={logout} onSignIn={()=>go('auth')} onPetition={petition}/>;
+    if(page==='transition' && id && name)return <CityTransition key={id} cityId={id} cityName={name} onCancel={directory} onReady={data=>{
+      setPayload(data);setRoute({page:'map',id:data.cityId,name:data.cityName});
+    }}/>;
+    if(page==='map' && id && name)return <ResilioErrorBoundary scope="MAP_VIEW" cityName={name} onRetry={()=>select(id,name)} onReturnToCities={directory}>
+      <MapView key={id} cityId={id} cityName={name} preloadedData={payload} onSwitchCity={select} onBack={directory}/>
+    </ResilioErrorBoundary>;
+    return <EntryPage signedIn={!!auth} onVisitWebsite={()=>go('landing')} onSelectCity={select} onSignIn={()=>auth?directory():go('auth')} onFilePetition={petition}/>;
   }
-
-  if (page === 'admin') {
-    const adminToken = (auth?.role === 'admin' ? auth.token : '') || localStorage.getItem('resilio_admin_token') || '';
-    if (adminToken) {
-      return (
-        <AdminDashboard
-          token={adminToken}
-          onLogout={handleLogout}
-          onGoToCity={handleSelectCity}
-        />
-      );
-    }
-    return (
-      <AuthPage
-        onSuccess={handleAuthSuccess}
-        onBack={() => setPage('entry')}
-      />
-    );
-  }
-
-  if (page === 'transition' && transitionCity) {
-    return (
-      <CityTransition
-        cityId={transitionCity.id}
-        cityName={transitionCity.name}
-        onReady={handleTransitionReady}
-        onCancel={handleTransitionCancel}
-      />
-    );
-  }
-
-  if (page === 'landing') {
-    return (
-      <>
-        <div className="app-bg" />
-        <div className="app-bg-reflection" />
-        <div className="scanlines" />
-        {/* User navbar */}
-        {auth && (
-          <div style={{
-            position: 'fixed', top: 0, right: 0, zIndex: 999,
-            padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 12,
-            background: 'rgba(3,8,18,0.85)', backdropFilter: 'blur(20px)',
-            borderBottom: '1px solid rgba(0,212,255,0.1)',
-            borderLeft: '1px solid rgba(0,212,255,0.1)',
-            borderBottomLeftRadius: 16
-          }}>
-            <span style={{ fontSize: 13, color: 'rgba(0,212,255,0.8)', fontFamily: 'Space Grotesk', fontWeight: 700 }}>
-              👤 {auth.user?.name || auth.user?.email || 'User'}
-            </span>
-            <button
-              onClick={() => setPage('petition')}
-              style={{
-                background: 'rgba(255,140,0,0.1)', border: '1px solid rgba(255,140,0,0.4)',
-                borderRadius: 8, padding: '6px 14px', color: '#ffa040',
-                fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 12, cursor: 'pointer'
-              }}
-            >📋 File Petition</button>
-            <button
-              onClick={handleLogout}
-              style={{
-                background: 'rgba(255,59,107,0.08)', border: '1px solid rgba(255,59,107,0.3)',
-                borderRadius: 8, padding: '6px 14px', color: '#ff6b8a',
-                fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 12, cursor: 'pointer'
-              }}
-            >Logout</button>
-          </div>
-        )}
-        <Landing onSelectCity={handleSelectCity} />
-      </>
-    );
-  }
-
-  if (page === 'map' && activeCityId) {
-    return (
-      <ResilioErrorBoundary
-        scope="MAP_VIEW"
-        cityName={activeCityName}
-        onRetry={() => {
-          handleSelectCity(activeCityId, activeCityName);
-        }}
-        onReturnToCities={() => setPage('landing')}
-      >
-        <div className="app-bg" />
-        <div className="scanlines" />
-        <MapView
-          cityId={activeCityId}
-          cityName={activeCityName}
-          preloadedData={preloadedCityData}
-          onSwitchCity={handleSelectCity}
-          onBack={() => setPage('landing')}
-        />
-      </ResilioErrorBoundary>
-    );
-  }
-
-  // Fallback
-  return (
-    <>
-      <div className="app-bg" />
-      <div className="app-bg-reflection" />
-      <div className="scanlines" />
-      <EntryPage
-        onVisitWebsite={() => setPage('auth')}
-        onFilePetition={() => setPage('petition')}
-      />
-    </>
-  );
+  return <Suspense fallback={loading}><div className="route-frame" data-page={page} key={page}><div aria-hidden="true" className="lane-change"><i/><i/><i/></div>{screen()}</div></Suspense>;
 }

@@ -15,7 +15,12 @@ backend/.venv/
 
 # ── Node / Frontend ────────────────────────────────────────────────
 frontend/node_modules/
+backend-ts/node_modules/
+/data/users.json
+/data/petitions.json
+/.local/
 frontend/dist/
+frontend/public/networks/
 frontend/.vite/
 frontend/*.local
 

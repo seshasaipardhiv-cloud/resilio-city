@@ -1,3 +1,4 @@
+import { municipalGraph } from './municipal_graph.js';
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -387,7 +388,7 @@ export class CitySnapshotService {
     // 2. Memory-Safe Snapshot Hydration:
     // If raw JSON snapshot is absent on disk (e.g. on Render container where city_snapshots/ is ignored),
     // OR if city is large, hydrate directly from compressed display snapshot (.geojson.gz)
-    if (effectiveGzPath && (!rawExists || isLargeCity)) {
+    if (effectiveGzPath && (!rawExists || isLargeCity || effectiveGzPath.includes(path.sep + 'municipal' + path.sep))) {
       try {
         const snap = CitySnapshotService.hydrateFromCompressedDisplay(cityId, resolvedId, effectiveGzPath);
         if (snap) return snap;
@@ -512,15 +513,6 @@ export class CitySnapshotService {
     let inside = 0, outside = 0, crossing = 0;
     let minLon = 180, minLat = 90, maxLon = -180, maxLat = -90;
 
-    const isLowMemory = (process.env.LOW_MEMORY_MODE || 'true').toLowerCase() === 'true';
-    const isLarge = DisplaySnapshotService.isLargeCity(cityId) || DisplaySnapshotService.isLargeCity(resolvedId) || features.length > 25000;
-    const MAX_LOW_MEM_EDGES = 25000;
-
-    const ARTERIAL_CLASSES = new Set([
-      'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified',
-      'motorway_link', 'trunk_link', 'primary_link', 'secondary_link', 'tertiary_link'
-    ]);
-
     for (let i = 0; i < features.length; i++) {
       const f = features[i];
       features[i] = null; // Immediately allow V8 to collect the raw GeoJSON feature
@@ -529,23 +521,6 @@ export class CitySnapshotService {
       if (!coords || !Array.isArray(coords) || coords.length < 2) continue;
 
       const props = f.properties || {};
-      const hwClass = (props.highway_class || props.highway || 'residential').toLowerCase();
-
-      // If in low-memory container mode for a mega-city, bound edges to keep container RSS <= 180MB
-      if (isLowMemory && isLarge && edges.length >= MAX_LOW_MEM_EDGES) {
-        // Stop adding once safe ceiling reached
-        break;
-      }
-
-      if (isLowMemory && isLarge && features.length > MAX_LOW_MEM_EDGES) {
-        const isArterial = ARTERIAL_CLASSES.has(hwClass);
-        const isCritical = props.is_bridge || props.is_tunnel || (props.criticality ?? 0) > 0.35 || (props.failure_probability ?? 0) > 0.05 || (props.rci ?? 100) < 80;
-        // Priority to arterials and critical links; downsample residential/service alleys
-        if (!isArterial && !isCritical && (i % 8 !== 0)) {
-          continue;
-        }
-      }
-
       const firstPt = coords[0];
       const lastPt = coords[coords.length - 1];
 
@@ -571,18 +546,14 @@ export class CitySnapshotService {
       else if (boundaryStatus === 'CROSSING_BOUNDARY') crossing++;
       else outside++;
 
-      // In low memory mode for large networks, simplify polyline to key inflection points to save 50MB+ heap
-      const effectivePolyline = (isLowMemory && isLarge && coords.length > 4)
-        ? [firstPt, coords[Math.floor(coords.length / 2)], lastPt]
-        : coords;
-
       edges.push({
         id: f.id || props.id || `edge_${i}`,
         source: srcId,
         target: tgtId,
         name: props.road_name || props.name || 'Municipal Corridor',
         road_name: props.road_name || props.name || 'Municipal Corridor',
-        length: props.length_meters || props.length || 100,
+        length: props.length_meters ?? props.length ?? 100,
+        length_meters: props.length_meters ?? props.length ?? 100,
         lanes: props.lanes || 2,
         highway: props.highway_class || props.highway || 'residential',
         highway_class: props.highway_class || props.highway || 'residential',
@@ -595,7 +566,7 @@ export class CitySnapshotService {
         failure_probability: props.failure_probability ?? 0.04,
         damage_type: props.damage_type || 'none',
         damage_state: props.damage_state || 'none',
-        polyline: effectivePolyline,
+        polyline: coords,
         boundary_status: boundaryStatus
       });
     }
@@ -622,7 +593,7 @@ export class CitySnapshotService {
       node_count: Object.keys(nodes).length,
       physical_road_segments: edges.length,
       directed_edges: edges.length,
-      inside_count: inside > 0 ? inside : edges.length,
+      inside_count: inside,
       outside_count: outside,
       crossing_count: crossing,
       ...(roadBbox ? { road_bbox: roadBbox, road_geometry_bbox: roadBbox } : {}),
@@ -635,7 +606,7 @@ export class CitySnapshotService {
       boundary_hash: meta?.boundary_hash || pkg?.boundary_hash || 'SHA256_VERIFIED',
       road_source: meta?.road_source || pkg?.road_source || 'OSM_BULK_ROAD_INGESTION',
       road_source_version: meta?.snapshot_version || '4.0.0-snapshot',
-      coverage_status: (meta?.coverage_status as any) || 'FULL_MUNICIPAL_COVERAGE',
+      coverage_status: (meta?.coverage_status as any) || 'UNKNOWN',
       baseline_metrics: meta?.baseline_metrics || {
         health_score: 85,
         mean_rci: 85,
@@ -697,6 +668,10 @@ export class CitySnapshotService {
 
       // Step 1 to 5: Execute complete city data fusion
       const fusedCity = await CityDataFusionEngine.buildUnifiedCityModel(cityId);
+      const polygonFile=path.join(path.dirname(DisplaySnapshotService.getDisplayStorageDirectory()),'municipal_polygons_cache',cityId+'.json');
+      const bounded=municipalGraph(fusedCity.edges,fusedCity.nodes,JSON.parse(fs.readFileSync(polygonFile,'utf8')));
+      fusedCity.edges=bounded.edges;
+      fusedCity.nodes=bounded.nodes;
       const cityName = fusedCity.city_name || cityNameHint || cityId;
       const centerLat = fusedCity.center_lat || 17.432;
       const centerLon = fusedCity.center_lon || 78.411;
@@ -777,6 +752,7 @@ export class CitySnapshotService {
       };
 
       CitySnapshotService.saveSnapshot(snapshot);
+      await DisplaySnapshotService.buildDisplaySnapshotFromSimulation(cityId);
       CitySnapshotService.preparingSet.delete(cityId);
       console.log(`[CitySnapshotService] Pipeline complete for '${cityName}' (${cityId}) in ${Date.now() - startTime}ms. Status: READY.`);
       return snapshot;

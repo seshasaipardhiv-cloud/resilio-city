@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { Brand } from '../components/Atlas';
 import axios from 'axios';
 
 import { API } from '../utils/api';
@@ -66,6 +67,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
   const [activeSection, setActiveSection] = useState<'PETITIONS' | 'HAZARD_MONITORING'>('PETITIONS');
   const [petitions, setPetitions] = useState<Petition[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed,setLoadFailed]=useState(false);
   const [filter, setFilter] = useState<'all' | 'SUBMITTED' | 'PROVISIONING' | 'READY' | 'REVIEW_REQUIRED' | 'rejected'>('all');
   const [actionPetition, setActionPetition] = useState<Petition | null>(null);
   const [actionType, setActionType] = useState<'accept' | 'reject' | 'approve-geography' | 'request-correction' | null>(null);
@@ -85,11 +87,11 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
   const fetchPetitions = async () => {
     try {
       const { data } = await axios.get(`${API}/petitions`, authHeaders);
-      if (data.success) {
-        setPetitions(data.petitions);
-      }
-    } catch (e) {
-      console.error('Failed to load petitions:', e);
+      if (!data.success || !Array.isArray(data.petitions)) throw new Error('Invalid petition response');
+      setPetitions(data.petitions);
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -253,104 +255,14 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
   };
 
   return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 300, overflowY: 'auto',
-      background: 'linear-gradient(180deg, #020508 0%, #030814 100%)',
-      fontFamily: 'Space Grotesk, sans-serif',
-      color: '#e0e8f0'
-    }}>
-      {/* Header */}
-      <div style={{
-        position: 'sticky', top: 0, zIndex: 10,
-        background: 'rgba(2,6,15,0.95)', backdropFilter: 'blur(20px)',
-        borderBottom: '1px solid rgba(255,140,0,0.2)',
-        padding: '16px 36px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div style={{ fontWeight: 900, fontSize: 22, background: 'linear-gradient(90deg, #ff8c00, #ffd700)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', letterSpacing: 2 }}>
-            🏙️ RESILIO CITY
-          </div>
-          <div style={{ height: 24, width: 1, background: 'rgba(255,140,0,0.3)' }} />
-          <div style={{ fontSize: 14, fontWeight: 700, color: 'rgba(255,200,100,0.8)', letterSpacing: 1 }}>🛡️ Municipal Admin Portal</div>
-        </div>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-          <div style={{ fontSize: 12, color: 'rgba(200,160,80,0.7)' }}>
-            Logged in as <span style={{ color: '#ffd700', fontWeight: 700 }}>Administrator</span>
-          </div>
-          <button onClick={onLogout} style={{
-            background: 'rgba(255,59,107,0.1)', border: '1px solid rgba(255,59,107,0.3)',
-            borderRadius: 10, padding: '8px 16px', color: '#ff6b8a',
-            fontFamily: 'Space Grotesk', fontWeight: 700, fontSize: 13, cursor: 'pointer',
-            transition: 'all 0.2s'
-          }}>Logout</button>
-        </div>
+    <div className="workbench admin">
+      <div className="admin-head"><Brand/><small>Administration</small><button onClick={onLogout}>Sign out</button></div>
+      <div className="admin-tabs">
+        <button id="admin-tab-petitions" aria-pressed={activeSection==='PETITIONS'} onClick={()=>setActiveSection('PETITIONS')}>City petitions</button>
+        <button id="admin-tab-hazard-monitoring" aria-pressed={activeSection==='HAZARD_MONITORING'} onClick={()=>setActiveSection('HAZARD_MONITORING')}>Hazard monitoring</button>
       </div>
-
-      {/* Top Navigation Tabs */}
-      <div style={{
-        background: 'rgba(10,16,30,0.85)',
-        borderBottom: '1px solid rgba(255,255,255,0.08)',
-        padding: '0 36px',
-        display: 'flex',
-        gap: 12
-      }}>
-        <button
-          id="admin-tab-petitions"
-          onClick={() => setActiveSection('PETITIONS')}
-          style={{
-            padding: '14px 20px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeSection === 'PETITIONS' ? '3px solid #ff8c00' : '3px solid transparent',
-            color: activeSection === 'PETITIONS' ? '#ffd700' : 'rgba(180,190,210,0.7)',
-            fontFamily: 'Space Grotesk, sans-serif',
-            fontWeight: 800,
-            fontSize: 14,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            transition: 'all 0.2s'
-          }}
-        >
-          <span>🏙️</span> City Petitions & Universal Provisioning
-        </button>
-
-        <button
-          id="admin-tab-hazard-monitoring"
-          onClick={() => setActiveSection('HAZARD_MONITORING')}
-          style={{
-            padding: '14px 20px',
-            background: 'transparent',
-            border: 'none',
-            borderBottom: activeSection === 'HAZARD_MONITORING' ? '3px solid #00d4ff' : '3px solid transparent',
-            color: activeSection === 'HAZARD_MONITORING' ? '#00d4ff' : 'rgba(180,190,210,0.7)',
-            fontFamily: 'Space Grotesk, sans-serif',
-            fontWeight: 800,
-            fontSize: 14,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            transition: 'all 0.2s'
-          }}
-        >
-          <span>🚨</span> Multi-Hazard Risk Monitoring
-          <span style={{
-            fontSize: 10,
-            padding: '2px 8px',
-            borderRadius: 10,
-            background: 'rgba(0,212,255,0.15)',
-            border: '1px solid rgba(0,212,255,0.4)',
-            color: '#00d4ff',
-            fontWeight: 700
-          }}>
-            CONTROL ROOM
-          </span>
-        </button>
-      </div>
-
-      <div style={{ padding: '32px 36px', maxWidth: 1280, margin: '0 auto' }}>
+      <div key={activeSection} className="admin-content">
+        {activeSection==='PETITIONS' && loadFailed && <div role="alert">Petitions could not be refreshed. <button onClick={fetchPetitions}>Retry</button></div>}
         {activeSection === 'HAZARD_MONITORING' ? (
           <AdminHazardMonitoring token={token} />
         ) : (
@@ -358,10 +270,10 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
             {/* Title Banner */}
             <div style={{ marginBottom: 28 }}>
               <h1 style={{ margin: 0, fontSize: 26, fontWeight: 900, color: '#fff' }}>
-                National Digital Twin · City Petition Management
+                City requests
               </h1>
           <p style={{ margin: '6px 0 0', fontSize: 14, color: 'rgba(180,190,210,0.6)' }}>
-            Review submitted petitions, trigger the universal provisioning pipeline, and audit verified municipal boundaries.
+            Review locations, check boundaries and prepare road networks.
           </p>
         </div>
 
@@ -582,7 +494,7 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
                             </div>
                             <button
                               id={`approve-geo-btn-${p.id}`}
-                              onClick={() => { setActionPetition(p); setActionType('approve-geography'); setAdminComment('Geographical hierarchy and sovereign Indian coordinates verified by administrator.'); }}
+                              onClick={() => { setActionPetition(p); setActionType('approve-geography'); setAdminComment(''); }}
                               style={{
                                 background: 'rgba(0,255,157,0.15)', border: '1px solid rgba(0,255,157,0.5)',
                                 borderRadius: 8, padding: '8px 14px', color: '#00ff9d',
@@ -776,12 +688,12 @@ export default function AdminDashboard({ token, onLogout, onGoToCity }: Props) {
             </div>
             <div style={{ fontSize: 14, color: 'rgba(180,190,210,0.8)', marginBottom: 20, lineHeight: 1.5 }}>
               {actionType === 'accept'
-                ? `Accepting will initiate the autonomous City Provisioning Pipeline for "${actionPetition.city_name}" (${actionPetition.state}, ${actionPetition.country}). It will resolve the authoritative municipal boundary, ingest the road network, validate containment, and compile the city package.`
+                ? 'Start preparing the requested city network? This may take several minutes.'
                 : actionType === 'approve-geography'
-                ? `Approving geography will verify "${actionPetition.city_name}" (${actionPetition.canonical_place_id || 'India'}) as an official sovereign Indian administrative entity and mark its geographical status as VERIFIED.`
+                ? 'Mark this location as reviewed and verified by the administrator?'
                 : actionType === 'request-correction'
-                ? `Requesting correction will notify ${actionPetition.user_email} to re-check the administrative hierarchy, district, or place name in the Resilio City portal.`
-                : `Rejecting will notify ${actionPetition.user_email} that this petition was not approved.`}
+                ? 'Record a request for corrections. No email will be sent.'
+                : 'Mark this request as rejected. No email will be sent.'}
             </div>
 
             <div style={{ marginBottom: 20 }}>

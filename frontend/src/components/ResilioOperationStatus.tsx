@@ -100,7 +100,7 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
   } else if (type === 'CITY_LOADING') {
     title = 'RESILIO CITY ENGINE';
     subtitle = state === 'COMPLETE'
-      ? `CITY READY · ${(details.roadCount || 34275).toLocaleString()} CORRIDORS`
+      ? `CITY READY · ${(details.roadCount ?? '—').toLocaleString()} CORRIDORS`
       : `${(details.cityName || 'CITY').toUpperCase()} · SYNCING DATA`;
   } else if (type === 'MULTI_HAZARD_ANALYSIS') {
     title = 'MULTI-HAZARD RESILIENCE ENGINE';
@@ -206,7 +206,7 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: 5 }}>
             <span style={{ color: '#8fa8c4' }}>Workers</span>
             <span style={{ fontWeight: 700, color: '#ffffff' }}>
-              {details.activeWorkers || details.maxWorkers || 6} / {details.maxWorkers || 6} active
+                      {details.activeWorkers ?? '—'} active
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: 5 }}>
@@ -234,13 +234,13 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
             <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '6px 8px' }}>
               <div style={{ fontSize: 10, color: '#8fa8c4' }}>GCC INTEGRITY</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#ffffff' }}>
-                {typeof details.gcc === 'number' ? `${details.gcc}%` : '88.4%'}
+                {typeof details.gcc === 'number' ? `${details.gcc}%` : '—'}
               </div>
             </div>
             <div style={{ background: 'rgba(255,255,255,0.04)', borderRadius: 8, padding: '6px 8px' }}>
               <div style={{ fontSize: 10, color: '#8fa8c4' }}>REACHABILITY</div>
               <div style={{ fontSize: 14, fontWeight: 800, color: '#00d4ff' }}>
-                {typeof details.reach === 'number' ? `${details.reach}%` : '92.1%'}
+                {typeof details.reach === 'number' ? `${details.reach}%` : '—'}
               </div>
             </div>
           </div>
@@ -265,13 +265,13 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: '#8fa8c4' }}>Corridors:</span>
             <span style={{ fontWeight: 700, color: '#ffffff' }}>
-              {(details.roadCount || 34275).toLocaleString()} authentic roads
+              {(details.roadCount ?? '—').toLocaleString()} mapped segments
             </span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span style={{ color: '#8fa8c4' }}>Source:</span>
             <span style={{ fontWeight: 700, color: details.isCached ? '#00ff9d' : '#00d4ff' }}>
-              {details.isCached ? 'Client RAM Cache (<5ms)' : 'Persistent Snapshot Storage'}
+              {details.isCached ? 'Client cache' : 'Persistent Snapshot Storage'}
             </span>
           </div>
           {details.snapshotVersion && (
@@ -296,12 +296,12 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
             <>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#8fa8c4' }}>Targeted upgrades:</span>
-                <span style={{ fontWeight: 700, color: '#00ff9d' }}>{details.roadsUpgraded || 14} corridors</span>
+                <span style={{ fontWeight: 700, color: '#00ff9d' }}>{details.roadsUpgraded ?? '—'} corridors</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#8fa8c4' }}>Budget utilized:</span>
                 <span style={{ fontWeight: 700, color: '#ffffff' }}>
-                  ₹{((details.budgetUtilized || details.budget || 20000000) / 10000000).toFixed(2)} Cr
+                      {details.budgetUtilized == null ? 'Unavailable' : '₹'+(details.budgetUtilized / 10000000).toFixed(2)+' Cr'}
                 </span>
               </div>
             </>
@@ -314,7 +314,7 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 7, fontSize: 11 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: 5 }}>
             <span style={{ color: '#8fa8c4' }}>Facilities registered:</span>
-            <span style={{ fontWeight: 700, color: '#ffffff' }}>{details.facilitiesDiscovered || 11} grounded centers</span>
+            <span style={{ fontWeight: 700, color: '#ffffff' }}>{details.facilitiesDiscovered ?? '—'} facilities</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,26,0.06)', paddingBottom: 5 }}>
             <span style={{ color: '#8fa8c4' }}>Route analysis:</span>
@@ -325,7 +325,7 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
           {details.bestResponder && (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span style={{ color: '#8fa8c4' }}>Optimal responder:</span>
-              <span style={{ fontWeight: 700, color: '#00ff9d' }}>{details.bestResponder} ({details.bestResponderEta || '4m 12s'})</span>
+              <span style={{ fontWeight: 700, color: '#00ff9d' }}>{details.bestResponder} ({details.bestResponderEta || 'ETA unknown'})</span>
             </div>
           )}
         </div>
@@ -335,7 +335,7 @@ export const ResilioOperationStatus: React.FC<ResilioOperationStatusProps> = ({
       {state === 'FAILED' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 4 }}>
           <div style={{ fontSize: 11, color: '#ffb3c1', background: 'rgba(255,59,107,0.08)', padding: '8px 10px', borderRadius: 6 }}>
-            {details.errorMessage || 'Worker task timeout or connection disruption.'}
+            {details.errorMessage || 'Operation failed. No reason reported.'}
           </div>
           {details.retryAvailable !== false && onRetry && (
             <button

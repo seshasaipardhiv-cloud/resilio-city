@@ -19,7 +19,7 @@ import { MUNICIPAL_BOUNDARIES, buildCityNameIndex, resolveDynamicMunicipality } 
 import { GeographicIntelligenceEngine } from './engine/geographic_intelligence.js';
 import { CascadeSimulationEngine } from './engine/cascade_engine.js';
 import {
-  registerUser, loginUser, loginAdmin, verifyToken, getTokenFromHeader,
+  registerUser, loginUser, loginAdmin, getAdminUsername, verifyToken, getTokenFromHeader,
   createPetition, getAllPetitions, getPetitionById, getPetitionStatus, acceptPetition, rejectPetition, updatePetitionProvisioning,
   approvePetitionGeography, requestPetitionCorrection
 } from './engine/auth_petition_engine.js';
@@ -214,16 +214,16 @@ app.get(['/health', '/api/health'], (_req: Request, res: Response): void => {
     status: 'HEALTHY',
     service: 'resilio-city-api',
     version: '4.0.0',
-    commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || '42226b9',
-    environment: process.env.NODE_ENV || 'production',
+    commit: process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || null,
+    environment: process.env.NODE_ENV || 'local',
     registry_version: '4.0.0',
     server: 'Resilio City TS API v4.0',
     activeCity: activeCity?.city_id ?? null,
     uptime_seconds: Math.round(process.uptime()),
     timestamp: Date.now(),
-    wildfire_model_loaded: true,
-    wildfire_live_source_status: 'HEALTHY',
-    weather_source_status: 'HEALTHY',
+    wildfire_model_loaded: null,
+    wildfire_live_source_status: 'NOT_CHECKED',
+    weather_source_status: 'NOT_CHECKED',
     cache_status: {
       static_terrain_entries: cacheDiag.static_layers_count,
       ttl_observation_entries: cacheDiag.ttl_cache_entries,
@@ -416,8 +416,16 @@ const EXTENDED_CITY_META: Record<string, { name: string; theme: string; emoji: s
   kakinada:         { name: 'Kakinada', theme: '#29b6f6', emoji: '⚓', subtitle: 'Andhra Pradesh Coastal Smart Port' },
 };
 
+function directoryIds() {
+  const installed = fs.readdirSync(DisplaySnapshotService.getDisplayStorageDirectory())
+    .filter(file => /^[a-z0-9_]+\.geojson\.gz$/.test(file))
+    .map(file => file.split('.')[0]!);
+  return [...new Set([...Object.keys(CITY_OSM_CONFIG), ...installed])]
+    .filter(id => !/^(synthetic_|hypothetical_)/.test(id));
+}
+
 app.get('/cities', (_req: Request, res: Response): void => {
-  const summaries = Object.keys(CITY_OSM_CONFIG).map((cid) => {
+  const summaries = directoryIds().map((cid) => {
     const muni = CITY_OSM_CONFIG[cid];
     const meta = EXTENDED_CITY_META[cid] || { 
       name: muni?.name ? muni.name.replace(/\s*\([^)]*\)/g, '').trim() : cid, 
@@ -425,23 +433,25 @@ app.get('/cities', (_req: Request, res: Response): void => {
       emoji: '🏙️', 
       subtitle: `${muni?.state || 'India'} Municipal Grid` 
     };
-    const h1 = hash01(cid + '_roads'), h2 = hash01(cid + '_rci');
-    const h3 = hash01(cid + '_pop'),   h4 = hash01(cid + '_budget');
+    const snapshot = DisplaySnapshotService.getDisplayMetadata(cid);
+    const baseline = snapshot?.raw_sha256 === 'STREAM_HEADER_FALLBACK' ? null : snapshot?.baseline_metrics;
     return {
       id: cid,
-      name: meta.name,
+      name: snapshot?.city_name ?? meta.name,
+      resolved_city_id: snapshot?.resolved_city_id ?? cid,
       theme: meta.theme,
       subtitle: meta.subtitle,
       emoji: meta.emoji,
-      state: muni?.state || 'India',
-      total_roads: Math.round(8000 + h1 * 40000),
-      avg_rci: Math.round((58 + h2 * 28) * 10) / 10,
-      critical_roads: Math.round(80 + h1 * 300),
-      population_covered: Math.round(muni?.area_sq_km ? muni.area_sq_km * 8000 : 1500000),
-      last_survey: `2024-${String(Math.floor(1 + h4 * 11)).padStart(2,'0')}-${String(Math.floor(5 + h1 * 24)).padStart(2,'0')}`,
-      pending_repairs: Math.round(200 + h2 * 600),
-      budget_utilized_pct: Math.round((38 + h4 * 52) * 10) / 10,
-      cache_status: 'ready',
+      state: snapshot?.state || muni?.state || 'India',
+      total_roads: snapshot?.total_roads ?? null,
+      avg_rci: baseline?.mean_rci ?? null,
+      critical_roads: baseline?.critical_corridors_count ?? null,
+      metrics_source: baseline ? 'snapshot_model' : 'unavailable',
+      population_covered: null,
+      last_survey: null,
+      pending_repairs: null,
+      budget_utilized_pct: null,
+      cache_status: snapshot?.status === 'READY' ? 'ready' : 'unavailable',
     };
   });
   res.json(summaries);
@@ -450,7 +460,9 @@ app.get('/cities', (_req: Request, res: Response): void => {
 // ── 3. Cache Status ──────────────────────────────────────────────────────────
 app.get('/cities/cache-status', (_req: Request, res: Response): void => {
   const status: Record<string, string> = {};
-  Object.keys(CITY_OSM_CONFIG).forEach((cid) => { status[cid] = 'ready'; });
+  directoryIds().forEach(cid => {
+    status[cid] = DisplaySnapshotService.getDisplayMetadata(cid)?.status === 'READY' ? 'ready' : 'unavailable';
+  });
   res.json(status);
 });
 
@@ -514,7 +526,11 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
   const cityNameHint = String(req.query['name'] || cityId.replace(/_/g, ' '));
 
   // If not in static registry, attempt dynamic resolution
-  if (!CITY_OSM_CONFIG[cityId] && !CITY_CONFIGS[cityId] && !MUNICIPAL_BOUNDARIES[cityId]) {
+  if (!/^[a-z0-9_-]+$/.test(cityId)) {
+    res.status(400).json({detail:'Invalid city identifier.'});
+    return;
+  }
+  if (!CITY_OSM_CONFIG[cityId] && !CITY_CONFIGS[cityId] && !MUNICIPAL_BOUNDARIES[cityId] && !DisplaySnapshotService.hasDisplaySnapshot(cityId)) {
     console.log(`[City Loader] '${cityId}' not in static registry — attempting dynamic Nominatim resolution...`);
     try {
       const resolved = await resolveDynamicMunicipality(cityId, cityNameHint);
@@ -591,15 +607,15 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     sim_history: [],
     satellite_telemetry: metadata.satellite_telemetry || null,
     version: metadata.snapshot_version || 'v2026_prod',
-    baseline_metrics: metadata.baseline_metrics as any
+    baseline_metrics: (metadata.raw_sha256 === 'STREAM_HEADER_FALLBACK' ? undefined : metadata.baseline_metrics) as any
   };
 
   const muniConfig = (MUNICIPAL_BOUNDARIES as any)[cityId] || (CITY_OSM_CONFIG as any)[cityId];
-  const muniState = muniConfig?.state || 'India';
+  const muniState = metadata.state || muniConfig?.state || 'India';
   const boundaryMetadata = await MunicipalBoundaryClipper.fetchMunicipalBoundaryMetadata(cityId, metadata.city_name, muniState);
 
   res.json({
-    message: `Real City '${metadata.city_name}' loaded from Prepared Snapshot Storage. ZERO SYNTHETIC LOOPS.`,
+    message: 'City snapshot loaded.',
     nodes: metadata.total_nodes,
     roads: metadata.total_roads,
     edge_count: metadata.total_roads,
@@ -612,12 +628,12 @@ const handleLoadCity = async (req: Request, res: Response): Promise<void> => {
     center_lon: metadata.center_lon || muniConfig?.center_lon || (metadata.bbox ? (metadata.bbox[0] + metadata.bbox[2]) / 2 : 0),
     bbox: metadata.bbox || muniConfig?.bbox,
     source: metadata.road_source || 'City Snapshot Service (Persistent Snapshot Storage)',
-    road_source: metadata.road_source || 'OSM_BULK_ROAD_INGESTION',
-    coverage_status: metadata.coverage_status || muniConfig?.coverage_status || 'FULL_MUNICIPAL_COVERAGE',
+    road_source: metadata.road_source || 'Source unavailable',
+    coverage_status: metadata.coverage_status || muniConfig?.coverage_status || 'UNKNOWN',
     status: 'READY',
     cache_status: 'ready',
     satellite_telemetry: metadata.satellite_telemetry,
-    baseline_metrics: metadata.baseline_metrics,
+    baseline_metrics: metadata.raw_sha256 === 'STREAM_HEADER_FALLBACK' ? null : metadata.baseline_metrics,
     boundary_metadata: boundaryMetadata,
   });
 };
@@ -702,11 +718,8 @@ app.get('/city', (req: Request, res: Response): void => {
         rawCoords = [[u.lon, u.lat], [v.lon, v.lat]];
       }
 
-      // 5 decimal places (~1.1 meter resolution) eliminates floating point noise and halves geometry string length
-      const coordinates = rawCoords.map(([lon, lat]) => [
-        Math.round(lon! * 100000) / 100000,
-        Math.round(lat! * 100000) / 100000
-      ]);
+      // Preserve exact intersections when simulation results update the map.
+      const coordinates = rawCoords;
 
       return {
         type: 'Feature',
@@ -715,6 +728,7 @@ app.get('/city', (req: Request, res: Response): void => {
         properties: {
           id: edge.id,
           osm_id: edge.osm_id || edge.id,
+          boundary_status: edge.boundary_status,
           road_name: edge.road_name || edge.name || 'Municipal Corridor',
           name: edge.name || edge.road_name || 'Municipal Corridor',
           highway_class: edge.highway_class || edge.highway_type || 'residential',
@@ -724,19 +738,19 @@ app.get('/city', (req: Request, res: Response): void => {
           width: edge.width || 12,
           speed_limit_kmh: edge.speed_limit_kmh || edge.speed_limit || 50,
           surface: edge.surface || 'asphalt',
-          rci: Math.round(edge.rci || 85),
-          failure_probability: edge.failure_probability || 0.04,
-          criticality: edge.criticality || 0.5,
+          rci: edge.rci == null ? null : Math.round(edge.rci),
+          failure_probability: edge.failure_probability ?? null,
+          criticality: edge.criticality ?? null,
           damage_type: edge.damage_type || 'none',
           damage_state: edge.damage_state || 'none',
           is_bridge: Boolean(edge.is_bridge),
           is_tunnel: Boolean(edge.is_tunnel),
           flood_vulnerability: edge.flood_vulnerability || edge.flood_risk || 0.1,
           earthquake_vulnerability: edge.earthquake_vulnerability || edge.earthquake_risk || 0.1,
-          maintenance_cost: edge.maintenance_cost || 450000,
-          repair_cost: edge.repair_cost || 3500000,
-          upgrade_cost: edge.upgrade_cost || 8500000,
-          construction_year: edge.construction_year || 2018,
+          maintenance_cost: edge.maintenance_cost ?? null,
+          repair_cost: edge.repair_cost ?? null,
+          upgrade_cost: edge.upgrade_cost ?? null,
+          construction_year: edge.construction_year ?? null,
           source: edge.source,
           target: edge.target,
           city_id: cityId,
@@ -862,6 +876,11 @@ app.get('/city/:id/buildings', (_req: Request, res: Response): void => res.redir
 app.get('/city/analysis', (_req: Request, res: Response): void => {
   if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
   const cityId = activeCity.city_id;
+  const requested = String(_req.query['city_id'] || '');
+  if (requested && normalizeCityId(requested) !== normalizeCityId(cityId)) {
+    res.status(409).json({ detail: 'The active city changed. Reload this snapshot.' });
+    return;
+  }
 
   // 1. If simulation has been run, analyze simulated edges
   if (activeCity.edges && activeCity.edges.length > 0 && activeCity.sim_history && activeCity.sim_history.length > 0) {
@@ -888,26 +907,18 @@ app.get('/city/analysis', (_req: Request, res: Response): void => {
 
   // 2. Baseline state: return precomputed metrics directly from metadata without loading giant edge array!
   const meta = DisplaySnapshotService.getDisplayMetadata(cityId);
-  const baseline = meta?.baseline_metrics || (activeCity as any).baseline_metrics || {
-    health_score: 85,
-    mean_rci: 85,
-    high_risk_roads_count: 50,
-    critical_corridors_count: 20
-  };
-  const totalRoads = meta?.total_roads || 1000;
-  const critical = baseline.critical_corridors_count || Math.round(totalRoads * 0.02);
-  const damaged = baseline.high_risk_roads_count || Math.round(totalRoads * 0.05);
-  const avg_rci = baseline.mean_rci || 85;
-
+  const baseline = meta?.raw_sha256 === 'STREAM_HEADER_FALLBACK' ? null : (meta?.baseline_metrics ?? activeCity.baseline_metrics);
   res.json({
-    average_rci: avg_rci,
-    average_criticality: 0.5,
-    total_roads: totalRoads,
-    critical_roads: critical,
-    damaged_roads: damaged,
-    excellent_roads: Math.round(totalRoads * 0.8),
-    moderate_roads: Math.round(totalRoads * 0.15),
-    poor_roads: Math.round(totalRoads * 0.05),
+    metrics_source: baseline ? 'snapshot_model' : 'unavailable',
+    average_rci: baseline?.mean_rci ?? null,
+    average_criticality: null,
+    total_roads: meta?.total_roads ?? CitySnapshotService.getCityMetadata(cityId)?.total_roads ?? null,
+    critical_roads: baseline?.critical_corridors_count ?? null,
+    damaged_roads: null,
+    high_risk_roads: baseline?.high_risk_roads_count ?? null,
+    excellent_roads: null,
+    moderate_roads: null,
+    poor_roads: null,
     city_id: activeCity.city_id,
     city_name: activeCity.city_name,
     satellite_telemetry: activeCity.satellite_telemetry,
@@ -943,8 +954,12 @@ app.get('/city/road/:road_id/geojson', (req: Request, res: Response): void => {
 // ── 9. Emergency Services List (Static Facility Registry — Cached) ─────────
 app.get(['/city/emergency-services', '/cities/emergency-services', '/emergency/facilities', '/api/cities/:id/emergency-services', '/city/:id/emergency-services'], (_req: Request, res: Response): void => {
   if (!activeCity) { res.status(400).json({ detail: 'No city loaded.' }); return; }
-  res.setHeader('Cache-Control', 'public, max-age=86400, stale-while-revalidate=604800');
-  res.setHeader('ETag', `W/"emerg_${activeCity.city_id}_${activeCity.emergency_services.length}"`);
+  const requested = String(_req.params['id'] || _req.query['city_id'] || '');
+  if (requested && normalizeCityId(requested) !== normalizeCityId(activeCity.city_id)) {
+    res.status(409).json({ detail: 'The active city changed. Reload this snapshot.' });
+    return;
+  }
+  res.setHeader('Cache-Control', 'no-store');
   res.json(activeCity.emergency_services);
 });
 
@@ -1148,7 +1163,7 @@ const handleDisasterSim = async (req: Request, res: Response): Promise<void> => 
       nodes: snapshot.nodes,
       edges: snapshot.edges,
       emergency_services: snapshot.emergency_services,
-      sim_history: activeCity?.sim_history || [],
+      sim_history: activeCity?.city_id===snapshot.city_id ? activeCity.sim_history : [],
       satellite_telemetry: snapshot.satellite_telemetry,
       version: snapshot.version || 'v2026_prod'
     };
@@ -1362,7 +1377,7 @@ app.get(['/api/cities/:id/wildfire/status', '/cities/:id/wildfire/status'], (req
   res.json({
     city_id: rawCityId,
     resolved_city_id: cityId,
-    wildfire_model_status: 'INDIA_VALIDATED',
+    wildfire_model_status: 'VALIDATION_NOT_REPORTED',
     model_version: 'v3.0.0-stage5b4',
     grid_resolution: '375m Native Model Grid',
     production_status: prodStatus,
@@ -1381,7 +1396,7 @@ app.get(['/api/cities/:id/heatwave/status', '/cities/:id/heatwave/status'], (req
   res.json({
     city_id: rawCityId,
     resolved_city_id: cityId,
-    heatwave_model_status: 'INDIA_VALIDATED',
+    heatwave_model_status: 'VALIDATION_NOT_REPORTED',
     model_version: HeatwaveSurrogateModel.VERSION,
     model_id: HeatwaveSurrogateModel.MODEL_ID,
     model_scope: HeatwaveSurrogateModel.MODEL_SCOPE,
@@ -1911,7 +1926,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     nodes: snapshot.nodes as any,
     edges: snapshot.edges as any,
     emergency_services: snapshot.emergency_services || [],
-    sim_history: activeCity?.sim_history || [],
+    sim_history: activeCity?.city_id===cityId ? activeCity.sim_history : [],
     satellite_telemetry: snapshot.satellite_telemetry || null,
     version: snapshot.version || '4.0.0-snapshot',
     baseline_metrics: snapshot.baseline_metrics as any
@@ -1954,15 +1969,15 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
 
   const hazardKey = String(req.body?.hazard || 'Flood').toLowerCase();
   let candidates = candidatePool.filter((e: any) =>
-    (e.failure_probability || 0) > 0.08 || (e.rci || 85) < 82 || (e.damage_type && e.damage_type !== 'none')
+    (e.failure_probability || 0) > 0.08 || (e.rci ?? 85) < 82 || (e.damage_type && e.damage_type !== 'none')
   );
   if (candidates.length === 0 && candidatePool.length > 0) {
-    candidates = [...candidatePool].sort((a: any, b: any) => (a.rci || 85) - (b.rci || 85)).slice(0, 100);
+    candidates = [...candidatePool].sort((a: any, b: any) => (a.rci ?? 85) - (b.rci ?? 85)).slice(0, 100);
   }
 
   // Sort candidates by hazard-aware priority
   const hazardScore = (e: any) => {
-    const base = (e.failure_probability || 0) * 100 + (100 - (e.rci || 85));
+    const base = (e.failure_probability || 0) * 100 + (100 - (e.rci ?? 85));
     if (hazardKey === 'flood') return base + (e.flood_risk || 0) * 50;
     if (hazardKey === 'earthquake') return base + (e.earthquake_risk || 0) * 50;
     if (hazardKey === 'cyclone') return base + (e.criticality || 0) * 40;
@@ -2027,7 +2042,7 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
     name: string;
     old_rci: number;
     new_rci: number;
-    pct_improved: number;
+    pct_improved: number | null;
     old_fail: number;
     new_fail: number;
     cost: number;
@@ -2044,19 +2059,19 @@ const handleOptimize = async (req: Request, res: Response): Promise<void> => {
   for (const road of toRepair) {
     const r = road as any;
     const canonicalRoad = canonicalEdgeMap.get(r.id) || r;
-    const oldRci = Math.round((r.rci || 60) * 10) / 10;
-    const oldFail = Math.round((r.failure_probability || 0.2) * 100) / 100;
+    const priorityScore = Number(hazardScore(r).toFixed(1));
+    const oldRci = Math.round((r.rci ?? 60) * 10) / 10;
+    const oldFail = Math.round((r.failure_probability ?? 0.2) * 100) / 100;
     r.failure_probability = 0.02;
     r.damage_type = 'none';
     r.damage_state = 'none';
     r.rci = Math.min(100, Math.max(95, Math.round((oldRci + 25) * 10) / 10));
 
-    let pctImprove = Math.round(((r.rci - oldRci) / Math.max(1, oldRci)) * 100 * 10) / 10;
-    if (pctImprove <= 0) pctImprove = 1.0;
+    const pctImprove = oldRci > 0 ? Math.round((r.rci-oldRci)/oldRci*1000)/10 : null;
 
     const resolvedName = RoadNameResolver.resolveRoadName(canonicalRoad);
     const roadClass = String(canonicalRoad.highway_class || canonicalRoad.highway || canonicalRoad.type || 'residential').toLowerCase();
-    const priorityScore = Number(hazardScore(r).toFixed(1));
+
     const expectedResilienceGain = Number((r.rci - oldRci).toFixed(1));
 
     repairReport.push({
@@ -4382,11 +4397,20 @@ app.post('/auth/register', async (req: Request, res: Response): Promise<void> =>
   res.status(result.success ? 200 : 400).json(result);
 });
 
-// POST /auth/login
-app.post('/auth/login', async (req: Request, res: Response): Promise<void> => {
-  const { email, password } = req.body;
-  if (!email || !password) { res.status(400).json({ success: false, message: 'Email and password are required' }); return; }
-  const result = loginUser(email, password);
+// POST /auth/login — unified sign-in for both standard users and admin credentials
+app.post(['/auth/login', '/api/auth/login'], async (req: Request, res: Response): Promise<void> => {
+  const { identifier, email, username, password } = req.body ?? {};
+  const loginId = String(identifier ?? email ?? username ?? '').trim();
+  if (!loginId || !password) {
+    res.status(400).json({ success: false, message: 'Email or username and password are required' });
+    return;
+  }
+  if (loginId.toLowerCase() === getAdminUsername().toLowerCase()) {
+    const adminResult = loginAdmin(loginId, password);
+    res.status(adminResult.success ? 200 : 401).json(adminResult);
+    return;
+  }
+  const result = loginUser(loginId, password);
   res.status(result.success ? 200 : 401).json(result);
 });
 
@@ -4691,7 +4715,7 @@ app.get('/api/petitions/my', handleGetMyPetitions);
 // GET /api/india/states — 36 States & Union Territories (ISO 3166-2:IN)
 const handleGetStates = (_req: Request, res: Response): void => {
   const states = IndiaLocationService.getStates();
-  res.json({ success: true, country: 'India', country_code: 'IN', states, total: states.length });
+  res.json({ success: true, country: 'India', country_code: 'IN', states, total: states.length, scope: IndiaLocationService.scope() });
 };
 app.get('/api/india/states', handleGetStates);
 app.get('/india/states', handleGetStates);
@@ -6566,6 +6590,8 @@ if (frontendDistPath) {
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      } else if (filePath.includes(path.sep+'networks'+path.sep)) {
+        res.setHeader('Cache-Control', 'no-cache');
       } else if (filePath.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$/)) {
         res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
       }
@@ -6600,10 +6626,11 @@ if (frontendDistPath) {
 }
 
 const PORT = process.env.PORT || 3000;
-app.listen(Number(PORT), '0.0.0.0', () => {
-  console.log(`🚀 Resilio City API v4 (National Digital Twin) running on http://0.0.0.0:${PORT}`);
+const HOST = process.env.RESILIO_HOST || '0.0.0.0';
+app.listen(Number(PORT), HOST, () => {
+  console.log(`Resilio City running on http://${HOST}:${PORT}`);
   console.log(`   • ${Object.keys(MUNICIPAL_BOUNDARIES).length} cities in static registry`);
-  console.log(`   • Dynamic resolver active — ANY Indian municipality supported`);
+  console.log(`   • City availability depends on installed snapshots`);
   console.log(`   • Geographic Intelligence Engine ready`);
   console.log(`   • Auth & Petition system active`);
   console.log(`   • SNAPSHOT_AUTO_BUILD=${SNAPSHOT_AUTO_BUILD} (set env SNAPSHOT_AUTO_BUILD=true to enable on-demand city graph building)`);

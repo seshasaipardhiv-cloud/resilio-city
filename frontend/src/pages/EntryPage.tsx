@@ -1,236 +1,191 @@
-import { useState, useEffect, useRef } from 'react';
-import bgCar from '../assets/bg_auth.png';
+import {useEffect, useRef, useState} from 'react';
+import {ArrowDown, ArrowRight, ArrowUpRight, ArrowUp, Building2, MapPinned, Route, Pause, Play, Plus, Minus, Waypoints, Activity, Layers, ShieldAlert, Wrench} from 'lucide-react';
+import {Brand} from '../components/Atlas';
+import {CityCard, Header, useNetworks, useSaved, format} from '../components/CityLibrary';
+import {ResilioIntro} from '../components/motion/ResilioIntro';
+import {MaskedLineReveal, ShimmerHeadline} from '../components/motion/KineticText';
+import {SpotlightBentoCard} from '../components/motion/SpotlightBentoCard';
+import {ParticleSphereGlobe} from '../components/motion/ParticleSphereGlobe';
+import {MagneticButton} from '../components/motion/MagneticButton';
+import {ScrollProgressBar} from '../components/motion/ScrollEffects';
 
-interface Props {
-  onVisitWebsite: () => void;
-  onFilePetition: () => void;
+type Props = {
+  onVisitWebsite:()=>void; onFilePetition:()=>void; onSelectCity:(id:string,name:string)=>void;
+  signedIn:boolean; onSignIn:()=>void
+};
+
+// All luminous paths share the photograph's coordinates. Gaps in the paths
+// let traffic disappear below the overpasses instead of crossing the deck.
+const lanes = [
+  'M450 850 C700 636 784 538 959 313 Q1104 118 1284 -16',
+  'M544 848 C762 646 868 545 1034 300 Q1194 88 1324 -16',
+  'M1111 264 C1170 158 1265 107 1394 103 C1578 97 1697 243 1695 391 C1694 543 1561 694 1395 692 C1266 691 1144 605 1109 498 C1082 423 1085 340 1111 264Z',
+  'M1111 221 C1186 108 1307 68 1415 74 C1594 87 1739 207 1741 395 C1744 593 1588 729 1395 733 C1222 732 1086 618 1066 427',
+  'M802 859 Q978 664 1228 740 L1448 786',
+  'M841 635 Q974 520 1144 663',
+  'M1508 785 Q1580 806 1637 857',
+  'M1611 709 C1828 571 1840 318 1745 212 Q1695 118 1741 -10'
+];
+function Interchange(){
+  return <svg aria-hidden="true" className="aerial" viewBox="0 0 1859 846" preserveAspectRatio="xMidYMid slice">
+    <image href="/interchange.png" width="1859" height="846"/>
+    <g fill="none" strokeLinecap="round">
+      {lanes.map((d,i)=><g key={d} className={i%2?'tail-light':'head-light'}>
+        {[0,1].map(j=><path key={j} d={d} pathLength="1000" strokeDasharray={j?'3 242 1 754':'17 450 6 527'}
+          strokeWidth={j?3.1:2.1} style={{animationDelay:-(i*1.734+j*3.58)+'s',animationDuration:(i===2?10:i===3?11:i<2?7:4)+j*.45+'s'}}/>)}
+      </g>)}
+    </g>
+  </svg>
 }
 
-export default function EntryPage({ onVisitWebsite, onFilePetition }: Props) {
-  const [mounted, setMounted] = useState(false);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+const steps=[
+  ['Explore a road network','Open a city and search for a road. Select a segment to see its geometry, condition score and available supporting data.'],
+  ['Simulate a disruption','Open Scenario, choose a hazard and set its intensity. Run the simulation to see which roads could close and how access might change.'],
+  ['Plan repairs','Choose a budget in the Scenario drawer. Compare the estimated costs and modelled gains for selected roads, then export the plan.']
+];
 
-  useEffect(() => { setTimeout(() => setMounted(true), 100); }, []);
+const capabilities=[
+  {tag:'01 / Graph Topology',title:'City-Scale Road Graphs',desc:'Inspect full municipal road connectivity, chokepoints, and detour geometry directly on vector maps.',icon:Layers},
+  {tag:'02 / Multi-Hazard',title:'Cascade Stress Testing',desc:'Simulate flood, heat, seismic, and compound shocks across critical arteries and emergency corridors.',icon:ShieldAlert},
+  {tag:'03 / Routing',title:'Live Dispatch Resilience',desc:'Compare baseline versus disrupted hospital and shelter accessibility as conditions evolve.',icon:Activity},
+  {tag:'04 / Adaptation',title:'Budgeted Repair Plans',desc:'Prioritize upgrades by resilience gain per rupee and export structured engineering recommendations.',icon:Wrench}
+];
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+function GuideArt({step}:{step:number}){
+  const road='M-20 277C117 276 150 174 290 178S433 260 640 160';
+  return <div className="guide-art" aria-hidden="true">
+    <svg viewBox="0 0 620 384" fill="none">
+      <defs>
+        <pattern id="blocks" width="112" height="94" patternUnits="userSpaceOnUse" patternTransform="rotate(-22)">
+          <rect width="111" height="93" stroke="#473932" strokeWidth="2"/>
+          <path d="M0 40H112M70 0V40M34 40V94" stroke="#3a2d27" strokeWidth="1"/>
+          <rect x="7" y="7" width="55" height="26" fill="#2c221e" rx="4"/>
+          <rect x="42" y="47" width="62" height="38" fill="#332722" rx="4"/>
+        </pattern>
+      </defs>
+      <rect width="620" height="384" fill="url(#blocks)"/>
+      <path d="M420 -10C438 102 303 279 332 398" stroke="#523124" strokeWidth="56"/>
+      <path d="M80 -30L294 425M190 414L545 -32" stroke="#6b5043" strokeWidth="5"/>
+      <path d={road} stroke="#141110" strokeWidth="32"/>
+      <path d={road} stroke="#4e4038" strokeWidth="23"/>
+      <path d={road} stroke="#e5d8cb" strokeDasharray="8 10" strokeWidth="1.8"/>
+      <g key={step}>
+        <path className="draw-route" d={step===1?'M-20 277C117 276 150 174 290 178L382 72 489 28 543 197 640 160':road}
+          stroke="#e85d35" strokeWidth="5" pathLength="1" strokeDasharray="1" strokeLinejoin="round"/>
+        {step===1?<g><circle cx="385" cy="195" r="49" fill="#f59e0b" opacity=".23"/><circle cx="385" cy="195" r="19" fill="#fbbf24"/><path d="M375 195h20" stroke="#141110" strokeWidth="5"/></g>:
+          (step===2?[125,287,493]:[287]).map(x=><g key={x} transform={'translate('+x+' '+(x===125?241:x===287?178:207)+')'}>
+            <circle className="ping" r="28" fill="#e85d35" opacity=".32"/><circle r="15" fill="#141110" stroke="#e85d35" strokeWidth="3"/>
+            {step===2?<path d="M-7 0l5 5 9-10" stroke="#e85d35" strokeWidth="3"/>:<circle r="7" fill="#e85d35"/>}
+          </g>)}
+      </g>
+    </svg>
+    <small>Illustration &nbsp; / &nbsp; 0{step+1}</small>
+  </div>
+}
 
-    const resize = () => { canvas.width = window.innerWidth; canvas.height = window.innerHeight; };
-    window.addEventListener('resize', resize);
-
-    // Ember particles floating upward
-    const embers: Array<{ x: number; y: number; vx: number; vy: number; size: number; opacity: number; hue: number }> = Array.from({ length: 60 }, () => ({
-      x: Math.random() * window.innerWidth,
-      y: window.innerHeight + Math.random() * 100,
-      vx: (Math.random() - 0.5) * 0.8,
-      vy: -(0.5 + Math.random() * 1.5),
-      size: 1 + Math.random() * 2.5,
-      opacity: 0.3 + Math.random() * 0.7,
-      hue: 20 + Math.random() * 40, // warm orange/amber
-    }));
-
-    let animId: number;
-    const draw = () => {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      embers.forEach(e => {
-        e.x += e.vx;
-        e.y += e.vy;
-        if (e.y < -10) { e.y = canvas.height + 10; e.x = Math.random() * canvas.width; }
-        ctx.beginPath();
-        ctx.arc(e.x, e.y, e.size, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${e.hue}, 90%, 65%, ${e.opacity})`;
-        ctx.fill();
-      });
-      animId = requestAnimationFrame(draw);
-    };
-    animId = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(animId); window.removeEventListener('resize', resize); };
-  }, []);
-
-  return (
-    <div style={{
-      position: 'fixed', inset: 0, zIndex: 100,
-      backgroundImage: `url(${bgCar})`,
-      backgroundSize: 'cover', backgroundPosition: 'center bottom',
-      display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-      overflow: 'hidden', fontFamily: "'Space Grotesk', sans-serif"
-    }}>
-      {/* Dark overlay - heavier at top, lighter at bottom to show car */}
-      <div style={{
-        position: 'absolute', inset: 0, zIndex: 1,
-        background: 'linear-gradient(180deg, rgba(2,4,10,0.92) 0%, rgba(3,5,12,0.7) 40%, rgba(4,6,14,0.65) 70%, rgba(2,3,8,0.88) 100%)',
-      }} />
-
-      {/* Ember canvas */}
-      <canvas ref={canvasRef} style={{ position: 'absolute', inset: 0, zIndex: 2, pointerEvents: 'none' }} />
-
-      {/* Horizontal glow line at car level */}
-      <div style={{
-        position: 'absolute', bottom: '28%', left: 0, right: 0, height: 1, zIndex: 3,
-        background: 'linear-gradient(90deg, transparent, rgba(255,140,0,0.3), rgba(255,80,0,0.4), rgba(255,140,0,0.3), transparent)',
-        filter: 'blur(3px)',
-      }} />
-
-      {/* Content */}
-      <div style={{ position: 'relative', zIndex: 5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0 }}>
-        
-        {/* Top badge */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transform: mounted ? 'translateY(0)' : 'translateY(-20px)',
-          transition: 'all 0.8s ease',
-          background: 'rgba(255,120,0,0.1)', border: '1px solid rgba(255,120,0,0.3)',
-          borderRadius: 30, padding: '6px 20px', fontSize: 11, fontWeight: 700,
-          color: 'rgba(255,180,80,0.9)', letterSpacing: 3, textTransform: 'uppercase', marginBottom: 24
-        }}>
-          🚗 India's National Urban Digital Twin Platform
-        </div>
-
-        {/* Main Logo */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transform: mounted ? 'translateY(0)' : 'translateY(-30px)',
-          transition: 'all 0.9s ease 0.1s',
-          textAlign: 'center', marginBottom: 12
-        }}>
-          <div style={{
-            fontWeight: 900, fontSize: 'clamp(52px, 8vw, 90px)',
-            background: 'linear-gradient(135deg, #ff8c00 0%, #ffd700 30%, #fff5d0 50%, #ffd700 70%, #ff6400 100%)',
-            WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent',
-            letterSpacing: 4, lineHeight: 1, textShadow: 'none',
-            filter: 'drop-shadow(0 0 40px rgba(255,140,0,0.5))',
-          }}>
-            RESILIO CITY
-          </div>
-        </div>
-
-        {/* Tagline */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transform: mounted ? 'translateY(0)' : 'translateY(20px)',
-          transition: 'all 0.9s ease 0.2s',
-          fontSize: 'clamp(12px, 1.5vw, 16px)', color: 'rgba(200,170,120,0.85)',
-          letterSpacing: 5, textTransform: 'uppercase', marginBottom: 60, fontWeight: 500
-        }}>
-          AI · Infrastructure Intelligence · Disaster Resilience
-        </div>
-
-        {/* Divider */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transition: 'all 1s ease 0.3s',
-          width: 280, height: 1,
-          background: 'linear-gradient(90deg, transparent, rgba(255,140,0,0.6), transparent)',
-          marginBottom: 48
-        }} />
-
-        {/* Buttons */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transform: mounted ? 'translateY(0)' : 'translateY(30px)',
-          transition: 'all 0.9s ease 0.4s',
-          display: 'flex', gap: 24, flexWrap: 'wrap', justifyContent: 'center'
-        }}>
-          {/* Visit Website Button */}
-          <button
-            onClick={onVisitWebsite}
-            className="entry-btn-primary"
-            style={{
-              position: 'relative', overflow: 'hidden',
-              background: 'linear-gradient(135deg, rgba(255,140,0,0.2), rgba(255,80,0,0.1))',
-              border: '1px solid rgba(255,140,0,0.6)',
-              borderRadius: 16, padding: '18px 44px',
-              color: '#fff', fontFamily: 'Space Grotesk', fontWeight: 800,
-              fontSize: 16, cursor: 'pointer', letterSpacing: 1,
-              backdropFilter: 'blur(10px)',
-              boxShadow: '0 0 30px rgba(255,140,0,0.2), inset 0 1px 0 rgba(255,200,100,0.2)',
-              transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              display: 'flex', alignItems: 'center', gap: 12
-            }}
-            onMouseEnter={e => {
-              const t = e.currentTarget;
-              t.style.transform = 'translateY(-4px) scale(1.03)';
-              t.style.boxShadow = '0 12px 40px rgba(255,140,0,0.4), inset 0 1px 0 rgba(255,200,100,0.3)';
-              t.style.borderColor = 'rgba(255,140,0,0.9)';
-            }}
-            onMouseLeave={e => {
-              const t = e.currentTarget;
-              t.style.transform = 'translateY(0) scale(1)';
-              t.style.boxShadow = '0 0 30px rgba(255,140,0,0.2), inset 0 1px 0 rgba(255,200,100,0.2)';
-              t.style.borderColor = 'rgba(255,140,0,0.6)';
-            }}
-          >
-            <span style={{ fontSize: 22 }}>🏙️</span>
-            <div>
-              <div>VISIT WEBSITE</div>
-              <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.7, marginTop: 2 }}>Explore city digital twins</div>
-            </div>
-          </button>
-
-          {/* File Petition Button */}
-          <button
-            onClick={onFilePetition}
-            className="entry-btn-secondary"
-            style={{
-              position: 'relative', overflow: 'hidden',
-              background: 'rgba(255,255,255,0.04)',
-              border: '1px solid rgba(255,255,255,0.25)',
-              borderRadius: 16, padding: '18px 44px',
-              color: 'rgba(220,200,170,0.9)', fontFamily: 'Space Grotesk', fontWeight: 800,
-              fontSize: 16, cursor: 'pointer', letterSpacing: 1,
-              backdropFilter: 'blur(10px)',
-              boxShadow: '0 4px 20px rgba(0,0,0,0.4)',
-              transition: 'all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)',
-              display: 'flex', alignItems: 'center', gap: 12
-            }}
-            onMouseEnter={e => {
-              const t = e.currentTarget;
-              t.style.transform = 'translateY(-4px) scale(1.03)';
-              t.style.background = 'rgba(255,255,255,0.08)';
-              t.style.borderColor = 'rgba(255,255,255,0.5)';
-              t.style.boxShadow = '0 12px 40px rgba(0,0,0,0.5)';
-            }}
-            onMouseLeave={e => {
-              const t = e.currentTarget;
-              t.style.transform = 'translateY(0) scale(1)';
-              t.style.background = 'rgba(255,255,255,0.04)';
-              t.style.borderColor = 'rgba(255,255,255,0.25)';
-              t.style.boxShadow = '0 4px 20px rgba(0,0,0,0.4)';
-            }}
-          >
-            <span style={{ fontSize: 22 }}>📋</span>
-            <div>
-              <div>FILE A PETITION</div>
-              <div style={{ fontSize: 11, fontWeight: 500, opacity: 0.6, marginTop: 2 }}>Request your city to be added</div>
-            </div>
-          </button>
-        </div>
-
-        {/* Bottom stats */}
-        <div style={{
-          opacity: mounted ? 1 : 0, transition: 'all 1s ease 0.6s',
-          display: 'flex', gap: 36, marginTop: 56, flexWrap: 'wrap', justifyContent: 'center'
-        }}>
-          {[
-            { val: '50+', label: 'Cities Monitored' },
-            { val: 'LIVE', label: 'OSM Data' },
-            { val: 'AI', label: 'Powered Engine' },
-            { val: '∞', label: 'Scalable' },
-          ].map(s => (
-            <div key={s.label} style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 22, fontWeight: 900, color: 'rgba(255,200,100,0.9)', lineHeight: 1 }}>{s.val}</div>
-              <div style={{ fontSize: 11, color: 'rgba(180,150,100,0.7)', marginTop: 4, letterSpacing: 1, textTransform: 'uppercase' }}>{s.label}</div>
-            </div>
-          ))}
+export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSignIn,onSelectCity}:Props){
+  const {ready,state,feedback}=useNetworks();
+  const {saved,toggle}=useSaved();
+  const [step,setStep]=useState(0);
+  const [replayCount,setReplayCount]=useState(0);
+  const [paused,pause]=useState(false);
+  const [visible,show]=useState(true);
+  const mainRef=useRef<HTMLElement>(null);
+  const top=useRef<HTMLElement>(null);
+  const guide=useRef<HTMLElement>(null);
+  useEffect(()=>{
+    const observer=new IntersectionObserver(entries=>show(entries[0].isIntersecting));
+    if(top.current)observer.observe(top.current);
+    return ()=>observer.disconnect();
+  },[]);
+  const featured=['coimbatore','coastal_mumbai','cyber_bangalore','techno_hyderabad'];
+  const rank=(id:string)=>featured.includes(id)?featured.indexOf(id):100;
+  const first=[...ready].sort((a,b)=>rank(a.id)-rank(b.id)).slice(0,4);
+  const states=new Set(ready.flatMap(c=>c.state&&c.state!=='India'?[c.state]:[]));
+  const measures=[
+    [Building2,ready.length,'City networks'],
+    [Route,ready.every(c=>c.total_roads!=null)?ready.reduce((s,c)=>s+(c.total_roads||0),0):undefined,'Road segments'],
+    [MapPinned,states.size,'States & UTs']
+  ] as const;
+  const toGuide=()=>guide.current?.scrollIntoView({block:'start'});
+  const home=()=>top.current?.scrollIntoView({block:'start'});
+  return <main ref={mainRef} className="grove home-page">
+    <ResilioIntro replayToken={replayCount}/>
+    <ScrollProgressBar containerRef={mainRef} color="linear-gradient(90deg, #dc6b38, #f2b494)"/>
+    <section ref={top} className="hero-scene" data-still={paused||!visible}>
+      <Interchange/>
+      <Header active="overview" home={home} cities={onVisitWebsite} guide={toGuide} request={onFilePetition} account={onSignIn} accountLabel={signedIn?'Workspace':'Sign in'}/>
+      <div className="hero-copy">
+        <div className="kicker"><span className="signal-dot"/>Urban resilience simulator</div>
+        <h1>
+          <MaskedLineReveal lines={['How resilient']} staggerMs={80}/>
+          <span>is <em><ShimmerHeadline style={{backgroundImage:'linear-gradient(110deg, #dc6b38 18%, #f7f4ef 48%, #ee9b70 72%, #dc6b38 95%)'}}>your city?</ShimmerHeadline></em></span>
+        </h1>
+        <p>Explore road networks across India, simulate natural hazards and see where repairs could make the biggest difference.</p>
+        <div className="hero-actions">
+          <MagneticButton strength={8} className="primary" onClick={onVisitWebsite}>
+            Explore cities <ArrowUpRight size={21}/>
+          </MagneticButton>
+          <button className="quiet" onClick={toGuide}><span><ArrowDown size={17}/></span>How it works</button>
         </div>
       </div>
-
-      {/* Bottom vignette */}
-      <div style={{
-        position: 'absolute', bottom: 0, left: 0, right: 0, height: 120, zIndex: 4,
-        background: 'linear-gradient(0deg, rgba(2,3,8,0.9) 0%, transparent 100%)',
-        pointerEvents: 'none'
-      }} />
-    </div>
-  );
+      <div className="census">
+        {measures.map(([Icon,n,label])=><div key={label}>
+          <Icon strokeWidth={1.6} aria-hidden="true"/><span><b key={n}>{state==='ready'?format(n):'—'}</b>{label}</span>
+        </div>)}
+        <button className="pause-road" aria-label={paused?'Play traffic animation':'Pause traffic animation'} onClick={()=>pause(p=>!p)}>{paused?<Play size={15}/>:<Pause size={15}/>}</button>
+      </div>
+    </section>
+    <section className="highlights block">
+      <div className="section-top"><h2>Featured cities</h2><button className="inline-link" onClick={onVisitWebsite}>View all cities <ArrowRight size={19}/></button></div>
+      {feedback||<div className="city-grid">{first.map((city,i)=><CityCard key={city.id} city={city} index={i} saved={saved.includes(city.id)} toggle={toggle} onOpen={()=>onSelectCity(city.id,city.name)}/>)}</div>}
+      {state==='ready'&&!ready.length&&<p>No prepared city networks are available.</p>}
+    </section>
+    <section className="bento-band" aria-label="Platform capabilities">
+      <div className="kicker"><span className="signal-dot"/>Interactive Digital Twin</div>
+      <div className="section-top" style={{marginTop:10,marginBottom:8}}>
+        <h2>Built for <em>urban stress testing.</em></h2>
+      </div>
+      <div className="bento-layout">
+        <div className="bento-grid">
+          {capabilities.map(({tag,title,desc,icon:Icon})=>(
+            <SpotlightBentoCard key={tag} spotlightColor="rgba(220, 107, 56, 0.16)" style={{background:'#1b1918',border:'1px solid rgba(245,238,228,0.12)'}}>
+              <div className="bento-card-inner">
+                <Icon size={20} color="#dc6b38" aria-hidden="true"/>
+                <small>{tag}</small>
+                <h3>{title}</h3>
+                <p>{desc}</p>
+              </div>
+            </SpotlightBentoCard>
+          ))}
+        </div>
+        <div className="bento-globe-panel">
+          <ParticleSphereGlobe
+            height={360}
+            pointCount={440}
+            color="#dc6b38"
+            highlightColor="#f7e6da"
+            speed={0.28}
+            ariaLabel="Interactive rotating particle globe representing connected urban resilience networks"
+          />
+          <div className="bento-globe-meta">
+            <span>Network Mesh · Live</span>
+            <small>Drag globe to inspect</small>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section className="guide-section block" ref={guide}>
+      <div><div className="kicker"><Waypoints size={18}/>How it works</div>
+        <h2>From roads to <em>repairs.</em></h2>
+        {steps.map(([heading,body],i)=><div className="guide-step" key={heading}>
+          <button onClick={()=>setStep(i)} aria-expanded={step===i} aria-controls={'guide-'+i}><small>0{i+1}</small>{heading}{step===i?<Minus size={19}/>:<Plus size={19}/>}</button>
+          <div id={'guide-'+i} data-open={step===i} aria-hidden={step!==i}><p>{body}</p></div>
+        </div>)}
+        <button className="primary" onClick={onVisitWebsite}>Choose a city <ArrowUpRight size={19}/></button>
+      </div>
+      <GuideArt step={step}/>
+    </section>
+    <footer className="grove-footer"><Brand/><p>Scenario estimates are for exploration only.</p><button onClick={()=>setReplayCount(c=>c+1)}>Replay intro</button><button onClick={onFilePetition}>Request a city <ArrowUpRight size={17}/></button><button aria-label="Back to top" onClick={home}><ArrowUp size={20}/></button></footer>
+  </main>
 }

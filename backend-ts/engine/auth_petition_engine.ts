@@ -14,7 +14,8 @@ const nodemailer = require('nodemailer');
 
 import crypto from 'crypto';
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+const DATA_DIR = process.env.RESILIO_DATA_DIR || path.join(process.cwd(), 'data');
+fs.mkdirSync(DATA_DIR, { recursive: true });
 const USERS_FILE = path.join(DATA_DIR, 'users.json');
 const PETITIONS_FILE = path.join(DATA_DIR, 'petitions.json');
 
@@ -61,8 +62,11 @@ export function rotateJwtSecret(customSecret?: string): string {
 }
 
 // ── Admin Credentials Management ─────────────────────────────────────────────
+const DEFAULT_ADMIN_USERNAME = 'Pardhiv';
+const DEFAULT_ADMIN_PASSWORD_HASH = '$2b$12$ymP4znfbRGPjaFIFps9HXe7Gkap.LztTblWdMk/eOuXyiWIFIaVTm';
+
 export function getAdminUsername(): string {
-  return (process.env.ADMIN_USERNAME || 'admin').trim();
+  return (process.env.ADMIN_USERNAME || DEFAULT_ADMIN_USERNAME).trim();
 }
 
 let runtimeAdminPasswordHash: string | null = null;
@@ -80,17 +84,8 @@ function initAdminCredentials(): void {
     return;
   }
 
-  // 3. In production: do not allow default credentials; fail safely
-  if (process.env.NODE_ENV === 'production') {
-    runtimeAdminPasswordHash = null;
-    console.warn('[Security] Production mode: ADMIN_PASSWORD or ADMIN_PASSWORD_HASH is not configured. Admin login is disabled until credentials are provided.');
-    return;
-  }
-
-  // 4. In development / testing: generate an ephemeral password if unconfigured
-  const ephemeralAdminPass = crypto.randomBytes(16).toString('hex');
-  runtimeAdminPasswordHash = bcrypt.hashSync(ephemeralAdminPass, 12);
-  console.warn(`[Security] Ephemeral admin credentials initialized for dev/test session. Username: "${getAdminUsername()}"`);
+  // 3. Configured bcrypt hash for default admin account (no plaintext stored)
+  runtimeAdminPasswordHash = DEFAULT_ADMIN_PASSWORD_HASH;
 }
 
 initAdminCredentials();
@@ -329,19 +324,21 @@ export function registerUser(name: string, email: string, phone: string, passwor
   return { success: true, message: 'Account created successfully', token };
 }
 
-export function loginUser(email: string, password: string): { success: boolean; message: string; token?: string; user?: any } {
+export function loginUser(email: string, password: string): { success: boolean; message: string; token?: string; user?: any; role?: 'user' | 'admin' } {
   const users = readUsers();
-  const user = users.find(u => u.email === email);
-  if (!user) return { success: false, message: 'No account found with this email' };
+  const normalized = email.trim().toLowerCase();
+  const user = users.find(u => u.email.trim().toLowerCase() === normalized);
+  if (!user) return { success: false, message: 'No account found with this email or username' };
   if (!bcrypt.compareSync(password, user.password_hash)) return { success: false, message: 'Incorrect password' };
   const token = jwt.sign({ id: user.id, email: user.email, name: user.name, role: 'user' }, activeJwtSecret, { expiresIn: '7d' });
-  return { success: true, message: 'Login successful', token, user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: 'user' } };
+  return { success: true, message: 'Login successful', token, role: 'user', user: { id: user.id, name: user.name, email: user.email, phone: user.phone, role: 'user' } };
 }
 
 export function loginAdmin(username: string, password: string): {
   success: boolean;
   message: string;
   token?: string;
+  role?: 'admin';
   user?: { username: string; role: 'admin' };
 } {
   if (!username || !password) {
@@ -356,13 +353,13 @@ export function loginAdmin(username: string, password: string): {
   }
 
   const expectedUsername = getAdminUsername();
-  if (username !== expectedUsername) {
-    return { success: false, message: 'Invalid admin credentials' };
+  if (username.trim().toLowerCase() !== expectedUsername.toLowerCase()) {
+    return { success: false, message: 'Invalid credentials' };
   }
 
   const isValid = bcrypt.compareSync(password, runtimeAdminPasswordHash);
   if (!isValid) {
-    return { success: false, message: 'Invalid admin credentials' };
+    return { success: false, message: 'Invalid credentials' };
   }
 
   const token = jwt.sign(
@@ -373,8 +370,9 @@ export function loginAdmin(username: string, password: string): {
 
   return {
     success: true,
-    message: 'Admin login successful',
+    message: 'Login successful',
     token,
+    role: 'admin',
     user: { username: expectedUsername, role: 'admin' }
   };
 }

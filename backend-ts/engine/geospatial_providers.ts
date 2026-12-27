@@ -855,7 +855,7 @@ out skel qt;
         timeout: 60000
       });
 
-      if (res.data && Array.isArray(res.data.elements) && res.data.elements.length > 0) {
+      if (res.data && !res.data.remark && Array.isArray(res.data.elements) && res.data.elements.length > 0) {
         const parsed = RoadParserEngine.parseMunicipalNetwork(cityId, res.data.elements);
         if (parsed && parsed.edges && parsed.edges.length > 0) {
           console.log(`[OSMOverpassRoadProvider] Successfully acquired ${parsed.edges.length} authentic municipal road corridors for '${cityId}' (Source ways: ${parsed.source_feature_count}, Eligible: ${parsed.eligible_feature_count}).`);

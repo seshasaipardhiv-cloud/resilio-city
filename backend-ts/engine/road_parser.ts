@@ -174,6 +174,9 @@ export class RoadParserEngine {
       const nodeIds = way.nodes;
       if (nodeIds.length < 2) return;
 
+      if (nodeIds.some((id:string)=>!rawNodes[id])) {
+        throw new Error('Incomplete OSM way '+way.id+'. Missing nodes would create false connections.');
+      }
       let currentSegmentStartIdx = 0;
       let currentPolyline: Array<[number, number]> = [];
 

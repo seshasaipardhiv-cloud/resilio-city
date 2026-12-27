@@ -1,3 +1,5 @@
+import { municipalGraph } from './municipal_graph.js';
+import { DisplaySnapshotService } from './display_snapshot_service.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -453,36 +455,14 @@ export class CityProvisioningPipeline {
     log(`Acquired ${roadRes.edges.length} candidate road edges from provider: ${roadRes.provider}`);
 
     // ── STAGE 6: VALIDATING ROAD COVERAGE & CONTAINMENT ─────────────────────
-    emit('VALIDATING ROAD COVERAGE', 6, 80, 'Classifying road containment strictly (INSIDE: render/simulate, CROSSING: display, OUTSIDE: excluded)...');
-
-    let insideCount = 0;
-    let crossingCount = 0;
-    let outsideCount = 0;
-
-    const simulationEdges: any[] = [];
-    const displayEdges: any[] = [];
-
-    for (const edge of roadRes.edges) {
-      const status: RoadBoundaryStatus = MunicipalBoundaryClipper.classifyRoadSegment(edge, roadRes.nodes, geom);
-      if (status === 'INSIDE') {
-        insideCount++;
-        (edge as any).boundary_status = 'INSIDE';
-        simulationEdges.push(edge);
-        displayEdges.push(edge);
-      } else if (status === 'CROSSING_BOUNDARY') {
-        crossingCount++;
-        (edge as any).boundary_status = 'CROSSING';
-        // Kept in displayEdges so visual boundary does not have abrupt disconnects
-        displayEdges.push(edge);
-        // Excluded from pure internal simulation graph
-      } else {
-        outsideCount++;
-        (edge as any).boundary_status = 'OUTSIDE';
-        // OUTSIDE roads are strictly excluded from both display and simulation
-      }
-    }
-
-    log(`Containment breakdown: ${insideCount} INSIDE (simulate+display), ${crossingCount} CROSSING (display only), ${outsideCount} OUTSIDE (strictly excluded).`);
+    emit('VALIDATING ROAD COVERAGE', 6, 80, 'Clipping each road to the municipal polygon...');
+    const graph=municipalGraph(roadRes.edges,roadRes.nodes,geom);
+    roadRes.nodes=graph.nodes;
+    const displayEdges=graph.edges,simulationEdges=graph.edges;
+    const insideCount=displayEdges.filter(edge=>edge.boundary_status==='INSIDE').length;
+    const crossingCount=displayEdges.length-insideCount;
+    const outsideCount=graph.stats.outside;
+    log(`Municipal graph: ${insideCount} inside, ${crossingCount} clipped, ${outsideCount} excluded.`);
 
     // Spatial cluster and coverage audit
     const clusterAudit = RoadPolicyEngine.auditCoverageAndCluster(
@@ -549,6 +529,8 @@ export class CityProvisioningPipeline {
           },
           properties: {
             id: edge.id || `edge_${displayFeatures.length + 1}`,
+            source:edge.source,target:edge.target,length_meters:edge.length_meters,
+            is_bridge:edge.is_bridge,is_tunnel:edge.is_tunnel,
             name: roadName,
             road_name: roadName,
             road_name_source: resolvedName.source_field || 'none',
@@ -560,8 +542,8 @@ export class CityProvisioningPipeline {
             lanes: (edge as any).lanes ?? 2,
             speed_limit_kmh: (edge as any).speed_limit_kmh ?? 40,
             surface: (edge as any).surface ?? 'asphalt',
-            rci: (edge as any).rci ?? 75,
-            failure_probability: (edge as any).failure_probability ?? 0.05,
+            rci: (edge as any).rci ?? null,
+            failure_probability: (edge as any).failure_probability ?? null,
             boundary_status: (edge as any).boundary_status,
             city_id: cityId
           }
@@ -646,19 +628,8 @@ export class CityProvisioningPipeline {
       edges: simEdges,
       total_roads: simEdges.length,
       total_nodes: Object.keys(simNodes).length,
-      emergency_services: [
-        { id: `${cityId}_hosp_1`, name: `${officialName} Civil Hospital`, type: 'hospital', lat: centerLat + 0.005, lon: centerLon + 0.005, capacity: 300 },
-        { id: `${cityId}_fire_1`, name: `${officialName} Central Fire Station`, type: 'fire_station', lat: centerLat - 0.004, lon: centerLon - 0.004, capacity: 50 },
-        { id: `${cityId}_pol_1`, name: `${officialName} Police Commissionerate`, type: 'police', lat: centerLat + 0.002, lon: centerLon - 0.003, capacity: 100 }
-      ],
-      satellite_telemetry: {
-        rainfall_mm: 0,
-        temperature_celsius: 28,
-        pressure_hpa: 1013,
-        wind_speed_kmh: 10,
-        humidity_pct: 65,
-        last_updated: new Date().toISOString()
-      },
+      emergency_services: [],
+      satellite_telemetry: null,
       baseline_metrics: {
         health_score: 85,
         mean_rci: 76.5,
@@ -680,6 +651,7 @@ export class CityProvisioningPipeline {
     const simSnapPath = path.join(simSnapDir, `${cityId}.json`);
     fs.writeFileSync(simSnapPath, JSON.stringify(preparedSimSnapshot, null, 2), 'utf-8');
     CitySnapshotService.invalidateCache(cityId);
+    DisplaySnapshotService.invalidateMetadata(cityId);
     log(`Simulation snapshot written to: ${simSnapPath}`);
 
     // ── STAGE 8: FINAL GEOGRAPHIC AUDIT ─────────────────────────────────────

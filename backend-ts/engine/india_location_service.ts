@@ -25,6 +25,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { DatabaseSync } from 'node:sqlite';
+import { createBundledGazetteer } from './india_place_ingestion_engine.js';
 import { MUNICIPAL_BOUNDARIES } from './municipal_boundaries.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -172,12 +173,15 @@ export class IndiaLocationService {
   /**
    * Lazily open read-only database connection.
    */
+  public static scope() {
+    return fs.existsSync(DB_PATH) ? 'gazetteer' : 'bundled';
+  }
+
   public static getDatabase(): DatabaseSync {
     if (!IndiaLocationService.dbInstance) {
-      if (!fs.existsSync(DB_PATH)) {
-        throw new Error(`Gazetteer database not found at ${DB_PATH}. Run ingestion engine first.`);
-      }
-      IndiaLocationService.dbInstance = new DatabaseSync(DB_PATH, { readOnly: true });
+      IndiaLocationService.dbInstance = fs.existsSync(DB_PATH)
+        ? new DatabaseSync(DB_PATH, { readOnly: true })
+        : createBundledGazetteer();
     }
     return IndiaLocationService.dbInstance;
   }

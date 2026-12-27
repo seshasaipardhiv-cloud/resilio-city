@@ -23,6 +23,7 @@ export function pingBackend(): void {
     return;
   }
   if (consecutiveFailures >= MAX_FAILURES) {
+    consecutiveFailures = 0;
     // Backoff if server is down
     return;
   }

@@ -18,7 +18,7 @@ import { API } from '../utils/api';
    & Interactive Scrollable Multi-Station Inspection Corridor
 ══════════════════════════════════════════════════════════════════ */
 
-interface RoadProps { properties: Record<string, any>; }
+interface RoadProps { geometry?: { coordinates?: any[] }; properties: Record<string, any>; }
 interface Props {
   road: RoadProps;
   cityId: string;
@@ -76,7 +76,7 @@ function draw3DRoadBlock(
   const dmg = (p.damage_type || 'none').toLowerCase();
   const surfaceType = (p.surface || 'asphalt').toLowerCase();
   const isBridge = Boolean(p.is_bridge);
-  const rci = Number(p.rci || 95);
+  const rci = Number(p.rci ?? 0);
   const submersion = Number(p.submersionDepth || (dmg === 'water_intrusion' ? 0.65 : 0));
 
   const proj = (x: number, y: number, z: number) => {
@@ -452,7 +452,7 @@ function drawAerial(
     ctx.fillStyle = 'rgba(0, 190, 255, 0.45)'; ctx.fillRect(margin + sW * 0.25, roadY, sW * 0.5, roadH);
     ctx.strokeStyle = '#00d4ff'; ctx.lineWidth = 2; ctx.strokeRect(margin + sW * 0.25, roadY, sW * 0.5, roadH);
     ctx.fillStyle = '#00ffff'; ctx.font = 'bold 12px Space Grotesk'; ctx.textAlign = 'center';
-    ctx.fillText(`🌊 SATELLITE OPTICAL DETECTION: FLOOD INUNDATION COVERAGE (DEPTH: ${(p.submersionDepth || 0.6).toFixed(2)}m)`, hotspotX, roadY - 15);
+      ctx.fillText('Scenario flooding · depth '+(Number.isFinite(p.submersionDepth)?p.submersionDepth.toFixed(2)+' m':'unavailable'),hotspotX,roadY-15);
   } else if (dmg !== 'none') {
     // InSAR subsidence alert rings
     for (let ring = 1; ring <= 5; ring++) {
@@ -489,7 +489,7 @@ function drawAerial(
   ctx.fillText('🛰️ CONNECTED FLEET OPTIMIZATION (FCD)', rightBoxX + 12, startY + 32);
   ctx.fillStyle = '#fff'; ctx.fillText(`LANES ACTIVE: ${lanes} (${(lanes*3.5).toFixed(1)}m Road Width)`, rightBoxX + 12, startY + 48);
   ctx.fillStyle = '#00ff9d'; ctx.fillText('GREEN-WAVE PROTOCOL: AI Synchronized (100%)', rightBoxX + 12, startY + 64);
-  ctx.fillStyle = '#00ffff'; ctx.fillText(`RCI HEALTH: ${p.rci || 95}% | BRIDGE: ${isBridge ? 'YES' : 'NO'}`, rightBoxX + 12, startY + 80);
+  ctx.fillStyle = '#00ffff'; ctx.fillText(`RCI HEALTH: ${p.rci == null ? 'Unavailable' : p.rci+'%'} | BRIDGE: ${isBridge ? 'YES' : 'NO'}`, rightBoxX + 12, startY + 80);
 
   ctx.fillStyle = '#00ff9d'; ctx.font = 'bold 15px Space Grotesk'; ctx.textAlign = 'center';
   ctx.fillText(`🛰️ ORBITAL SATELLITE FEED: ${lanes}-LANE ${surfaceType} (${p.name || 'Road ' + p.id?.slice(0,5)})`, W / 2, 35);
@@ -545,8 +545,11 @@ function drawElevation(
 // ── Main Modal Component ────────────────────────────────────────────────────────
 export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNavigateTo, onSelectResilientRoute, latestSimulation }: Props) {
   const p = road.properties;
-  const roadCenterLat = p.polyline && p.polyline.length > 0 ? p.polyline[0][1] : (p.lat ?? p.center_lat ?? 17.4474);
-  const roadCenterLon = p.polyline && p.polyline.length > 0 ? p.polyline[0][0] : (p.lon ?? p.center_lon ?? 78.3762);
+  const points=p.polyline?.length?p.polyline:road.geometry?.coordinates;
+  const middle=typeof points?.[0]==='number'?points:points?.[Math.floor(points.length/2)];
+  const roadCenterLat=middle?.[1] ?? p.lat ?? p.center_lat;
+  const roadCenterLon=middle?.[0] ?? p.lon ?? p.center_lon;
+  const located=Number.isFinite(roadCenterLat) && Number.isFinite(roadCenterLon);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const animRef = useRef<number>(0);
   const phaseRef = useRef<number>(0);
@@ -816,15 +819,15 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
 
   return (
     <div className="modal-wrap" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box">
+      <div className="modal-box road-box" role="dialog" aria-label="Road inspector">
 
         {/* ── HEADER ── */}
         <div style={{ padding: '18px 26px', background: 'rgba(5, 12, 24, 0.9)', borderBottom: '1px solid var(--glass-border2)', display: 'flex', alignItems: 'center', gap: 24, flexShrink: 0 }}>
           <div style={{ flex: 1 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 6 }}>
-              <span style={{ fontSize: 11, color: 'var(--cyan)', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', fontFamily: 'Space Grotesk' }}>⚡ AI Road Digital Twin</span>
-              <span style={{ background: 'rgba(0, 212, 255, 0.15)', border: '1px solid var(--cyan)', color: 'var(--cyan)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>Live Telemetry</span>
-              {hasCritical && <span style={{ background: 'rgba(255, 59, 107, 0.2)', border: '1px solid var(--red)', color: 'var(--red)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>⚠ Damage Detected</span>}
+              <span style={{ fontSize: 11, color: 'var(--cyan)', fontWeight: 800, letterSpacing: 2, textTransform: 'uppercase', fontFamily: 'Space Grotesk' }}>Road inspector</span>
+              <span style={{ background: 'rgba(0, 212, 255, 0.15)', border: '1px solid var(--cyan)', color: 'var(--cyan)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>Scenario data</span>
+              {hasCritical && <span style={{ background: 'rgba(255, 59, 107, 0.2)', border: '1px solid var(--red)', color: 'var(--red)', padding: '2px 10px', borderRadius: '12px', fontSize: 11, fontWeight: 700 }}>Damage indicator</span>}
             </div>
             <div style={{ fontFamily: 'Space Grotesk', fontWeight: 800, fontSize: 22, color: '#fff', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span>{p.road_name ?? p.name ?? 'Unnamed Road'}</span>
@@ -832,14 +835,14 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 {p.road_class || p.highway || 'Corridor'}
               </span>
               <span style={{ fontSize: 11, background: p.boundary_status === 'CROSSING' ? 'rgba(255, 217, 61, 0.15)' : 'rgba(0, 255, 157, 0.15)', color: p.boundary_status === 'CROSSING' ? '#ffd93d' : '#00ff9d', border: `1px solid ${p.boundary_status === 'CROSSING' ? 'rgba(255, 217, 61, 0.4)' : 'rgba(0, 255, 157, 0.4)'}`, padding: '2px 8px', borderRadius: 6, fontWeight: 700 }}>
-                {p.boundary_status || 'INSIDE'}
+                {p.boundary_status || 'UNKNOWN'}
               </span>
               {p.road_name_source && (
                 <span style={{ fontSize: 10, color: 'rgba(160, 200, 230, 0.6)', fontWeight: 500 }}>
                   ({p.road_name_source})
                 </span>
               )}
-              <span style={{ fontSize: 12, color: 'var(--text-dim)', fontWeight: 500 }}>ID: {p.id?.slice(0, 16) ?? 'Corridor'}</span>
+              <span style={{ fontSize: 12, color: 'var(--text-dim)', fontWeight: 500 }}>ID: {String(p.id ?? 'Corridor').slice(0, 16)}</span>
             </div>
           </div>
 
@@ -902,7 +905,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                 key={v.id}
                 id={`tab-${v.id}`}
                 data-testid={`tab-${v.id}`}
-                onClick={() => setView(v.id)}
+                aria-pressed={active} onClick={() => setView(v.id)}
                 style={{
                   background: active ? 'rgba(0, 212, 255, 0.18)' : 'transparent',
                   border: active ? '1px solid var(--cyan)' : '1px solid transparent',
@@ -1018,7 +1021,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
 
             {/* Multi-Modal Routing Triggers */}
             <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
-              <button
+              <button disabled={!located}
                 onClick={() => {
                   if (onNavigateFrom) onNavigateFrom(p.id, roadCenterLat, roadCenterLon, p.road_name ?? p.name ?? 'Selected Road');
                   onClose();
@@ -1027,7 +1030,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               >
                 🚀 Navigate From
               </button>
-              <button
+              <button disabled={!located}
                 onClick={() => {
                   if (onNavigateTo) onNavigateTo(p.id, roadCenterLat, roadCenterLon, p.road_name ?? p.name ?? 'Selected Road');
                   onClose();
@@ -1044,30 +1047,30 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               {[
                 { l: 'Road Name',        v: p.road_name ?? p.name ?? 'Unnamed Alignment' },
                 { l: 'City Zone',        v: cityId ? cityId.toUpperCase().replace(/_/g, ' ') : 'MUNICIPAL SECTOR' },
-                { l: 'Coordinates',      v: roadCenterLat && roadCenterLon ? `${Number(roadCenterLat).toFixed(4)}°, ${Number(roadCenterLon).toFixed(4)}°` : 'No Live Data' },
-                { l: 'OSM ID',           v: p.osm_id || (p.id && String(p.id).startsWith('osm:') ? p.id : 'No Live Data'), c: p.osm_id ? 'var(--cyan)' : 'var(--text-dim)' },
-                { l: 'Google Place ID',  v: p.google_place_id ?? 'No Live Data', c: p.google_place_id ? 'var(--yellow)' : 'var(--text-dim)' },
+                { l: 'Coordinates',      v: located ? `${Number(roadCenterLat).toFixed(4)}°, ${Number(roadCenterLon).toFixed(4)}°` : 'Unavailable' },
+                { l: 'OSM ID',           v: p.osm_id || (p.id && String(p.id).startsWith('osm:') ? p.id : 'Unavailable'), c: p.osm_id ? 'var(--cyan)' : 'var(--text-dim)' },
+                { l: 'Google Place ID',  v: p.google_place_id ?? 'Unavailable', c: p.google_place_id ? 'var(--yellow)' : 'var(--text-dim)' },
                 { l: 'Road Type',        v: String(p.highway_class ?? p.type ?? 'arterial').toUpperCase() },
-                { l: 'Lane Count',       v: p.lanes !== undefined ? `${p.lanes} Lanes` : 'No Live Data' },
-                { l: 'Carriage Width',   v: p.width ? `${p.width} m` : 'No Live Data' },
-                { l: 'Total Length',     v: (p.length || p.length_meters) ? `${((p.length || p.length_meters) / 1000).toFixed(2)} km` : 'No Live Data' },
-                { l: 'Speed Limit',      v: p.speed_limit_kmh ? `${p.speed_limit_kmh} km/h` : 'No Live Data' },
-                { l: 'Travel Time',      v: p.travel_time_seconds ? `${Math.round(p.travel_time_seconds)} sec` : 'No Live Data' },
-                { l: 'Surface Material', v: p.surface ?? 'No Live Data' },
-                { l: 'Bridge Section',   v: p.is_bridge !== undefined ? (p.is_bridge ? 'Yes (Viaduct)' : 'No') : 'No Live Data' },
-                { l: 'Tunnel Section',   v: p.is_tunnel !== undefined ? (p.is_tunnel ? 'Yes (Sub-surface)' : 'No') : 'No Live Data' },
-                { l: 'RCI Score',        v: p.rci !== undefined ? `${Number(p.rci).toFixed(1)} / 100` : 'No Live Data', c: rciColor(p.rci ?? 70) },
-                { l: 'Failure Prob',     v: p.failure_probability !== undefined ? `${(p.failure_probability * 100).toFixed(0)}%` : 'No Live Data', c: (p.failure_probability ?? 0) > 0.5 ? 'var(--red)' : 'var(--green)' },
-                { l: 'Criticality Index',v: p.criticality !== undefined ? Number(p.criticality).toFixed(1) : 'No Live Data' },
-                { l: 'Flood Vulnerable', v: (p.flood_vulnerability !== undefined || p.flood_risk !== undefined) ? `${((p.flood_vulnerability ?? p.flood_risk) * 100).toFixed(0)}%` : 'No Live Data' },
-                { l: 'Seismic Risk',     v: (p.earthquake_vulnerability !== undefined || p.earthquake_risk !== undefined) ? `${((p.earthquake_vulnerability ?? p.earthquake_risk) * 100).toFixed(0)}%` : 'No Live Data' },
-                { l: 'Last Updated',     v: p.last_updated ? String(p.last_updated).split('T')[0] : 'No Live Data' },
-                { l: 'Road Name Source', v: p.road_name_source || p.name_source || (p.google_place_id ? 'Google Maps Authorized' : (p.osm_id ? 'OpenStreetMap Authoritative' : 'Government GIS')), c: 'var(--cyan)' },
-                { l: 'Name Confidence',  v: p.road_name_confidence !== undefined ? `${(Number(p.road_name_confidence) * 100).toFixed(0)}% Authoritative` : (p.road_name ? '95% Authoritative' : 'Standard'), c: 'var(--green)' },
+                { l: 'Lane Count',       v: p.lanes !== undefined ? `${p.lanes} Lanes` : 'Unavailable' },
+                { l: 'Carriage Width',   v: p.width ? `${p.width} m` : 'Unavailable' },
+                { l: 'Total Length',     v: (p.length || p.length_meters) ? `${((p.length || p.length_meters) / 1000).toFixed(2)} km` : 'Unavailable' },
+                { l: 'Speed Limit',      v: p.speed_limit_kmh ? `${p.speed_limit_kmh} km/h` : 'Unavailable' },
+                { l: 'Travel Time',      v: p.travel_time_seconds ? `${Math.round(p.travel_time_seconds)} sec` : 'Unavailable' },
+                { l: 'Surface Material', v: p.surface ?? 'Unavailable' },
+                { l: 'Bridge Section',   v: p.is_bridge !== undefined ? (p.is_bridge ? 'Yes (Viaduct)' : 'No') : 'Unavailable' },
+                { l: 'Tunnel Section',   v: p.is_tunnel !== undefined ? (p.is_tunnel ? 'Yes (Sub-surface)' : 'No') : 'Unavailable' },
+                { l: 'RCI Score',        v: Number.isFinite(p.rci) ? `${Number(p.rci).toFixed(1)} / 100` : 'Unavailable', c: rciColor(p.rci ?? 70) },
+                { l: 'Failure Prob',     v: Number.isFinite(p.failure_probability) ? `${(p.failure_probability * 100).toFixed(0)}%` : 'Unavailable', c: (p.failure_probability ?? 0) > 0.5 ? 'var(--red)' : 'var(--green)' },
+                { l: 'Criticality Index',v: p.criticality !== undefined ? Number(p.criticality).toFixed(1) : 'Unavailable' },
+                { l: 'Flood Vulnerable', v: (p.flood_vulnerability !== undefined || p.flood_risk !== undefined) ? `${((p.flood_vulnerability ?? p.flood_risk) * 100).toFixed(0)}%` : 'Unavailable' },
+                { l: 'Seismic Risk',     v: (p.earthquake_vulnerability !== undefined || p.earthquake_risk !== undefined) ? `${((p.earthquake_vulnerability ?? p.earthquake_risk) * 100).toFixed(0)}%` : 'Unavailable' },
+                { l: 'Last Updated',     v: p.last_updated ? String(p.last_updated).split('T')[0] : 'Unavailable' },
+                { l: 'Road Name Source', v: p.road_name_source || p.name_source || (p.osm_id ? 'OpenStreetMap' : 'Unavailable'), c: 'var(--cyan)' },
+                {l:'Name confidence',v:Number.isFinite(p.road_name_confidence)?Math.round(p.road_name_confidence*100)+'%':'Unavailable'},
               ].map(row => (
                 <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
                   <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
-                  <span style={{ fontFamily: row.v === 'No Live Data' ? 'Space Grotesk' : 'var(--font-mono)', fontStyle: row.v === 'No Live Data' ? 'italic' : 'normal', fontWeight: 600, color: row.v === 'No Live Data' ? 'rgba(255, 255, 255, 0.35)' : (row.c ?? '#fff'), textAlign: 'right', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(row.v)}</span>
+                  <span style={{ fontFamily: row.v === 'Unavailable' ? 'Space Grotesk' : 'var(--font-mono)', fontStyle: row.v === 'Unavailable' ? 'italic' : 'normal', fontWeight: 600, color: row.v === 'Unavailable' ? 'rgba(255, 255, 255, 0.35)' : (row.c ?? '#fff'), textAlign: 'right', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{String(row.v)}</span>
                 </div>
               ))}
             </div>
@@ -1212,7 +1215,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                   { l: 'Pothole Observations', v: `${roadCondition?.pothole_count_observed ?? 0} Observed`, c: (roadCondition?.pothole_count_observed ?? 0) > 0 ? '#ff7b35' : '#00ff9d' },
                   { l: 'Field Measured Depth', v: 'UNKNOWN (Not Field-Measured)', c: '#ffd93d' },
                   { l: 'Evidence Level', v: roadCondition?.source_type === 'IMAGE_DERIVED_CONDITION' ? 'ENGINEERING_INFERENCE' : 'OBSERVED_DAMAGE', c: '#c084fc' },
-                  { l: 'Reporting Source', v: roadCondition?.primary_source_name || p.road_name_source || 'Municipal Grievance / OSM', c: '#00d4ff' },
+                  { l: 'Reporting Source', v: roadCondition?.primary_source_name || p.road_name_source || 'Unavailable', c: '#00d4ff' },
                 ].map(row => (
                   <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
                     <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
@@ -1359,7 +1362,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                       color: provRecord ? '#10b981' : '#fde047',
                       border: `1px solid ${provRecord ? '#10b981' : '#eab308'}`
                     }}>
-                      {provRecord ? 'Verified external observation' : 'UNMATCHED_PROVENANCE'}
+                      {provRecord ? 'Observation record' : 'UNMATCHED_PROVENANCE'}
                     </span>
                   </div>
 
@@ -1368,17 +1371,17 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                   </div>
 
                   {[
-                    { l: 'Source Provider', v: provRecord?.source_provider || (p.corridor_id ? 'GHMC Citizen Grievance Portal' : 'Municipal Grievance / OSM'), c: '#00e5ff' },
-                    { l: 'Dataset', v: provRecord?.source_dataset || (p.corridor_id ? 'GHMC Grievances 2026-Q1' : 'OSM Survey 2026'), c: '#fff' },
-                    { l: 'Original Record ID', v: provRecord?.source_record_id || provRecord?.observation_id || (p.corridor_id ? 'GHMC-88219' : 'RECORD_UNMATCHED'), c: '#ffd93d' },
-                    { l: 'Observed Timestamp', v: provRecord?.observed_at || '2026-03-01T09:30:00.000Z', c: '#fff' },
-                    { l: 'Retrieval Timestamp', v: provRecord?.retrieved_at || '2026-03-10T06:00:00.000Z', c: '#fff' },
-                    { l: 'GPS Coordinates', v: provRecord?.latitude && provRecord?.longitude ? `${provRecord.latitude.toFixed(5)}, ${provRecord.longitude.toFixed(5)}` : '17.44350, 78.38220', c: '#38bdf8' },
-                    { l: 'Match Confidence', v: provRecord?.match_confidence || 'HIGH (Direct Alignment Match)', c: '#10b981' },
-                    { l: 'Verification Status', v: provRecord?.source_verification_status || 'VERIFIED', c: '#10b981' },
-                    { l: 'Ground Truth Type', v: provRecord?.ground_truth_type || 'OFFICIAL_MUNICIPAL_RECORD', c: '#c084fc' },
+                    { l:'Source provider', v:provRecord?.source_provider ?? 'Unavailable', c:'#fff' },
+                    { l:'Dataset', v:provRecord?.source_dataset ?? 'Unavailable', c:'#fff' },
+                    { l:'Record ID', v:provRecord?.source_record_id ?? provRecord?.observation_id ?? 'Unavailable', c:'#fff' },
+                    { l:'Observed', v:provRecord?.observed_at ?? 'Unavailable', c:'#fff' },
+                    { l:'Retrieved', v:provRecord?.retrieved_at ?? 'Unavailable', c:'#fff' },
+                    { l:'Coordinates', v:Number.isFinite(provRecord?.latitude) && Number.isFinite(provRecord?.longitude) ? [provRecord.latitude.toFixed(5),provRecord.longitude.toFixed(5)].join(', ') : 'Unavailable', c:'#fff' },
+                    { l:'Match confidence', v:provRecord?.match_confidence ?? 'Unavailable', c:'#fff' },
+                    { l:'Verification status', v:provRecord?.source_verification_status ?? 'Unknown', c:'#fff' },
+                    { l:'Record type', v:provRecord?.ground_truth_type ?? 'Unknown', c:'#fff' },
                     { l: 'Pothole Depth', v: provRecord?.depth_mm !== null && provRecord?.depth_mm !== undefined ? `${provRecord.depth_mm} mm` : 'DEPTH NOT MEASURED (Depth Unknown)', c: '#ffd93d' },
-                    { l: 'Provenance Hash (SHA-256)', v: provRecord?.provenance_hash ? `${provRecord.provenance_hash.slice(0, 16)}...` : '4f9a3e8c1b2d... (Verified)', c: '#a78bfa' },
+                    { l: 'Provenance Hash (SHA-256)', v: provRecord?.provenance_hash ? `${provRecord.provenance_hash.slice(0, 16)}...` : 'Unavailable', c: '#a78bfa' },
                   ].map(row => (
                     <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
                       <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
@@ -1388,10 +1391,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     </div>
                   ))}
 
-                  <div style={{ marginTop: 8, padding: '6px 8px', background: 'rgba(0,0,0,0.3)', borderRadius: 6, fontSize: 9.5, color: '#10b981', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-                    <span>✓ PROVENANCE INTEGRITY 12/12</span>
-                    <span>AUDIT PASS</span>
-                  </div>
+
 
                   <button
                     id="btn-inspect-lineage-from-provenance"
@@ -1436,7 +1436,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             >
               <div style={{ fontSize: 12, fontWeight: 700, color: '#60a5fa', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span>🛠️ Section 14: Damage & Simulated Repair</span>
+                  <span>🛠️ Damage and repair</span>
                 </span>
                 <span style={{
                   fontSize: 9.5, padding: '2px 7px', borderRadius: 4, fontWeight: 800,
@@ -1447,32 +1447,20 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               </div>
 
               <div style={{ fontSize: 9.5, color: 'rgba(255,255,255,0.5)', marginBottom: 8, fontStyle: 'italic', lineHeight: 1.4 }}>
-                Real vs Modelled Distinction: Simulation failure probability reflects acute disaster physics, while pre-existing pavement distress reflects field observations. Simulation does not invent fake physical pothole geometries.
+                These are scenario estimates. A dash means no value was reported.
               </div>
 
               {(() => {
-                const simHazard = latestSimulation?.hazard || p.hazard || 'Urban Pluvial Flood Event';
-                const simFailProb = p.failure_probability ?? (latestSimulation?.edge_updates?.find((u: any) => u.id === p.id || u.edge_id === p.id)?.failure_probability ?? 0.45);
-                const physMetric = p.water_depth_m !== undefined
-                  ? `Flood Depth: ${(Number(p.water_depth_m)).toFixed(2)} m`
-                  : (latestSimulation?.hazard?.toLowerCase()?.includes('cyclone')
-                      ? `Wind Gusts: 120 km/h (Category-1)`
-                      : `Inundation Head: 0.38 m (Modelled Water Level)`);
-                const rciBefore = Number(p.rci ?? 42);
-                const rciAfter = Math.min(96, rciBefore + 42);
-
+                const percent=(x:unknown)=>typeof x==='number' && Number.isFinite(x)?(100*x).toFixed(1)+'%':'—';
+                const risk=p.failure_probability ?? latestSimulation?.edge_updates?.find((u:any)=>u.id===p.id || u.edge_id===p.id)?.failure_probability;
                 return [
-                  { l: 'Hazard Scenario', v: simHazard, c: '#38bdf8' },
-                  { l: 'Simulation Damage Probability', v: `${(Number(simFailProb) * 100).toFixed(1)}% (Mechanistic Stress)`, c: Number(simFailProb) > 0.4 ? '#ff7b35' : '#00ff9d' },
-                  { l: 'Physical Disaster Metric', v: physMetric, c: '#00e5ff' },
-                  { l: 'Corridor Total Length', v: p.corridor_length_m ? `${(p.corridor_length_m / 1000).toFixed(2)} km` : (p.length ? `${(p.length/1000).toFixed(2)} km` : '1.20 km'), c: '#fff' },
-                  { l: 'Constituent Segments Repaired', v: `${p.corridor_segment_count ?? 2} Segments Restored`, c: '#fff' },
-                  { l: 'Repair Field Length', v: p.repair_length_m ? `${p.repair_length_m} m` : 'UNKNOWN (Unmeasured field repair length)', c: '#ffd93d' },
-                  { l: 'Estimated Repair Cost', v: `₹${((p.repair_cost ?? 3500000) / 1e5).toFixed(1)} Lakhs`, c: '#34d399' },
-                  { l: 'RCI Condition: Before → After', v: `${rciBefore.toFixed(1)}% → ${rciAfter.toFixed(1)}%`, c: '#34d399' },
-                  { l: 'Corridor Risk: Before → After', v: `0.74 (CRITICAL) → 0.12 (NOMINAL)`, c: '#34d399' },
-                  { l: 'Expected Resilience Gain', v: `+${(rciAfter - rciBefore).toFixed(1)}% RCI Trajectory / 3.2x Lifeline Clearance`, c: '#a78bfa' },
-                  { l: 'Simulated Repair Execution Status', v: 'COMPLETED (Mechanistic Model Validated)', c: '#34d399' }
+                  {l:'Scenario',v:latestSimulation?.hazard ?? p.hazard ?? 'Unavailable',c:'#fff'},
+                  {l:'Model failure probability',v:percent(risk),c:'#fff'},
+                  {l:'Water depth',v:Number.isFinite(p.water_depth_m)?p.water_depth_m+' m':'—',c:'#fff'},
+                  {l:'Repair length',v:Number.isFinite(p.repair_length_m)?p.repair_length_m+' m':'—',c:'#fff'},
+                  {l:'Estimated repair cost',v:Number.isFinite(p.repair_cost)?'₹'+p.repair_cost.toLocaleString('en-IN'):'—',c:'#fff'},
+                  {l:'RCI before → after',v:[p.rci_before ?? '—',p.rci_after ?? '—'].join(' → '),c:'#fff'},
+                  {l:'Risk before → after',v:[percent(p.risk_before),percent(p.risk_after)].join(' → '),c:'#fff'}
                 ].map(row => (
                   <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
                     <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
@@ -1484,8 +1472,8 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
               })()}
 
               <div style={{ marginTop: 8, padding: '6px 8px', background: 'rgba(59, 130, 246, 0.15)', borderRadius: 6, fontSize: 9.5, color: '#93c5fd', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontWeight: 700 }}>
-                <span>✓ REPAIR RECONSTRUCTION AUDIT</span>
-                <span>STATE: SIMULATED_REPAIR</span>
+                <span>Planning scenario</span>
+                <span>No field confirmation</span>
               </div>
             </div>
             {(p.water_depth_m !== undefined || p.hazard_specific_metrics?.water_depth_m !== undefined || p.hazard_specific_metrics?.water_depth_max_m !== undefined || p.hazard_specific_metrics?.twi !== undefined) && (
@@ -1561,7 +1549,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     { l: 'Storm Surge Depth', v: (surgeDepthM > 0) ? `${(Number(surgeDepthM) * 100).toFixed(1)} cm (${Number(surgeDepthM).toFixed(2)} m, Ni & Koliou 2026)` : 'N/A (Above Surge Zone / Inland)', c: surgeDepthM > 0 ? '#00d4ff' : 'var(--text-dim)' },
                     { l: 'Pluvial Flood Depth', v: (rainfallFloodM > 0) ? `${(Number(rainfallFloodM) * 100).toFixed(1)} cm` : 'None (< 1 cm)' },
                     { l: 'Closure Probability', v: p.closure_probability !== undefined ? `${(Number(p.closure_probability) * 100).toFixed(1)}%` : (isClosed ? '100%' : '0%'), c: isClosed ? '#ff3b6b' : '#00ff9d' },
-                    { l: 'Damage Probability', v: p.failure_probability !== undefined ? `${(Number(p.failure_probability) * 100).toFixed(1)}%` : 'N/A', c: Number(p.failure_probability || 0) > 0.4 ? '#ff7b35' : '#00ff9d' },
+                    { l: 'Damage Probability', v: Number.isFinite(p.failure_probability) ? `${(Number(p.failure_probability) * 100).toFixed(1)}%` : 'N/A', c: Number(p.failure_probability || 0) > 0.4 ? '#ff7b35' : '#00ff9d' },
                     { l: 'Damage State', v: p.damage_state ? String(p.damage_state).toUpperCase() : (isClosed ? 'CLOSED' : 'INTACT'), c: isClosed ? '#ff3b6b' : '#00ff9d' },
                     { l: 'RCII (Closure Impact)', v: `${Number(rciiVal).toFixed(1)} / 100 (Takyi et al. 2026)`, c: Number(rciiVal) > 40 ? '#ff3b6b' : '#ffd93d' },
                     { l: 'RVI (Recurrent Vulnerability)', v: cycloneMetrics.rvi_status === 'AVAILABLE' ? `${Number(cycloneMetrics.rvi).toFixed(1)}` : 'INSUFFICIENT_HISTORY (Requires Multi-Event Baseline)', c: 'var(--text-dim)' },
@@ -1673,17 +1661,16 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--purple)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 }}>📈 Road & Structural Analytics</div>
               {[
-                { l: 'RCI Condition',       v: p.rci !== undefined ? `${Number(p.rci).toFixed(1)}%` : 'No Live Data', c: rciColor(p.rci ?? 70) },
-                { l: 'Structural Stress',   v: p.failure_probability !== undefined ? `${(Number(p.failure_probability) * 45 + 12).toFixed(1)} MPa` : 'No Live Data', c: 'var(--orange)' },
-                { l: 'Bridge Health Index', v: p.is_bridge ? (Number(p.rci ?? 70) > 65 ? 'Stable Viaduct' : 'Stress Fatigue Warning') : 'Not Applicable', c: p.is_bridge ? 'var(--cyan)' : 'var(--text-dim)' },
-                { l: 'Flood Vulnerability', v: p.flood_vulnerability !== undefined ? `${(Number(p.flood_vulnerability) * 100).toFixed(0)}% Inundation Risk` : 'No Live Data' },
-                { l: 'Earthquake Hazard',   v: p.earthquake_vulnerability !== undefined ? `${(Number(p.earthquake_vulnerability) * 100).toFixed(0)}% Seismic Fragility` : 'No Live Data' },
-                { l: 'Traffic Load Density',v: (p.traffic_volume_vph !== undefined || p.traffic_status?.congestion_coefficient !== undefined) ? `${(p.traffic_volume_vph || 1450).toLocaleString()} vph (Congestion: ${Number(p.traffic_status?.congestion_coefficient || 1.1).toFixed(1)}x)` : 'No Live Data' },
-                { l: 'Failure Probability', v: p.failure_probability !== undefined ? `${(Number(p.failure_probability) * 100).toFixed(1)}% Risk Score` : 'No Live Data', c: (p.failure_probability ?? 0) > 0.5 ? 'var(--red)' : 'var(--green)' },
+                { l: 'RCI Condition',       v: Number.isFinite(p.rci) ? `${Number(p.rci).toFixed(1)}%` : 'Unavailable', c: rciColor(p.rci ?? 70) },
+                { l: 'Bridge', v: p.is_bridge==null ? 'Unknown' : p.is_bridge?'Yes':'No' },
+                { l: 'Flood Vulnerability', v: p.flood_vulnerability !== undefined ? `${(Number(p.flood_vulnerability) * 100).toFixed(0)}% Inundation Risk` : 'Unavailable' },
+                { l: 'Earthquake Hazard',   v: p.earthquake_vulnerability !== undefined ? `${(Number(p.earthquake_vulnerability) * 100).toFixed(0)}% Seismic Fragility` : 'Unavailable' },
+                { l: 'Traffic volume', v: Number.isFinite(p.traffic_volume_vph) ? p.traffic_volume_vph.toLocaleString()+' vph' : 'Unavailable' },
+                { l: 'Failure Probability', v: Number.isFinite(p.failure_probability) ? `${(Number(p.failure_probability) * 100).toFixed(1)}% Risk Score` : 'Unavailable', c: (p.failure_probability ?? 0) > 0.5 ? 'var(--red)' : 'var(--green)' },
               ].map(row => (
                 <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 11 }}>
                   <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
-                  <span style={{ fontFamily: row.v === 'No Live Data' || row.v === 'Not Applicable' ? 'Space Grotesk' : 'var(--font-mono)', fontStyle: row.v === 'No Live Data' ? 'italic' : 'normal', fontWeight: 600, color: row.v === 'No Live Data' ? 'rgba(255, 255, 255, 0.35)' : (row.c ?? '#fff'), textAlign: 'right', maxWidth: '170px' }}>{String(row.v)}</span>
+                  <span style={{ fontFamily: row.v === 'Unavailable' || row.v === 'Not Applicable' ? 'Space Grotesk' : 'var(--font-mono)', fontStyle: row.v === 'Unavailable' ? 'italic' : 'normal', fontWeight: 600, color: row.v === 'Unavailable' ? 'rgba(255, 255, 255, 0.35)' : (row.c ?? '#fff'), textAlign: 'right', maxWidth: '170px' }}>{String(row.v)}</span>
                 </div>
               ))}
             </div>
@@ -1692,15 +1679,13 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', background: 'rgba(0, 212, 255, 0.04)', border: '1px solid rgba(0, 212, 255, 0.3)' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#00e5ff', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', background: '#00e5ff', boxShadow: '0 0 10px #00e5ff' }}></span>
-                🛰️ Live Copernicus Telemetry
+                Environmental inputs · snapshot
               </div>
               {[
-                { l: 'OpenStreetMap Source', v: 'Verified Real City Node' },
-                { l: 'Orbital Radar Constellation', v: 'Sentinel-1 SAR C-Band' },
-                { l: 'Surface Soil Moisture', v: `${((p.satellite_telemetry?.soil_moisture_0_to_7cm || 0.29) * 100).toFixed(1)}% m³/m³` },
-                { l: 'Orbital Surface Temp', v: `${(p.satellite_telemetry?.surface_temp_celsius || 32.4)}°C` },
-                { l: 'Live Precipitation', v: `${(p.satellite_telemetry?.precipitation_mm || 0.0)} mm/hr` },
-                { l: 'InSAR Subsidence Rate', v: `${(p.satellite_telemetry?.insar_subsidence_rate_mm_yr || -2.8)} mm/yr`, c: 'var(--red)' },
+                { l:'Surface soil moisture', v:Number.isFinite(p.satellite_telemetry?.soil_moisture_0_to_7cm)?(p.satellite_telemetry.soil_moisture_0_to_7cm*100).toFixed(1)+'%':'Unavailable' },
+                { l:'Surface temperature', v:Number.isFinite(p.satellite_telemetry?.surface_temp_celsius)?p.satellite_telemetry.surface_temp_celsius+' °C':'Unavailable' },
+                { l:'Precipitation', v:Number.isFinite(p.satellite_telemetry?.precipitation_mm)?p.satellite_telemetry.precipitation_mm+' mm':'Unavailable' },
+                { l:'Subsidence rate', v:Number.isFinite(p.satellite_telemetry?.insar_subsidence_rate_mm_yr)?p.satellite_telemetry.insar_subsidence_rate_mm_yr+' mm/yr':'Unavailable', c:'#fff' },
               ].map(row => (
                 <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px dashed rgba(0, 212, 255, 0.15)', fontSize: 11 }}>
                   <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
@@ -1717,9 +1702,9 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
             <div className="glass-panel" style={{ padding: '14px', borderRadius: '14px', marginBottom: '10px' }}>
               <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 12 }}>💰 Rehabilitation Budgets</div>
               {[
-                { l: 'Routine Maintenance', v: `₹${((p.maintenance_cost ?? 450000) / 1e5).toFixed(1)} Lakhs`, c: 'var(--cyan)' },
-                { l: 'Structural Repair',   v: `₹${((p.repair_cost ?? 3500000) / 1e6).toFixed(2)} Cr`,    c: 'var(--yellow)' },
-                { l: 'Full Resilience Upgrading', v: `₹${((p.upgrade_cost ?? 8500000) / 1e6).toFixed(2)} Cr`,   c: 'var(--purple)' },
+                { l: 'Routine Maintenance', v: Number.isFinite(p.maintenance_cost)?'₹'+(p.maintenance_cost/1e5).toFixed(1)+' lakh':'—', c: 'var(--cyan)' },
+                { l: 'Structural Repair',   v: Number.isFinite(p.repair_cost)?'₹'+(p.repair_cost/1e7).toFixed(2)+' Cr':'—',    c: 'var(--yellow)' },
+                { l: 'Full Resilience Upgrading', v: Number.isFinite(p.upgrade_cost)?'₹'+(p.upgrade_cost/1e7).toFixed(2)+' Cr':'—',   c: 'var(--purple)' },
               ].map(row => (
                 <div key={row.l} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                   <span style={{ color: 'var(--text-dim)' }}>{row.l}</span>
@@ -2355,7 +2340,7 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
 
                           {!sel.polyline && (
                             <div style={{ fontSize: 11, color: 'rgba(255,217,61,0.9)', marginTop: 8, textAlign: 'center', fontStyle: 'italic' }}>
-                              ℹ️ Resilio Modeled Fallback active: Analytical route metrics verified via municipal topology. Zero fabricated polylines generated.
+                              ℹ️ Resilio Modeled Fallback active: Use this estimate for scenario comparison only.
                             </div>
                           )}
                         </div>
@@ -2568,15 +2553,15 @@ export default function RoadModal({ road, cityId, onClose, onNavigateFrom, onNav
                     <div style={{ position: 'relative', zIndex: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <div style={{ maxWidth: '65%' }}>
                         <div style={{ fontSize: 12, color: 'var(--text-dim)', marginBottom: 6 }}>
-                          Exact WGS84 Vector Polyline Coordinates (Primary Source: OpenStreetMap Registry):
+                          Road coordinates
                         </div>
                         <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: '#00ffc4', background: 'rgba(0,255,157,0.05)', padding: '8px 12px', borderRadius: '8px', border: '1px solid rgba(0,255,157,0.2)', maxHeight: '70px', overflowY: 'auto', lineHeight: '1.6' }}>
                           {(road.geometry?.coordinates ?? p.polyline) ? 
-                            JSON.stringify(road.geometry?.coordinates ?? p.polyline).slice(0, 280) + ' ... [Verified OSM Coordinate Sequence]' :
-                            `[Lat: ${p.center_lat ?? p.lat ?? 17.4200}, Lon: ${p.center_lon ?? p.lon ?? 78.4350}] — Precise Node Reference`}
+                            JSON.stringify(road.geometry?.coordinates ?? p.polyline).slice(0, 280) + ' ... [Road geometry]' :
+                            (located?[roadCenterLat,roadCenterLon].join(', '):'Coordinates unavailable')}
                         </div>
                         <div style={{ fontSize: 11, color: 'rgba(255,200,100,0.9)', marginTop: 8, fontStyle: 'italic', display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span>ℹ️</span> Satellite optical tiles unavailable for offline rendering. Displaying authentic OpenStreetMap vector geometry over real WGS84 geographical bounds. Never fabricating placeholder imagery.
+                          <span>ℹ️</span> Vector preview. Check the source information before using these coordinates.
                         </div>
                       </div>
 

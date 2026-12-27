@@ -92,7 +92,7 @@ const KNOWN_PRIMARY_PLACES: KnownPlaceMeta[] = [
   { canonical_id: 'IN-DL-DEL', name: 'Delhi', type: 'CITY', district_name: 'New Delhi', state_code: 'DL', lat: 28.6139, lon: 77.2090, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_NDMC_SURVEY_2026', area_km2: 1484, has_road_network: true, associated_city_id: 'nova_delhi' },
   { canonical_id: 'IN-TN-CHE', name: 'Chennai', type: 'CITY', district_name: 'Chennai', state_code: 'TN', lat: 13.0827, lon: 80.2707, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_GCC_SURVEY_2026', area_km2: 426, has_road_network: true, associated_city_id: 'chennai' },
   { canonical_id: 'IN-WB-KOL', name: 'Kolkata', type: 'CITY', district_name: 'Kolkata', state_code: 'WB', lat: 22.5726, lon: 88.3639, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_KMC_SURVEY_2026', area_km2: 206, has_road_network: true, associated_city_id: 'kolkata' },
-  { canonical_id: 'IN-GJ-AHM', name: 'Ahmedabad', type: 'CITY', district_name: 'Ahmedabad', state_code: 'GJ', lat: 23.0225, lon: 72.5714, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_AMC_SURVEY_2026', area_km2: 505, has_road_network: true, associated_city_id: 'heritage_jaipur' },
+  { canonical_id: 'IN-GJ-AHM', name: 'Ahmedabad', type: 'CITY', district_name: 'Ahmedabad', state_code: 'GJ', lat: 23.0225, lon: 72.5714, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_AMC_SURVEY_2026', area_km2: 505, has_road_network: true, associated_city_id: 'ahmedabad' },
   { canonical_id: 'IN-MH-PUN', name: 'Pune', type: 'CITY', district_name: 'Pune', state_code: 'MH', lat: 18.5204, lon: 73.8567, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_PMC_SURVEY_2026', area_km2: 331, has_road_network: true },
   { canonical_id: 'IN-AP-VIS', name: 'Visakhapatnam', type: 'CITY', district_name: 'Visakhapatnam', state_code: 'AP', lat: 17.6868, lon: 83.2185, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_GVMC_SURVEY_2026', area_km2: 681, has_road_network: true },
   { canonical_id: 'IN-AP-NTR', name: 'Vijayawada', type: 'CITY', district_name: 'NTR (Vijayawada)', state_code: 'AP', lat: 16.5062, lon: 80.6480, boundary_status: 'VERIFIED', boundary_source: 'OFFICIAL_VMC_SURVEY_2026', area_km2: 181, has_road_network: true },
@@ -164,84 +164,7 @@ export async function runIngestion(): Promise<{
   db.exec('PRAGMA journal_mode = MEMORY;');
   db.exec('PRAGMA cache_size = -64000;'); // 64MB cache during build
 
-  // Create Tables
-  db.exec(`
-    CREATE TABLE states (
-      state_id INTEGER PRIMARY KEY,
-      state_code TEXT NOT NULL UNIQUE,
-      state_name TEXT NOT NULL,
-      country_code TEXT NOT NULL DEFAULT 'IN',
-      type TEXT NOT NULL,
-      capital TEXT,
-      district_count INTEGER DEFAULT 0,
-      place_count INTEGER DEFAULT 0,
-      source_id TEXT NOT NULL,
-      source_version TEXT NOT NULL
-    );
-
-    CREATE TABLE districts (
-      district_id INTEGER PRIMARY KEY,
-      district_name TEXT NOT NULL,
-      state_id INTEGER NOT NULL,
-      state_code TEXT NOT NULL,
-      center_lat REAL NOT NULL,
-      center_lon REAL NOT NULL,
-      bbox TEXT,
-      subdistrict_count INTEGER DEFAULT 0,
-      place_count INTEGER DEFAULT 0,
-      source_id TEXT NOT NULL,
-      source_version TEXT NOT NULL,
-      FOREIGN KEY(state_id) REFERENCES states(state_id)
-    );
-
-    CREATE TABLE subdistricts (
-      subdistrict_id INTEGER PRIMARY KEY,
-      subdistrict_name TEXT NOT NULL,
-      district_id INTEGER NOT NULL,
-      state_id INTEGER NOT NULL,
-      state_code TEXT NOT NULL,
-      village_count INTEGER DEFAULT 0,
-      source_id TEXT NOT NULL,
-      source_version TEXT NOT NULL,
-      FOREIGN KEY(district_id) REFERENCES districts(district_id)
-    );
-
-    CREATE TABLE places (
-      place_id TEXT PRIMARY KEY,
-      canonical_place_id TEXT NOT NULL UNIQUE,
-      place_name TEXT NOT NULL,
-      place_type TEXT NOT NULL,
-      subdistrict_id INTEGER,
-      subdistrict_name TEXT,
-      district_id INTEGER NOT NULL,
-      district_name TEXT NOT NULL,
-      state_id INTEGER NOT NULL,
-      state_code TEXT NOT NULL,
-      state_name TEXT NOT NULL,
-      country_code TEXT NOT NULL DEFAULT 'IN',
-      country_name TEXT NOT NULL DEFAULT 'India',
-      latitude REAL NOT NULL,
-      longitude REAL NOT NULL,
-      source_id TEXT NOT NULL,
-      source_version TEXT NOT NULL,
-      parent_id TEXT,
-      boundary_status TEXT NOT NULL,
-      boundary_source TEXT NOT NULL,
-      boundary_area_km2 REAL,
-      has_road_network INTEGER NOT NULL DEFAULT 0,
-      associated_city_id TEXT
-    );
-
-    CREATE VIRTUAL TABLE places_fts USING fts5(
-      canonical_place_id UNINDEXED,
-      place_name,
-      subdistrict_name,
-      district_name,
-      state_name,
-      place_type
-    );
-  `);
-
+  createPlaceSchema(db);
   console.log('[Schema] Tables created successfully.');
 
   // 1. INGEST STATES
@@ -780,4 +703,122 @@ if (process.argv[1] && process.argv[1].endsWith('india_place_ingestion_engine.ts
     console.error('Ingestion failed:', err);
     process.exit(1);
   });
+}
+
+function createPlaceSchema(db:DatabaseSync) {
+  // Create Tables
+  db.exec(`
+    CREATE TABLE states (
+      state_id INTEGER PRIMARY KEY,
+      state_code TEXT NOT NULL UNIQUE,
+      state_name TEXT NOT NULL,
+      country_code TEXT NOT NULL DEFAULT 'IN',
+      type TEXT NOT NULL,
+      capital TEXT,
+      district_count INTEGER DEFAULT 0,
+      place_count INTEGER DEFAULT 0,
+      source_id TEXT NOT NULL,
+      source_version TEXT NOT NULL
+    );
+
+    CREATE TABLE districts (
+      district_id INTEGER PRIMARY KEY,
+      district_name TEXT NOT NULL,
+      state_id INTEGER NOT NULL,
+      state_code TEXT NOT NULL,
+      center_lat REAL NOT NULL,
+      center_lon REAL NOT NULL,
+      bbox TEXT,
+      subdistrict_count INTEGER DEFAULT 0,
+      place_count INTEGER DEFAULT 0,
+      source_id TEXT NOT NULL,
+      source_version TEXT NOT NULL,
+      FOREIGN KEY(state_id) REFERENCES states(state_id)
+    );
+
+    CREATE TABLE subdistricts (
+      subdistrict_id INTEGER PRIMARY KEY,
+      subdistrict_name TEXT NOT NULL,
+      district_id INTEGER NOT NULL,
+      state_id INTEGER NOT NULL,
+      state_code TEXT NOT NULL,
+      village_count INTEGER DEFAULT 0,
+      source_id TEXT NOT NULL,
+      source_version TEXT NOT NULL,
+      FOREIGN KEY(district_id) REFERENCES districts(district_id)
+    );
+
+    CREATE TABLE places (
+      place_id TEXT PRIMARY KEY,
+      canonical_place_id TEXT NOT NULL UNIQUE,
+      place_name TEXT NOT NULL,
+      place_type TEXT NOT NULL,
+      subdistrict_id INTEGER,
+      subdistrict_name TEXT,
+      district_id INTEGER NOT NULL,
+      district_name TEXT NOT NULL,
+      state_id INTEGER NOT NULL,
+      state_code TEXT NOT NULL,
+      state_name TEXT NOT NULL,
+      country_code TEXT NOT NULL DEFAULT 'IN',
+      country_name TEXT NOT NULL DEFAULT 'India',
+      latitude REAL NOT NULL,
+      longitude REAL NOT NULL,
+      source_id TEXT NOT NULL,
+      source_version TEXT NOT NULL,
+      parent_id TEXT,
+      boundary_status TEXT NOT NULL,
+      boundary_source TEXT NOT NULL,
+      boundary_area_km2 REAL,
+      has_road_network INTEGER NOT NULL DEFAULT 0,
+      associated_city_id TEXT
+    );
+
+    CREATE VIRTUAL TABLE places_fts USING fts5(
+      canonical_place_id UNINDEXED,
+      place_name,
+      subdistrict_name,
+      district_name,
+      state_name,
+      place_type
+    );
+  `);
+
+
+}
+
+// The national LGD database is an optional build artifact. Keep the same SQL
+// and pagination contract for the shipped entries without claiming LGD coverage.
+export function createBundledGazetteer():DatabaseSync {
+  const db=new DatabaseSync(':memory:');
+  createPlaceSchema(db);
+  const districts=new Map<string,number>();
+  const source='REPOSITORY_INDEX';
+  const state=db.prepare(`INSERT OR IGNORE INTO states(state_id,state_code,state_name,type,capital,source_id,source_version) VALUES (?,?,?,?,?,?,'v4')`);
+  const district=db.prepare(`INSERT INTO districts(district_id,district_name,state_id,state_code,center_lat,center_lon,source_id,source_version) VALUES (?,?,?,?,?,?,?,'v4')`);
+  const place=db.prepare(`INSERT INTO places(place_id,canonical_place_id,place_name,place_type,district_id,district_name,state_id,state_code,state_name,latitude,longitude,source_id,source_version,boundary_status,boundary_source,has_road_network,associated_city_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'v4','VALIDATED_COORDINATES_ONLY','NONE',?,?)`);
+  for (const item of KNOWN_PRIMARY_PLACES) {
+    const entry=Object.entries(LGD_STATE_TO_ISO).find(([,s])=>s.code===item.state_code);
+    if (!entry) continue;
+    const sid=Number(entry[0]),s=entry[1];
+    state.run(sid,s.code,s.name,s.type,s.capital,source);
+    const key=s.code+'/'+item.district_name;
+    if(!districts.has(key)){
+      // Negative IDs are local to this catalogue, never official district codes.
+      const number=-(districts.size+1);
+      districts.set(key,number);
+      district.run(number,item.district_name,sid,s.code,item.lat,item.lon,source);
+    }
+    const id=item.associated_city_id ?? item.name.toLowerCase();
+    const available=fs.existsSync(path.resolve(__dirname,'..','city_display_snapshots',id+'.geojson.gz'));
+    place.run(item.canonical_id,item.canonical_id,item.name,item.type,districts.get(key)!,item.district_name,sid,s.code,s.name,item.lat,item.lon,source,Number(available),available?id:null);
+  }
+  db.exec(`
+    INSERT INTO places_fts SELECT canonical_place_id, place_name, subdistrict_name, district_name, state_name, place_type FROM places;
+    UPDATE states SET district_count=(SELECT COUNT(*) FROM districts d WHERE d.state_id=states.state_id),place_count=(SELECT COUNT(*) FROM places p WHERE p.state_id=states.state_id);
+    UPDATE districts SET place_count=(SELECT COUNT(*) FROM places p WHERE p.district_id=districts.district_id);
+    PRAGMA query_only=ON;
+  `);
+  return db;
 }

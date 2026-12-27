@@ -1,7 +1,7 @@
 /* ══════════════════════════════════════════════════════════════════
    RESILIO CITY — Ultra Glass Design System v3
 ══════════════════════════════════════════════════════════════════ */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Space+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap');
+@font-face { font-family: 'Space Grotesk'; src: local('Arial'), local('Helvetica'), local('Liberation Sans'); }
 
 :root {
   --bg:           #050810;

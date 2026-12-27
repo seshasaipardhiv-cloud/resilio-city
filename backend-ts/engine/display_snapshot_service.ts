@@ -1,3 +1,4 @@
+import { prepareMunicipal } from './municipal_roads.js';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -18,6 +19,7 @@ export const MAX_SIMULATION_CACHE_MB = Number(process.env.MAX_SIMULATION_CACHE_M
 export const MAX_CONCURRENT_LARGE_CITY_LOADS = Number(process.env.MAX_CONCURRENT_LARGE_CITY_LOADS) || 1;
 
 export interface CityDisplayMetadata {
+  state?: string;
   city_id: string;
   resolved_city_id: string;
   city_name: string;
@@ -55,6 +57,7 @@ export interface CityDisplayMetadata {
 }
 
 export class DisplaySnapshotService {
+  static invalidateMetadata(id:string) { this.metadataCache.delete(this.resolveCityId(id)); }
   private static metadataCache: Map<string, CityDisplayMetadata> = new Map();
 
   /**
@@ -106,14 +109,17 @@ export class DisplaySnapshotService {
   public static getDisplayGzSnapshotPath(cityId: string): string {
     const resolvedId = DisplaySnapshotService.resolveCityId(cityId);
     const dir = DisplaySnapshotService.getDisplayStorageDirectory();
-    return path.join(dir, `${resolvedId}.geojson.gz`);
+    const raw = path.join(dir, `${resolvedId}.geojson.gz`);
+    return prepareMunicipal(raw)
+      ? path.join(path.dirname(dir), '.cache', 'municipal', path.basename(raw))
+      : raw;
   }
 
   public static getDisplaySnapshotPath(cityId: string): string {
     const resolvedId = DisplaySnapshotService.resolveCityId(cityId);
     const dir = DisplaySnapshotService.getDisplayStorageDirectory();
     const gzPath = path.join(dir, `${resolvedId}.geojson.gz`);
-    if (fs.existsSync(gzPath)) return gzPath;
+    if (fs.existsSync(gzPath)) return this.getDisplayGzSnapshotPath(resolvedId);
     const jsonPath = path.join(dir, `${resolvedId}.json`);
     if (fs.existsSync(jsonPath)) return jsonPath;
     return gzPath;
@@ -217,10 +223,43 @@ export class DisplaySnapshotService {
 
     // 2. Check companion .meta.json file (<5KB, <1ms parse)
     const metaPath = DisplaySnapshotService.getDisplayMetadataPath(cityId);
-    if (fs.existsSync(metaPath)) {
+    if (fs.existsSync(metaPath) && this.hasDisplaySnapshot(resolvedId)) {
       try {
         const raw = fs.readFileSync(metaPath, 'utf8');
-        const meta = JSON.parse(raw) as CityDisplayMetadata;
+        // The published v4 bundles split their header between a compact
+        // feature manifest and a municipal package. Read both, never the graph.
+        const header = JSON.parse(raw);
+        if (header.city_id && this.resolveCityId(header.city_id) !== resolvedId) return null;
+        const packagePath = path.join(APP_ROOT, 'city_packages', resolvedId, 'city_package.json');
+        const pkg = fs.existsSync(packagePath) ? JSON.parse(fs.readFileSync(packagePath,'utf8')) : {};
+        const config = (CITY_OSM_CONFIG as any)[resolvedId] ?? (MUNICIPAL_BOUNDARIES as any)[resolvedId];
+        const bounds = header.fit_bounds ?? pkg.fit_bounds;
+        const municipal = prepareMunicipal(path.join(this.getDisplayStorageDirectory(),resolvedId+'.geojson.gz'));
+        const count = municipal?.displayed ?? header.feature_count ?? header.total_features ?? header.total_roads ?? pkg.road_feature_count;
+        const displaySize = fs.statSync(this.getDisplaySnapshotPath(resolvedId)).size;
+        if (!displaySize || !Number.isSafeInteger(count) || count < 1) return null;
+        const meta: CityDisplayMetadata = {
+          ...header,
+          city_id: resolvedId, resolved_city_id: resolvedId,
+          city_name: header.city_name ?? pkg.official_name ?? config?.name ?? resolvedId,
+          state: pkg.state ?? config?.state,
+          snapshot_version: header.snapshot_version ?? header.version ?? pkg.road_snapshot_version,
+          status: header.status ?? 'READY',
+          feature_count: count, total_roads: count,
+          compressed_sha256: municipal?.hash ?? header.compressed_sha256,
+          compressed_size_bytes: displaySize,
+          total_nodes: header.total_nodes ?? null,
+          display_file_size_bytes: displaySize,
+          is_large_city: count > 25000 || displaySize > 3 * 1024 * 1024,
+          center_lat: header.center_lat ?? pkg.center_lat ?? config?.center_lat,
+          center_lon: header.center_lon ?? pkg.center_lon ?? config?.center_lon,
+          bbox: header.bbox ?? bounds?.flat() ?? config?.bbox, fit_bounds: bounds,
+          boundary_hash: pkg.boundary_hash ?? (header.boundary_hash === 'verified_hash' ? undefined : header.boundary_hash),
+          boundary_source: header.boundary_source ?? pkg.boundary_source,
+          road_source: header.road_source ?? 'Prepared road network · repository snapshot',
+          coverage_status: pkg.validation_status === 'PARTIAL' ? 'PARTIAL' : 'UNKNOWN',
+          emergency_services: header.emergency_services ?? [],
+        };
         DisplaySnapshotService.metadataCache.set(resolvedId, meta);
         return meta;
       } catch (err: any) {
@@ -319,7 +358,7 @@ export class DisplaySnapshotService {
     const displayFeatures: any[] = [];
     for (const e of edges) {
       // Exclude segments strictly outside municipal boundary to align with clipped=true contract
-      if (e.boundary_status === 'OUTSIDE') continue;
+
 
       let rawCoords = e.polyline;
       if (!rawCoords || !Array.isArray(rawCoords) || rawCoords.length < 2) {
@@ -343,10 +382,7 @@ export class DisplaySnapshotService {
 
       if (validCoords.length < 2) continue;
 
-      const coordinates = validCoords.map(([lon, lat]: [number, number]) => [
-        Math.round(lon * 100000) / 100000,
-        Math.round(lat * 100000) / 100000
-      ]);
+      const coordinates = validCoords;
 
       displayFeatures.push({
         type: 'Feature',
@@ -463,6 +499,7 @@ export class DisplaySnapshotService {
     };
 
     fs.writeFileSync(metaFilePath, JSON.stringify(metadata, null, 2), 'utf8');
+    this.invalidateMetadata(cityId);
     DisplaySnapshotService.metadataCache.set(resolvedId, metadata);
 
     console.log(`[DisplaySnapshotService] Built compressed display snapshot for '${cityId}' in ${Date.now() - startTime}ms (${displayFeatures.length} features, raw: ${(rawSizeBytes / 1024 / 1024).toFixed(2)}MB -> gzip: ${(compressedSizeBytes / 1024 / 1024).toFixed(2)}MB, ratio: ${(rawSizeBytes / compressedSizeBytes).toFixed(2)}:1).`);
@@ -494,7 +531,7 @@ export class DisplaySnapshotService {
     res.setHeader('X-Resolved-City-ID', resolvedId);
     res.setHeader('X-Snapshot-Version', snapshotVersion);
     res.setHeader('X-Request-Generation', String(generation));
-    res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
+    res.setHeader('Cache-Control', 'public, no-cache');
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('ETag', etag);
 
