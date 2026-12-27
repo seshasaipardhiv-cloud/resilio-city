@@ -7,23 +7,23 @@
   --pine:#121110;
   --ink:#1b1918;
   --paper:#f5f2ed;
-  --paint:#c88a5b;
-  --paint-soft:#e2c2a8;
-  --accent-indigo:#b07d52;
-  --gold:#d4a373;
+  --paint:#dc6b38;
+  --paint-soft:#f2b494;
+  --accent-indigo:#c75f2e;
+  --gold:#e69a4a;
   --rule:#dcd5cc;
   --type:Manrope,'Segoe UI',Arial,sans-serif;
   --mono:Consolas,monospace;
   --ease:cubic-bezier(.22,.75,.16,1);
   --inset:clamp(24px,6.2vw,156px);
-  /* Sync Scrolltide motion tokens with muted obsidian + limestone + bronze palette */
+  /* Sync Scrolltide motion tokens with obsidian + limestone + warm burnt-orange palette */
   --cml-bg:#121110;
   --cml-surface:#1c1a18;
   --cml-border:rgba(245,238,228,0.14);
   --cml-text:#f7f4ef;
   --cml-text-muted:#b0a79d;
-  --cml-accent:#c88a5b;
-  --cml-accent-2:#d4a373;
+  --cml-accent:#dc6b38;
+  --cml-accent-2:#e69a4a;
 }
 .route-frame,.road-wait{background:var(--pine)}
 .grove{font:500 16px/1.5 var(--type);height:100dvh;overflow:auto;overflow-x:hidden;background:var(--paper);color:var(--ink);scrollbar-color:#7c6d62 transparent;scroll-behavior:smooth}
@@ -51,8 +51,8 @@
 .aerial,.hero-scene:after{width:100%;height:100%;inset:0;position:absolute;pointer-events:none;z-index:-2}
 .aerial{animation:float-in 1.6s var(--ease) both;filter:grayscale(.42) sepia(.14) brightness(.84)}
 .aerial path{animation:cruise linear infinite}
-.head-light{stroke:#f5ece1;filter:drop-shadow(0 0 4px #d4a373)}
-.tail-light{stroke:#d48f6e;filter:drop-shadow(0 0 4px #b86e4b)}
+.head-light{stroke:#fbe4cc;filter:drop-shadow(0 0 4px #e69a4a)}
+.tail-light{stroke:#e4865c;filter:drop-shadow(0 0 4px #dc6b38)}
 .tail-light path{animation-direction:reverse}
 .hero-scene[data-still=true] :is(.aerial,.aerial path,.signal-dot:after){animation-play-state:paused}
 .hero-scene[data-still=true] .signal-dot:after{animation-play-state:paused}
@@ -60,7 +60,7 @@
 .hero-copy{display:flex;flex:1;flex-direction:column;justify-content:center;align-items:flex-start;padding:clamp(48px,4.4vw,96px) 0 clamp(52px,4.7vw,100px)}
 .kicker,.scene-caption,.guide-art small,.metro-content small{display:flex;align-items:center;gap:11px;font:650 11px/1.45 var(--type);text-transform:uppercase;letter-spacing:.17em}
 .kicker{color:#6d5d51}
-.hero-copy .kicker,.explorer-head .kicker{color:#d4b396;animation:enter .75s var(--ease) both}
+.hero-copy .kicker,.explorer-head .kicker{color:#ee9b70;animation:enter .75s var(--ease) both}
 .signal-dot{width:7px;height:7px;border-radius:50%;margin-inline:4px 3px;background:currentColor;position:relative}
 .signal-dot:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1px solid currentColor;animation:pulse-marker 2.6s ease-out infinite}
 .hero-copy h1{font:600 clamp(64px,6.8vw,146px)/1.02 var(--type);letter-spacing:-.075em;margin:21px 0 24px;color:#faf7f2}
@@ -69,14 +69,14 @@
 .hero-copy em,.explorer-head em{font-size:1.16em;color:var(--paint);line-height:.9}
 .hero-copy p{font-size:clamp(16px,1.22vw,23px);line-height:1.61;max-width:27.9em;color:#e5dbd0;font-weight:470;letter-spacing:-.013em;animation:enter .8s .23s var(--ease) both;text-wrap:pretty}
 .hero-actions{display:flex;gap:32px;align-items:center;flex-wrap:wrap;margin-top:clamp(28px,2.45vw,54px);animation:enter .75s .28s var(--ease) both}
-.grove .primary{display:inline-flex;position:relative;isolation:isolate;overflow:hidden;min-height:55px;padding:0 25px 0 27px;gap:25px;border-radius:36px;background:#f5f2ed;color:#141210;font-weight:750;font-size:clamp(15px,1.05vw,20px)}
+.grove .primary{display:inline-flex;position:relative;isolation:isolate;overflow:hidden;min-height:55px;padding:0 25px 0 27px;gap:25px;border-radius:36px;background:var(--paint);color:#140d09;font-weight:750;font-size:clamp(15px,1.05vw,20px)}
 .grove .primary:before{content:"";position:absolute;inset:0;background:var(--paint-soft);z-index:-1;transform:translateY(105%);transition:transform .35s var(--ease);border-radius:50% 50% 0 0}
 .grove .primary:hover:before{transform:translateY(0);border-radius:0}
 .primary svg,.inline-link svg,.quiet svg,.metro-open-icon{transition:transform .35s var(--ease)}
 .grove .primary:hover svg{transform:translate(3px,-2px)}
 .grove .quiet{font-size:15px;min-height:46px;color:#fff}
 .quiet span,.pause-road{display:grid;place-items:center;border:1px solid #ffffff6b;border-radius:50%;width:34px;height:34px}
-.grove .quiet:hover{color:#e2c2a8}
+.grove .quiet:hover{color:#f0a37c}
 .quiet:hover svg{transform:translateY(3px)}
 .census{display:flex;align-items:center;gap:clamp(34px,5vw,115px);min-height:clamp(104px,7.9vw,160px);border-top:1px solid #e5d8cb3a;animation:enter .7s .34s var(--ease) both}
 .census>div{display:flex;align-items:center;gap:16px;position:relative}
@@ -94,16 +94,16 @@
 /* Bento Showcase Band (Motion Template Integration) */
 .bento-band{background:#121110;color:#f7f4ef;padding-block:clamp(54px,5vw,108px);padding-inline:var(--inset);position:relative;overflow:hidden}
 .bento-band .section-top h2{color:#f7f4ef}
-.bento-band .kicker{color:#d4b396}
+.bento-band .kicker{color:#ee9b70}
 .bento-layout{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:clamp(22px,2.5vw,40px);align-items:stretch;margin-top:26px}
 .bento-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .bento-card-inner{display:grid;gap:10px}
-.bento-card-inner small{font:650 10.5px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.14em;color:#cbb099}
+.bento-card-inner small{font:650 10.5px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.14em;color:#e6a380}
 .bento-card-inner h3{margin:0;font-size:clamp(19px,1.4vw,24px);letter-spacing:-.035em;color:#f7f4ef}
 .bento-card-inner p{font-size:14px;line-height:1.6;color:#aea59b}
 .bento-globe-panel{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:14px;border-radius:20px;overflow:hidden}
 .bento-globe-meta{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4px}
-.bento-globe-meta span{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:#cbb099}
+.bento-globe-meta span{font:600 12px var(--mono);text-transform:uppercase;letter-spacing:.12em;color:#e6a380}
 .bento-globe-meta small{color:#9a9188;font-size:12px}
 
 .guide-section{display:grid;grid-template-columns:minmax(0,.94fr) minmax(0,1.2fr);gap:7vw;align-items:center;border-top:1px solid var(--rule)}

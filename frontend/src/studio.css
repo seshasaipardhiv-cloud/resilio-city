@@ -18,7 +18,7 @@
 .form-body p{font-size:15px;color:#5c4f45}
 .form-body label.field{display:grid;gap:8px;font-size:14px;font-weight:650;min-width:0}
 .field input,.field textarea{width:100%;border:1px solid #d4c8ba;padding:14px;border-radius:10px;background:white;font-size:16px;font-weight:500;resize:vertical}
-.field input:focus,.field textarea:focus{outline:none;border-color:#c88a5b;box-shadow:0 0 0 3px #c88a5b29}
+.field input:focus,.field textarea:focus{outline:none;border-color:#dc6b38;box-shadow:0 0 0 3px #dc6b382e}
 .pw-wrap{position:relative;display:flex;align-items:center}
 .pw-wrap input{padding-right:48px}
 .pw-toggle{position:absolute;right:6px;min-width:36px;min-height:36px;border-radius:8px;color:#5c4f45}
@@ -45,8 +45,8 @@
 }
 
 /* Workspace controls use vermilion/copper for interaction. Hazard layer colours encode data. */
-.workbench{--text-dim:#b0a79d;--cyan:#d4b396;--text:#f7f4ef;--bg:#121110;--bg2:#1c1a18;background:var(--pine);font-family:var(--type)}
-.workbench .map-bar,.workbench .admin-head{background:#161514;border-bottom:1px solid #c88a5b29}
+.workbench{--text-dim:#b0a79d;--cyan:#ee9b70;--text:#f7f4ef;--bg:#121110;--bg2:#1c1a18;background:var(--pine);font-family:var(--type)}
+.workbench .map-bar,.workbench .admin-head{background:#161514;border-bottom:1px solid #dc6b3830}
 .workbench .admin-tabs{background:#1d1b19}
 .workbench .admin-content h1,.workbench .drawer .results-title,.workbench .drawer.inputs>div:first-child>div:first-child{font-family:var(--type)!important}
 .workbench .map-bar .brand,.admin-head .brand{letter-spacing:-.055em}
@@ -54,14 +54,14 @@
 .workbench .map-bar #select-city-nav{font-family:var(--type)!important}
 .workbench .road-search>div:first-child,.workbench .drawer :is(select,input:not([type=range])){background:#121110!important;border-color:#dcd5cc2e!important}
 .workbench .road-search>div:focus-within{border-color:var(--paint)!important}
-.workbench .map-style button[aria-pressed=true],.workbench .map-views button[aria-expanded=true],.workbench .admin-tabs button[aria-pressed=true],.workbench .map-bar .topbar-nav-btn[aria-pressed=true],.workbench .road-box button[aria-pressed=true]{color:#141210!important;background:#f5f2ed!important;border-color:#f5f2ed!important}
+.workbench .map-style button[aria-pressed=true],.workbench .map-views button[aria-expanded=true],.workbench .admin-tabs button[aria-pressed=true],.workbench .map-bar .topbar-nav-btn[aria-pressed=true],.workbench .road-box button[aria-pressed=true]{color:#140d09!important;background:var(--paint)!important;border-color:var(--paint)!important}
 .workbench .map-bar .topbar-nav-btn:hover,.workbench .map-views button:hover,.workbench #btn-back-cities:hover,.workbench .admin-tabs button:hover{background:#34302c!important;color:#f7f4ef!important}
 .workbench :is(.map-views button,.topbar-nav-btn,#btn-back-cities,.map-style button,.admin-tabs button,.admin-head button){font-family:var(--type)!important}
-.workbench .layers-bar>button,.workbench :is(.model-label,.admin-head small,.results-title small,.repair-control summary){color:#d4b396!important}
+.workbench .layers-bar>button,.workbench :is(.model-label,.admin-head small,.results-title small,.repair-control summary){color:#ee9b70!important}
 .workbench .drawer,.workbench .road-box{background:#1b1918!important;scrollbar-color:#615850 transparent}
 .workbench .repair-control{background:#23201e}
-.workbench .repair-control .plan-action,.workbench .run-scenario{background:#f5f2ed!important;border:0!important;box-shadow:none!important;color:#141210!important;font:750 14px var(--type)!important}
-.workbench .repair-control .plan-action:enabled:hover,.workbench .run-scenario:enabled:hover{background:#e2c2a8!important;box-shadow:0 7px 20px #c88a5b2e!important}
+.workbench .repair-control .plan-action,.workbench .run-scenario{background:var(--paint)!important;border:0!important;box-shadow:none!important;color:#140d09!important;font:750 14px var(--type)!important}
+.workbench .repair-control .plan-action:enabled:hover,.workbench .run-scenario:enabled:hover{background:#f29c74!important;box-shadow:0 7px 20px #dc6b3833!important}
 .workbench .map-stage{background:#100d0c}
 .workbench .drawer:is(.inputs,.results){border-color:#e5d8cb26}
 .workbench .layers-bar .topbar-nav-btn{min-height:34px!important;border-radius:24px!important}

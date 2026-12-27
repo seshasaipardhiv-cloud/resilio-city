@@ -30,8 +30,8 @@ export interface ParticleSphereGlobeProps {
  */
 export function ParticleSphereGlobe({
   pointCount = 420,
-  color = '#c88a5b',
-  highlightColor = '#f5ede2',
+  color = '#dc6b38',
+  highlightColor = '#f7e6da',
   speed = 0.35,
   height = 320,
   ariaLabel = 'Interactive rotating particle globe',
@@ -85,8 +85,8 @@ export function ParticleSphereGlobe({
 
       // Subtle atmospheric halo
       const halo = ctx.createRadialGradient(cxPos, cyPos, radius * 0.4, cxPos, cyPos, radius * 1.2);
-      halo.addColorStop(0, 'rgba(200, 138, 91, 0.14)');
-      halo.addColorStop(1, 'rgba(200, 138, 91, 0)');
+      halo.addColorStop(0, 'rgba(220, 107, 56, 0.16)');
+      halo.addColorStop(1, 'rgba(220, 107, 56, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(cxPos, cyPos, radius * 1.2, 0, Math.PI * 2);

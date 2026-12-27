@@ -18,7 +18,7 @@
 @keyframes widen {from{transform:scaleY(0)}}
 @keyframes approach {from{opacity:0;transform:scale(.975) translateY(10px)}}
 @keyframes headlights {to{transform:translateX(122vw)}}
-.plate-scan,.map-sweep {position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(105deg,transparent 30%,#c88a5b18 52%,#c88a5b38 55%,transparent 55.3%);animation:scan 1s var(--ease) both}
+.plate-scan,.map-sweep {position:absolute;inset:0;pointer-events:none;z-index:2;background:linear-gradient(105deg,transparent 30%,#dc6b381e 52%,#dc6b3842 55%,transparent 55.3%);animation:scan 1s var(--ease) both}
 .load-mileage,.sim-lane,.road-wait:after {position:relative;background:#29211e;border-block:3px solid #443731;height:22px;border-radius:5px}
 .load-mileage:before,.sim-lane:before,.road-wait:after {content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#ffffffb0 0 16px,transparent 16px 38px) center / 38px 1.5px repeat-x;animation:macadam 1s linear infinite reverse}
 .load-mileage>div {position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,transparent,#e85d358a);transition:width .52s var(--ease)}
@@ -34,16 +34,16 @@
 .repair-control label {display:flex;align-items:center;justify-content:space-between}
 .repair-control input[type=number] {width:94px;padding:9px 11px;border:1px solid;border-radius:6px;font-variant-numeric:tabular-nums}
 .repair-control input[type=range] {width:100%;cursor:ew-resize}
-.repair-control summary {cursor:pointer;color:#d4b396}
+.repair-control summary {cursor:pointer;color:#ee9b70}
 .repair-control select {width:100%;padding:8px;border-radius:6px;margin-block:10px}
 .repair-control button,.export-plan {border:1px solid #ffffff36;background:#ffffff0a;color:white;border-radius:7px;font:600 13px Arial,sans-serif;min-height:38px;width:100%}
 .export-plan {margin-block:12px}
 .repair-control details[open]>*:not(summary) {animation:enter .38s var(--ease)}
-.repair-control .plan-action {background:#f5f2ed;color:#141210;font-size:14px;min-height:42px}
-.repair-control .plan-action:enabled:hover {background:#e2c2a8;box-shadow:0 6px 22px #c88a5b2e;translate:0 -2px}
+.repair-control .plan-action {background:#dc6b38;color:#140d09;font-size:14px;min-height:42px}
+.repair-control .plan-action:enabled:hover {background:#f29c74;box-shadow:0 6px 22px #dc6b3833;translate:0 -2px}
 .repair-control button:disabled {cursor:not-allowed}
 .map-bar,.admin-tabs {animation:approach .42s var(--ease)}
-.map-style button[aria-pressed=true] {color:#141210!important;background:#f5f2ed!important}
+.map-style button[aria-pressed=true] {color:#140d09!important;background:#dc6b38!important}
 .map-style button[aria-pressed=false] {color:#e4d9cd!important}
 .drawer[data-open=true]>div,.road-box,.admin-content>section,.map-bar [role=listbox] {animation:approach .44s var(--ease) both}
 .drawer[data-open=true]>div:nth-child(2) {animation-delay:.07s}

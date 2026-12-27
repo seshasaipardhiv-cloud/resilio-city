@@ -15,7 +15,7 @@ export interface SpotlightBentoCardProps {
  * SpotlightBentoCard — Original pointer-tracked radial glow card suited for SaaS & dashboards.
  */
 export function SpotlightBentoCard({
-  spotlightColor = 'rgba(200, 138, 91, 0.14)',
+  spotlightColor = 'rgba(220, 107, 56, 0.16)',
   radius = 280,
   className,
   style,

@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePrefersReducedMotion } from './motion-utils';
 
-const INTRO_KEY = 'resilio_intro_seen_v3';
 const TOTAL_MS = 5200;
+// Plays once per fresh page load (so F5 / reload always shows it),
+// while SPA navigation (Home -> Cities -> Home) won't replay it unprompted.
+let introPlayedThisPageLoad = false;
 
 interface ResilioIntroProps {
   replayToken?: number;
@@ -151,11 +153,7 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [visible, setVisible] = useState(() => {
     if (replayToken > 0) return true;
-    try {
-      return sessionStorage.getItem(INTRO_KEY) !== '1';
-    } catch {
-      return true;
-    }
+    return !introPlayedThisPageLoad;
   });
   const [phaseLabel, setPhaseLabel] = useState('01 / Storm Surge');
 
@@ -168,15 +166,11 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
 
   useEffect(() => {
     if (!visible) return;
-    if (reducedMotion) {
+    if (reducedMotion && replayToken === 0) {
       setVisible(false);
       return;
     }
-    try {
-      sessionStorage.setItem(INTRO_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
+    introPlayedThisPageLoad = true;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -246,17 +240,17 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
       a: 0.12 + Math.random() * 0.22,
     }));
 
-    let W = 0;
-    let H = 0;
+    let W = Math.max(1, window.innerWidth);
+    let H = Math.max(1, window.innerHeight);
     let dpr = 1;
     const resize = () => {
       dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-      W = window.innerWidth;
-      H = window.innerHeight;
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
-      shardBuf.width = Math.round(W);
-      shardBuf.height = Math.round(H);
+      W = Math.max(1, window.innerWidth);
+      H = Math.max(1, window.innerHeight);
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      shardBuf.width = W;
+      shardBuf.height = H;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -274,6 +268,21 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
         target.filter = `grayscale(0.55) contrast(1.16) brightness(${darken})`;
         target.drawImage(aerialImg, (tw - dw) * 0.5 + ox, (th - dh) * 0.5 + oy, dw, dh);
         target.filter = 'none';
+      } else {
+        // Immediate procedural perspective highway fallback if image is still decoding
+        const roadG = target.createLinearGradient(0, th * 0.2, 0, th);
+        roadG.addColorStop(0, '#181615');
+        roadG.addColorStop(1, '#262321');
+        target.fillStyle = roadG;
+        target.fillRect(0, 0, tw, th);
+        target.strokeStyle = 'rgba(220, 200, 175, 0.22)';
+        target.lineWidth = 3;
+        target.setLineDash([28, 24]);
+        target.beginPath();
+        target.moveTo(tw * 0.5, th * 0.16);
+        target.lineTo(tw * 0.5, th);
+        target.stroke();
+        target.setLineDash([]);
       }
       // Cool-charcoal moody cinema grade
       const vig = target.createRadialGradient(tw * 0.5, th * 0.45, tw * 0.12, tw * 0.5, th * 0.5, tw * 0.72);
@@ -636,64 +645,68 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
     let lastLabel = '01 / Storm Surge';
 
     const render = (now: number) => {
-      const elapsed = now - start;
-      const ms = Math.min(elapsed, TOTAL_MS);
+      try {
+        const elapsed = now - start;
+        const ms = Math.min(elapsed, TOTAL_MS);
 
-      ctx.save();
-      ctx.scale(dpr, dpr);
-      ctx.clearRect(0, 0, W, H);
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, W, H);
 
-      // Act cross-dissolve windows for silky cinema continuity
-      if (ms < 1900) {
-        drawActSea(Math.min(1, ms / 1900));
-      }
-      if (ms >= 1520 && ms < 3420) {
-        const quakeAlpha = ms < 1900 ? smoothstep(1520, 1900, ms) : 1;
-        ctx.save();
-        ctx.globalAlpha = quakeAlpha;
-        drawActQuake(Math.max(0, Math.min(1, (ms - 1520) / 1900)));
-        ctx.restore();
-      }
-      if (ms >= 3020) {
-        const glassT = Math.max(0, Math.min(1, (ms - 3020) / (TOTAL_MS - 3020)));
-        const fadeIn = ms < 3320 ? smoothstep(3020, 3320, ms) : 1;
-        ctx.save();
-        ctx.globalAlpha = fadeIn;
-        drawActGlass(glassT);
-        ctx.restore();
-      }
-
-      // Subtle 35mm organic film grain & vignette fading cleanly as glass opens
-      const overlayAlpha = 1 - smoothstep(3850, TOTAL_MS, ms);
-      if (overlayAlpha > 0.02) {
-        ctx.save();
-        ctx.globalAlpha = overlayAlpha * 0.42;
-        const pat = ctx.createPattern(grainCanvas, 'repeat');
-        if (pat) {
-          ctx.translate(Math.floor(Math.random() * 120), Math.floor(Math.random() * 120));
-          ctx.fillStyle = pat;
-          ctx.fillRect(-120, -120, W + 240, H + 240);
+        // Act cross-dissolve windows for silky cinema continuity
+        if (ms < 1900) {
+          drawActSea(Math.min(1, ms / 1900));
         }
+        if (ms >= 1520 && ms < 3420) {
+          const quakeAlpha = ms < 1900 ? smoothstep(1520, 1900, ms) : 1;
+          ctx.save();
+          ctx.globalAlpha = quakeAlpha;
+          drawActQuake(Math.max(0, Math.min(1, (ms - 1520) / 1900)));
+          ctx.restore();
+        }
+        if (ms >= 3020) {
+          const glassT = Math.max(0, Math.min(1, (ms - 3020) / (TOTAL_MS - 3020)));
+          const fadeIn = ms < 3320 ? smoothstep(3020, 3320, ms) : 1;
+          ctx.save();
+          ctx.globalAlpha = fadeIn;
+          drawActGlass(glassT);
+          ctx.restore();
+        }
+
+        // Subtle 35mm organic film grain & vignette fading cleanly as glass opens
+        const overlayAlpha = 1 - smoothstep(3850, TOTAL_MS, ms);
+        if (overlayAlpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = overlayAlpha * 0.42;
+          const pat = ctx.createPattern(grainCanvas, 'repeat');
+          if (pat) {
+            ctx.translate(Math.floor(Math.random() * 120), Math.floor(Math.random() * 120));
+            ctx.fillStyle = pat;
+            ctx.fillRect(-120, -120, W + 240, H + 240);
+          }
+          ctx.restore();
+
+          // Anamorphic cinema letterbox bars retract smoothly at reveal
+          const barH = Math.max(0, H * 0.068 * overlayAlpha);
+          ctx.fillStyle = '#090807';
+          ctx.fillRect(0, 0, W, barH);
+          ctx.fillRect(0, H - barH, W, barH);
+        }
+
         ctx.restore();
 
-        // Anamorphic cinema letterbox bars retract smoothly at reveal
-        const barH = Math.max(0, H * 0.068 * overlayAlpha);
-        ctx.fillStyle = '#090807';
-        ctx.fillRect(0, 0, W, barH);
-        ctx.fillRect(0, H - barH, W, barH);
-      }
+        const nextLabel = ms < 1650 ? '01 / Storm Surge' : ms < 3120 ? '02 / Fault Rupture' : '03 / Windshield Breach';
+        if (nextLabel !== lastLabel) {
+          lastLabel = nextLabel;
+          setPhaseLabel(nextLabel);
+        }
 
-      ctx.restore();
-
-      const nextLabel = ms < 1650 ? '01 / Storm Surge' : ms < 3120 ? '02 / Fault Rupture' : '03 / Windshield Breach';
-      if (nextLabel !== lastLabel) {
-        lastLabel = nextLabel;
-        setPhaseLabel(nextLabel);
-      }
-
-      if (elapsed < TOTAL_MS) {
-        rafId = requestAnimationFrame(render);
-      } else {
+        if (elapsed < TOTAL_MS) {
+          rafId = requestAnimationFrame(render);
+        } else {
+          setVisible(false);
+        }
+      } catch {
         setVisible(false);
       }
     };
@@ -706,7 +719,7 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
     };
   }, [visible, reducedMotion, replayToken]);
 
-  if (!visible || reducedMotion) return null;
+  if (!visible || (reducedMotion && replayToken === 0)) return null;
 
   return (
     <div
@@ -750,7 +763,7 @@ export function ResilioIntro({ replayToken = 0 }: ResilioIntroProps) {
           pointerEvents: 'none',
         }}
       >
-        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#c88a5b' }} />
+        <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#dc6b38' }} />
         Resilio City
       </div>
       <div

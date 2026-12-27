@@ -139,7 +139,7 @@ export function ShimmerHeadline({ children, className, style }: ShimmerHeadlineP
       style={{
         display: 'inline-block',
         backgroundImage:
-          'linear-gradient(110deg, #b0a79d 20%, #f7f4ef 46%, #c88a5b 54%, #b0a79d 80%)',
+          'linear-gradient(110deg, #b0a79d 20%, #f7f4ef 46%, #dc6b38 54%, #b0a79d 80%)',
         backgroundSize: '220% 100%',
         WebkitBackgroundClip: 'text',
         backgroundClip: 'text',

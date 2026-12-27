@@ -6,7 +6,7 @@ import { clamp, cx, supportsScrollTimeline, usePrefersReducedMotion } from './mo
  * Uses native CSS Scroll-Driven Animations where supported with passive scroll fallback.
  */
 export function ScrollProgressBar({
-  color = 'var(--cml-accent, #c88a5b)',
+  color = 'var(--cml-accent, #dc6b38)',
   containerRef,
 }: {
   color?: string;

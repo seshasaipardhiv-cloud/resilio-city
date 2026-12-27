@@ -111,7 +111,7 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
   const home=()=>top.current?.scrollIntoView({block:'start'});
   return <main ref={mainRef} className="grove home-page">
     <ResilioIntro replayToken={replayCount}/>
-    <ScrollProgressBar containerRef={mainRef} color="linear-gradient(90deg, #c88a5b, #f5f2ed)"/>
+    <ScrollProgressBar containerRef={mainRef} color="linear-gradient(90deg, #dc6b38, #f2b494)"/>
     <section ref={top} className="hero-scene" data-still={paused||!visible}>
       <Interchange/>
       <Header active="overview" home={home} cities={onVisitWebsite} guide={toGuide} request={onFilePetition} account={onSignIn} accountLabel={signedIn?'Workspace':'Sign in'}/>
@@ -119,7 +119,7 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
         <div className="kicker"><span className="signal-dot"/>Urban resilience simulator</div>
         <h1>
           <MaskedLineReveal lines={['How resilient']} staggerMs={80}/>
-          <span>is <em><ShimmerHeadline style={{backgroundImage:'linear-gradient(110deg, #d4b396 18%, #f7f4ef 48%, #c88a5b 72%, #d4b396 95%)'}}>your city?</ShimmerHeadline></em></span>
+          <span>is <em><ShimmerHeadline style={{backgroundImage:'linear-gradient(110deg, #dc6b38 18%, #f7f4ef 48%, #ee9b70 72%, #dc6b38 95%)'}}>your city?</ShimmerHeadline></em></span>
         </h1>
         <p>Explore road networks across India, simulate natural hazards and see where repairs could make the biggest difference.</p>
         <div className="hero-actions">
@@ -149,9 +149,9 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
       <div className="bento-layout">
         <div className="bento-grid">
           {capabilities.map(({tag,title,desc,icon:Icon})=>(
-            <SpotlightBentoCard key={tag} spotlightColor="rgba(200, 138, 91, 0.14)" style={{background:'#1b1918',border:'1px solid rgba(245,238,228,0.12)'}}>
+            <SpotlightBentoCard key={tag} spotlightColor="rgba(220, 107, 56, 0.16)" style={{background:'#1b1918',border:'1px solid rgba(245,238,228,0.12)'}}>
               <div className="bento-card-inner">
-                <Icon size={20} color="#c88a5b" aria-hidden="true"/>
+                <Icon size={20} color="#dc6b38" aria-hidden="true"/>
                 <small>{tag}</small>
                 <h3>{title}</h3>
                 <p>{desc}</p>
@@ -163,8 +163,8 @@ export default function EntryPage({onVisitWebsite,onFilePetition,signedIn,onSign
           <ParticleSphereGlobe
             height={360}
             pointCount={440}
-            color="#c88a5b"
-            highlightColor="#f5ede2"
+            color="#dc6b38"
+            highlightColor="#f7e6da"
             speed={0.28}
             ariaLabel="Interactive rotating particle globe representing connected urban resilience networks"
           />

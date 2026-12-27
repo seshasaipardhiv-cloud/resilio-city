@@ -11,14 +11,14 @@
 .metro-open:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(0deg,#120e0d 0%,#120e0dc4 34%,#120e0d08 80%),linear-gradient(45deg,#2e1a1375,transparent)}
 .metro-open img{height:107%;position:absolute;width:118%;top:-21%;right:-19%;object-fit:contain;opacity:.78;z-index:-2;transition:transform .8s var(--ease),opacity .65s;filter:grayscale(.65) sepia(.22) contrast(1.06)}
 .metro-content{display:grid;gap:6px;min-width:0}
-.metro-content small{font-size:10px;color:#d6c0aa;letter-spacing:.14em}
+.metro-content small{font-size:10px;color:#eda680;letter-spacing:.14em}
 .metro-content strong{font-size:clamp(21px,1.81vw,38px);letter-spacing:-.058em;line-height:1.13;overflow-wrap:anywhere;font-weight:650}
 .metro-content>span{font-size:13px;font-weight:500;color:#e4d9cd}
 .metro-card .save-city,.metro-open-icon{border-radius:50%;border:1px solid #ffffff45;display:grid;place-items:center;width:38px;height:38px;flex-shrink:0}
 .metro-card .save-city{position:absolute;top:15px;right:15px;backdrop-filter:blur(12px);background:#14111082}
 .save-city[aria-pressed=true],.save-city:hover{color:var(--paint);border-color:currentColor}
 .metro-open:hover img,.metro-open:focus-visible img{transform:scale(1.15) rotate(-4deg);opacity:1}
-.metro-open:hover .metro-open-icon{background:#f5f2ed;transform:rotate(8deg);color:#141210}
+.metro-open:hover .metro-open-icon{background:var(--paint);transform:rotate(8deg);color:#140d09}
 .explorer-roof{background:var(--pine);color:white;padding-inline:var(--inset);isolation:isolate;position:relative}
 .explorer-roof:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(94deg,#141110 28%,#14111077),url('/interchange.png') 72% 36% / cover;opacity:.48;filter:sepia(.45) saturate(1.15)}
 .explorer-head{padding-block:clamp(50px,5vw,98px) 44px}
@@ -35,7 +35,7 @@
 .select-field select{max-width:13em}
 .select-field option{background:#1f1917;color:white}
 .search-field kbd{border:1px solid #a8998c;border-radius:5px;color:#4a3f37;padding:2px 8px}
-.catalog-actions .saved-filter[aria-pressed=true],.catalog-actions .saved-filter:hover{background:#f5f2ed;color:#141210}
+.catalog-actions .saved-filter[aria-pressed=true],.catalog-actions .saved-filter:hover{background:var(--paint);color:#140d09}
 .explorer .catalog-body{padding-top:32px}
 .catalog-meta{font-size:14px;justify-content:flex-start;min-height:36px;color:#5c4f45;font-weight:650;margin-bottom:22px;flex-wrap:wrap}
 .catalog-meta select{margin-left:auto;flex:0 1 auto;color:var(--ink);height:38px}
