@@ -296,33 +296,23 @@ export class FutureCityPipeline {
     const roadRes = await FallbackRoadProviderManager.resolveRoads(cityId, municipalBbox, boundary.geometry);
 
     if (roadRes && roadRes.feature_count > 0 && roadRes.edges && roadRes.edges.length > 0) {
-      // 6. Spatial completeness / 7. Calculate coverage ratio
-      const gridRes = SpatialGridAnalyzer.calculateGridCoverage(
-        boundary.geometry,
-        municipalBbox,
-        roadRes.edges,
-        roadRes.nodes
-      );
-
-      let coverageStatus: CityCoverageStatus = 'FULL_MUNICIPAL_COVERAGE';
-      if (gridRes.coverageRatioPct < 75) {
-        coverageStatus = 'PARTIAL_MUNICIPAL_COVERAGE';
-      }
-
-      // 8. Build snapshot
-      let snap = CitySnapshotService.getSnapshot(cityId);
-      if (!snap) {
-        snap = await CitySnapshotService.buildAndPersistSnapshot(cityId, cityEntry?.display_name);
-      }
-
-      // Enrich contract fields
-      snap.coverage_status = coverageStatus;
-      snap.municipal_grid_cells = gridRes.municipalCells;
-      snap.covered_grid_cells = gridRes.coveredCells;
-      snap.coverage_ratio = Number((gridRes.coverageRatioPct / 100).toFixed(3));
-      snap.road_query_bbox = municipalBbox;
-      snap.road_geometry_bbox = gridRes.roadGeometryBbox;
-
+      // Use the acquired network, not a second fetch or an older graph.
+      const {CityProvisioningPipeline}=await import('./city_provisioning_pipeline.js');
+      const outcome=await CityProvisioningPipeline.provisionCity({
+        city_id:cityId,official_name:cityEntry?.display_name??cityId,
+        state:cityEntry?.state??'India',boundary_geojson:boundary.geometry,
+        road_network:{edges:roadRes.edges,nodes:roadRes.nodes,source:roadRes.provider}
+      });
+      const snap=outcome.success?CitySnapshotService.getSimulationGraph(cityId):null;
+      if(!snap)return {success:false,city_id:cityId,coverage_status:'REVIEW_REQUIRED',error:outcome.reason??'Network not ready'};
+      const gridRes=SpatialGridAnalyzer.calculateGridCoverage(boundary.geometry,municipalBbox,snap.edges as any,snap.nodes as any);
+      const coverageStatus:CityCoverageStatus=outcome.road_report?.spatial_coverage_status==='COMPLETE'?'FULL_MUNICIPAL_COVERAGE':'PARTIAL_MUNICIPAL_COVERAGE';
+      snap.coverage_status=coverageStatus;
+      snap.municipal_grid_cells=gridRes.municipalCells;
+      snap.covered_grid_cells=gridRes.coveredCells;
+      snap.coverage_ratio=gridRes.coverageRatioPct/100;
+      snap.road_query_bbox=municipalBbox;
+      snap.road_geometry_bbox=gridRes.roadGeometryBbox;
       // 9. Validate dataset contract
       const contract = DatasetContractValidator.validate(cityId, snap, boundary, roadRes);
 

@@ -67,7 +67,7 @@ export interface EmergencyDispatchResult {
   trucks?: number | undefined;
   vehicles?: number | undefined;
   bed_capacity: string;
-  personnel: number;
+  personnel?: number | undefined;
   specialties: string[];
   green_channel_ready: boolean;
   trauma_level: string;
@@ -990,11 +990,11 @@ export async function calculateEmergencyDispatchMatrix(
       google_maps_url: gmapsUrl,
       formatted_address: fac.formatted_address,
       phone: fac.phone,
-      ambulances: fac.ambulances || 8,
+      ambulances: fac.ambulances,
       trucks: fac.trucks,
       vehicles: fac.vehicles,
-      bed_capacity: fac.bed_capacity ? `${fac.bed_capacity} Beds` : '150 Beds',
-      personnel: fac.personnel || 40,
+      bed_capacity: fac.bed_capacity ? `${fac.bed_capacity} Beds` : 'Unknown',
+      personnel: fac.personnel,
       specialties: fac.specialties,
       green_channel_ready: fac.green_channel_ready,
       trauma_level: fac.trauma_level || 'Rapid Response Unit',
@@ -1045,11 +1045,11 @@ export async function calculateEmergencyDispatchMatrix(
         google_maps_url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${fac.name} ${fac.formatted_address}`)}`,
         formatted_address: fac.formatted_address,
         phone: fac.phone,
-        ambulances: fac.ambulances || 8,
+        ambulances: fac.ambulances,
         trucks: fac.trucks,
         vehicles: fac.vehicles,
-        bed_capacity: fac.bed_capacity ? `${fac.bed_capacity} Beds` : '150 Beds',
-        personnel: fac.personnel || 40,
+        bed_capacity: fac.bed_capacity ? `${fac.bed_capacity} Beds` : 'Unknown',
+        personnel: fac.personnel,
         specialties: fac.specialties,
         green_channel_ready: fac.green_channel_ready,
         trauma_level: fac.trauma_level || 'Rapid Response Unit',

@@ -248,7 +248,7 @@
     },
     "decision": "CALIBRATION_DEGRADES"
   },
-  "fit_timestamp": "2026-12-27T06:06:18.389Z",
+  "fit_timestamp": "2026-12-27T12:01:00.667Z",
   "dataset_version": "v1.0-r1",
   "dataset_provenance_hash": "b80b4cdcc4ee4796a8dd3a3a765502a792ad0f239d3e94ad7e20c0060bf89e5e",
   "status_rationale": "Fitted Platt scaling model separating structural pavement washout from operational closures across 7 events. Declared PARTIALLY_CALIBRATED (N=16).",

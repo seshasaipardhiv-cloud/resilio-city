@@ -62,6 +62,27 @@ const run=async()=>{
   const script=html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1];
   assert.ok(script);await call(script);
   await call('/api/health');
+  const vision=await call('/api/road-vision');
+  assert.equal(typeof vision.ready,'boolean');
+  await call('/api/road-vision/model',{weights:'YWJj'},null,422);
+  const endpoint='/api/cities/coimbatore/emergency-facilities/nearby';
+  await call(endpoint,null,null,400);
+  const oldFetch=globalThis.fetch;
+  try{
+    globalThis.fetch=async url=>{
+      assert.equal(new URL(url).hostname,'overpass-api.de');
+      return Response.json({elements:[
+        {type:'way',id:15,center:{lat:11.005,lon:77},tags:{amenity:'police'}},
+        {type:'node',id:25,lat:11,lon:77.01,tags:{amenity:'hospital'}},
+        {type:'node',id:35,lat:12,lon:78,tags:{amenity:'fire_station'}}]});
+    };
+    const q=endpoint+'?lat=11&lon=77&radius_km=5';
+    const result=await call(q);
+    assert.deepEqual(result.candidates.map(f=>f.id),['way/15','node/25']);
+    assert.equal((await call(q+'&emergency_type=FIRE')).facility_count,0);
+    globalThis.fetch=async()=>Response.json({remark:'timeout',elements:[]});
+    await call(q,null,null,503);
+  }finally{globalThis.fetch=oldFetch;}
   const cities=await call('/cities');
   const ready=cities.filter(c=>c.cache_status==='ready');
   console.log('CHECK ready',ready.length,'unavailable',cities.filter(c=>c.cache_status!=='ready').map(c=>c.id).join(','));

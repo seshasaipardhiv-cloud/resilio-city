@@ -1,3 +1,10 @@
+import RoadCoverage from '../components/RoadCoverage';
+import {streetCache,extent,tiles,scanCity} from '../utils/roadCoverage';
+import {NearbyPanel,useFacilities} from '../components/NearbyPanel';
+import {roadOrigin,nearby,type Facility,type Point as RoadPoint} from '../utils/nearbyFacilities';
+import {GroundControls, GroundResults, useGroundStudy} from '../components/GroundStudy';
+import { TerrainLayer } from '@deck.gl/geo-layers';
+import { _TerrainExtension as TerrainExtension } from '@deck.gl/extensions';
 import { municipalMask, municipalRoads } from '../../../backend-ts/engine/municipal_geometry';
 import { fetchStreets, missingStreets, type Street } from '../utils/nearbyStreets';
 import { MaskExtension } from '@deck.gl/extensions';
@@ -461,7 +468,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [selectedBudgetTier, setSelectedBudgetTier] = useState<'MINIMUM_RISK_REDUCTION' | 'BALANCED_RESILIENCE' | 'MAXIMUM_PRACTICAL_RESILIENCE'>('BALANCED_RESILIENCE');
   const [budgetInputCr, setBudgetInputCr] = useState<string>('5.0');
-  const [baseMapMode, setBaseMapMode] = useState<'dark' | 'satellite' | 'street'>('dark');
+  const [baseMapMode, setBaseMapMode] = useState<'dark' | 'satellite' | 'street'>('satellite');
 
   const [navStart, setNavStart] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
   const [navEnd, setNavEnd] = useState<{ id: string; lat: number; lon: number; name: string } | null>(null);
@@ -2181,6 +2188,42 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   const shape = boundaryMetadata?.boundary_geometry ?? cityBoundary?.boundary_geometry ?? cityBoundary;
   const mask = useMemo(()=>shape?.type==='Polygon'||shape?.type==='MultiPolygon'? municipalMask(shape):null,[shape]);
   const boundaryPaths = useMemo(()=>extractBoundaryPaths(shape),[shape]);
+  const [extraStreets,setExtraStreets]=useState<Street[]>([]);
+  const [visionLines,setVisionLines]=useState<RoadPoint[][]>([]);
+  const [coverageOpen,setCoverageOpen]=useState(false);
+  const [stationCache,saveStations]=useState<{places:any[];time:number}|null>(null);
+  const [autoScan,setAutoScan]=useState(false);
+  const streetKey=[cityId,boundaryMetadata?.boundary_hash??boundaryMetadata?.sha256??'',edges.length].join('/');
+  const studyRoads=useMemo(()=>extraStreets.length?edges.concat(extraStreets.map((r,i)=>({
+    geometry:{type:'LineString',coordinates:r.path},properties:{id:'osm-'+r.way+'-'+i,road_name:r.name,
+      is_bridge:r.bridge,is_tunnel:r.tunnel,condition_source:'UNOBSERVED'}
+  }))):edges,[edges,extraStreets]);
+  const study=useGroundStudy(cityId,boundaryPaths,studyRoads,hazard);
+  const screening=study.result;
+  const relief=is3DMode && !!study.dem;
+  const terrainZoom=study.dem?.zoom;
+  const [pickedAt,setPickedAt]=useState<{index:number;point?:RoadPoint}|null>(null);
+  const [stationFocus,focusStation]=useState<{facility:Facility;road:any}|null>(null);
+  useEffect(()=>{focusStation(null);setSelectedRoad(null);setPickedAt(null);},[cityId]);
+  useEffect(()=>{if(selectedRoad)focusStation(null);},[selectedRoad]);
+  const selectedForLookup=useMemo(()=>{
+    const road=selectedRoad??(screening&&study.inspect!=null?studyRoads[study.inspect]:null);
+    if(!road)return null;
+    if(selectedRoad&&roadOrigin(road))return road;
+    if(!selectedRoad)return {...road,selectedPosition:pickedAt?.index===study.inspect?pickedAt?.point:undefined};
+    return edges.find((e:any)=>e.properties?.id===road.properties?.id)??road;
+  },[selectedRoad,screening,study.inspect,edges,studyRoads,pickedAt]);
+  const lookup=useFacilities(cityId,roadOrigin(selectedForLookup),stationCache);
+  const pickStudy=useCallback((index:number,point?:RoadPoint)=>{
+    setPickedAt({index,point});focusStation(null);
+    study.pick(index);
+    setResultsOpen(true);
+    if(innerWidth<960)setControlsOpen(false);
+  },[study.pick]);
+  const overlayColor=useCallback((index:number):Color=>{
+    const level=screening?.classes[index];
+    return level===2?[255,121,52,255]:level===1?[83,157,148,205]:[146,152,165,170];
+  },[screening]);
   const frameCity=useCallback((duration=560)=>{
     const stage=mapStage.current;
     if(!stage?.clientWidth||!stage.clientHeight||!shape)return;
@@ -2208,24 +2251,44 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
   },[cityId,frameCity,shape,loading]);
   useEffect(()=>{if(selectedRoad)manualCamera.current=true;},[selectedRoad]);
 
-  const [extraStreets,setExtraStreets]=useState<Street[]>([]);
+
   const [checking,setChecking]=useState(false);
   const streetRequest=useRef<AbortController|null>(null);
   useEffect(()=>{
     setExtraStreets([]);
-    setChecking(false);
+    setVisionLines([]);setCoverageOpen(false);setChecking(false);setAutoScan(false);saveStations(null);
     const controller=new AbortController();
     const canonical=boundaryMetadata?.city_id??cityId;
-    if(mask && ['coastal_mumbai','nova_delhi','techno_hyderabad'].includes(canonical)){
-      fetch('/streets/'+canonical+'.json',{signal:controller.signal}).then(r=>r.json()).then(data=>{
-        if(!controller.signal.aborted && Array.isArray(data.roads)){
-          const safe=data.roads.flatMap((s:Street)=>mask.clip(s.path).parts.map(path=>({...s,path})));
-          setExtraStreets(safe);
+    if(mask&&edges.length){
+      const local=['coastal_mumbai','nova_delhi','techno_hyderabad'].includes(canonical)?
+        fetch('/streets/'+canonical+'.json',{signal:controller.signal}).then(r=>r.json()).then(doc=>doc.roads).catch(()=>[]):[];
+      Promise.all([streetCache(streetKey).catch(()=>null),local]).then(async([cached,bundled])=>{
+        if(controller.signal.aborted||streetRequest.current)return;
+        const items=cached?.roads??bundled;
+        const safe:Street[]=Array.isArray(items)?items.flatMap((s:Street)=>mask.clip(s.path).parts.map(path=>({...s,path}))):[];
+        if(cached?.places)saveStations({places:cached.places,time:cached.time});
+        setExtraStreets(prev=>prev.length?prev:safe);
+        const bounds=extent(boundaryPaths);
+        if(cached||tiles(bounds).length!==1||controller.signal.aborted)return;
+        const scan=new AbortController();
+        streetRequest.current=scan;
+        setAutoScan(true);
+        try{
+          let places:any[]=[];
+          const additions=await scanCity(bounds,mask,edges,safe,scan.signal,()=>{},items=>{places=items;});
+          if(scan.signal.aborted||controller.signal.aborted)return;
+          setExtraStreets(additions);saveStations({places,time:Date.now()});
+          void streetCache(streetKey,additions,places).catch(()=>{});
+          if(additions.length>safe.length)showToast('Added '+(additions.length-safe.length).toLocaleString()+' mapped street segments. Run terrain again to include them.','success');
+        }catch{
+          if(!scan.signal.aborted)showToast('Street refresh unavailable. Showing the saved network. Retry in Scan roads.','warning');
+        }finally{
+          if(streetRequest.current===scan){streetRequest.current=null;setAutoScan(false);}
         }
-      }).catch(()=>{ /* Optional reference layer. Saved model roads remain available. */ });
+      }).catch(()=>{});
     }
     return ()=>{controller.abort();streetRequest.current?.abort();streetRequest.current=null;};
-  },[cityId,mask,boundaryMetadata?.city_id]);
+  },[cityId,mask,boundaryMetadata?.city_id,streetKey]);
 
   async function findStreets(){
     if (!mask || !edges.length || streetRequest.current) return;
@@ -2238,9 +2301,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       if (controller!==streetRequest.current) return;
       const added=missingStreets(ways,mask,edges,extraStreets);
       if (added.length){
-        setExtraStreets(prev=>prev.concat(added));
+        study.clear();setExtraStreets(prev=>prev.concat(added));
         if(renderMode==='BOUNDARY_ONLY')setRenderMode('ALL');
-        showToast(`Added ${added.length} reference segments in blue. Simulation unchanged.`,'success');
+        showToast(`Added ${added.length} mapped segments in blue. Run terrain again to include them.`,'success');
       } else showToast('No additional mapped streets near the map centre.','info');
     } catch {
       if(controller===streetRequest.current)showToast('OpenStreetMap unavailable. Saved roads are still visible. Try again later.','warning');
@@ -2260,6 +2323,21 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     if(!Number.isFinite(longitude) || !Number.isFinite(latitude))return;
     setViewState(v=>({...v,longitude,latitude,zoom,transitionDuration:matchMedia('(prefers-reduced-motion: reduce)').matches?0:850}));
   },[]);
+  function locateFacility(facility:Facility){
+    focusStation({facility,road:selectedForLookup});
+    setSelectedRoad(null);setShowServices(true);setIs3DMode(false);
+    setViewState(v=>({...v,pitch:0,bearing:0}));
+    if(innerWidth<960){setResultsOpen(false);setControlsOpen(false);}
+    manualCamera.current=true;
+    flyTo([facility.lon,facility.lat],15);
+  }
+  const savedPins=useMemo(()=>{
+    if(!mask||!stationCache?.places?.length)return emergencySvcs;
+    const [w,s,e,n]=extent(boundaryPaths);
+    return nearby(stationCache.places,[(w+e)/2,(s+n)/2],Infinity).filter(f=>mask.contains(f.lon,f.lat));
+  },[stationCache,mask,emergencySvcs,boundaryPaths]);
+  const servicePins=useMemo(()=>stationFocus?[stationFocus.facility]:
+    selectedForLookup?(lookup.data?.items??[]):savedPins,[stationFocus,selectedForLookup,lookup.data,savedPins]);
   const visibleCorridors=useMemo(()=>cityCorridor.filter((c:any)=>{
     if(conditionFilter==='ALL')return true;
     if(conditionFilter==='POTHOLE')return c.has_pothole_observation || c.render_state==='PURPLE';
@@ -2321,7 +2399,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         id: 'glow',
         data: glowData,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
-        getColor: (f: any) => { const c = getEdgeColor(f); return [c[0], c[1], c[2], 22]; },
+        getColor: (f: any) => { const c = screening?[35,56,50]:getEdgeColor(f); return [c[0], c[1], c[2], 22]; },
         getWidth: (f: any) => {
           const hw = f.properties?.highway_class || f.properties?.highway || f.properties?.type || '';
           if (hw.includes('motorway') || hw.includes('trunk')) return 18;
@@ -2332,7 +2410,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         widthUnits: 'pixels',
         capRounded: false, jointRounded: false,
         pickable: false,
-        updateTriggers: { getColor: [activeEventIdx, debugContainmentColors] },
+        updateTriggers: { getColor: [screening, activeEventIdx, debugContainmentColors] },
       }),
       // ─ MAIN ROAD LAYER: Full polyline PathLayer ─
       new PathLayer({
@@ -2343,7 +2421,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         },
         data: edges,
         getPath: (f: any) => f.geometry?.coordinates ?? [],
-        getColor: (f: any) => {
+        getColor: (f: any,{index}:any) => {
+          if(screening)return overlayColor(index);
           const edgeId = String(f.properties?.id ?? f.id ?? '');
           if (potholeEdgeColorMap.has(edgeId)) {
             return potholeEdgeColorMap.get(edgeId)!;
@@ -2368,9 +2447,14 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         capRounded: true, jointRounded: true,
         pickable: true,
         autoHighlight: true, highlightColor: [255, 255, 255, 200],
-        onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
+        onClick: (info: any) => {
+          if(!info.object)return false;
+          if(screening)pickStudy(info.index,info.coordinate);
+          else {focusStation(null);setSelectedRoad({...info.object,selectedPosition:info.coordinate});}
+          return true;
+        },
         updateTriggers: {
-          getColor: [activeEventIdx, debugContainmentColors, potholeEdgeColorMap],
+          getColor: [screening, activeEventIdx, debugContainmentColors, potholeEdgeColorMap],
           getWidth: [potholeEdgeColorMap]
         },
       }),
@@ -2386,7 +2470,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           capRounded: true,
           jointRounded: true,
           pickable: true,
-          onClick: (info: any) => { if (info.object) setSelectedRoad(info.object); },
+          onClick: (info: any) => { if (info.object){setSelectedRoad({...info.object,selectedPosition:info.coordinate});return true;} },
         })
       ] : []),
       // ─ CRITICAL FAILURE NODES ─
@@ -2399,7 +2483,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         pickable: false,
       }),
     ];
-  }, [edges, activeEventIdx, getEdgeColor, renderMode, debugContainmentColors, multiHazardMapLayer, criticalRoadIdsSet, potholeEdgeColorMap]);
+  }, [edges, screening, overlayColor, pickStudy, activeEventIdx, getEdgeColor, renderMode, debugContainmentColors, multiHazardMapLayer, criticalRoadIdsSet, potholeEdgeColorMap]);
 
   // ── DeckGL Combined Layers (Fast lightweight updates for selected road flow) ──
   // Only render damage markers that can be located on this network.
@@ -2429,12 +2513,19 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       if(extraStreets.length)combined.push(new PathLayer({
         id:'reference-streets', data:extraStreets,
         getPath:(f:Street)=>f.path, getWidth:3, widthUnits:'pixels',
-        getColor:[101,195,255,240], pickable:true, autoHighlight:true,
-        onClick:({object}:any)=>{
+        getColor:(_:Street,{index}:any)=>screening?overlayColor(edges.length+index):[101,195,255,235],
+        updateTriggers:{getColor:[screening,edges.length]},pickable:true,autoHighlight:true,
+        onClick:({object,index,coordinate}:any)=>{
           if(!object)return false;
-          showToast(object.name+' / OpenStreetMap reference only','info');
+          focusStation(null);
+          if(screening)pickStudy(edges.length+index,coordinate);
+          else setSelectedRoad({...studyRoads[edges.length+index],selectedPosition:coordinate});
           return true;
         }
+      }));
+      if(visionLines.length&&!screening)combined.push(new PathLayer({
+        id:'segformer-candidates',data:visionLines,getPath:(path:RoadPoint[])=>path,
+        getWidth:3,widthUnits:'pixels',getColor:[215,145,255,230],pickable:false
       }));
 
     }
@@ -2547,7 +2638,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }
             };
 
-            setSelectedRoad(selectedObj);
+            focusStation(null);setSelectedRoad({...selectedObj,selectedPosition:info.coordinate});
 
             if (d.path && d.path.length > 0) {
               const midIdx = Math.floor(d.path.length / 2);
@@ -2626,7 +2717,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 }
               };
 
-              setSelectedRoad(roadObj);
+              setSelectedRoad({...roadObj,selectedPosition:[obs.longitude,obs.latitude]});
               flyTo([obs.longitude, obs.latitude], 17);
               showToast(` Pothole record: ${obs.observation_id} (${obs.source_provider})`, 'warning');
             }
@@ -2756,22 +2847,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
 
     // Emergency services
-    if (showServices && emergencySvcs.length) {
+    if (showServices && servicePins.length) {
       combined.push(new ScatterplotLayer({
         id: 'emergency-svcs',
-        data: emergencySvcs,
+        data: servicePins,
         getPosition: (d: any) => [d.lon, d.lat],
-        getRadius: 12, radiusUnits: 'pixels',
+        getRadius: stationFocus?13:selectedForLookup?7:5, radiusUnits: 'pixels',
         getFillColor: (d: any) => SVC_COLORS[d.type] ?? [255, 255, 255],
         getLineColor: [255, 255, 255, 220],
         lineWidthUnits: 'pixels', getLineWidth: 2,
-        stroked: true, pickable: false,
+        stroked: true, pickable: true,
+        onClick:({object}:any)=>{if(object){showToast(object.name||object.label||object.type,'info');return true;}return false;},
       } as any) as any);
       combined.push(new ScatterplotLayer({
         id: 'emergency-glow',
-        data: emergencySvcs,
+        data: servicePins,
         getPosition: (d: any) => [d.lon, d.lat],
-        getRadius: 26, radiusUnits: 'pixels',
+        getRadius: stationFocus?28:selectedForLookup?15:10, radiusUnits: 'pixels',
         getFillColor: (d: any) => { const c = SVC_COLORS[d.type] ?? [255,255,255]; return [...c, 25] as any; },
         pickable: false,
       } as any) as any);
@@ -3059,8 +3151,8 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
     }
 
     // Real Satellite or Carto Street Tile Layer Overlay
-    if (mask && (baseMapMode === 'satellite' || baseMapMode === 'street')) {
-      combined.unshift(new SolidPolygonLayer({
+    if (!relief && (baseMapMode === 'satellite' || (mask && baseMapMode === 'street'))) {
+      if(baseMapMode==='street')combined.unshift(new SolidPolygonLayer({
         id:'municipal-footprint', operation:'mask',
         data:shape.type==='Polygon'?[shape.coordinates]:shape.coordinates,
         getPolygon:(polygon:any)=>polygon, pickable:false
@@ -3080,7 +3172,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           return new BitmapLayer(props, {
             data: undefined,
             image: props.data,
-            extensions: [new MaskExtension()], maskId:'municipal-footprint',maskByInstance:false,
+            ...(baseMapMode==='street'?{extensions:[new MaskExtension()], maskId:'municipal-footprint',maskByInstance:false}:{}),
             bounds: [boundingBox[0][0], boundingBox[0][1], boundingBox[1][0], boundingBox[1][1]],
           });
         }
@@ -3244,8 +3336,26 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
       }));
     }
 
+    if(screening && study.inspect!=null && studyRoads[study.inspect] && renderMode!=='BOUNDARY_ONLY'){
+      combined.push(new PathLayer({
+        id:'terrain-selection',data:[studyRoads[study.inspect]],getPath:(d:any)=>d.geometry.coordinates,
+        getColor:[255,255,255,255],getWidth:6,widthUnits:'pixels',pickable:false
+      }));
+    }
+    if(relief){
+      const ground=new TerrainLayer({
+        id:'relief-'+baseMapMode,operation:'terrain+draw',tileSize:256,minZoom:0,maxZoom:terrainZoom,
+        elevationData:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png',
+        elevationDecoder:{rScaler:256,gScaler:1,bScaler:1/256,offset:-32768},meshMaxError:3,
+        ...(baseMapMode==='satellite'?{texture:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'}:{}),
+        color:baseMapMode==='satellite'?[255,255,255]:[55,90,73],pickable:false,
+        onTileError:()=>{setIs3DMode(false);setViewState((v:any)=>({...v,pitch:0,bearing:0}));showToast('Terrain mesh unavailable. Returned to flat imagery.','warning');}
+      } as any);
+      return [ground,...combined.map(layer=>layer instanceof PathLayer||layer instanceof LineLayer
+        ?layer.clone({extensions:[new TerrainExtension()],terrainDrawMode:'drape'} as any):layer)];
+    }
     return combined;
-  }, [baseRoadLayers, mask, shape, boundaryPaths, selectionPaths, extraStreets, edges, locatedFusion, fusionCorridors, showDamageFusionLayer, visibleCorridors, conditionFilter, showRoadConditionLayer, cityRoadConditions, flyTo, repairReport, selectedRoad, trace, dashOffset, showServices, emergencySvcs, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState, selectedEmergencyRoute]);
+  }, [relief,terrainZoom,screening,study.inspect,baseRoadLayers, mask, shape, boundaryPaths, selectionPaths, extraStreets, studyRoads, visionLines, pickStudy, overlayColor, edges, locatedFusion, fusionCorridors, showDamageFusionLayer, visibleCorridors, conditionFilter, showRoadConditionLayer, cityRoadConditions, flyTo, repairReport, selectedRoad, trace, dashOffset, showServices, servicePins, stationFocus, routeData, routeMode, baseMapMode, cityBoundary, boundaryMetadata, showBoundaryPolygon, resilientCorridor, renderMode, wildfireSimResult, showWildfireGrid, wildfireObservedHotspots, geoData, showPotholeLayer, cityCorridor, verifiedObservations, timeline3DState, selectedEmergencyRoute]);
 
   // ── Intensity color helper ─────────────────────────────────────────────────
   const intensityColor = intensity >= 0.7 ? '#ff3b6b' : intensity >= 0.35 ? '#ffd93d' : '#00ff9d';
@@ -3530,7 +3640,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           ].map(b => (
             <button
               key={b.id}
-              aria-pressed={baseMapMode===b.id} onClick={() => setBaseMapMode(b.id as any)}
+              aria-pressed={baseMapMode===b.id} onClick={() => {if(b.id==='street'&&is3DMode)frameCity();setBaseMapMode(b.id as any);}}
               style={{ background: baseMapMode === b.id ? 'rgba(0,212,255,0.25)' : 'transparent', border: 'none', color: baseMapMode === b.id ? '#ffffff' : 'rgba(160,200,230,0.6)', padding: '5px 10px', borderRadius: 8, cursor: 'pointer', fontSize: 11, fontWeight: baseMapMode === b.id ? 700 : 500, transition: 'all 0.2s' }}
             >
               {b.label}
@@ -3599,9 +3709,9 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           >
             <button className="topbar-nav-btn" aria-pressed={showLegend} onClick={()=>{setShowLegend(!showLegend);setShowTwinStatus(false)}}>Legend</button>
             <button className="topbar-nav-btn" disabled={!shape} onClick={()=>frameCity()}>Fit city</button>
-            <button className="topbar-nav-btn street-check" disabled={!mask||!edges.length||checking}
-              aria-busy={checking} onClick={findStreets} title="Check OpenStreetMap within about 1 km of the map centre. Blue lines are for reference only.">
-              {checking?'Checking streets...':'Find nearby streets'}
+            <button className="topbar-nav-btn street-check" disabled={!mask||!edges.length||checking||study.state==='calculating'}
+              aria-busy={checking||autoScan} onClick={()=>{if(autoScan)streetRequest.current?.abort();else setCoverageOpen(true);}} title="Scan all city streets or run a vision transformer on satellite imagery">
+              {autoScan?'Stop city scan':checking?'Checking streets...':'Scan roads'}
             </button>
             <button className="topbar-nav-btn" aria-pressed={showTwinStatus} onClick={()=>{setShowTwinStatus(!showTwinStatus);setShowLegend(false)}}>Data status</button>
             <button
@@ -4079,7 +4189,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             <div style={{ marginBottom: 12 }}>
               <label style={{ fontSize: 11, color: 'rgba(160,200,230,0.6)', fontWeight: 600, display: 'block', marginBottom: 6 }}>Hazard Type</label>
               <select
-                aria-label="Hazard type" value={hazard}
+                aria-label="Hazard type" value={hazard} disabled={study.state==='calculating'||simRunning}
                 onChange={e => setHazard(e.target.value)}
                 style={{
                   width: '100%', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(0,212,255,0.25)',
@@ -4093,6 +4203,21 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </select>
             </div>
 
+            <select className="model-choice" aria-label="Simulation method" disabled={study.state==='calculating'||simRunning} value={study.legacy?'legacy':'ground'}
+              onChange={e=>{
+                study.setLegacy(e.target.value==='legacy');
+                setWildfireSimResult(null);
+                setTimeline3DState('BASELINE');
+                setRenderMode('ALL');
+              }}>
+              <option value="ground">Terrain &amp; exposure</option>
+              <option value="legacy">Legacy models / experimental</option>
+            </select>
+            {!study.legacy?<GroundControls study={study} center={[viewState.longitude,viewState.latitude]} disabled={loading||!edges.length||autoScan||checking}
+              onRun={()=>{setSelectedRoad(null);setShowPotholeLayer(false);setShowDamageFusionLayer(false);setShowRoadConditionLayer(false);setTimeline3DState('BASELINE');setRenderMode('ALL');setResultsOpen(true);if(innerWidth<960)setControlsOpen(false);}}/>:<>
+
+
+            <p className="ground-disclaimer">Experimental scenarios may use default terrain, regional assumptions and seeded draws. No verified damage or live conditions. Use terrain mode for elevation-based results.</p>
             {/* Intensity Slider — premium styled */}
             <div style={{ marginBottom: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -4864,7 +4989,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }}
             >
               {simRunning ? 'Simulating…' : 'Run simulation →'}
-            </button>
+            </button></>}
           </div>
 
 
@@ -4908,7 +5033,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                   <div style={{ width: 10, height: 10, borderRadius: '50%', background: s.col, boxShadow: `0 0 8px ${s.col}`, flexShrink: 0 }} />
                   <span style={{ color: 'rgba(160,200,230,0.75)', flex: 1 }}>{s.icon} {s.label}</span>
                   <span style={{ color: 'rgba(160,200,230,0.5)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>
-                    {emergencySvcs.filter(sv => sv.type === s.type).length}
+                    {servicePins.filter(sv => sv.type === s.type).length}
                   </span>
                 </div>
               ))}
@@ -5246,10 +5371,23 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             );
           })()}
 
-          {(extraStreets.length>0 || baseMapMode!=='dark') && (
+          {stationFocus&&showServices&&!selectedRoad&&<div className="station-focus">
+            <strong>{stationFocus.facility.name}</strong>
+            <span>{stationFocus.facility.km.toFixed(2)} km from the selected road</span>
+            <button onClick={()=>{
+              const point=roadOrigin(stationFocus.road);
+              if(point)flyTo(point,15);
+              if(screening)setResultsOpen(true);else setSelectedRoad(stationFocus.road);
+              focusStation(null);
+            }}>Back to road</button>
+            <button aria-label="Close station" onClick={()=>focusStation(null)}>&times;</button>
+          </div>}
+          {(extraStreets.length>0 || visionLines.length>0 || baseMapMode!=='dark'||study.dem) && (
             <div className="map-attribution">
-              {extraStreets.length>0 && <button onClick={()=>setExtraStreets([])} disabled={checking}>Clear {extraStreets.length.toLocaleString()} blue reference segments</button>}
-              {(extraStreets.length>0||baseMapMode==='street')&&<a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>}
+              {study.dem&&<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noreferrer">Mapzen terrain / AWS</a>}
+              {visionLines.length>0&&!screening&&<button onClick={()=>setVisionLines([])}>Clear {visionLines.length} purple candidates</button>}
+              {extraStreets.length>0 && <button onClick={()=>{study.clear();setExtraStreets([]);void streetCache(streetKey,[]).catch(()=>{});}} disabled={checking||autoScan||study.state==='calculating'}>Clear {extraStreets.length.toLocaleString()} OSM additions</button>}
+              {(stationCache||extraStreets.length>0||baseMapMode==='street')&&<a target="_blank" rel="noreferrer" href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>}
               {baseMapMode==='street'&&<a href="https://carto.com/attributions" target="_blank" rel="noreferrer">&copy; CARTO</a>}
               {baseMapMode==='satellite'&&<span>Imagery &copy; Esri &amp; contributors</span>}
             </div>
@@ -5278,20 +5416,20 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
           <div style={{ position: 'absolute', top: 14, right: 14, zIndex: 25, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
             <button
               id="btn-3d-toggle"
+              disabled={!study.dem}
               data-testid="btn-3d-toggle"
               onClick={() => {
+                if(!is3DMode&&baseMapMode==='street')setBaseMapMode('satellite');
                 manualCamera.current=true;
-                setIs3DMode(prev => {
-                  const next = !prev;
+                const next = !is3DMode;
+                setIs3DMode(next);
                   setViewState((v: any) => ({
                     ...v,
                     pitch: next ? 45 : 0,
                     bearing: next ? 30 : 0,
                     transitionDuration: matchMedia('(prefers-reduced-motion: reduce)').matches?0:800,
                   }));
-                  showToast(next ? '📐 3D GEOMETRIC VIEW Engaged (Pitch 45° · Bearing 30°)' : '🗺️ 2D Planimetric View Engaged', 'info');
-                  return next;
-                });
+                  showToast(next ? '📐 3D terrain enabled (Pitch 45° · Bearing 30°)' : '🗺️ 2D Planimetric View Engaged', 'info');
               }}
               style={{
                 background: is3DMode
@@ -5314,7 +5452,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               }}
             >
               <span style={{ fontSize: 15 }}>{is3DMode ? '🏛️' : '📐'}</span>
-              <span>{is3DMode ? '3D GEOMETRIC VIEW' : '2D VIEW'}</span>
+              <span>{is3DMode ? 'Return to 2D' : '3D terrain'}</span>
               <span style={{
                 fontSize: 9,
                 padding: '2px 6px',
@@ -5340,7 +5478,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
                 backdropFilter: 'blur(8px)',
                 pointerEvents: 'none'
               }}>
-                3D geometry
+                Elevation mesh
               </div>
             )}
 
@@ -5801,15 +5939,24 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
             </div>
           )}
 
-          {geoData && !selectedRoad && !navStart && !navEnd && (
+          {screening && <span className="ground-map-key">{screening.flagged.toLocaleString()} flagged / {screening.count.toLocaleString()} roads</span>}
+          {geoData && !screening && !selectedRoad && !navStart && !navEnd && (
             <span className="road-help">Select a road to inspect it</span>
           )}
         </div>
 
         {/* ─ RIGHT ANALYTICS ─ */}
         <div className="drawer results" inert={!resultsOpen} data-open={resultsOpen}>
-          <div className="results-title">Scenario results <small>Model estimates</small></div>
+          <div className="results-title">Scenario results <small>{study.legacy?'Experimental':'Terrain screen'}</small></div>
+          {study.state==='calculating'&&<p className="ground-disclaimer" role="status">Sampling {studyRoads.length.toLocaleString()} segments against the terrain grid...</p>}
+          {screening&&study.inspect!=null&&!selectedRoad&&<NearbyPanel key={study.inspect} compact lookup={lookup} onLocate={locateFacility}/>}
+          <GroundResults study={study} roads={studyRoads} onFocus={i=>{
+            pickStudy(i);manualCamera.current=true;
+            const path=studyRoads[i].geometry.coordinates;
+            flyTo(path[Math.floor(path.length/2)],15);
+          }}/>
 
+          {!screening&&<>
           {/* ─ 🔥 WILDFIRE ROAD-IMPACT & MITIGATION REPORT (Stage 5C) ─ */}
           {wildfireSimResult && (
             <div style={{ padding: '14px', borderBottom: '1px solid rgba(255, 87, 34, 0.3)', background: 'linear-gradient(180deg, rgba(255, 87, 34, 0.12) 0%, rgba(4, 8, 18, 0.95) 100%)' }}>
@@ -6549,6 +6696,7 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
               </div>
             ))}
           </div>
+          </>}
         </div>
       </div>
 
@@ -7279,8 +7427,13 @@ export default function MapView({ cityId, cityName, preloadedData, onSwitchCity,
         </div>
       )}
       {/* ── ROAD INSPECTION MODAL (Section 5 Telemetry & Potholes) ── */}
+      {coverageOpen&&mask&&<RoadCoverage key={streetKey} city={boundaryMetadata?.city_id??cityId} cacheKey={streetKey}
+        paths={boundaryPaths} mask={mask} roads={edges} extra={extraStreets}
+        onStreets={(roads,places)=>{saveStations({places,time:Date.now()});study.clear();setExtraStreets(roads);setRenderMode('ALL');}}
+        onVision={paths=>{study.clear();setVisionLines(paths);setRenderMode('ALL');}}
+        close={()=>setCoverageOpen(false)} quick={findStreets}/>}
       {selectedRoad && (
-        <RoadModal
+        <RoadModal key={cityId+'-'+selectedRoad.properties?.id} nearby={lookup} locate={locateFacility}
           road={selectedRoad}
           cityId={cityId}
           onClose={() => setSelectedRoad(null)}

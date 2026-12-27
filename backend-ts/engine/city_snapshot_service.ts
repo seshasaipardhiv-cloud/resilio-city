@@ -85,7 +85,7 @@ export interface PreparedCitySnapshot {
   covered_grid_cells?: number;
   coverage_ratio?: number;
   coverage_status?: CityCoverageStatus;
-  baseline_metrics: {
+  baseline_metrics?: {
     health_score: number;
     mean_rci: number;
     high_risk_roads_count: number;
@@ -524,8 +524,8 @@ export class CitySnapshotService {
       const firstPt = coords[0];
       const lastPt = coords[coords.length - 1];
 
-      const srcId = props.source || `node_${firstPt[0].toFixed(5)}_${firstPt[1].toFixed(5)}`;
-      const tgtId = props.target || `node_${lastPt[0].toFixed(5)}_${lastPt[1].toFixed(5)}`;
+      const srcId = props.source || `node_${firstPt[0]}_${firstPt[1]}`;
+      const tgtId = props.target || `node_${lastPt[0]}_${lastPt[1]}`;
 
       if (!nodes[srcId]) {
         nodes[srcId] = { id: srcId, lon: firstPt[0], lat: firstPt[1] };
@@ -561,6 +561,7 @@ export class CitySnapshotService {
         surface: props.surface || 'asphalt',
         is_bridge: Boolean(props.is_bridge),
         is_tunnel: Boolean(props.is_tunnel),
+        condition_source: props.rci==null?'MODEL_DEFAULT':props.condition_source??'UNVERIFIED',
         rci: props.rci ?? 85,
         criticality: props.criticality ?? 0.5,
         failure_probability: props.failure_probability ?? 0.04,
@@ -607,12 +608,7 @@ export class CitySnapshotService {
       road_source: meta?.road_source || pkg?.road_source || 'OSM_BULK_ROAD_INGESTION',
       road_source_version: meta?.snapshot_version || '4.0.0-snapshot',
       coverage_status: (meta?.coverage_status as any) || 'UNKNOWN',
-      baseline_metrics: meta?.baseline_metrics || {
-        health_score: 85,
-        mean_rci: 85,
-        high_risk_roads_count: Math.round(edges.length * 0.05),
-        critical_corridors_count: Math.round(edges.length * 0.02)
-      },
+      ...(meta?.baseline_metrics ? {baseline_metrics:meta.baseline_metrics} : {}),
       source: 'COMPRESSED_DISPLAY_SNAPSHOT_HYDRATION'
     };
 
@@ -695,6 +691,7 @@ export class CitySnapshotService {
 
         return {
           ...edge,
+          condition_source:edge.rci==null?'MODEL_DEFAULT':edge.condition_source??'UNVERIFIED',
           rci,
           failure_probability: failProb,
           criticality: crit,
@@ -742,12 +739,12 @@ export class CitySnapshotService {
         emergency_services: emergencyServices,
         satellite_telemetry: fusedCity.satellite_telemetry || null,
         geographic_profile: geoProfile,
-        baseline_metrics: {
+        ...(preparedEdges.every((e:any)=>e.condition_source==='OBSERVED')?{baseline_metrics: {
           health_score: healthScore,
           mean_rci: meanRci,
           high_risk_roads_count: highRiskCount,
           critical_corridors_count: criticalCount
-        },
+        }}:{}),
         source: 'City Data Fusion Pipeline (OSM + Google Maps + Copernicus Telemetry)'
       };
 

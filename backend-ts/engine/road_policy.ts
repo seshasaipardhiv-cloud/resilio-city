@@ -92,6 +92,7 @@ export class RoadPolicyEngine {
       return { eligible: false, reason: 'MISSING_HIGHWAY_TAG' };
     }
 
+    if (tags.area==='yes') return {eligible:false,reason:'EXCLUDED_AREA'};
     const hw = tags.highway.toLowerCase().trim();
 
     // 1. Explicitly excluded non-vehicular/pedestrian infrastructure
@@ -102,8 +103,8 @@ export class RoadPolicyEngine {
     // 2. Access control exclusions (e.g. private gated roads without public easement)
     if (tags.access && EXCLUDED_ACCESS_CONDITIONS.has(tags.access.toLowerCase().trim())) {
       // Exclude only if not marked as public utility or emergency
-      if (!tags.emergency && tags.access.toLowerCase().trim() === 'private') {
-        return { eligible: false, reason: 'EXCLUDED_ACCESS_PRIVATE' };
+      if (!['yes','designated'].includes(tags.emergency || '')) {
+        return { eligible: false, reason: 'EXCLUDED_ACCESS_RESTRICTED' };
       }
     }
 

@@ -1,0 +1,25 @@
+.nearby{display:grid;align-content:start;gap:16px;min-height:0;overflow:auto;padding:clamp(14px,2.7vw,32px);font:500 14px/1.45 Manrope,system-ui,sans-serif;color:#e2f0e8;container-type:inline-size}
+.nearby header,.near-range,.near-filters{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.nearby header{justify-content:space-between;gap:12px}
+.nearby h3{font:bold 21px/1.3 Manrope,system-ui;margin:0 0 4px;color:#fff}
+.nearby small,.nearby [role=status]{display:block;color:#aac4bc;font-size:12px}
+.nearby a,.nearby button{font:600 12px/1.4 Manrope,system-ui;color:#b7ebda;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.nearby button,.nearby .near-range a{cursor:pointer;border:1px solid #acdac32e;border-radius:9px;background:#14302d88;padding:8px 12px;text-decoration:none;transition:background .2s,color .2s}
+.nearby button:hover,.nearby .near-range a:hover,.nearby button[aria-pressed=true]{background:#cff592;color:#102b20}
+.near-filters button{flex:1 0 auto;justify-content:flex-start;font-size:14px;padding:14px}
+.near-filters b{margin-left:auto}
+.nearby [data-kind=hospital]{--pin:#ff878b}
+.nearby [data-kind=police]{--pin:#7bb9ff}
+.nearby [data-kind=fire_station]{--pin:#ffb762}
+.nearby [data-kind]>svg{color:var(--pin)}
+.nearby [aria-pressed=true]>svg{color:inherit}
+.near-list article{display:grid;grid-template-columns:22px minmax(0,1fr) auto auto;align-items:center;gap:15px;padding:15px 0;border-bottom:1px solid #c1ead320;overflow-wrap:anywhere}
+.near-list b{font-variant-numeric:tabular-nums;color:var(--pin)}
+.nearby-small{padding:14px;background:#0a201c;font-size:12px;gap:10px;overflow:visible}
+.nearby-small h3{font-size:16px}
+@container(max-width:650px){.near-list article{grid-template-columns:17px minmax(0,1fr) auto;gap:9px}.near-list .near-range{grid-column:1/-1}.near-filters button{padding:8px;font-size:12px}.nearby .near-range>*{padding:7px}}
+@media(prefers-reduced-motion:no-preference){.near-list article{animation:near-enter .3s ease-out both}}
+@keyframes near-enter{from{opacity:0;transform:translateY(7px)}}
+
+.station-focus{position:absolute;z-index:24;left:50%;transform:translateX(-50%);top:72px;max-width:90%;width:max-content;display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;background:#092820f5;color:white;border:1px solid #bbf8cb50;border-radius:16px;padding:14px;box-shadow:0 12px 40px #0006;font-size:13px}
+.station-focus span{grid-row:2;color:#b4cfbd;font-size:11px}.station-focus button{grid-row:1/3;border:0;border-radius:12px;padding:9px;background:#cff592;color:#14311c;cursor:pointer}
