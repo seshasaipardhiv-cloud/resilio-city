@@ -234,9 +234,20 @@ export class DisplaySnapshotService {
         const pkg = fs.existsSync(packagePath) ? JSON.parse(fs.readFileSync(packagePath,'utf8')) : {};
         const config = (CITY_OSM_CONFIG as any)[resolvedId] ?? (MUNICIPAL_BOUNDARIES as any)[resolvedId];
         const bounds = header.fit_bounds ?? pkg.fit_bounds;
-        const municipal = prepareMunicipal(path.join(this.getDisplayStorageDirectory(),resolvedId+'.geojson.gz'));
+        const rawGzPath = path.join(this.getDisplayStorageDirectory(), resolvedId + '.geojson.gz');
+        const rawJsonPath = path.join(this.getDisplayStorageDirectory(), resolvedId + '.json');
+        const rawPath = fs.existsSync(rawGzPath) ? rawGzPath : rawJsonPath;
+        const cachedClipped = path.join(path.dirname(this.getDisplayStorageDirectory()), '.cache', 'municipal', resolvedId + '.geojson.gz');
+        const cachedMeta = cachedClipped + '.json';
+        // Never run prepareMunicipal() during lightweight directory listing (/cities);
+        // doing so for all 55 cities at once OOMs 512MB Render containers (502 Bad Gateway).
+        const municipal = fs.existsSync(cachedMeta)
+          ? (() => { try { return JSON.parse(fs.readFileSync(cachedMeta, 'utf8')); } catch { return null; } })()
+          : null;
         const count = municipal?.displayed ?? header.feature_count ?? header.total_features ?? header.total_roads ?? pkg.road_feature_count;
-        const displaySize = fs.statSync(this.getDisplaySnapshotPath(resolvedId)).size;
+        const displaySize = fs.existsSync(cachedClipped)
+          ? fs.statSync(cachedClipped).size
+          : (fs.existsSync(rawPath) ? fs.statSync(rawPath).size : 0);
         if (!displaySize || !Number.isSafeInteger(count) || count < 1) return null;
         const meta: CityDisplayMetadata = {
           ...header,

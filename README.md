@@ -6,7 +6,7 @@
 
 Explore municipal road networks, stress-test corridors against multi-hazard disasters, inspect live road condition over satellite imagery, and generate prioritized repair budgets with executive PDF reports.
 
-[![Live Demo](https://img.shields.io/badge/Live_Website-resilio--city.vercel.app-dc6b38?style=for-the-badge)](https://resilio-city.vercel.app)
+[![Live Demo](https://img.shields.io/badge/Live_Website-resilio--city--1.onrender.com-dc6b38?style=for-the-badge)](https://resilio-city-1.onrender.com)
 
 [![Node.js](https://img.shields.io/badge/Node.js-24%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-Express_5-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -15,7 +15,7 @@ Explore municipal road networks, stress-test corridors against multi-hazard disa
 [![deck.gl](https://img.shields.io/badge/deck.gl-9.3-dc6b38)](https://deck.gl/)
 [![Three.js](https://img.shields.io/badge/Three.js-0.185-141110)](https://threejs.org/)
 
-**[Launch Live Website →](https://resilio-city.vercel.app)** · [Quick Start](#-quick-start) · [Core Capabilities](#-core-capabilities) · [Architecture](#-architecture) · [API Reference](#-api-reference) · [Documentation](#-documentation--results)
+**[Launch Live Website →](https://resilio-city-1.onrender.com)** · [Quick Start](#-quick-start) · [Core Capabilities](#-core-capabilities) · [Architecture](#-architecture) · [API Reference](#-api-reference) · [Documentation](#-documentation--results)
 
 </div>
 
